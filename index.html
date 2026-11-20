@@ -142,7 +142,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex,#medals{background:rgba(20,32,52,.35)}
+#codex,#medals,#shareBox{background:rgba(20,32,52,.35)}
+#shareBox textarea{width:100%;min-height:150px;resize:none;border:2px solid var(--line);border-radius:12px;padding:10px;font:600 14px/1.45 var(--f-body);color:var(--ink);background:var(--panel)}
 #codex .mbox,#medals .mbox{width:min(640px,100%)}
 .chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 /* v12 medals */
@@ -179,6 +180,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result.sumopen #resText{display:none}
 #resSum{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:13px;color:var(--ink);overscroll-behavior:contain}
 .rlinks{display:flex;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:-6px 0 -4px}
+@media (max-width:440px){.rlinks{gap:0 2px}.rlinks .linkbtn{padding-left:6px;padding-right:6px}.rlinks .lng{display:none}}
 .stot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-weight:800;font-size:12.5px}
 .stot .b{color:var(--blue)} .stot .r{color:var(--red);text-align:right}
 .stot .tg{height:10px;border-radius:5px;background:var(--red);overflow:hidden}
@@ -342,12 +344,20 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div id="resTitle">Победа!</div>
       <div id="resText"></div>
       <div id="resSum" hidden></div>
-      <div class="rlinks"><button class="linkbtn" id="sumBtn" aria-expanded="false">📊 Итоги по бойцам</button><button class="linkbtn" id="replayBtn">🔁 Повтор боя</button></div>
+      <div class="rlinks"><button class="linkbtn" id="sumBtn" aria-expanded="false">📊 Итоги<span class="lng"> по бойцам</span></button><button class="linkbtn" id="replayBtn">🔁 Повтор боя</button><button class="linkbtn" id="shareBtn">📤 Поделиться</button></div>
       <div class="rbtns">
         <button class="big" id="nextBtn">Дальше</button>
         <button class="big alt" id="retryBtn">Переставить армию</button>
         <button class="big alt" id="menuBtn">В меню</button>
       </div>
+    </div>
+  </div>
+
+  <div id="shareBox" class="overlay" hidden role="dialog" aria-label="Поделиться результатом">
+    <div class="mbox">
+      <b>Скопируй и отправь другу</b>
+      <textarea id="shareTxt" readonly></textarea>
+      <button class="big" id="shareClose">Готово</button>
     </div>
   </div>
 
@@ -2278,8 +2288,34 @@ function summaryHTML(){ // v7: per unit type for both teams — how many went in
 }
 function setSummary(open){
   $('result').classList.toggle('sumopen', open); $('resSum').hidden = !open;
-  $('sumBtn').textContent = open ? '← Коротко' : '📊 Итоги по бойцам'; $('sumBtn').setAttribute('aria-expanded', open);
+  $('sumBtn').innerHTML = open ? '← Коротко' : '📊 Итоги<span class="lng"> по бойцам</span>'; $('sumBtn').setAttribute('aria-expanded', open);
   if(open) $('resSum').scrollTop = 0;
+}
+function shareText(L, win, winner, stars, b, r, mvp){ // v22: a short card for a chat, without the player's layout
+  const nB = roster.filter(u => u.team === 0).length, nR = roster.filter(u => u.team === 1).length;
+  const bar = (n, all, c) => { const k = all ? Math.max(n ? 1 : 0, Math.round(n / all * 10)) : 0; return c.repeat(k) + '⬛'.repeat(10 - k) + ` ${n}/${all}`; };
+  const st = n => '★'.repeat(n) + '☆'.repeat(3 - n), how = win ? st(stars) : winner === -1 ? 'ничья' : 'поражение';
+  let head;
+  if(L.sandbox) head = `Песочница: ${winner === 0 ? 'синие победили' : winner === 1 ? 'красные победили' : 'ничья'}`;
+  else if(L.rush){ const best = Rush.data().best; head = win ? `Натиск: волна ${L.wave} отбита` : `Натиск: пройдено волн ${L.wave - 1}${best ? ` · рекорд ${best}` : ''}`; }
+  else if(L.daily){ const [, m, d] = String(L.day).split('-'), D = Daily.data(), s = win && D.lastWin === L.day ? D.streak : 0;
+    head = `Испытание дня ${d}.${m}: ${how}${s > 1 ? ` · серия ${s} 📅` : ''}`; }
+  else head = `«${L.name}»: ${how}`;
+  const out = ['⚔️ Битва островов', head];
+  if(!L.sandbox) out.push(`💰 ${state.spent} из ${L.budget} · ⏱ ${Math.round(state.time)} с`); else out.push(`⏱ ${Math.round(state.time)} с`);
+  out.push(bar(b, nB, '🟦'), bar(r, nR, '🟥'));
+  if(mvp && mvp[1].dealt > 0) out.push(`Герой боя: ${DEFS[mvp[0]].name}`);
+  return out.join('\n');
+}
+function shareBox(text){ $('shareTxt').value = text; $('shareBox').hidden = false; const t = $('shareTxt'); t.focus(); t.select(); }
+async function shareResult(){ // native share sheet on phones, else the clipboard, else a box to copy by hand (an embedded page may block both)
+  const text = state.share; if(!text) return;
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if(touch && navigator.share){ try{ await navigator.share({text}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+  try{ await navigator.clipboard.writeText(text); toast('Скопировано: вставь в чат'); return; }catch(e){}
+  const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.appendChild(ta); ta.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove();
+  if(ok) toast('Скопировано: вставь в чат'); else shareBox(text);
 }
 function endBattle(winner){
   state.mode = 'over'; slowmo = 1; battleDice(null);
@@ -2317,6 +2353,7 @@ function endBattle(winner){
   const fresh = checkMedals(win);
   if(fresh.length){ lines.push(`<div class="unl med">🏅 ${fresh.length > 1 ? 'Новые награды' : 'Новая награда'}: ${fresh.map(m => `${m.icon} ${m.name}`).join(', ')}</div>`); SFX.play('chime'); }
   $('resText').innerHTML = lines.join('');
+  state.share = shareText(L, win, winner, stars, b, r, mvp);
   $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = win && !L.sandbox && !L.daily && (L.rush || state.levelIdx < LEVELS.length-2);
   $('nextBtn').hidden = !hasNext; $('nextBtn').textContent = L.rush ? `Волна ${L.wave + 1} ▶` : 'Дальше';
@@ -2353,6 +2390,9 @@ $('info').addEventListener('click', e => { // the rush's «Начать с во�
   state.rushAsk = false; Rush.restart(); startLevel(RUSH_IDX);
 });
 $('follow').onclick = () => { setFollow(null); cam.manual = false; };
+$('shareBtn').onclick = shareResult;
+$('shareClose').onclick = () => { $('shareBox').hidden = true; };
+$('shareBox').onclick = e => { if(e.target === $('shareBox')) $('shareBox').hidden = true; };
 $('replayBtn').onclick = () => { if(!state.setup || state.seed == null || state.mode !== 'over') return; $('result').hidden = true; state.replay = true; beginBattle(); };
 $('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
 $('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; };
