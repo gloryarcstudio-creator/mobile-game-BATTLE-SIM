@@ -123,6 +123,28 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (orientation:landscape) and (max-height:560px){ .lvl.daily{grid-column:1/-1} }
 .linkbtn{background:none;font-family:var(--f-body);font-weight:800;font-size:12.5px;color:var(--ink-soft);text-decoration:underline;padding:10px 8px;min-height:40px;align-self:center}
 #result .mbox{text-align:center;align-items:stretch}
+/* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
+.chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
+#codex{background:rgba(20,32,52,.35)}
+#codex .mbox{width:min(640px,100%)}
+.cxh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-20px;background:var(--panel-solid);padding:6px 0 4px;margin-top:-6px;z-index:1}
+.cxh b{font-family:var(--f-display);font-weight:900;font-size:28px}
+#codexList{display:grid;grid-template-columns:1fr;gap:10px}
+.cx{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;padding:10px 12px;border-radius:16px;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);text-align:left;font-size:13px;color:var(--ink-soft)}
+.cx .pic{grid-row:1/span 3;width:64px;height:64px;display:grid;place-items:center;font-size:34px}
+.cx .pic img{width:72px;height:72px;margin:-4px}
+.cx .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cx .nm b{font-size:16.5px;color:var(--ink)}
+.cx .nm .c{font-weight:900;color:var(--gold-ink)}
+.cx .nm .nw{font-size:11px;font-weight:800;color:var(--ink-soft);background:var(--line);border-radius:8px;padding:1px 7px}
+.cx .st{font-weight:800;color:var(--ink);font-size:12.5px}
+.cx .vs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:4px}
+.cx .vs span{display:inline-flex;align-items:center;gap:0;font-weight:800;color:var(--ink);font-size:12.5px}
+.cx .vs .g>span:first-child{margin-right:6px;color:var(--ink-soft)}
+.cx .vs img{width:40px;height:40px;margin:-6px -3px}
+.cx .vs .em{font-size:18px}
+.cx .tp{grid-column:1/-1;border-top:2px dashed var(--line);padding-top:6px;margin-top:2px}
+@media (orientation:landscape){ #codexList{grid-template-columns:1fr 1fr} }
 /* v7 battle summary: per unit type, both teams; opens in place of the text lines and scrolls inside the box, so the buttons stay on screen */
 #result.sumopen .mbox{max-height:100%;min-height:0}
 #result.sumopen #resText{display:none}
@@ -262,8 +284,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div class="mbox">
       <div class="logo"><em>Битва</em> <span>островов</span></div>
       <div class="sub">Расставь армию и смотри, как она дерётся</div>
+      <button class="chip" id="codexBtn">📖 Бойцы: кто против кого</button>
       <div id="levels"></div>
       <button class="linkbtn" id="unlockAll">Открыть все уровни</button>
+    </div>
+  </div>
+
+  <div id="codex" class="overlay" hidden>
+    <div class="mbox">
+      <div class="cxh"><b>Бойцы</b><button class="iconbtn" id="codexClose" aria-label="Закрыть">✕</button></div>
+      <div class="sub">Кого каждый боец бьёт, кого боится и как его победить.</div>
+      <div id="codexList"></div>
     </div>
   </div>
 
@@ -1801,6 +1832,23 @@ function buildMenu(){
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
 }
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
+function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
+  const beats0 = k => ORDER.filter(o => (TIP_USES[o] || []).includes(k)), fears0 = k => (TIP_USES[k] || []).filter(o => DEFS[o]);
+  const beats = k => beats0(k).filter(o => !fears0(k).includes(o)), fears = k => fears0(k).filter(o => !beats0(k).includes(o)); // a pair that counters both ways (brawlers and catapults) would read as a contradiction
+  let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; });
+  const have = new Set(unlockedFor(reach));
+  const pic = k => THUMB[k] ? `<img src="${THUMB[k]}" alt="${DEFS[k].name}" title="${DEFS[k].name}">` : `<span class="em" title="${DEFS[k].name}">${DEFS[k].emoji}</span>`;
+  const row = (sym, ks) => ks.length ? `<span>${sym}</span>${ks.map(pic).join('')}` : '';
+  $('codexList').innerHTML = ORDER.map(k => { const d = DEFS[k], at = LEVELS.findIndex(L => (L.unlock || []).includes(k));
+    const vs = [row('Бьёт', beats(k)), row('Боится', fears(k))].filter(Boolean);
+    return `<div class="cx"><span class="pic">${THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : d.emoji}</span>` +
+      `<span class="nm"><b>${d.name}</b><span class="c">${d.cost} 💰</span>${!have.has(k) && at >= 0 ? `<span class="nw">в походе с уровня ${at+1}</span>` : ''}</span>` +
+      `<span class="st">${statLine(d)}</span><span>${d.desc}</span>` +
+      (vs.length ? `<div class="vs">${vs.map(v => `<span class="g">${v}</span>`).join('')}</div>` : '') +
+      `<div class="tp">💡 ${TIPS[k]}</div></div>`; }).join('');
+}
+$('codexBtn').onclick = () => { buildCodex(); $('codex').hidden = false; $('codex').scrollTop = 0; };
+$('codexClose').onclick = () => { $('codex').hidden = true; };
 function menuToHot(){ // when the menu opens, a level waiting below the fold (new levels for a returning player) scrolls into view
   const m = $('menu'), h = m.querySelector('.lvl.hot'); if(!h || m.hidden) return;
   const r = h.getBoundingClientRect(), mr = m.getBoundingClientRect();
