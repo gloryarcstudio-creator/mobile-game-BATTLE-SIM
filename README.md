@@ -17,7 +17,7 @@
 - Повтор боя ход в ход, камера, которая следует за выбранным бойцом, итоги по бойцам, справочник «кто против кого», 14 наград.
 - Обучение на первом уровне и значок «Новый!» на картах новых бойцов.
 - 4 карты (остров, мост, три острова, три моста) и 5 тем оформления.
-- Прогресс хранится в `localStorage` браузера. Ключи: `isl-v2`, `isl-tut`, `isl-seen`, `isl-daily`, `isl-mute`, `isl-sum`, `isl-army`, `isl-medals`, `isl-rush`, `isl-fhint`, `isl-opt`.
+- Прогресс хранится в `localStorage` браузера. Ключи: `isl-v2`, `isl-tut`, `isl-seen`, `isl-daily`, `isl-mute`, `isl-sum`, `isl-army`, `isl-medals`, `isl-rush`, `isl-fhint`, `isl-opt`, `isl-scout`.
 
 ## Для разработки
 

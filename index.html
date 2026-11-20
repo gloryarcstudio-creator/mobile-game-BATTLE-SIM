@@ -65,6 +65,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #info .st{color:var(--ink);font-weight:800}
 #info .en{margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
 #info .en img{width:18px;height:18px;vertical-align:-5px}
+#info .en .es{background:none;padding:2px 4px;margin:-2px 0;border-radius:8px;font:inherit;color:inherit;min-height:26px}
+#info .en .es.on{box-shadow:inset 0 0 0 2px var(--red)}
+#info .scouthint{margin-top:3px;color:var(--ink);font-weight:700}
+#info #scoutX{padding:0 6px;min-height:0;font-size:13px;text-decoration:none}
 #placeUI{display:flex;flex-direction:column;gap:8px}
 #cards{display:flex;gap:6px;overflow-x:auto;padding:6px max(10px,env(safe-area-inset-right,0px)) 2px max(10px,env(safe-area-inset-left,0px));scrollbar-width:none}
 #cards.more{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
@@ -2012,7 +2016,9 @@ const endPointer = e => {
   if(!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
   if(paint && pointers.size === 0) endPaint();
-  if(drag && !drag.moved && e.type === 'pointerup' && state.mode === 'place' && performance.now() - drag.t < 450){ toast('Ставь юнитов в своей зоне'); SFX.play('nope'); }
+  if(drag && !drag.moved && e.type === 'pointerup' && state.mode === 'place' && performance.now() - drag.t < 450){ // v27: a tap on a foe scouts it
+    const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse');
+    if(u && u.team !== state.editTeam) scout(u.type, u); else { toast('Ставь юнитов в своей зоне'); SFX.play('nope'); } }
   if(drag && !drag.moved && e.type === 'pointerup' && (state.mode === 'battle' || state.mode === 'over') && performance.now() - drag.t < 450){
     const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse'); if(u){ if(!follow || follow.u !== u) setFollow(u); } else if(follow) setFollow(null); }
   if(pointers.size < 2) pinch = null;
@@ -2039,7 +2045,7 @@ function showGhost(hit){
   ghost.material.color.setHex(state.erase ? 0xf2b632 : why === 'ok' ? 0x3fae5a : 0xd6463d);
 }
 function paintAt(hit, first){
-  const team = state.editTeam;
+  const team = state.editTeam; if(state.scout){ state.scout = null; refreshHUD(); }
   if(state.erase){
     let n = 0; for(const u of units){ if(u.team !== team || u.removed) continue; if(Math.hypot(u.x-hit.x, u.z-hit.z) < u.r + .6){ u.remove(); n++; } }
     if(n){ units = units.filter(u => !u.removed); SFX.play('erase'); refreshHUD(); paint.any = true; }
@@ -2069,7 +2075,7 @@ const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, 
 const stats = {rings:[0,0]};
 let THUMB = {};
 let toastT = 0;
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1500); }
+function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1500); }
 function unlockedFor(idx){
   if(idx === -2) return Rush.cards(); // RUSH_IDX (v16): what the campaign has unlocked so far
   if(idx < 0) return Daily.cards(); // DAILY_IDX: today's card list (no constant here, so callers placed above the Daily block stay safe)
@@ -2132,7 +2138,7 @@ function buildCards(){
     const d = DEFS[k], b = document.createElement('button'); b.className = 'card'; b.dataset.k = k; b.setAttribute('aria-label', d.name + ', ' + d.cost);
     const isNew = !L.sandbox && isNewUnit(k); // until the player taps that card once
     b.innerHTML = `${iconHTML(k)}<span class="cs">${d.cost}</span>${isNew ? `<span class="new">${d.fem ? 'Новая!' : 'Новый!'}</span>` : ''}`;
-    b.onclick = () => { state.sel = k; state.erase = false; refreshHUD(); if(landscapeShort) toast(`${d.name}: ${d.desc}`); };
+    b.onclick = () => { state.sel = k; state.erase = false; state.scout = null; refreshHUD(); if(landscapeShort) toast(`${d.name}: ${d.desc}`); };
     box.appendChild(b);
   });
   railCols();
@@ -2173,8 +2179,18 @@ function vetNote(){ // v18: veterans standing in the rush's zone
 }
 function enemySummary(){
   const c = {}; for(const u of units) if(u.team === 1 && !u.removed) c[u.type] = (c[u.type]||0) + 1;
-  return ORDER.filter(k => c[k]).map(k => `<span>${THUMB[k] ? `<img src="${THUMB[k]}" alt="${DEFS[k].name}">` : DEFS[k].emoji}×${c[k]}</span>`).join('');
+  return ORDER.filter(k => c[k]).map(k => `<button class="es${state.scout === k ? ' on' : ''}" data-scout="${k}" aria-label="${DEFS[k].name}: как победить">${THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : DEFS[k].emoji}×${c[k]}</button>`).join('');
 }
+function scout(type, u){ // v27: the info card shows a foe and how to beat it, until the player picks a card or places a unit
+  state.scout = type; state.erase = false; SFX.play('pop'); refreshHUD();
+  for(const v of units) if(v.type === type && v.team === (u ? u.team : 1) && !v.removed) puff(v.x, .12, v.z, 0xff6a55, v.r + .7, false, 'ring');
+  if(landscapeShort) toast(`🔍 ${TIPS[type] || DEFS[type].name + ': ' + DEFS[type].desc}`, 4500);
+  store.set('isl-scout', 1);
+}
+$('info').addEventListener('click', e => {
+  const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
+  if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
+});
 function refreshHUD(){
   if(!state.level) return;
   const left = budgetOf(state.editTeam) - spent(state.editTeam);
@@ -2192,10 +2208,14 @@ function refreshHUD(){
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
     const goal = L.sandbox ? '' : L.rush ? (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
+    const sc = state.scout && DEFS[state.scout];
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
+      : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
+        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>`);
+        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+          (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
 }
@@ -2291,7 +2311,7 @@ function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
-  state.erase = false;
+  state.erase = false; state.scout = null;
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; // v25: a rush army is its survivors, no code for it
@@ -2483,7 +2503,7 @@ function endBattle(winner){
   lockUI();
 }
 $('goBtn').onclick = startBattle;
-$('eraseBtn').onclick = () => { state.erase = !state.erase; refreshHUD(); };
+$('eraseBtn').onclick = () => { state.erase = !state.erase; state.scout = null; refreshHUD(); };
 $('undoBtn').onclick = () => {
   for(let i = state.undo.length-1; i >= 0; i--){
     const g = state.undo[i].filter(u => !u.removed);
