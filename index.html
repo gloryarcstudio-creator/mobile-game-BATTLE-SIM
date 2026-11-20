@@ -432,9 +432,9 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
-const Opt = (() => { // v26 settings ('isl-opt'): vibration, weather and shadows can be turned off (sound keeps its own key, 'isl-mute')
-  const d = store.get('isl-opt', {}) || {}, o = {buzz:d.buzz !== false, weather:d.weather !== false, shadows:d.shadows !== false};
-  o.save = () => store.set('isl-opt', {buzz:o.buzz, weather:o.weather, shadows:o.shadows});
+const Opt = (() => { // v26 settings ('isl-opt'): vibration, weather and shadows can be turned off (sound keeps its own key, 'isl-mute'); v30: music
+  const d = store.get('isl-opt', {}) || {}, o = {buzz:d.buzz !== false, weather:d.weather !== false, shadows:d.shadows !== false, music:d.music !== false};
+  o.save = () => store.set('isl-opt', {buzz:o.buzz, weather:o.weather, shadows:o.shadows, music:o.music});
   return o;
 })();
 
@@ -643,6 +643,7 @@ const saveProgress = () => store.set('isl-v2', progress);
 /* ================= Sound (synthesised, no assets) ================= */
 const SFX = (() => {
   let ctx = null, master = null, noise = null, voices = 0, muted = !!store.get('isl-mute', false), quiet = false, seed = 7;
+  let mus = null, timer = 0, cur = null, want = 'calm', wantAt = 0, beat = 0, nextT = 0, nzk = 0; // v30 music: its own bus into master, so 🔇 silences it too
   const last = {}, dice = () => (seed = seed*16807 % 2147483647)/2147483647; // own dice for pitch and noise: whether a sound plays (wall-clock throttle) never moves the battle's Math.random stream
   function init(){
     if(ctx){ if(ctx.state === 'suspended') ctx.resume().catch(()=>{}); return; }
@@ -651,6 +652,8 @@ const SFX = (() => {
       ctx = new C(); master = ctx.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ctx.destination);
       const len = (ctx.sampleRate*.8)|0; noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noise.getChannelData(0); for(let i=0;i<len;i++) d[i] = dice()*2-1;
+      mus = ctx.createGain(); mus.gain.value = Opt.music ? MUS : 0; mus.connect(master);
+      timer = setInterval(pump, 60);
     }catch(e){ ctx = null; }
   }
   function env(g, t0, dur, peak){ g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0+.006); g.gain.exponentialRampToValueAtTime(.0001, t0+dur); }
@@ -664,6 +667,80 @@ const SFX = (() => {
     s.buffer = noise; f.type = type; f.frequency.setValueAtTime(f0, t0); if(f1) f.frequency.exponentialRampToValueAtTime(f1, t0+dur); f.Q.value = q;
     env(g, t0, dur, peak); s.connect(f); f.connect(g); g.connect(master); s.start(t0, dice()*.3); s.stop(t0+dur+.05); voices++; s.onended = () => voices--;
   }
+  /* v30 music: two short original loops written note by note (no randomness at all, so nothing here can touch a battle's dice).
+     calm: G major, 96 bpm, for the menu and placement; battle: E minor, 132 bpm, with drums. A loop is four phrases of
+     four bars, eight steps (eighth notes) a bar; a lead note is [step, midi, steps long]. Notes are scheduled a quarter
+     second ahead from a 60 ms timer, so a busy frame never makes the music stutter. */
+  const MUS = 1.6; // the music bus level: under the battle sounds, still clear in the menu
+  const SONG = {
+    calm: {bpm:96, lead:'triangle', leadPeak:.05, cut:0,
+      roots:[55,52,48,50], pads:[[59,62,67],[59,64,67],[60,64,67],[57,62,66]],
+      phrases:[
+        [[0,71,2],[2,74,1],[3,76,1],[4,74,2],[6,71,2],[8,69,2],[10,71,1],[11,67,1],[12,64,4],[16,67,1],[17,69,1],[18,71,2],[20,74,2],[22,76,2],[24,74,3],[27,71,1],[28,69,4]],
+        [[0,79,2],[2,76,2],[4,74,1],[5,76,1],[6,74,2],[8,71,3],[11,69,1],[12,67,4],[16,64,2],[18,67,2],[20,69,2],[22,71,1],[23,74,1],[24,69,2],[26,71,2],[28,67,4]],
+        0,
+        [[0,74,4],[8,71,4],[16,67,2],[18,69,2],[20,71,4],[24,69,6],[30,67,2]]]},
+    battle: {bpm:132, lead:'square', leadPeak:.026, cut:2400, drums:true,
+      roots:[52,48,55,50], pads:[[59,64,67],[60,64,67],[59,62,67],[57,62,66]],
+      phrases:[
+        [[0,76,1],[1,76,1],[2,79,1],[3,76,1],[4,74,2],[6,71,2],[8,76,1],[9,74,1],[10,71,1],[11,67,1],[12,69,2],[14,71,2],[16,71,1],[17,71,1],[18,74,1],[19,71,1],[20,69,1],[21,67,1],[22,69,2],[24,69,2],[26,71,2],[28,74,2],[30,74,1],[31,76,1]],
+        [[0,64,1],[2,67,1],[3,69,1],[4,71,3],[7,74,1],[8,76,3],[11,74,1],[12,71,2],[14,69,2],[16,67,1],[18,71,1],[19,74,1],[20,79,3],[23,76,1],[24,74,2],[26,71,1],[27,69,1],[28,66,2],[30,67,1],[31,69,1]],
+        0,
+        [[6,79,2],[14,76,2],[22,79,2],[28,81,4]]]}
+  };
+  const hz = m => 440*Math.pow(2, (m-69)/12);
+  function mv(type, f, t, dur, peak, att, cut){
+    const o = ctx.createOscillator(), g = ctx.createGain(); let n = o;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t+(att||.01)); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+    if(cut){ const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; o.connect(fl); n = fl; }
+    n.connect(g); g.connect(mus); o.start(t); o.stop(t+dur+.05);
+  }
+  function mn(type, f, q, t, dur, peak){
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+    s.connect(fl); fl.connect(g); g.connect(mus); s.start(t, (nzk = (nzk+1) % 6)*.1); s.stop(t+dur+.05);
+  }
+  function kick(t){ const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t+.12);
+    g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.0001, t+.22); o.connect(g); g.connect(mus); o.start(t); o.stop(t+.26); }
+  function playStep(S, k, t, dt){ // one step of the loop
+    const ph = (k >> 5) & 3, s = k & 31, bar = s >> 3, i = s & 7, root = S.roots[bar];
+    const notes = S.phrases[ph] || S.phrases[0];
+    for(const n of notes) if(n[0] === s) mv(S.lead, hz(n[1]), t, Math.min(n[2]*dt*1.5, 1.3), S.leadPeak, .01, S.cut);
+    if(i === 0) for(const m of S.pads[bar]) mv('triangle', hz(m), t, dt*8.4, .011, dt*1.5);
+    if(!S.drums){
+      if(i === 0) mv('triangle', hz(root), t, dt*3.6, .07);
+      if(i === 4) mv('triangle', hz(root+7), t, dt*1.8, .05);
+      if(i === 6) mv('triangle', hz(root), t, dt*1.8, .05);
+      return;
+    }
+    mv('triangle', hz(root + (i === 3 || i === 7 ? 12 : 0)), t, dt*.85, i & 1 ? .045 : .07);
+    const fill = ph === 3 && bar === 3 && i >= 4;
+    if(i === 0 || i === 4 || (i === 3 && bar & 1)) kick(t);
+    if(i === 2 || i === 6 || fill) mn('bandpass', fill ? 1500 + i*150 : 1800, .9, t, .13, fill ? .03 + i*.006 : .05);
+    if(i & 1) mn('highpass', 7000, .7, t, .045, .022);
+  }
+  function pump(){
+    if(!ctx || ctx.state !== 'running') return;
+    try{
+      const now = ctx.currentTime;
+      if(nextT < now) nextT = now + .05; // the first tick, or the tab came back: start fresh instead of catching up
+      while(nextT < now + .25){
+        if(want !== cur && nextT >= wantAt){ cur = want; beat = 0; }
+        if(!cur){ nextT += .1; continue; }
+        const S = SONG[cur], dt = 30/S.bpm;
+        if(!muted && !quiet && Opt.music) playStep(S, beat, nextT, dt);
+        beat++; nextT += dt;
+      }
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange', () => { // a hidden tab plays nothing: the phone's speaker goes quiet when the player switches apps
+    if(!ctx) return;
+    if(document.hidden){ if(ctx.state === 'running') ctx.suspend().catch(()=>{}); }
+    else if(ctx.state === 'suspended') ctx.resume().catch(()=>{});
+  });
   const R = () => .9 + dice()*.22;
   const LIB = {
     pop(){ tone('sine', 520*R(), 900, .08, .2); },
@@ -698,6 +775,11 @@ const SFX = (() => {
     },
     get muted(){ return muted; },
     set quiet(v){ quiet = !!v; }, // simulate(): a headless battle is silent
+    music(mode, delay){ // v30: 'calm' or 'battle'; with a delay the music stops now and that tune starts `delay` seconds later
+      const now = ctx ? ctx.currentTime : 0; want = mode; wantAt = now + (delay || 0);
+      if(delay) cur = null;
+      else if(mode !== cur) nextT = 0; }, // switch on the next step, not after the notes already queued
+    musicOn(on){ if(mus) mus.gain.setTargetAtTime(on ? MUS : 0, ctx.currentTime, .15); },
     toggle(){ muted = !muted; store.set('isl-mute', muted); if(master) master.gain.value = muted ? 0 : .5; return muted; },
     buzz(pattern){ // v20: a short vibration on phones that have it; never in headless runs, at most four a second; v26: its own switch in the settings
       if(quiet || !Opt.buzz) return; const now = performance.now(); if(now - (last.buzz || 0) < 250) return; last.buzz = now;
@@ -2350,6 +2432,7 @@ function enterPlace(){
   setFollow(null);
   lockUI();
   state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  SFX.music('calm');
   world.userData.zones.forEach(z => z.visible = true);
   $('hud').hidden = false; $('tray').hidden = false; $('placeUI').hidden = false; $('battleTools').hidden = true; $('result').hidden = true; $('info').hidden = false;
   railCols(); // the rail has its real height only now that the tray is shown
@@ -2383,6 +2466,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
+  SFX.music('battle');
   world.userData.zones.forEach(z => z.visible = false);
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
@@ -2482,6 +2566,7 @@ async function shareResult(){ // native share sheet on phones, else the clipboar
 }
 function endBattle(winner){
   state.mode = 'over'; slowmo = 1; battleDice(null);
+  SFX.music('calm', 3.5); // the drums stop for the win or loss sting, then the calm tune comes back
   if(state.replay){ state.replay = false; $('lvlname').textContent = state.level.name; $('result').hidden = false; $('tray').hidden = true; SFX.play(winner === 1 && !state.level.sandbox ? 'lose' : 'win'); lockUI(); return; } // the result of the first run is still on the card
   const L = state.level, win = winner === 0;
   const [b, r] = updateCounts(true);
@@ -2566,7 +2651,8 @@ function setShadows(on){ // the materials compile again without (or with) the sh
 }
 function buildOpts(){ // v26
   const rows = [
-    ['sound', '🔊', 'Звук', 'Звуки боя', !SFX.muted],
+    ['sound', '🔊', 'Звук', 'Все звуки и музыка', !SFX.muted],
+    ['music', '🎵', 'Музыка', 'Спокойная мелодия в меню, бодрая в бою', Opt.music],
     ['buzz', '📳', 'Вибрация', navigator.vibrate ? 'Толчок в начале боя, при взрывах и в конце' : 'Этот телефон или браузер не умеет вибрировать', Opt.buzz],
     ['weather', '🍂', 'Погода', 'Листья, снег, пыльца и светлячки над полем', Opt.weather],
     ['shadows', '🌗', 'Тени', 'Тени от бойцов, деревьев и камней', Opt.shadows]];
@@ -2574,7 +2660,7 @@ function buildOpts(){ // v26
   $('optList').querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
     if(k === 'sound') $('muteBtn').onclick();
-    else { Opt[k] = !Opt[k]; Opt.save(); if(k === 'weather') Ambient.again(); if(k === 'shadows') setShadows(Opt.shadows); if(k === 'buzz' && Opt.buzz) SFX.buzz(30); }
+    else { Opt[k] = !Opt[k]; Opt.save(); if(k === 'weather') Ambient.again(); if(k === 'shadows') setShadows(Opt.shadows); if(k === 'buzz' && Opt.buzz) SFX.buzz(30); if(k === 'music') SFX.musicOn(Opt.music); }
     buildOpts(); });
 }
 $('optBtn').onclick = () => { buildOpts(); $('opts').hidden = false; };
@@ -2585,6 +2671,7 @@ function toMenu(){
   setFollow(null);
   lockUI();
   clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  SFX.music('calm');
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
   buildMenu();
   $('menu').hidden = false; $('hud').hidden = true; $('tray').hidden = true; $('result').hidden = true;
