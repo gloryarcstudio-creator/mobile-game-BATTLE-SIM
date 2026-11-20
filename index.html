@@ -2215,7 +2215,7 @@ function startLevel(i){
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
-  if(L.rush){ toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
+  if(L.rush){ toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
   else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
@@ -2491,9 +2491,9 @@ const Daily = (() => {
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
   const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
-  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8}; // row order, front first
-  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2}; // spacing in a row
-  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6};
+  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5}; // row order, front first (chief: v24 rush boss waves only)
+  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4}; // spacing in a row
+  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3};
   const MAX_UNITS = 50;
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local calendar day
@@ -2638,12 +2638,14 @@ const Rush = (() => {
   }
   const save = d => store.set(KEY, d);
   function cards(){ let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; }); return unlockedFor(reach).filter(k => DEFS[k]); }
+  const bossOf = n => n % 5 ? 0 : Math.min(3, n/5);
   function army(n, seed){ // wave n of the run with this seed: a daily archetype scaled to the wave's gold, heavy units once the crowd is full
     const R = rng(Math.imul(seed, 31) + n*7919), span = (a, b) => a + R()*(b - a), pick = a => a[Math.floor(R()*a.length)];
     const V = V0*Math.pow(GROW, n - 1), pool = Daily.ARCH.filter(a => n >= 3 || (a.id !== 'zoo' && a.id !== 'arty')).concat(n >= 4 ? [Daily.RAID] : []);
-    const arch = pick(pool), c = {};
-    for(const [type, share] of arch.parts) c[type] = Math.max(0, Math.round(V*share*span(.8, 1.2)/DEFS[type].cost));
+    const arch = pick(pool), c = {}, boss = bossOf(n), Va = V - boss*DEFS.chief.cost; // v24: every fifth wave a war chief leads it (two from wave 10, three from 15), paid from the wave's gold
+    for(const [type, share] of arch.parts) c[type] = Math.max(0, Math.round(Va*share*span(.8, 1.2)/DEFS[type].cost));
     if(!Object.values(c).some(v => v > 0)) c.brawler = Math.max(3, Math.round(V/DEFS.brawler.cost/2));
+    if(boss) c.chief = boss;
     let total = 0; for(const t in c) total += c[t];
     while(total > MAX_UNITS){ const t = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; c[t]--; total--; } // thin the biggest crowd
     let value = 0; for(const t in c) value += c[t]*DEFS[t].cost;
@@ -2652,14 +2654,15 @@ const Rush = (() => {
     value = foes.reduce((s, a) => s + DEFS[a[0]].cost, 0);
     const boost = V > value*1.15 ? Math.min(5, Math.round(V/value*20)/20) : 1; // the crowd is full: veterans with more health carry the rest of the wave's gold
     if(boost > 1) foes.forEach(a => a.push(boost));
-    return {foes, value, boost, title:arch.name, hint:arch.hint};
+    return boss ? {foes, value, boost, boss, title:`👑 ${boss > 1 ? 'Вожди ведут' : 'Вождь ведёт'}: ${arch.name}`, hint:arch.hint + ' Вождь рёвом раскидывает толпу: бей его издалека.'}
+      : {foes, value, boost, boss, title:arch.name, hint:arch.hint};
   }
   function level(){
     const d = data();
     if(!d.run){ d.run = {wave:1, budget:START, army:[], seed:(NATIVE_RANDOM()*4294967296) >>> 0}; save(d); }
     const run = d.run, n = run.wave, w = army(n, run.seed);
     return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
-      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
+      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, boss:w.boss, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
   }
   function menu(box){
     if(!shown()) return;
