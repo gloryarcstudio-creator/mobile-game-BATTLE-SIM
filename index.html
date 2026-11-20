@@ -692,6 +692,10 @@ const LEVELS = [
    hint:'Испытание: на тебя мчатся Рогачи и всадники, следом бегут бочкари. Сеть ловчего останавливает их на бегу.',
    // v42: sweeps (lvl2, 6 seeds) at 1800: netters, shields and archers win at 1650 too; with a drummer added netters lift 1500 from 50% to 83%; a mono army only by chiefs at 1800 (33%)
    enemy:()=>[...F('beast',0,-6.5,3,3,4.5), ...F('rider',0,-8.5,6,6,1.8), ...F('bomber',0,-10,8,8,1.4), ...F('brawler',0,-11.5,8,8,1.1), ...F('archer',0,-13,8,8,1.3)]},
+  {name:'Удержи ворота', theme:'dusk', map:'ruins', budget:1600, stars:[1450,1300], color:'#b0563a', bonus:true,
+   hint:'Испытание: орда с Рогачами и бочкарями идёт на тебя через три прохода в руинах. Перекрой проходы щитами (можно с приказом 🚩) и бей тех, кто в них толпится.',
+   // v48: sweeps (lvl2, 6 seeds) at 1600: shields with archers, catapults, bees, netters or hammers all win; a one-type army only as horse archers (33%); 3★ at 1300 needs a tuned mix
+   enemy:()=>[...F('beast',0,-5,2,2,7), ...F('brawler',0,-7,30,15,1.1), ...F('bomber',0,-9.5,4,4,3), ...F('drummer',0,-10.5,2,2,6), ...F('archer',0,-12,8,8,1.5)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
