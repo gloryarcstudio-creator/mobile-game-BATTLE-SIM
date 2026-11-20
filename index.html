@@ -3197,7 +3197,10 @@ const Rush = (() => {
     herbs:  {icon:'🌿', name:'Целебный сбор', types:['healer'], heal:.4, desc:'Травницы лечат на 40% сильнее.'},
     powder: {icon:'💥', name:'Порох', types:['bomber', 'catapult'], dmg:.25, desc:'Бочкари и катапульты: урон +25%.'},
     horns:  {icon:'🐂', name:'Боевые рога', types:['rider', 'beast'], dmg:.2, desc:'Всадники и Рогачи: урон +20%.'},
-    honey:  {icon:'🍯', name:'Медовые соты', types:['bee'], dmg:.3, desc:'Пасечники: рой жалит на 30% сильнее.'} // v41
+    honey:  {icon:'🍯', name:'Медовые соты', types:['bee'], dmg:.3, desc:'Пасечники: рой жалит на 30% сильнее.'}, // v41
+    nets:   {icon:'🪢', name:'Крепкие сети', types:['netter'], dur:.35, desc:'Ловчие: сеть держит на 35% дольше.'}, // v43: gifts for the units that had none
+    hooks:  {icon:'🪝', name:'Острые крюки', types:['hooker'], dmg:.3, desc:'Крюкари: урон крюка +30%.'},
+    drums:  {icon:'🥁', name:'Звонкие барабаны', types:['drummer'], aura:.3, desc:'Барабанщицы: круг ускорения шире на 30%.'}
   };
   const goldOf = n => r10(V0*Math.pow(GROW, n - 1)*.4);
   function offerFor(seed, n, kept){
@@ -3212,10 +3215,10 @@ const Rush = (() => {
     if(!b) return;
     for(const u of units){
       if(u.team !== 0) continue;
-      let dm = 1, hm = 1, he = 1;
+      let dm = 1, hm = 1, he = 1, du = 1, au = 1;
       for(const k in b){ const B = BOONS[k], c = +b[k] || 0; if(!B || !B.types || !c || !B.types.includes(u.type)) continue;
-        dm += (B.dmg || 0)*c; hm += (B.hp || 0)*c; he += (B.heal || 0)*c; }
-      if(dm !== 1 || he !== 1){ const nd = Object.assign({}, u.def); if(nd.dmg) nd.dmg *= dm; if(nd.heal) nd.heal *= he; u.def = nd; }
+        dm += (B.dmg || 0)*c; hm += (B.hp || 0)*c; he += (B.heal || 0)*c; du += (B.dur || 0)*c; au += (B.aura || 0)*c; }
+      if(dm !== 1 || he !== 1 || du !== 1 || au !== 1){ const nd = Object.assign({}, u.def); if(nd.dmg) nd.dmg *= dm; if(nd.heal) nd.heal *= he; if(nd.dur) nd.dur *= du; if(nd.aura) nd.aura *= au; u.def = nd; }
       if(hm !== 1){ u.maxHp *= hm; u.hp = u.shownHp = u.maxHp; }
     }
   }
