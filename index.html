@@ -2039,8 +2039,9 @@ function updateProjectiles(dt){
         const T = p.dur*(u.type === 'beast' ? .5 : 1); u.hurt(p.dmg, (u.x-p.tx) || .01, u.z-p.tz, 0, 0, true, p.src);
         if(!(u.netT > T)) u.netT = u.net0 = T; if(u.type === 'rider'){ u.run = 0; u.rpx = null; } n++; }
       if(land) puff(p.tx, .12, p.tz, 0xe9dcb4, p.aoe + .2, false, 'ring'); if(n) SFX.play('whip'); releaseProj(p);
+      if(p.team === 0 && n > stats.net) stats.net = n; // v44: medal «Богатый улов»
     } else if(p.kind === 'hive'){ // v39: the hive bursts where it lands (in the sea it is lost): a swarm for dur s
-      if(land){ swarms.push({team:p.team, src:p.src, x:p.tx, z:p.tz, r:p.aoe, t:p.dur, dps:p.dmg, tick:0}); p.mesh.position.y = .25; p.mesh.rotation.set(0, 0, 0); stuck.push({p, t:p.dur});
+      if(land){ swarms.push({team:p.team, src:p.src, x:p.tx, z:p.tz, r:p.aoe, t:p.dur, dps:p.dmg, tick:0, hit:new Set()}); p.mesh.position.y = .25; p.mesh.rotation.set(0, 0, 0); stuck.push({p, t:p.dur});
         puff(p.tx, .15, p.tz, 0xf2c14e, p.aoe, false, 'ring'); puff(p.tx, .5, p.tz, 0xe6dccb, .8); SFX.play('hum'); }
       else releaseProj(p);
     } else {
@@ -2060,7 +2061,8 @@ function updateSwarms(dt){ // v39: twice a second a swarm stings each foe inside
   for(let i = swarms.length - 1; i >= 0; i--){ const s = swarms[i]; s.t -= dt; s.tick -= dt;
     if(s.tick <= 0 && s.t > 0){ s.tick += .5;
       for(const u of alive[1-s.team]){ if(u.dead || (u.x-s.x)**2 + (u.z-s.z)**2 > (s.r + u.r)**2) continue;
-        u.hurt(s.dps*.5, (u.x-s.x) || .01, u.z-s.z, 0, 0, false, s.src); u.slow = Math.max(u.slow, .8); } }
+        u.hurt(s.dps*.5, (u.x-s.x) || .01, u.z-s.z, 0, 0, false, s.src); u.slow = Math.max(u.slow, .8); s.hit.add(u); }
+      if(s.team === 0 && s.hit.size > stats.sting) stats.sting = s.hit.size; } // v44: medal «Пчелиный переполох»
     if(s.t <= 0) swarms.splice(i, 1); }
 }
 const PUFF_GEO = {ico:GEO.ico, ring:new THREE.RingGeometry(.86, 1, 28).rotateX(-Math.PI/2)};
@@ -2355,7 +2357,7 @@ function endPaint(){
 
 /* ================= Game state & UI ================= */
 const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, editTeam:0, undo:[], setup:null, speed:1, paused:false, time:0, finale:null, spent:0};
-const stats = {rings:[0,0], pierce:0};
+const stats = {rings:[0,0], pierce:0, net:0, sting:0}; // net, sting: v44 the most foes one blue net caught / one blue swarm stung
 let THUMB = {};
 let toastT = 0;
 function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1500); }
@@ -2731,7 +2733,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   spawnSetup(state.setup);
   if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
-  roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; lastKill = null;
+  roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = 0; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
   SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
@@ -2761,7 +2763,9 @@ const MEDALS = [
   {id:'rush5',  icon:'🪨', name:'Волнорез',          how:'Отбей 5 волн в «Натиске».',                       test:c => c.wave >= 5}, // v17
   {id:'rush10', icon:'🏰', name:'Неприступная крепость', how:'Отбей 10 волн в «Натиске».',                 test:c => c.wave >= 10},
   {id:'ambush', icon:'🚩', name:'Засадный полк',     how:'Победи, когда пять или больше твоих бойцов начали бой с приказом «Стоять».', test:c => c.win && c.held >= 5}, // v37
-  {id:'strike', icon:'🎳', name:'Страйк',            how:'Один болт баллисты ранил четырёх врагов.',        test:c => c.pierce >= 4}
+  {id:'strike', icon:'🎳', name:'Страйк',            how:'Один болт баллисты ранил четырёх врагов.',        test:c => c.pierce >= 4},
+  {id:'catch',  icon:'🪢', name:'Богатый улов',      how:'Одна сеть ловчего поймала четырёх врагов.',       test:c => c.net >= 4}, // v44
+  {id:'swarm',  icon:'🐝', name:'Пчелиный переполох', how:'Один рой пасечника ужалил восьмерых врагов.',    test:c => c.sting >= 8}
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -2773,7 +2777,7 @@ function checkMedals(win){ // returns the medals this battle earned
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
-    held:mine.filter(u => u.held0).length, pierce:stats.pierce};
+    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -3482,7 +3486,7 @@ const armed = team => alive[team].some(u => u.def.kind !== 'heal' && u.def.kind 
 /* Headless helper for balance testing: runs a battle with the real rules, no rendering. */
 function simulate(setup, maxT){
   const prevMode = state.mode, prevFlip = flip; flip = false; // same seed, same run: the update order does not depend on what ran before
-  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0;
+  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = 0;
   state.mode = 'battle'; state.time = 0;
   let t = 0; SFX.quiet = true; step(STEP);
   while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length || !armed(0) || !armed(1)) break; }
