@@ -95,6 +95,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (orientation:portrait) and (max-width:400px){#tools{gap:5px}#tools .tbtn{min-width:40px;padding:0 8px}#goBtn{padding:0 15px;font-size:18px}} /* v35: six buttons share the row */
 @media (orientation:portrait) and (max-width:350px){#codeBtn{display:none}}
 #goBtn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--go-dark)}
+body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: photo mode, a tap brings them back */
 #battleTools{display:flex;gap:7px;padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}
 
 /* Landscape phones: cards on a left rail, tools on a right rail */
@@ -350,6 +351,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div id="battleTools" hidden>
       <button class="tbtn" id="resetBtn">↺ Заново</button>
       <div class="spacer"></div>
+      <button class="tbtn" id="photoBtn" aria-label="Фото: спрятать кнопки">📷</button>
       <button class="tbtn" id="pauseBtn">Пауза</button>
       <button class="tbtn" id="speedBtn">×1</button>
     </div>
@@ -2313,7 +2315,8 @@ const endPointer = e => {
     else { const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse');
       if(u && u.team !== state.editTeam) scout(u.type, u); else { toast('Ставь юнитов в своей зоне'); SFX.play('nope'); } } }
   if(drag && !drag.moved && e.type === 'pointerup' && (state.mode === 'battle' || state.mode === 'over') && performance.now() - drag.t < 450){
-    const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse'); if(u){ if(!follow || follow.u !== u) setFollow(u); } else if(follow) setFollow(null); }
+    if(photo) setPhoto(false); // v50: a tap ends the photo mode
+    else { const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse'); if(u){ if(!follow || follow.u !== u) setFollow(u); } else if(follow) setFollow(null); } }
   if(pointers.size < 2) pinch = null;
   if(pointers.size === 0){ drag = null; if(e.pointerType !== 'mouse') ghost.visible = false; }
 };
@@ -2741,7 +2744,7 @@ function startLevel(i){
 function enterPlace(){
   setFollow(null);
   lockUI();
-  state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  setPhoto(false); state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
   SFX.music('calm');
   world.userData.zones.forEach(z => z.visible = true);
   $('hud').hidden = false; $('tray').hidden = false; $('placeUI').hidden = false; $('battleTools').hidden = true; $('result').hidden = true; $('info').hidden = false;
@@ -2916,6 +2919,7 @@ async function shareResult(){ // native share sheet on phones, else the clipboar
   if(ok) toast('Скопировано: вставь в чат'); else shareBox(text);
 }
 function endBattle(winner){
+  setPhoto(false);
   state.mode = 'over'; state.won = winner; slowmo = 1; battleDice(null);
   SFX.music('calm', 3.5); // the drums stop for the win or loss sting, then the calm tune comes back
   if(state.replay){ state.replay = false; $('lvlname').textContent = state.level.name; $('result').hidden = false; $('tray').hidden = true; SFX.play(winner === 1 && !state.level.sandbox ? 'lose' : 'win'); lockUI(); return; } // the result of the first run is still on the card
@@ -2987,6 +2991,9 @@ $('clearBtn').onclick = () => {
 };
 $('teamBtn').onclick = () => { state.editTeam = 1 - state.editTeam; refreshHUD(); fitPlacement(); };
 $('pauseBtn').onclick = () => { state.paused = !state.paused; $('pauseBtn').textContent = state.paused ? 'Дальше' : 'Пауза'; };
+let photo = false; // v50: the buttons, the bars over the units and the follow chip hidden for a clean shot of the battle
+function setPhoto(on){ photo = !!on; document.body.classList.toggle('photo', photo); }
+$('photoBtn').onclick = () => { setPhoto(true); SFX.play('pop'); toast('📷 Кнопки спрятаны. Нажми на экран, чтобы вернуть их', 2200); };
 $('speedBtn').onclick = () => { const s = [1,2,3,.4]; state.speed = s[(s.indexOf(state.speed)+1)%s.length]; $('speedBtn').textContent = state.speed === .4 ? 'Медленно' : '×' + state.speed; };
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { if(state.level.rush){ startLevel(RUSH_IDX); return; } spawnSetup(state.setup); enterPlace(); }; // the rush: its run already ended, so this opens wave 1
@@ -3030,7 +3037,7 @@ function toMenu(){
   setFollow(null);
   lockUI();
   $('boonBox').hidden = true;
-  clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  setPhoto(false); clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
   SFX.music('calm');
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
   buildMenu();
@@ -3425,10 +3432,10 @@ function drawOverlay(raw){
   octx.setTransform(ODPR,0,0,ODPR,0,0); octx.clearRect(0,0,W,H);
   if(state.mode === 'place' && state.level){ if(state.level.rush) drawVets(W, H); drawHolds(W, H); return; }
   if(state.mode !== 'battle' && state.mode !== 'over') return;
-  if(state.mode === 'battle') drawHolds(W, H);
+  if(state.mode === 'battle' && !photo) drawHolds(W, H);
   drawSwarms(W, H); drawNets(W, H);
   for(const u of units){
-    if(u.dead || u.removed || u.hitT <= 0) continue;
+    if(photo || u.dead || u.removed || u.hitT <= 0) continue;
     u.shownHp += (u.hp - u.shownHp)*Math.min(1, raw*4);
     const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'ballista' ? 2.8 : u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'chief' ? 3.9 : u.def.mount ? 3.1 : 2.25;
     _v.set(u.x, u.y + h, u.z).project(camera); if(_v.z > 1) continue;
