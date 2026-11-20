@@ -125,6 +125,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .lvl.locked .n{background:var(--lock)!important}
 /* Daily challenge: menu entry drawn as a tear-off calendar sheet with today's date; its record box on the result screen */
 .lvl.daily{border-color:var(--gold)}
+.lvl.rush{border-color:#2f8fd8}
+.rushwrap{position:relative;display:flex}
+.rushwrap .lvl{flex:1;min-width:0}
+.rushwrap.has .lvl{padding-right:104px}
+.rushnew{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:var(--panel-solid);border:2px solid #2f8fd8;color:#2f8fd8;border-radius:10px;font-weight:800;font-size:12.5px;padding:0 9px;min-height:34px;white-space:nowrap}
+.lvl.rush .n{background:#e3f1fb;font-size:19px}
+#resText .unl.rush{background:#2f8fd8;color:#fff}
 .lvl.daily .n{background:#fffaf0;color:#24324a;border:2px solid var(--gold);position:relative;overflow:hidden;padding-top:6px;font-size:15px}
 .lvl.daily .n::before{content:'';position:absolute;left:0;right:0;top:0;height:8px;background:var(--red)}
 #resText .dly{border:2px solid var(--gold);border-radius:12px;padding:7px 10px;color:var(--ink);display:flex;flex-direction:column;gap:2px;margin-top:4px}
@@ -1941,6 +1948,7 @@ let THUMB = {};
 let toastT = 0;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1500); }
 function unlockedFor(idx){
+  if(idx === -2) return Rush.cards(); // RUSH_IDX (v16): what the campaign has unlocked so far
   if(idx < 0) return Daily.cards(); // DAILY_IDX: today's card list (no constant here, so callers placed above the Daily block stay safe)
   const L = LEVELS[idx]; if(L.sandbox) return ORDER.slice();
   const set = new Set(); for(let i=0;i<=idx;i++) (LEVELS[i].unlock||[]).forEach(u => set.add(u));
@@ -1962,6 +1970,7 @@ function buildMenu(){
     box.appendChild(b);
   });
   try{ Daily.menu(box); }catch(e){} // a daily-side failure never blocks the campaign menu or start-up
+  try{ Rush.menu(box); }catch(e){}
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
   medalLabel();
 }
@@ -2055,18 +2064,18 @@ function refreshHUD(){
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
-    const goal = L.sandbox ? '' : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
+    const goal = L.sandbox ? '' : L.rush ? (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${goal}</div>`);
+        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${goal}</div>`);
   }
   updateCounts(true);
 }
 let lastCounts = '';
 function updateCounts(force){
   let b = 0, r = 0, sb = 0, sr = 0;
-  for(const u of units){ if(u.dead || u.removed) continue; const w = u.def.cost*u.hp/u.maxHp; if(u.team === 0){ b++; sb += w; } else { r++; sr += w; } }
+  for(const u of units){ if(u.dead || u.removed) continue; const w = u.def.cost*(u.boost || 1)*u.hp/u.maxHp; if(u.team === 0){ b++; sb += w; } else { r++; sr += w; } }
   const key = b + ':' + r + ':' + Math.round(sb) + ':' + Math.round(sr);
   if(force || key !== lastCounts){ lastCounts = key; $('cB').textContent = b; $('cR').textContent = r; $('tugB').style.width = (sb+sr > 0 ? sb/(sb+sr)*100 : 50).toFixed(1) + '%'; }
   return [b, r, sb, sr];
@@ -2078,10 +2087,11 @@ function clearUnits(){
   for(const p of puffPool){ p.on = false; p.m.visible = false; }
   alive[0].length = alive[1].length = 0;
 }
-function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z] of setup) units.push(new Unit(type, team, x, z)); }
+function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z, m] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } units.push(u); } } // m: v16 rush veterans' health multiplier
 const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
   key(){ const L = state.level; return L.daily ? 'd' + L.day : L.sandbox ? 'sb' : String(state.levelIdx); },
   save(){
+    if(state.level.rush) return; // the rush keeps its own army (survivors) in 'isl-rush'
     const L = state.level, all = store.get('isl-army', {}), k = this.key();
     for(const old of Object.keys(all)) if(old[0] === 'd' && old !== k) delete all[old]; // only today's challenge is worth keeping
     all[k] = units.filter(u => !u.removed && (L.sandbox || u.team === 0)).map(u => [u.type, u.team, Math.round(u.x*100)/100, Math.round(u.z*100)/100]);
@@ -2106,15 +2116,16 @@ const Army = { // v8: the army last sent into battle on each level comes back wh
 };
 function startLevel(i){
   lockUI();
-  state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : LEVELS[i];
+  state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
   state.erase = false;
   buildWorld(L.theme, L.map);
-  spawnSetup(L.enemy().map(([t,x,z]) => [t,1,x,z]));
+  spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z]) => [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox;
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
+  if(L.rush){ toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
   else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
@@ -2144,7 +2155,7 @@ function battleDice(seed){
 function startBattle(){
   const [b, r] = updateCounts(true);
   if(!b || !r){ toast(!b ? 'Поставь хотя бы одного синего' : 'Поставь хотя бы одного красного'); SFX.play('nope'); return; }
-  state.setup = units.filter(u => !u.removed).map(u => [u.type, u.team, u.x, u.z]);
+  state.setup = units.filter(u => !u.removed).map(u => u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
   state.spent = spent(0); Army.save();
   state.seed = (NATIVE_RANDOM()*4294967296) >>> 0; state.replay = false;
   beginBattle();
@@ -2157,7 +2168,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
   world.userData.zones.forEach(z => z.visible = false);
-  $('placeUI').hidden = true; $('battleTools').hidden = false; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false;
+  $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; // the rush: a wave cannot be restarted halfway $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false;
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
   $('lvlname').textContent = (state.replay ? '🔁 ' : '') + state.level.name; setTimeout(() => bn.classList.remove('show'), 900);
   SFX.play('horn');
@@ -2231,9 +2242,10 @@ function endBattle(winner){
   const L = state.level, win = winner === 0;
   const [b, r] = updateCounts(true);
   let stars = 0;
-  if(win && !L.sandbox) stars = 1 + (state.spent <= L.stars[0] ? 1 : 0) + (state.spent <= L.stars[1] ? 1 : 0);
+  if(win && !L.sandbox && !L.rush) stars = 1 + (state.spent <= L.stars[0] ? 1 : 0) + (state.spent <= L.stars[1] ? 1 : 0);
   const t = $('resTitle');
   if(L.sandbox){ t.textContent = winner === 0 ? 'Синие победили' : winner === 1 ? 'Красные победили' : 'Ничья'; t.className = winner === 1 ? 'lose' : 'win'; $('resStars').innerHTML = ''; }
+  else if(L.rush){ t.textContent = win ? `Волна ${L.wave} отбита!` : 'Натиск окончен'; t.className = win ? 'win' : 'lose'; $('resStars').innerHTML = ''; }
   else { t.textContent = win ? 'Победа!' : winner === -1 ? 'Ничья' : 'Поражение'; t.className = win ? 'win' : 'lose'; $('resStars').innerHTML = starsHTML(stars); }
   const by = team => { const m = {}; for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {dealt:0, kills:0, rings:0}); e.dealt += u.dealt; e.kills += u.kills; e.rings += u.rings; } return m; };
   const mine = by(0), theirs = by(1);
@@ -2242,13 +2254,13 @@ function endBattle(winner){
   if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в море` : ''}</div>`);
   if(stats.rings[1] || stats.rings[0]) lines.push(`<div>Упали в море: красных ${stats.rings[1]}, синих ${stats.rings[0]}</div>`);
   if(!L.sandbox){
-    lines.push(`<div>Потрачено ${state.spent} из ${L.budget}. ★★ за ≤ ${L.stars[0]}, ★★★ за ≤ ${L.stars[1]}</div>`);
+    if(!L.rush) lines.push(`<div>Потрачено ${state.spent} из ${L.budget}. ★★ за ≤ ${L.stars[0]}, ★★★ за ≤ ${L.stars[1]}</div>`);
     if(!win){ // the enemy type that hurt most; in the daily and on level 1 only a tip whose advice uses cards the player has right now
       const ranked = Object.entries(theirs).filter(e => e[1].dealt > 0).sort((a,b) => b[1].dealt - a[1].dealt).map(e => e[0]);
       const have = unlockedFor(state.levelIdx).filter(k => !(L.ban || []).includes(k)), strict = L.daily || state.levelIdx === 0;
       const worst = strict ? ranked.find(k => TIP_USES[k].every(c => have.includes(c))) : ranked[0];
       if(worst) lines.push(`<div class="tip">💡 ${TIPS[worst]}</div>`); }
-    if(win && !L.daily){
+    if(win && !L.daily && !L.rush){
       const firstWin = !((progress.stars[state.levelIdx]||0) >= 1);
       progress.stars[state.levelIdx] = Math.max(progress.stars[state.levelIdx]||0, stars); saveProgress();
       const next = LEVELS[state.levelIdx+1];
@@ -2256,12 +2268,14 @@ function endBattle(winner){
     }
   }
   if(L.daily) Daily.result(win, stars, lines);
+  if(L.rush) Rush.result(win, lines);
   const fresh = checkMedals(win);
   if(fresh.length){ lines.push(`<div class="unl med">🏅 ${fresh.length > 1 ? 'Новые награды' : 'Новая награда'}: ${fresh.map(m => `${m.icon} ${m.name}`).join(', ')}</div>`); SFX.play('chime'); }
   $('resText').innerHTML = lines.join('');
   $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
-  const hasNext = win && !L.sandbox && !L.daily && state.levelIdx < LEVELS.length-2;
-  $('nextBtn').hidden = !hasNext;
+  const hasNext = win && !L.sandbox && !L.daily && (L.rush || state.levelIdx < LEVELS.length-2);
+  $('nextBtn').hidden = !hasNext; $('nextBtn').textContent = L.rush ? `Волна ${L.wave + 1} ▶` : 'Дальше';
+  $('retryBtn').hidden = !!L.rush && win; $('retryBtn').textContent = L.rush ? 'Новый натиск' : 'Переставить армию'; // a lost wave ends the run: no second try at it
   $('result').hidden = false; $('tray').hidden = true;
   SFX.play(win || (L.sandbox && winner !== -1) ? 'win' : 'lose');
   lockUI();
@@ -2286,8 +2300,13 @@ $('teamBtn').onclick = () => { state.editTeam = 1 - state.editTeam; refreshHUD()
 $('pauseBtn').onclick = () => { state.paused = !state.paused; $('pauseBtn').textContent = state.paused ? 'Дальше' : 'Пауза'; };
 $('speedBtn').onclick = () => { const s = [1,2,.4]; state.speed = s[(s.indexOf(state.speed)+1)%s.length]; $('speedBtn').textContent = state.speed === .4 ? 'Медленно' : '×' + state.speed; };
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
-$('retryBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
-$('nextBtn').onclick = () => startLevel(state.levelIdx+1);
+$('retryBtn').onclick = () => { if(state.level.rush){ startLevel(RUSH_IDX); return; } spawnSetup(state.setup); enterPlace(); }; // the rush: its run already ended, so this opens wave 1
+$('nextBtn').onclick = () => startLevel(state.level.rush ? RUSH_IDX : state.levelIdx+1);
+$('info').addEventListener('click', e => { // the rush's «Начать с волны 1» asks once more before it drops the run
+  if(!e.target || e.target.id !== 'rushNew' || !state.level || !state.level.rush) return;
+  if(!state.rushAsk){ state.rushAsk = true; refreshHUD(); clearTimeout(state.rushAskT); state.rushAskT = setTimeout(() => { state.rushAsk = false; if(state.mode === 'place') refreshHUD(); }, 3000); return; }
+  state.rushAsk = false; Rush.restart(); startLevel(RUSH_IDX);
+});
 $('follow').onclick = () => { setFollow(null); cam.manual = false; };
 $('replayBtn').onclick = () => { if(!state.setup || state.seed == null || state.mode !== 'over') return; $('result').hidden = true; state.replay = true; beginBattle(); };
 $('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
@@ -2476,6 +2495,81 @@ const Daily = (() => {
   return {gen, level, layout, cards, menu, start, result, data, dayKey, shiftDay, ARCH, MODS, RAID, EXTRA_NEW, NEW_FROM};
 })();
 
+/* ================= v16 «Натиск»: endless waves on the island =================
+   Each wave is a synthetic level {rush:true} with state.levelIdx = RUSH_IDX. Survivors of a won wave come back to the places
+   they started from, at full health; the fallen are lost. Unspent gold and a reward (a share of the beaten wave's value) carry on.
+   A lost wave ends the run. 'isl-rush' keeps {best, run:{wave, budget, army:[[type,x,z]], seed}}; the run is saved after every won wave.
+   Enemy armies come from the daily's archetypes and layout, on their own seeded dice (never Math.random). */
+const RUSH_IDX = -2;
+const Rush = (() => {
+  const KEY = 'isl-rush', START = 600, V0 = 340, GROW = 1.22, REWARD = .55, MAX_UNITS = 56, HEAVY = ['beast', 'catapult', 'rider', 'hammer'];
+  const r10 = v => Math.round(v/10)*10;
+  const THEME_ROT = ['meadow', 'autumn', 'frost', 'dusk', 'bloom'].filter(k => THEMES[k]);
+  const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; };
+  const shown = () => !!progress.all || ((progress.stars || {})[2] || 0) >= 1; // with the daily: after level 3 is won
+  function data(){
+    const d = store.get(KEY, null), ok = d && typeof d === 'object';
+    const run = ok && d.run && Array.isArray(d.run.army) && d.run.wave >= 1 && isFinite(d.run.budget) ? d.run : null;
+    return {best:ok && +d.best || 0, run};
+  }
+  const save = d => store.set(KEY, d);
+  function cards(){ let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; }); return unlockedFor(reach).filter(k => DEFS[k]); }
+  function army(n, seed){ // wave n of the run with this seed: a daily archetype scaled to the wave's gold, heavy units once the crowd is full
+    const R = rng(Math.imul(seed, 31) + n*7919), span = (a, b) => a + R()*(b - a), pick = a => a[Math.floor(R()*a.length)];
+    const V = V0*Math.pow(GROW, n - 1), pool = Daily.ARCH.filter(a => n >= 3 || (a.id !== 'zoo' && a.id !== 'arty')).concat(n >= 4 ? [Daily.RAID] : []);
+    const arch = pick(pool), c = {};
+    for(const [type, share] of arch.parts) c[type] = Math.max(0, Math.round(V*share*span(.8, 1.2)/DEFS[type].cost));
+    if(!Object.values(c).some(v => v > 0)) c.brawler = Math.max(3, Math.round(V/DEFS.brawler.cost/2));
+    let total = 0; for(const t in c) total += c[t];
+    while(total > MAX_UNITS){ const t = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; c[t]--; total--; } // thin the biggest crowd
+    let value = 0; for(const t in c) value += c[t]*DEFS[t].cost;
+    for(let k = 0; k < 8 && value < V*.9; k++){ const t = pick(HEAVY); c[t] = (c[t] || 0) + 1; value += DEFS[t].cost; } // late waves grow in weight, not in numbers
+    const foes = Daily.layout(ORDER.filter(t => c[t] > 0 && t !== 'spear').map(t => [t, c[t]]), 'island', 1);
+    value = foes.reduce((s, a) => s + DEFS[a[0]].cost, 0);
+    const boost = V > value*1.15 ? Math.min(5, Math.round(V/value*20)/20) : 1; // the crowd is full: veterans with more health carry the rest of the wave's gold
+    if(boost > 1) foes.forEach(a => a.push(boost));
+    return {foes, value, boost, title:arch.name, hint:arch.hint};
+  }
+  function level(){
+    const d = data();
+    if(!d.run){ d.run = {wave:1, budget:START, army:[], seed:(NATIVE_RANDOM()*4294967296) >>> 0}; save(d); }
+    const run = d.run, n = run.wave, w = army(n, run.seed);
+    return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
+      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
+  }
+  function menu(box){
+    if(!shown()) return;
+    const d = data(), run = d.run && d.run.wave > 1 ? d.run : null;
+    const b = document.createElement('button'); b.className = 'lvl rush'; b.id = 'rushBtn';
+    const sub = [run ? `Продолжить: волна ${run.wave}` : 'Волна за волной, выжившие идут дальше', d.best ? `рекорд ${d.best}` : ''].filter(Boolean).map(p => `<span style="white-space:nowrap">${p}</span>`).join(' · ');
+    b.innerHTML = `<span class="n">🌊</span><span class="t"><b>Натиск</b><small>${sub}</small></span>`;
+    b.onclick = () => startLevel(RUSH_IDX);
+    const wrap = document.createElement('div'); wrap.className = 'rushwrap' + (run ? ' has' : ''); wrap.appendChild(b);
+    if(run){ // drop the run and start at wave 1: a second tap within 3 s confirms
+      const a = document.createElement('button'); a.className = 'rushnew'; a.id = 'rushNewMenu'; const label = '↺ С волны 1'; a.textContent = label; let ask = false, t = 0;
+      a.onclick = () => { if(!ask){ ask = true; a.textContent = 'Точно?'; clearTimeout(t); t = setTimeout(() => { ask = false; a.textContent = label; }, 3000); return; } restart(); startLevel(RUSH_IDX); };
+      wrap.appendChild(a); }
+    const daily = box.querySelector('#dailyBtn'); if(daily) daily.after(wrap); else box.prepend(wrap);
+  }
+  function restart(){ const d = data(); d.run = null; save(d); }
+  function result(win, lines){ // called by endBattle: survivors and gold go on to the next wave, or the run ends
+    try{
+      const L = state.level, d = data(), n = L.wave;
+      if(win){
+        const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100]); });
+        const kept = keep.reduce((t, a) => t + DEFS[a[0]].cost, 0), reward = r10(L.value*REWARD);
+        d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed};
+        lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места.</div>`);
+      } else {
+        const rec = n - 1 > d.best && n > 1; d.best = Math.max(d.best, n - 1); d.run = null;
+        lines.push(`<div class="unl rush">🌊 Пройдено волн: ${n - 1}. ${rec ? 'Новый рекорд!' : d.best ? 'Рекорд: ' + d.best : ''}</div>`);
+      }
+      save(d);
+    }catch(e){}
+  }
+  return {level, menu, cards, result, restart, data, army, START, V0, GROW, REWARD};
+})();
+
 /* Card portraits rendered from the actual 3D models */
 function makeThumbs(){
   const out = {};
@@ -2606,7 +2700,7 @@ function simulate(setup, maxT){
   while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length || !armed(0) || !armed(1)) break; }
   SFX.quiet = false;
   const val = team => roster.filter(u => u.team === team && !u.dead).reduce((s,u) => s + u.def.cost*u.hp/u.maxHp, 0), a0 = armed(0), a1 = armed(1);
-  const res = {winner: !alive[1].length && alive[0].length ? 0 : !alive[0].length && alive[1].length ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1, time:+t.toFixed(1), blueLeft:alive[0].length, redLeft:alive[1].length, blueValue:Math.round(val(0)), redValue:Math.round(val(1)), rings:stats.rings.slice()};
+  const res = {winner: !alive[1].length && alive[0].length ? 0 : !alive[0].length && alive[1].length ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1, time:+t.toFixed(1), blueLeft:alive[0].length, redLeft:alive[1].length, blueValue:Math.round(val(0)), redValue:Math.round(val(1)), rings:stats.rings.slice(), alive:roster.reduce((a, u, i) => (!u.dead && a.push(i), a), [])};
   clearUnits(); state.mode = prevMode; flip = prevFlip;
   return res;
 }
@@ -2775,6 +2869,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.rush = Rush; // v16 headless access: army(wave, seed), data(), restart(); startLevel(-2) opens the current wave
 window.__game.daily = Daily; // headless access: gen(day), level(), layout(groups, map, team), data(); startLevel(-1) opens today's challenge
 window.__game.nav = {path:(x, z, tx, tz) => MAP.lanes ? [navWalk({x, z}, {x:tx, z:tz}, false), NAV.first] : null, region:(x, z) => { if(!MAP.lanes) return null; navInit(); return navRegion(x, z); }, menuDemo}; // «Три моста» route lengths and the menu armies, for tests
 })();
