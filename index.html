@@ -476,8 +476,8 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const Opt = (() => { // v26 settings ('isl-opt'): vibration, weather and shadows can be turned off (sound keeps its own key, 'isl-mute'); v30: music
-  const d = store.get('isl-opt', {}) || {}, o = {buzz:d.buzz !== false, weather:d.weather !== false, shadows:d.shadows !== false, music:d.music !== false};
-  o.save = () => store.set('isl-opt', {buzz:o.buzz, weather:o.weather, shadows:o.shadows, music:o.music});
+  const d = store.get('isl-opt', {}) || {}, o = {buzz:d.buzz !== false, weather:d.weather !== false, shadows:d.shadows !== false, music:d.music !== false, calls:d.calls !== false}; // v59: calls, the battle callouts
+  o.save = () => store.set('isl-opt', {buzz:o.buzz, weather:o.weather, shadows:o.shadows, music:o.music, calls:o.calls});
   return o;
 })();
 
@@ -2508,7 +2508,7 @@ let toastT = 0;
 const Callout = (() => { // v58: one line at a time; a stronger moment replaces a weaker one, and a weaker one waits its turn out. Silent in simulate() (SFX.quiet)
   let until = 0, pri = 0, offT = 0;
   function say(text, team, p){
-    if(SFX.quiet || (state.mode !== 'battle' && state.mode !== 'over')) return;
+    if(SFX.quiet || !Opt.calls || (state.mode !== 'battle' && state.mode !== 'over')) return;
     const now = performance.now(); if(now < until && (p || 1) <= pri) return;
     const el = $('callout'); el.textContent = text; el.style.setProperty('--cc', team === 1 ? '#9a2f28' : team === 0 ? '#274a9a' : '#5a4a32');
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); until = now + 1300; pri = p || 1;
@@ -3143,12 +3143,13 @@ function buildOpts(){ // v26
     ['music', '🎵', 'Музыка', 'Спокойная мелодия в меню, бодрая в бою', Opt.music],
     ['buzz', '📳', 'Вибрация', navigator.vibrate ? 'Толчок в начале боя, при взрывах и в конце' : 'Этот телефон или браузер не умеет вибрировать', Opt.buzz],
     ['weather', '🍂', 'Погода', 'Листья, снег, пыльца, светлячки и чайки над полем', Opt.weather],
+    ['calls', '💬', 'Надписи в бою', '«Первая кровь!», «За борт!» и другие яркие моменты', Opt.calls],
     ['shadows', '🌗', 'Тени', 'Тени от бойцов, деревьев и камней', Opt.shadows]];
   $('optList').innerHTML = rows.map(([k, i, t, d, on]) => `<button class="opt" role="switch" data-k="${k}" aria-checked="${on}"><span class="oi">${i}</span><span class="ot"><b>${t}</b><small>${d}</small></span><span class="sw"></span></button>`).join('');
   $('optList').querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
     if(k === 'sound') $('muteBtn').onclick();
-    else { Opt[k] = !Opt[k]; Opt.save(); if(k === 'weather') Ambient.again(); if(k === 'shadows') setShadows(Opt.shadows); if(k === 'buzz' && Opt.buzz) SFX.buzz(30); if(k === 'music') SFX.musicOn(Opt.music); }
+    else { Opt[k] = !Opt[k]; Opt.save(); if(k === 'weather') Ambient.again(); if(k === 'shadows') setShadows(Opt.shadows); if(k === 'buzz' && Opt.buzz) SFX.buzz(30); if(k === 'music') SFX.musicOn(Opt.music); if(k === 'calls' && !Opt.calls) Callout.clear(); }
     buildOpts(); });
 }
 $('optBtn').onclick = () => { buildOpts(); $('opts').hidden = false; };
