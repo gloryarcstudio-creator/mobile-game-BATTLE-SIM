@@ -2168,7 +2168,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
   world.userData.zones.forEach(z => z.visible = false);
-  $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; // the rush: a wave cannot be restarted halfway $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false;
+  $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
   $('lvlname').textContent = (state.replay ? '🔁 ' : '') + state.level.name; setTimeout(() => bn.classList.remove('show'), 900);
   SFX.play('horn');
@@ -2183,13 +2183,15 @@ const MEDALS = [
   {id:'fast',   icon:'⚡', name:'Молния',            how:'Победи армию из 20+ бойцов быстрее чем за 15 секунд.', test:c => c.win && c.time < 15 && c.n1 >= 20},
   {id:'sea',    icon:'🌊', name:'Морской бой',       how:'Сбрось в море 10 врагов за один бой.',            test:c => c.sea >= 10},
   {id:'mono',   icon:'🎯', name:'Один в поле воин',  how:'Победи армию из 20+ бойцов бойцами одного вида.', test:c => c.win && c.types === 1 && c.n1 >= 20},
-  {id:'thrift', icon:'💰', name:'Скупой полководец', how:'Победи, потратив не больше 70% бюджета.',          test:c => c.win && c.spent <= c.budget*.7},
+  {id:'thrift', icon:'💰', name:'Скупой полководец', how:'Победи, потратив не больше 70% бюджета.',          test:c => c.win && !c.rush && c.spent <= c.budget*.7}, // not in the rush: its gold piles up by itself
   {id:'few',    icon:'🐜', name:'Мал, да удал',      how:'Победи армией втрое меньше вражеской.',            test:c => c.win && c.n0*3 <= c.n1},
   {id:'heal',   icon:'🌿', name:'Целебные травы',    how:'Травницы вернули своим 1000 здоровья за бой.',    test:c => c.healed >= 1000},
   {id:'stars',  icon:'⭐', name:'Звездопад',         how:'Собери три звезды на пяти уровнях.',              test:c => c.three >= 5},
   {id:'final',  icon:'👑', name:'Последний рубеж',   how:'Победи в финале похода.',                         test:c => c.win && c.final},
   {id:'master', icon:'🎖️', name:'Мастер',            how:'Пройди все три испытания мастера.',               test:c => c.bonus >= 3},
-  {id:'streak', icon:'📅', name:'Три дня подряд',    how:'Выиграй испытание дня три дня подряд.',           test:c => c.streak >= 3}
+  {id:'streak', icon:'📅', name:'Три дня подряд',    how:'Выиграй испытание дня три дня подряд.',           test:c => c.streak >= 3},
+  {id:'rush5',  icon:'🪨', name:'Волнорез',          how:'Отбей 5 волн в «Натиске».',                       test:c => c.wave >= 5}, // v17
+  {id:'rush10', icon:'🏰', name:'Неприступная крепость', how:'Отбей 10 волн в «Натиске».',                 test:c => c.wave >= 10}
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -2200,7 +2202,7 @@ function checkMedals(win){ // returns the medals this battle earned
     spent:state.spent, budget:L.budget, n0:mine.length, n1:foes.length, healed:mine.reduce((s, u) => s + (u.healed || 0), 0),
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length,
-    streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0};
+    streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -2559,7 +2561,9 @@ const Rush = (() => {
         const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100]); });
         const kept = keep.reduce((t, a) => t + DEFS[a[0]].cost, 0), reward = r10(L.value*REWARD);
         d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed};
+        const nx = army(n + 1, L.seed); // what comes next, so the player can plan the purchase
         lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места.</div>`);
+        lines.push(`<div>Следующая волна: <b>${nx.title}</b>${nx.boost > 1 ? ` · закалка ❤×${nx.boost}` : ''}</div>`);
       } else {
         const rec = n - 1 > d.best && n > 1; d.best = Math.max(d.best, n - 1); d.run = null;
         lines.push(`<div class="unl rush">🌊 Пройдено волн: ${n - 1}. ${rec ? 'Новый рекорд!' : d.best ? 'Рекорд: ' + d.best : ''}</div>`);
