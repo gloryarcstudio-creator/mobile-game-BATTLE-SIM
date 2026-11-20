@@ -142,7 +142,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex,#medals,#shareBox{background:rgba(20,32,52,.35)}
+#codex,#medals,#shareBox,#codeBox{background:rgba(20,32,52,.35)}
+#codeBox textarea{width:100%;min-height:96px;resize:none;border:2px solid var(--line);border-radius:12px;padding:10px;font:600 13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);word-break:break-all}
+#codeBox small{color:var(--ink-soft);font-size:13px;line-height:1.35}
+#codeBox .cbtns{display:flex;gap:8px}#codeBox .cbtns .big{flex:1}
 #shareBox textarea{width:100%;min-height:150px;resize:none;border:2px solid var(--line);border-radius:12px;padding:10px;font:600 14px/1.45 var(--f-body);color:var(--ink);background:var(--panel)}
 #codex .mbox,#medals .mbox{width:min(640px,100%)}
 .chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
@@ -264,6 +267,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #tutDots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
 #tutDots i.on{background:var(--blue)}
 #tutSkip{height:40px;padding:0 14px;border-radius:14px;background:var(--panel);color:var(--ink-soft);font-weight:800;font-size:14px;box-shadow:0 2px 0 var(--line);pointer-events:auto;white-space:nowrap}
+#app.tut-on #codeBtn{display:none}
 #app.tut-on #toast{top:calc(106px + env(safe-area-inset-top,0px))}
 @keyframes tutTap{0%,100%{transform:scale(1)}30%,50%{transform:scale(.84)}}
 @keyframes tutRing{0%,28%{transform:scale(.3);opacity:0}36%{opacity:.95}100%{transform:scale(1.5);opacity:0}}
@@ -300,6 +304,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
         <button class="tbtn" id="eraseBtn" aria-label="Ластик">🧽</button>
         <button class="tbtn" id="undoBtn" aria-label="Отменить">↶</button>
         <button class="tbtn" id="clearBtn" aria-label="Убрать всех">🗑</button>
+        <button class="tbtn" id="codeBtn" aria-label="Код армии">📋</button>
         <div class="spacer"></div>
         <button id="goBtn">В бой!</button>
       </div>
@@ -358,6 +363,16 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <b>Скопируй и отправь другу</b>
       <textarea id="shareTxt" readonly></textarea>
       <button class="big" id="shareClose">Готово</button>
+    </div>
+  </div>
+
+  <div id="codeBox" class="overlay" hidden role="dialog" aria-label="Код армии">
+    <div class="mbox">
+      <b>Код армии</b>
+      <small id="codeNote">Скопируй код и отправь другу. Или вставь сюда код друга и нажми «Расставить»: встанут те бойцы, что есть на этом уровне и влезают в бюджет.</small>
+      <textarea id="codeTxt" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <div class="cbtns"><button class="big alt" id="codeCopy">Скопировать</button><button class="big" id="codeLoad">Расставить</button></div>
+      <button class="linkbtn" id="codeClose">Закрыть</button>
     </div>
   </div>
 
@@ -2204,6 +2219,52 @@ const Army = { // v8: the army last sent into battle on each level comes back wh
     return groups[0].length + groups[1].length;
   }
 };
+const ArmyCode = { // v25: an army layout as a short text code: 'BI1.' + level key + '.' + 5 chars a unit (type+team, x, z on a 0.1 m grid)
+  A:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
+  q(v){ const n = clamp(Math.round((v + 64)*10), 0, 4095); return this.A[n >> 6] + this.A[n & 63]; },
+  dq(s){ const a = this.A.indexOf(s[0]), b = this.A.indexOf(s[1]); return a < 0 || b < 0 ? NaN : ((a << 6) + b)/10 - 64; },
+  make(){ const L = state.level;
+    return 'BI1.' + Army.key() + '.' + units.filter(u => !u.removed && (L.sandbox || u.team === 0) && ORDER.includes(u.type))
+      .map(u => this.A[ORDER.indexOf(u.type) + (u.team ? 32 : 0)] + this.q(u.x) + this.q(u.z)).join(''); },
+  parse(text){ // -> {key, list:[[type, team, x, z]]} or null
+    const m = String(text || '').replace(/\s+/g, '').match(/BI1\.([A-Za-z0-9-]*)\.([A-Za-z0-9_-]*)/); if(!m) return null;
+    const list = [], p = m[2];
+    for(let i = 0; i + 5 <= p.length; i += 5){ const c = this.A.indexOf(p[i]), type = ORDER[c & 31], x = this.dq(p.slice(i + 1, i + 3)), z = this.dq(p.slice(i + 3, i + 5));
+      if(c >= 0 && type && isFinite(x) && isFinite(z)) list.push([type, c >> 5 ? 1 : 0, x, z]); }
+    return {key:m[1], list};
+  },
+  load(text){ // replaces the player's army (both armies in the sandbox) with what fits here: cards of this level, zone, gold, free spot
+    const c = this.parse(text), L = state.level; if(!c) return {err:'Это не код армии'};
+    if(!c.list.length) return {err:'В коде нет бойцов'};
+    const teams = L.sandbox ? [0, 1] : [0];
+    units.forEach(u => { if(teams.includes(u.team)) u.remove(); }); units = units.filter(u => !u.removed); state.undo = [];
+    const ok = new Set(unlockedFor(state.levelIdx).filter(k => !(L.ban || []).includes(k))), groups = [[], []]; let skip = 0;
+    for(const [type, team, x, z] of c.list){
+      if(!teams.includes(team) || !(team === 1 || ok.has(type)) || canPlace(team, type, x, z) !== 'ok'){ skip++; continue; }
+      const u = new Unit(type, team, x, z); units.push(u); groups[team].push(u);
+    }
+    for(const g of groups) if(g.length) state.undo.push(g);
+    return {placed:groups[0].length + groups[1].length, skip, other:c.key !== Army.key()};
+  }
+};
+function copyText(text, box){ // clipboard, else the old copy command, else select the text in the box for a manual copy
+  const done = () => toast('Скопировано: вставь в чат');
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove();
+    if(ok) done(); else { box.focus(); box.select(); toast('Выдели код и скопируй'); } };
+  try{ navigator.clipboard.writeText(text).then(done, fallback); }catch(e){ fallback(); }
+}
+function openCode(){ if(state.mode !== 'place') return; $('codeTxt').value = ArmyCode.make(); $('codeBox').hidden = false; }
+$('codeBtn').onclick = openCode;
+$('codeClose').onclick = () => { $('codeBox').hidden = true; };
+$('codeBox').onclick = e => { if(e.target === $('codeBox')) $('codeBox').hidden = true; };
+$('codeCopy').onclick = () => copyText($('codeTxt').value.trim(), $('codeTxt'));
+$('codeLoad').onclick = () => {
+  const r = ArmyCode.load($('codeTxt').value);
+  if(r.err){ toast(r.err); return; }
+  $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
+  toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
+};
 function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
@@ -2211,7 +2272,7 @@ function startLevel(i){
   state.erase = false;
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
-  $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox;
+  $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; // v25: a rush army is its survivors, no code for it
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
