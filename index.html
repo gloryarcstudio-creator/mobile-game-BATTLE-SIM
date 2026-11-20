@@ -400,15 +400,18 @@ const DEFS = {
   hammer:   {name:'Молотобоец',  emoji:'🔨', cost:70,  hp:240,  dmg:44, range:.7, cd:2.3, speed:1.7, r:.5,  mass:2,   kind:'smash', knock:2, cleave:3, windup:.45, breakT:3, desc:'Бьёт молотом до трёх врагов сразу и сбивает щитоносцев со стойки. Медленный: боится стрел и толпы рубак.'},
   // charge: hit after a run of `run` m; cknock/clift its push; rc: s of melee before it may wheel away (for at most peel s) for a new run; stun: s dazed after a braced shield stops the charge
   // (v6 fix: hp 260 -> 230: a rider-only army won about half of the daily challenges)
-  rider:    {name:'Всадник',     emoji:'🐎', cost:90,  hp:230,  dmg:20, range:.6, cd:1.1, speed:5.6, r:.75, mass:3,   kind:'charge', knock:2, charge:70, cknock:10, clift:3, run:4, rc:2, peel:1.6, stun:1.4,
+  rider:    {name:'Всадник',     emoji:'🐎', cost:90,  hp:230,  dmg:20, range:.6, cd:1.1, speed:5.6, r:.75, mass:3,   kind:'charge', mount:true, knock:2, charge:70, cknock:10, clift:3, run:4, rc:2, peel:1.6, stun:1.4,
              desc:'Скачет в обход строя к лучникам, травницам и катапультам. Удар с разгона сбивает с ног. Боится щитов и толпы рубак.'},
   // v13 pike: reaches past a front rank (range 1.4); vs: damage multiplier by target type; pike: stops a rider's charge like a braced shield, and the rider runs onto the point
   spear:    {name:'Копейщик',    emoji:'🔱', cost:45,  hp:110,  dmg:14, range:1.4, cd:1.0, speed:2.9, r:.42, mass:1.2, kind:'melee', knock:1.5, vs:{rider:3, beast:3}, pike:true,
-             desc:'Колет из-за спин соседей. Останавливает разгон всадников, а им и Рогачу наносит тройной урон. Против пехоты слабоват.'}
+             desc:'Колет из-за спин соседей. Останавливает разгон всадников, а им и Рогачу наносит тройной урон. Против пехоты слабоват.'},
+  // v19 kite: a horse archer rides off from melee foes closer than 3.4 m for up to `kite` s (stamina, refills at .5/s), then stands and shoots
+  steppe:   {name:'Степняк',     emoji:'🏇', cost:80,  hp:170,  dmg:18, range:9,   cd:1.0, speed:4.8, r:.75, mass:3, kind:'arrow', aoe:0, pin:0, mount:true, kite:3,
+             desc:'Конный лучник. Отъезжает от пехоты, пока лошадь не устанет, и бьёт медленных издалека. Боится всадников, щитов и толпы рубак.'},
 };
-const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear'];
+const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear','steppe'];
 const HOOK_PREY = {catapult:14, healer:12, drummer:12, archer:10}; // whom the hook goes for first
-const RIDER_PREY = {catapult:16, archer:14, healer:14, drummer:14, hooker:8}; // whom the rider rides at first (metres of detour it accepts)
+const RIDER_PREY = {catapult:16, archer:14, healer:14, drummer:14, hooker:8, steppe:10}; // whom the rider rides at first (metres of detour it accepts)
 const TIPS = {
   brawler:'Толпу рубак бей своей толпой побольше. Позже её раскидают бочкари, катапульта и Рогач.',
   shield:'Щитоносцы медленные и плохо бьют. Их задавит толпа рубак.',
@@ -421,9 +424,10 @@ const TIPS = {
   hooker:'Крюкари выдёргивают тыл. Задави их толпой рубак: крюк тянет по одному.',
   hammer:'Молотобойцы медленные. Расстреляй их лучниками на подходе или задави толпой рубак, пока замахиваются.',
   spear:'Копейщики опасны только всадникам и Рогачу. Задави их толпой рубак или расстреляй лучниками.',
+  steppe:'Степняки отъезжают от медленной пехоты. Всадники их догонят, щитоносцам их стрелы почти не вредят, а толпа рубак загонит.',
   rider:'Всадники скачут в обход к тылу. Прикрой тыл щитоносцами: щит остановит удар с разгона. Толпа рубак окружит всадника.'
 };
-const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler']}; // the cards each tip tells the player to use
+const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler'], steppe:['rider','shield','brawler']}; // the cards each tip tells the player to use
 
 const THEMES = {
   meadow:{skyTop:'#8fd3ec', skyBot:'#e9f7fb', grass:0x9fcd4c, grass2:0x8cbd3f, cliff:0xa9abba, water:0x46b6bd, leaves:[0x8fbf3a,0xa6cf4c,0x7aa833,0x98c844], trunk:0x8a5a3b, rock:0x9c9eac},
@@ -536,7 +540,7 @@ const LEVELS = [
   {name:'Конная лава', theme:'autumn', map:'island', budget:1400, stars:[1300,1150], unlock:['spear'], color:'#b8742a', bonus:true,
    hint:'Испытание: двенадцать всадников бьют с флангов. Копья и щиты в стойке остановят разгон.',
    enemy:()=>[...F('brawler',0,-5,10,10,1.1), ...F('rider',-6.5,-8,6,2,1.8), ...F('rider',6.5,-8,6,2,1.8), ...F('bomber',0,-9.6,2,2,4), ...F('drummer',0,-10.8,2,2,4), ...F('archer',0,-12.5,6,6,1.6)]}, // sweep: shields with hammers, a brawler swarm or a shield wall win; 2 bombers keep a cheap swarm from 3 stars; v13: ★★★ (≤1150) wants the new spearmen with shields
-  {name:'Бочки на мосту', theme:'frost', map:'bridge', budget:1000, stars:[950,890], color:'#4f86a8', bonus:true,
+  {name:'Бочки на мосту', theme:'frost', map:'bridge', budget:1000, stars:[950,890], unlock:['steppe'], color:'#4f86a8', bonus:true,
    hint:'Испытание: за мостом ждут бочкари. Не сбивай армию в кучу, сбей их стрелами.',
    enemy:()=>[...F('shield',0,-8.6,4,4,1.4), ...F('bomber',0,-12,14,7,1.3), ...F('archer',0,-16,6,6,1.4), ...F('catapult',0,-18.5,1,1)]},
   {name:'Без щита', theme:'dusk', map:'archipelago', budget:1500, stars:[1450,1350], color:'#9a4a3a', bonus:true, ban:['shield'], banNote:'Здесь без щитоносцев: до стрелков доберись иначе',
@@ -815,7 +819,7 @@ function anchor(par, y){ // iron grapnel hanging below y, rope eye on top
   part(par,GEO.hook,IRON,1,1,1.3,0,y-.12,0).rotation.z = Math.PI;
   for(const s of [-1,1]) part(par,GEO.cone,IRON,.035,.09,.035,.17*s,y-.08,0);
 }
-const rigOf = t => t === 'catapult' || t === 'beast' || t === 'rider' ? t : 'human';
+const rigOf = t => t === 'catapult' || t === 'beast' || t === 'rider' ? t : t === 'steppe' ? 'rider' : 'human'; // v19: the horse archer rides the rider rig; its 'lance' pivot holds the bow
 // hammer rig angles about x: arms at rest, maul slung over the shoulder (tilted sideways by tilt), top of the wind-up and impact (arms and maul together)
 const HAMMER_POSE = {arm:-.75, sling:-3.73, tilt:.47, up:-3.55, hit:-.95, reach:.42};
 function hammerPose(p, aA, aM, tilt){ // both arms at aA; the maul's grip rides in the hands (reach: hand distance from the shoulder line)
@@ -926,9 +930,10 @@ function buildBeast(team){
 }
 /* «Всадник»: a stocky dun mount (dark legs, mane and tail) under a team-coloured blanket; the rider wears a crested helmet,
    carries a round shield on the left and a pennoned lance that is raised at rest and levelled when the charge is ready. */
-function buildRider(team){
+function buildRider(team, type){
+  const bow = type === 'steppe'; // v19 horse archer: a bay horse, a fur cap, a bow held out in the left hand and a quiver
   const C = TEAM_COL[team], root = new THREE.Group(), body = pivot(root,0,0,0,'body');
-  const COAT = 0xc8a277, POINT = 0x4a3428, HOOF = 0x2a211c, MUZ = 0x8a6a52;
+  const COAT = bow ? 0x7a5236 : 0xc8a277, POINT = bow ? 0x2b1d14 : 0x4a3428, HOOF = 0x2a211c, MUZ = bow ? 0x5e4030 : 0x8a6a52;
   part(body,GEO.box,COAT,.6,.58,1.4,0,1.13,-.02);                                   // barrel
   part(body,GEO.box,COAT,.64,.64,.5,0,1.2,.5); part(body,GEO.box,COAT,.62,.6,.46,0,1.18,-.56); // chest, rump
   part(body,GEO.box,C.main,.68,.44,.86,0,1.2,-.06); part(body,GEO.box,C.light,.7,.08,.88,0,.99,-.06); // blanket and its hem
@@ -949,6 +954,15 @@ function buildRider(team){
   part(rd,GEO.box,C.main,.44,.52,.3,0,.33,0); part(rd,GEO.box,C.dark,.46,.08,.32,0,.1,0);
   const head = part(rd,GEO.ico,SKIN,.2,.22,.2,0,.8,0);
   part(head,GEO.box,0x222222,.12,.12,.08,-.35,.05,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.05,.92);
+  if(bow){ // fur cap, bow arm held out front, drawing arm, quiver; the bow hangs on the 'lance' pivot so the rider rig animates it
+    part(head,GEO.cyl10,0x6b5240,1.3,.34,1.3,0,.36,0); part(head,GEO.cone,C.main,.92,1.0,.92,0,.86,0); part(head,GEO.ico,0x6b5240,.25,.25,.25,0,1.38,0);
+    part(rd,GEO.box,C.main,.12,.42,.12,-.27,.46,.16).rotation.x = -1.35;
+    part(rd,GEO.box,C.main,.12,.36,.12,.2,.47,.12).rotation.set(-1.25, 0, .45);
+    part(rd,GEO.cyl,DARKW,.1,.5,.1,.16,.42,-.22).rotation.x = .35; for(const s of [-1,0,1]) part(rd,GEO.box,0xf4f0e0,.03,.12,.03,.16 + s*.03,.72,-.32);
+    const bp = pivot(rd,-.29,.5,.4,'lance'), bw = pivot(bp,0,0,0); bw.rotation.set(0, -Math.PI/2, -Math.PI/2);
+    part(bw,GEO.bow,WOOD,1.1,1.1,1.1,0,0,0); part(bp,GEO.box,0xf4f0e0,.015,.82,.015,0,0,0); // limbs bulge forward; the string runs through the grip line
+    return root;
+  }
   part(head,GEO.ico,METAL,1.12,.62,1.12,0,.42,-.03); part(head,GEO.box,C.main,.3,.75,1.15,0,1.05,-.15); // helmet, crest
   part(rd,GEO.box,C.main,.12,.4,.12,-.27,.42,.12).rotation.x = -.9;                    // left arm on the reins
   const sh = pivot(rd,-.34,.36,.1); sh.rotation.z = Math.PI/2;
@@ -963,7 +977,7 @@ function buildRider(team){
 const TPL = {};
 function template(type, team){
   const k = type + team; if(TPL[k]) return TPL[k];
-  const root = type === 'catapult' ? buildCatapult(team) : type === 'beast' ? buildBeast(team) : type === 'rider' ? buildRider(team) : buildHumanoid(type, team);
+  const root = type === 'catapult' ? buildCatapult(team) : type === 'beast' ? buildBeast(team) : type === 'rider' || type === 'steppe' ? buildRider(team, type) : buildHumanoid(type, team);
   bake(root, PIVOTS[rigOf(type)], VC_MAT); return TPL[k] = root;
 }
 
@@ -1158,7 +1172,7 @@ class Unit{
   update(dt){
     const d = this.def;
     // a mount keeps its footing at a shore or bridge rail: a push under 3.2 m/s (crowding, blows, arrows, boulders, stomps) never steps a living rider into the sea; a close bomb or a charge still can
-    if(this.type === 'rider' && !this.dead && this.y > -.05 && this.kx*this.kx + this.kz*this.kz < 10.24 && onGround(this.x, this.z) && !onGround(this.x + this.kx*dt, this.z + this.kz*dt)) this.kx = this.kz = 0;
+    if(d.mount && !this.dead && this.y > -.05 && this.kx*this.kx + this.kz*this.kz < 10.24 && onGround(this.x, this.z) && !onGround(this.x + this.kx*dt, this.z + this.kz*dt)) this.kx = this.kz = 0;
     this.x += this.kx*dt; this.z += this.kz*dt;
     // once below the rim a unit (or corpse) never stands on land again: drifting under an island or bridge it keeps falling to the sea
     const g = this.y > -1 && onGround(this.x, this.z), sinking = this.dead && this.deadT > 6;
@@ -1176,7 +1190,7 @@ class Unit{
         _q.setFromAxisAngle(this.fallAxis, this.fall); this.mesh.quaternion.copy(_q).multiply(this.yaw);
       }
       if(sinking) this.y -= dt*.3;
-      this.mesh.position.set(this.x, this.y + (this.type === 'beast' ? .4 : this.type === 'rider' ? .3 : .1)*Math.sin(this.fall), this.z);
+      this.mesh.position.set(this.x, this.y + (this.type === 'beast' ? .4 : this.def.mount ? .3 : .1)*Math.sin(this.fall), this.z);
       if(this.deadT > 9) this.remove();
       return;
     }
@@ -1216,6 +1230,9 @@ class Unit{
         }
         let fx = dx, fz = dz, fd = dist;
         if(this.type === 'archer'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } }
+        else if(d.kite){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } // v19 horse archer: rides off from melee while the horse has wind
+          if(this.kiteT == null) this.kiteT = d.kite;
+          if(n && !n.dead && fd < 3.4 && n.def.range < 3 && this.kiteT > 0){ want = true; away = true; this.kiteT -= dt; } else this.kiteT = Math.min(d.kite, this.kiteT + dt*.5); }
         else if(this.type === 'hooker' && dist < 2.5){ want = true; away = true; }
         if(this.swT >= 0 && this.swT < d.windup + .2) want = false; // planted while the hammer goes up and comes down
         let mx, mz;
@@ -1237,7 +1254,7 @@ class Unit{
         if(want){
           let k = 1;
           if(rider){ k = clamp(Math.cos(df - clamp(df, -turn*dt, turn*dt)), .3, 1); mx = Math.sin(this.face); mz = Math.cos(this.face); } // a mount rides where it faces: wide arcs, slower while still turning
-          const s = this.spd*k*(this.haste ? 1.15 : 1)*(away ? .35 : 1)*(this.slow > 0 ? .65 : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
+          const s = this.spd*k*(this.haste ? 1.15 : 1)*(away ? (d.kite ? .9 : .35) : 1)*(this.slow > 0 ? .65 : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
           const ox = this.x, oz = this.z;
           if(onGround(nx, nz)){ this.x = nx; this.z = nz; } else if(MAP.lanes) laneSlide(this, mx*s*dt, mz*s*dt); // lanes maps: slide along the edge, round notches
           else if(onGround(nx, this.z)) this.x = nx; else if(onGround(this.x, nz)) this.z = nz;
@@ -1286,6 +1303,11 @@ class Unit{
         const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (RIDER_PREY[f.type] || 0) + (braced(f) || f.def.pike ? 6 : f.type === 'beast' ? 4 : 0); // lanes: walking length
         if(score < bd){ bd = score; best = f; } }
       if(this.boxed >= 2) best = near;
+    } else if(this.type === 'steppe'){ // v19: foes in reach first, back-liners before others, armour last; notes the nearest foe to ride away from
+      const R = this.def.range + this.r; let nd = 1e9;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (dd < R + f.r ? 6 : 0) - (RIDER_PREY[f.type] ? 3 : 0) + (f.def.armor ? 5 : 0);
+        if(score < bd){ bd = score; best = f; } }
     } else if(this.type === 'hooker'){ // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
       const R = this.def.range + 2;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
@@ -1333,7 +1355,7 @@ class Unit{
       p.headP.rotation.x = this.atk > 0 ? -Math.sin(this.atk*Math.PI)*.9 : Math.sin(this.phase*.5)*.06;
       return;
     }
-    if(k === 'rider'){ // gallop: hind pair then fore pair; the lance levels when the charge is ready, thrusts on a hit; rears when a shield stops it
+    if(k === 'rider' || k === 'steppe'){ // gallop: hind pair then fore pair; the lance levels when the charge is ready, thrusts on a hit; rears when a shield stops it
       const g = this.phase*.75, d = this.def, rear = this.rear > 0 ? Math.sin(Math.min(1, this.rear/d.stun)*Math.PI) : 0;
       if(this.rear > 0) this.rear -= dt;
       for(let i=0;i<4;i++) p['leg'+i].rotation.x = moving ? Math.sin(g + GALLOP[i])*.8 : i < 2 ? -rear*1.1 : rear*.4;
@@ -1342,6 +1364,7 @@ class Unit{
       p.headP.rotation.x = moving ? Math.sin(g + 2)*.18 - .1 : -rear*.5 + Math.sin(this.phase*.5)*.05;
       p.tail.rotation.x = .35 + (moving ? .7 + Math.sin(g*2)*.15 : Math.sin(this.phase*.7)*.08);
       p.rider.rotation.x = (moving ? .18 : 0) + rear*.5 - (moving ? Math.sin(g + 1.2)*.07 : 0);
+      if(k === 'steppe'){ p.lance.rotation.x = this.atk > 0 ? -Math.sin(this.atk*Math.PI)*.3 : 0; return; } // the bow kicks up on a shot
       const want = state.mode === 'battle' && this.run >= d.run ? -.06 : -1;
       this.lanceA += (want - this.lanceA)*Math.min(1, dt*7);
       p.lance.rotation.x = this.lanceA + (this.atk > 0 ? Math.sin(this.atk*Math.PI)*.15 : 0);
@@ -1578,7 +1601,7 @@ function shoot(kind, from, t){
   const dist = Math.hypot(t.x-from.x, t.z-from.z), T = Math.max(.25, dist/speed);
   const err = kind === 'arrow' ? .5 + dist*.03 : .8 + dist*.04;
   const p = getProj(kind);
-  Object.assign(p, {team:from.team, src:from, sx:from.x, sz:from.z, sy:kind === 'arrow' ? 1.35 : 2.0, tx:t.x + t.mvx*T + rand(-err,err), tz:t.z + t.mvz*T + rand(-err,err), t:0, T, peak:dist*(kind === 'arrow' ? .24 : .35) + 1, dmg:from.def.dmg, aoe:from.def.aoe||0, pin:from.def.pin||0});
+  Object.assign(p, {team:from.team, src:from, sx:from.x, sz:from.z, sy:kind === 'arrow' ? (from.def.mount ? 2.1 : 1.35) : 2.0, tx:t.x + t.mvx*T + rand(-err,err), tz:t.z + t.mvz*T + rand(-err,err), t:0, T, peak:dist*(kind === 'arrow' ? .24 : .35) + 1, dmg:from.def.dmg, aoe:from.def.aoe||0, pin:from.def.pin||0});
   projectiles.push(p);
 }
 /* Hook: flies out homing on the victim (phase 0), drags it through the air (1), reels back in (2). */
@@ -1977,7 +2000,7 @@ function buildMenu(){
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
   const beats0 = k => ORDER.filter(o => (TIP_USES[o] || []).includes(k)), fears0 = k => (TIP_USES[k] || []).filter(o => DEFS[o]);
-  const EXTRA = {spear:['rider','beast']}; // a unit the loss tips never name as a counter yet
+  const EXTRA = {spear:['rider','beast'], steppe:['hammer','beast','catapult']}; // a unit the loss tips never name as a counter yet
   const beats = k => [...new Set([...beats0(k), ...(EXTRA[k] || [])])].filter(o => !fears0(k).includes(o)), fears = k => fears0(k).filter(o => !beats0(k).includes(o)); // a pair that counters both ways (brawlers and catapults) would read as a contradiction
   let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; });
   const have = new Set(unlockedFor(reach));
@@ -2373,7 +2396,7 @@ const Daily = (() => {
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
-  const D_ORDER = ORDER.filter(t => t !== 'spear'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
+  const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
   const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8}; // row order, front first
   const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2}; // spacing in a row
@@ -2532,7 +2555,7 @@ const Rush = (() => {
     while(total > MAX_UNITS){ const t = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; c[t]--; total--; } // thin the biggest crowd
     let value = 0; for(const t in c) value += c[t]*DEFS[t].cost;
     for(let k = 0; k < 8 && value < V*.9; k++){ const t = pick(HEAVY); c[t] = (c[t] || 0) + 1; value += DEFS[t].cost; } // late waves grow in weight, not in numbers
-    const foes = Daily.layout(ORDER.filter(t => c[t] > 0 && t !== 'spear').map(t => [t, c[t]]), 'island', 1);
+    const foes = Daily.layout(ORDER.filter(t => c[t] > 0 && t !== 'spear' && t !== 'steppe').map(t => [t, c[t]]), 'island', 1);
     value = foes.reduce((s, a) => s + DEFS[a[0]].cost, 0);
     const boost = V > value*1.15 ? Math.min(5, Math.round(V/value*20)/20) : 1; // the crowd is full: veterans with more health carry the rest of the wave's gold
     if(boost > 1) foes.forEach(a => a.push(boost));
@@ -2651,23 +2674,23 @@ function drawOverlay(raw){
   for(const u of units){
     if(u.dead || u.removed || u.hitT <= 0) continue;
     u.shownHp += (u.hp - u.shownHp)*Math.min(1, raw*4);
-    const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' ? 2.8 : u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
+    const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' ? 2.8 : u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.def.mount ? 3.1 : 2.25;
     _v.set(u.x, u.y + h, u.z).project(camera); if(_v.z > 1) continue;
-    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H, w = u.type === 'beast' ? 36 : u.type === 'catapult' ? 26 : u.type === 'hammer' ? 22 : u.type === 'rider' ? 24 : 18;
+    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H, w = u.type === 'beast' ? 36 : u.type === 'catapult' ? 26 : u.type === 'hammer' ? 22 : u.def.mount ? 24 : 18;
     octx.globalAlpha = Math.min(1, u.hitT/.5); octx.fillStyle = 'rgba(20,28,40,.6)'; octx.fillRect(sx-w/2-1, sy-1, w+2, 5);
     octx.fillStyle = '#fff'; octx.fillRect(sx-w/2, sy, w*clamp(u.shownHp/u.maxHp,0,1), 3);
     octx.fillStyle = TEAM_COL[u.team].css; octx.fillRect(sx-w/2, sy, w*clamp(u.hp/u.maxHp,0,1), 3);
   }
   octx.globalAlpha = 1;
   if(follow && !follow.u.dead && !follow.u.removed){ // v15: a gold pointer over the fighter the camera follows
-    const u = follow.u, h = u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
+    const u = follow.u, h = headH(u);
     _v.set(u.x, u.y + h, u.z).project(camera);
     if(_v.z <= 1){ const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 10 - (FOLLOW_STILL ? 0 : Math.sin(performance.now()/180)*2.5);
       octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx-8, sy-11); octx.lineTo(sx+8, sy-11); octx.closePath();
       octx.lineJoin = 'round'; octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,28,40,.75)'; octx.stroke(); octx.fillStyle = '#ffd84a'; octx.fill(); }
   }
 }
-const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
+const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.def.mount ? 3.1 : 2.25;
 function drawVets(W, H){ // v18: gold chevrons over the rush's veterans (one per wave survived), while the army is placed
   camera.updateMatrixWorld(); octx.lineJoin = 'round'; octx.lineCap = 'round';
   for(const u of units){
