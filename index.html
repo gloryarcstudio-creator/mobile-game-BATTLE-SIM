@@ -1893,6 +1893,29 @@ function clearUnits(){
   alive[0].length = alive[1].length = 0;
 }
 function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z] of setup) units.push(new Unit(type, team, x, z)); }
+const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
+  key(){ const L = state.level; return L.daily ? 'd' + L.day : String(state.levelIdx); },
+  save(){
+    const L = state.level, all = store.get('isl-army', {}), k = this.key();
+    for(const old of Object.keys(all)) if(old[0] === 'd' && old !== k) delete all[old]; // only today's challenge is worth keeping
+    all[k] = units.filter(u => !u.removed && (L.sandbox || u.team === 0)).map(u => [u.type, u.team, Math.round(u.x*100)/100, Math.round(u.z*100)/100]);
+    store.set('isl-army', all);
+  },
+  restore(){ // puts back what still fits (zone, gold, cards of this level); one undo step per team; returns how many came back
+    const L = state.level, saved = store.get('isl-army', {})[this.key()];
+    if(!Array.isArray(saved)) return 0;
+    const ok = new Set(unlockedFor(state.levelIdx).filter(k => !(L.ban || []).includes(k))), groups = [[], []];
+    for(const a of saved){
+      if(!Array.isArray(a) || a.length < 4) continue;
+      const [type, team, x, z] = a;
+      if(!DEFS[type] || !(team === 0 || (team === 1 && L.sandbox)) || !(team === 1 || ok.has(type)) || !isFinite(x) || !isFinite(z)) continue;
+      if(canPlace(team, type, x, z) !== 'ok') continue;
+      const u = new Unit(type, team, x, z); units.push(u); groups[team].push(u);
+    }
+    for(const g of groups) if(g.length) state.undo.push(g);
+    return groups[0].length + groups[1].length;
+  }
+};
 function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : LEVELS[i];
@@ -1903,7 +1926,10 @@ function startLevel(i){
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox;
   buildCards();
   enterPlace();
-  if(!Tut.level(i)) toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
+  if(Tut.level(i)) return;
+  const back = Army.restore();
+  if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
+  else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
 }
 function enterPlace(){
   lockUI();
@@ -1923,8 +1949,8 @@ function startBattle(){
   if(!b || !r){ toast(!b ? 'Поставь хотя бы одного синего' : 'Поставь хотя бы одного красного'); SFX.play('nope'); return; }
   lockUI();
   state.setup = units.filter(u => !u.removed).map(u => [u.type, u.team, u.x, u.z]);
-  state.spent = spent(0);
-  for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = 0; }
+  state.spent = spent(0); Army.save();
+  for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
   world.userData.zones.forEach(z => z.visible = false);
