@@ -670,7 +670,7 @@ function makeSky(top, bot){
 function buildWorld(themeKey, mapKey){
   disposeWorld();
   const sandboxWorld = !!(state.level && state.level.sandbox);
-  T = THEMES[themeKey]; MAP = MAPS[mapKey]; world = new THREE.Group(); scene.add(world);
+  T = THEMES[themeKey]; MAP = MAPS[mapKey]; world = new THREE.Group(); scene.add(world); Ambient.set(themeKey);
   document.documentElement.style.setProperty('--sky-top', T.skyTop);
   document.documentElement.style.setProperty('--sky-bot', T.skyBot);
   if(skyTexture) skyTexture.dispose(); skyTexture = makeSky(T.skyTop, T.skyBot); scene.background = skyTexture;
@@ -1640,6 +1640,47 @@ function drawFX(){
 
 /* ================= Camera ================= */
 const cam = {theta:0, phi:.75, r:58, tx:0, tz:0, auto:true, manual:false, goal:null, home:null};
+/* v11 ambient weather: pollen on the meadow, falling leaves in autumn, snow on frost, fireflies at dusk, petals in the garden.
+   One instanced mesh of small quads around the camera target; its own dice (fxRand), so battles are untouched. Off for reduced motion. */
+const Ambient = (() => {
+  const MAX = 180, R = 26;
+  const KINDS = {
+    meadow:{n:40,  size:.2, fall:-.12, sway:.7, tumble:.6, cols:[0xfff3a8, 0xffffff, 0xffe680], lo:.3, hi:7, bob:.45},
+    autumn:{n:70,  size:.5, fall:1.25, sway:1.4, tumble:2.6, cols:null, lo:0, hi:17},
+    frost: {n:170, size:.26, fall:1.6, sway:.55, tumble:1.2, cols:[0xffffff, 0xeef5ff], lo:0, hi:18},
+    dusk:  {n:46,  size:.26, fall:0, sway:.9, tumble:0, cols:[0xfffbe6, 0xfff3b8], lo:.4, hi:5, bob:.6, glow:true},
+    bloom: {n:90,  size:.38, fall:.85, sway:1.6, tumble:2.2, cols:[0xf6b6cc, 0xfbd3e0, 0xffffff, 0xf4a9c4], lo:0, hi:16}
+  };
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
+  mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
+  const P = Array.from({length:MAX}, () => ({x:0, y:0, z:0, ph:0, sp:1, rx:0, ry:0, rz:0})), o = new THREE.Object3D(), col = new THREE.Color();
+  let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  let K = null, t = 0;
+  const r = (a, b) => a + fxRand()*(b - a);
+  function place(p, top){ p.x = cam.tx + r(-R, R); p.z = cam.tz + r(-R, R); p.y = top ? K.hi + r(0, 2) : r(K.lo, K.hi); p.ph = r(0, 6.3); p.sp = r(.7, 1.3); p.rx = r(0, 6.3); p.ry = r(0, 6.3); p.rz = r(0, 6.3); }
+  function set(themeKey){
+    K = KINDS[themeKey] || null; const n = K && !quiet ? K.n : 0;
+    mesh.count = n; mesh.visible = n > 0; if(!n) return;
+    const cols = K.cols || T.leaves;
+    for(let i = 0; i < n; i++){ place(P[i], false); mesh.setColorAt(i, col.setHex(cols[(fxRand()*cols.length)|0])); }
+    mesh.instanceColor.needsUpdate = true; tick(0);
+  }
+  function tick(dt){
+    if(!mesh.visible) return; t += dt;
+    for(let i = 0; i < mesh.count; i++){ const p = P[i];
+      p.y -= K.fall*p.sp*dt; if(K.bob) p.y += Math.sin(t*1.3*p.sp + p.ph)*K.bob*dt;
+      p.x += Math.sin(t*.9*p.sp + p.ph)*K.sway*dt; p.z += Math.cos(t*.7*p.sp + p.ph*1.3)*K.sway*.6*dt;
+      if(p.y < K.lo - .2 || p.y > K.hi + 2.5) place(p, K.fall > 0);
+      if(p.x < cam.tx - R) p.x += 2*R; else if(p.x > cam.tx + R) p.x -= 2*R;
+      if(p.z < cam.tz - R) p.z += 2*R; else if(p.z > cam.tz + R) p.z -= 2*R;
+      p.rx += K.tumble*p.sp*dt; p.rz += K.tumble*.7*p.sp*dt;
+      const s = K.size*(K.glow ? .55 + .45*Math.abs(Math.sin(t*2.4*p.sp + p.ph)) : 1);
+      o.position.set(p.x, p.y, p.z); o.rotation.set(p.rx, p.ry, p.rz); o.scale.set(s, s, s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return {set, tick};
+})();
 let portrait = false, landscapeShort = false;
 function applyCam(withShake){
   const sp = Math.sin(cam.phi), sx = withShake && shake > 0 ? rand(-1,1)*shake : 0, sy = withShake && shake > 0 ? rand(-1,1)*shake : 0;
@@ -2395,7 +2436,7 @@ function frame(){
   if(state.mode === 'battle' || state.mode === 'over') followBattle(raw);
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX();
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo));
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
