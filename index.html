@@ -2593,7 +2593,7 @@ function startLevel(i){
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
-  if(L.rush){ Rush.offerUI(); toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
+  if(L.rush){ Rush.offerUI(); toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : L.fort ? `🚩 Волна ${L.wave}: застава ждёт на месте. Наступай под прикрытием щитов` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
   Hold.hint();
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
@@ -3092,6 +3092,7 @@ const Rush = (() => {
   const save = d => store.set(KEY, d);
   function cards(){ let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; }); return unlockedFor(reach).filter(k => DEFS[k]); }
   const bossOf = n => n % 5 ? 0 : Math.min(3, n/5);
+  const FORT = ['shield', 'archer', 'catapult', 'healer', 'drummer', 'bomber', 'hammer']; // v38: who holds in an outpost wave
   /* v33 gifts: at the start of every wave from the second the player takes one of three. Gold and drill act at once; the others
      stack and last the run, for the blue side only. The three are drawn from the run's seed and the wave, so a reload offers the same. */
   const BOONS = {
@@ -3158,7 +3159,10 @@ const Rush = (() => {
     value = foes.reduce((s, a) => s + DEFS[a[0]].cost, 0);
     const boost = V > value*1.15 ? Math.min(5, Math.round(V/value*20)/20) : 1; // the crowd is full: veterans with more health carry the rest of the wave's gold
     if(boost > 1) foes.forEach(a => a.push(boost));
+    let fort = !boss && n >= 3 && n % 4 === 3; // v38: waves 3, 7, 11, ... are an outpost: its line and its shooters hold their ground (Hold); brawlers, riders, beasts and hooks still attack
+    if(fort){ foes.forEach(a => { if(FORT.includes(a[0])){ a[3] = a[3] || 1; a[4] = 1; } }); fort = foes.some(a => a[4]); }
     return boss ? {foes, value, boost, boss, title:`👑 ${boss > 1 ? 'Вожди ведут' : 'Вождь ведёт'}: ${arch.name}`, hint:arch.hint + ' Вождь рёвом раскидывает толпу: бей его издалека.'}
+      : fort ? {foes, value, boost, boss, fort, title:`🚩 Застава: ${arch.name}`, hint:arch.hint + ' Застава ждёт на месте: подходи под прикрытием щитов или бей издалека.'}
       : {foes, value, boost, boss, title:arch.name, hint:arch.hint};
   }
   function level(){
@@ -3166,7 +3170,7 @@ const Rush = (() => {
     if(!d.run){ d.run = {wave:1, budget:START, army:[], seed:(NATIVE_RANDOM()*4294967296) >>> 0}; save(d); }
     const run = d.run, n = run.wave, w = army(n, run.seed);
     return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, boons:Object.assign({}, boonsOf(run)), offer:Array.isArray(run.offer) && run.offer.length ? run.offer.slice() : null, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
-      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, boss:w.boss, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
+      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, boss:w.boss, fort:!!w.fort, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
   }
   function menu(box){
     if(!shown()) return;
