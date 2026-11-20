@@ -287,7 +287,7 @@ const DEFS = {
   shield:   {name:'Щитоносец',   emoji:'🛡️', cost:50,  hp:280,  dmg:12, range:.5,  cd:1.2, speed:2.4, r:.5,  mass:1.8, kind:'melee', knock:3, armor:.2, brace:true, desc:'Стрелы и камни почти не ранят. Стоит крепко, держит Рогача.'},
   archer:   {name:'Лучник',      emoji:'🏹', cost:40,  hp:60,   dmg:15, range:13,  cd:1.8, speed:3.0, r:.4,  mass:1,   kind:'arrow', aoe:1.1, pin:1, desc:'Бьёт залпом по толпе. Задетые враги замедлены, их не лечат. Слаб вблизи.'},
   healer:   {name:'Травница',    emoji:'🌿', cost:45,  hp:70,   heal:5, range:3,  cd:1.4, speed:2.9, r:.4,  mass:1,   kind:'heal', fem:true, desc:'Лечит всех раненых союзников вокруг цели.'},
-  catapult: {name:'Катапульта',  emoji:'🪵', cost:140, hp:220,  dmg:50, aoe:2.7, range:24, cd:5, speed:.9, r:1.2, mass:6, kind:'boulder', fem:true, desc:'Бьёт камнями по площади издалека. Беззащитна вблизи.'},
+  catapult: {name:'Катапульта',  emoji:'🪵', cost:140, hp:220,  dmg:46, aoe:2.7, range:24, cd:5, speed:.9, r:1.2, mass:6, kind:'boulder', fem:true, desc:'Бьёт камнями издалека по самой плотной толпе. Беззащитна вблизи.'},
   bomber:   {name:'Бочкарь',     emoji:'💣', cost:50,  hp:75,   dmg:75, aoe:2.8, range:1, cd:1, speed:3.9, r:.45, mass:1.2, kind:'bomb', knock:13, lift:9, desc:'Бежит в самую толпу и взрывается. Сбрасывает врагов в море.'},
   beast:    {name:'Рогач',       emoji:'🐗', cost:350, hp:1250, dmg:30, range:1.6, cd:1.6, speed:2.3, r:1.4, mass:10, kind:'stomp', knock:9, lift:7, desc:'Раскидывает толпу рогами. Боится стрел и щитоносцев.'},
   drummer:  {name:'Барабанщица', emoji:'🥁', cost:45,  hp:80,   range:0, cd:1, speed:2.9, r:.4, mass:1, kind:'aura', aura:4, fem:true, desc:'Союзники рядом бегают на 15% и бьют на 30% быстрее.'},
@@ -401,7 +401,7 @@ const LEVELS = [
   {name:'Стадо', theme:'frost', map:'island', budget:850, stars:[760,640], unlock:['beast'], color:'#5b8fd0',
    hint:'Два Рогача. Лучники за щитами держат зверя.',
    enemy:()=>[...F('beast',0,-6,2,2,4), ...F('brawler',0,-9,6,6), ...F('archer',0,-12,4,4,1.4)]},
-  {name:'Ледяной утёс', theme:'frost', map:'island', budget:1450, stars:[1400,1300], unlock:['drummer'], color:'#4a6fb8',
+  {name:'Ледяной утёс', theme:'frost', map:'island', budget:1500, stars:[1450,1300], unlock:['drummer'], color:'#4a6fb8',
    hint:'У врага есть всё. Камни крошат плотные ряды.',
    enemy:()=>[...F('beast',0,-6,1,1), ...F('shield',0,-8,8,8), ...F('brawler',0,-10,10,10), ...F('drummer',0,-11.5,2,2,6), ...F('healer',0,-12.5,2,2,4), ...F('archer',0,-13.5,4,4,1.4), ...F('catapult',0,-15,2,2,8)]},
   {name:'Закатный тыл', theme:'dusk', map:'island', budget:1400, stars:[1300,1220], unlock:['hooker'], color:'#c8603e',
@@ -414,7 +414,7 @@ const LEVELS = [
    hint:'У врага почти все бойцы. Рогачи и камни пробьют строй.',
    enemy:()=>[...F('beast',0,-15.4,2,2,7), ...F('shield',0,-17.4,8,8,1.1), ...F('brawler',0,-18.8,8,8,1.15), ...F('hooker',0,-20,4,4,2.6), ...F('drummer',0,-21,2,2,6), ...F('healer',0,-21.9,3,3,3), ...F('archer',0,-22.9,7,7,1.5), ...F('catapult',0,-24.3,2,2,6)]}, // 2 shields and 1 archer fewer, budget +100 (the 50 g shield made the final level a coin flip); ★★★ stays out of reach for a plain shield wall
   // v6: three more levels (indices 9-11); the sandbox stays last. Levels 0-8 keep their index, so stored stars keep their meaning.
-  {name:'Железная стена', theme:'frost', map:'island', budget:1440, stars:[1400,1340], unlock:['hammer'], color:'#5f7896', ban:['beast'], banNote:'Здесь без Рогача: стену ломай молотом', // ban: cards this level leaves off the rail (the hammer lesson: four beasts broke the wall too)
+  {name:'Железная стена', theme:'frost', map:'island', budget:1500, stars:[1460,1400], unlock:['hammer'], color:'#5f7896', ban:['beast'], banNote:'Здесь без Рогача: стену ломай молотом', // ban: cards this level leaves off the rail (the hammer lesson: four beasts broke the wall too)
    hint:'Без Рогача. Щиты впереди, за ними молотобойцы. Молот сбивает щиты.',
    enemy:()=>[...F('shield',0,-4.5,14,7), ...F('hammer',0,-7.4,5,5,2.4), ...F('healer',0,-8.8,3,3,3), ...F('archer',0,-10.4,6,6,1.6), ...F('catapult',0,-13,1,1)]}, // v6 fix: a deeper shield wall (14, two rows) and no bombers: a shield-and-archer wall or beasts no longer take 3 stars, hammers do
   {name:'Цветущий тыл', theme:'bloom', map:'island', budget:1700, stars:[1650,1560], unlock:['rider'], color:'#d0679a',
@@ -423,7 +423,7 @@ const LEVELS = [
   {name:'Последний рубеж', theme:'dusk', map:'lanes', budget:2700, stars:[2600,2450], color:'#7a2f5a',
    hint:'Финал: у врага все бойцы. Ищи слабое место в строю.',
    enemy:()=>[...F('beast',0,-14.6,2,2,17), ...F('shield',0,-14.5,8,8,1.3), ...F('hammer',0,-16,4,4,2), ...F('brawler',0,-17.3,12,12,1.1), ...F('rider',-11,-16,3,1,2.2), ...F('rider',11,-16,3,1,2.2),
-     ...F('bomber',0,-18.6,3,3,3), ...F('hooker',0,-19.6,2,2,6), ...F('drummer',0,-20.4,2,2,9), ...F('healer',0,-21.2,3,3,4), ...F('archer',0,-22.2,6,6,1.6), ...F('catapult',0,-23.5,3,3,7)]},
+     ...F('bomber',0,-18.6,3,3,3), ...F('hooker',0,-19.6,2,2,6), ...F('drummer',0,-20.4,2,2,9), ...F('healer',0,-21.2,3,3,4), ...F('archer',0,-22.2,6,6,1.6), ...F('catapult',0,-23.5,5,5,5)]}, // v6: 5 catapults (were 3): they aim at the densest group, so a shield-and-archer wall no longer takes 3 stars
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -1109,6 +1109,12 @@ class Unit{
     if(this.type === 'bomber'){
       for(const f of foes){ let c = 0; for(const o of foes) if((o.x-f.x)**2 + (o.z-f.z)**2 < 6.25) c++;
         const score = (MAP.lanes ? laneDist(this, f) : Math.hypot(f.x-this.x, f.z-this.z))*.15 - c*3 - (f.type === 'beast' || f.type === 'catapult' ? 2 : 0);
+        if(score < bd){ bd = score; best = f; } }
+    } else if(this.type === 'catapult'){ // boulders: the densest group in range, armoured foes count less; else the nearest foe
+      const R = this.def.range + this.r, A2 = this.def.aoe*this.def.aoe;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
+        let score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) + 100;
+        if(dd < R + f.r){ score = dd*.02; for(const o of foes) if((o.x-f.x)**2 + (o.z-f.z)**2 < A2) score -= 3*(o.def.armor || 1); }
         if(score < bd){ bd = score; best = f; } }
     } else if(this.type === 'archer'){ // volley: the densest group in range (shields count less), else walk to the nearest foe
       const R = this.def.range + this.r, A2 = (this.def.aoe + .5)**2; let nd = 1e9;
