@@ -39,6 +39,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .iconbtn{width:40px;height:40px;border-radius:12px;background:var(--panel);font-size:17px;font-weight:900;box-shadow:0 2px 0 var(--line);flex:none;display:grid;place-items:center}
 #lvlname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
 #budget .v{font-variant-numeric:tabular-nums}
+/* v15: the fighter the camera follows */
+#follow{position:absolute;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));z-index:4;border:0;color:var(--ink);cursor:pointer;height:38px;padding:0 10px 0 4px;max-width:calc(100% - 24px)}
+#follow img{width:30px;height:30px;border-radius:9px;flex:none}
+#follow .fn{overflow:hidden;text-overflow:ellipsis}
+#follow .fhp{width:52px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
+#follow .fhp i{display:block;height:100%;width:100%}
+#follow .fk{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:13px}
+#follow .fx{color:var(--ink-soft);font-size:12px;margin-left:2px}
+#follow.dead .fn{text-decoration:line-through;opacity:.6}
 #budget.low{color:var(--red)}
 #budget.bump{animation:bump .35s}
 @keyframes bump{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
@@ -271,6 +280,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div class="chip" id="counts"><span class="b" id="cB">0</span><span class="tug"><i id="tugB"></i></span><span class="r" id="cR">0</span></div>
     <button class="iconbtn" id="muteBtn" aria-label="Звук">🔊</button>
   </div>
+  <button class="chip" id="follow" hidden aria-label="Перестать следить"><img id="fImg" alt=""><span class="fn" id="fName"></span><span class="fhp"><i id="fHp"></i></span><span class="fk" id="fK"></span><span class="fx" aria-hidden="true">✕</span></button>
 
   <div id="tray" hidden>
     <div id="info"></div>
@@ -1045,6 +1055,40 @@ const blobs = new THREE.InstancedMesh(BLOB_GEO, new THREE.MeshBasicMaterial({col
 blobs.frustumCulled = false; blobs.count = 0; blobs.renderOrder = 1; scene.add(blobs);
 const ghost = new THREE.Mesh(new THREE.RingGeometry(.75, 1, 24).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0x3fae5a, transparent:true, opacity:.9, depthWrite:false}));
 ghost.renderOrder = 3; ghost.visible = false; scene.add(ghost);
+/* v15: tap a fighter in a battle or a replay and the camera follows it; tap empty ground or the chip to let go */
+const followRing = new THREE.Mesh(new THREE.RingGeometry(.8, 1.05, 24).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffd84a, transparent:true, opacity:.95, depthWrite:false}));
+followRing.renderOrder = 3; followRing.visible = false; scene.add(followRing);
+let follow = null;
+const FOLLOW_STILL = (() => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } })();
+function unitAt(cx, cy, touch){ // nearest living fighter to a tap, measured on screen at chest height
+  camera.updateMatrixWorld(); let best = null, bd = 1e9;
+  for(const u of units){ if(u.dead || u.removed) continue;
+    _v.set(u.x, u.y + u.r*1.6, u.z).project(camera); if(_v.z > 1) continue;
+    const d = Math.hypot((_v.x+1)/2*innerWidth - cx, (1-_v.y)/2*innerHeight - cy), lim = (touch ? 34 : 26) + (u.r - .4)*28;
+    if(d < lim && d < bd){ bd = d; best = u; } }
+  return best;
+}
+function setFollow(u){
+  follow = u ? {u, zoom:1.2, deadT:0, k:-1, dead:null} : null;
+  followRing.visible = false; $('follow').hidden = !u;
+  if(u){ cam.manual = false; cam.auto = false; cam.goal = null;
+    $('fImg').src = THUMB[u.team ? 'r:' + u.type : u.type] || THUMB[u.type] || ''; $('fName').textContent = u.def.name;
+    $('fHp').style.background = TEAM_COL[u.team].css; $('follow').classList.remove('dead'); SFX.play('pop'); }
+  else followT = 0; // straight back to framing the whole battle
+}
+function trackFollow(raw){
+  const f = follow, u = f.u;
+  if(u.removed || u.dead && (f.deadT += raw) > 1.6){ setFollow(null); cam.manual = false; return; } // a moment to see the fall, then the whole battle again
+  const k = 1 - Math.exp(-3.5*raw); cam.tx += (u.x - cam.tx)*k; cam.tz += (u.z - cam.tz)*k;
+  if(f.zoom > 0){ f.zoom -= raw; const goal = Math.min(cam.home ? cam.home.r : 40, 22); cam.r += (goal - cam.r)*(1 - Math.exp(-2.5*raw)); }
+}
+function drawFollow(){
+  const f = follow, u = f.u, s = u.r*1.25;
+  followRing.visible = !u.dead && onGround(u.x, u.z) && u.y > -.5; followRing.position.set(u.x, .075, u.z); followRing.scale.set(s, 1, s);
+  $('fHp').style.width = (u.dead ? 0 : clamp(u.hp/u.maxHp, 0, 1)*100) + '%';
+  if(f.k !== u.kills){ f.k = u.kills; $('fK').textContent = '⚔ ' + u.kills; }
+  if(f.dead !== u.dead){ f.dead = u.dead; $('follow').classList.toggle('dead', u.dead); }
+}
 function updateIndicators(){
   let n0 = 0, n1 = 0, nb = 0;
   for(const u of units){
@@ -1761,6 +1805,7 @@ function fitPlacement(){
 }
 let followT = 0;
 function followBattle(raw){
+  if(follow){ trackFollow(raw); return; }
   if(cam.manual || !cam.home) return;
   followT -= raw;
   if(followT <= 0){
@@ -1838,6 +1883,8 @@ const endPointer = e => {
   pointers.delete(e.pointerId);
   if(paint && pointers.size === 0) endPaint();
   if(drag && !drag.moved && e.type === 'pointerup' && state.mode === 'place' && performance.now() - drag.t < 450){ toast('Ставь юнитов в своей зоне'); SFX.play('nope'); }
+  if(drag && !drag.moved && e.type === 'pointerup' && (state.mode === 'battle' || state.mode === 'over') && performance.now() - drag.t < 450){
+    const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse'); if(u){ if(!follow || follow.u !== u) setFollow(u); } else if(follow) setFollow(null); }
   if(pointers.size < 2) pinch = null;
   if(pointers.size === 0){ drag = null; if(e.pointerType !== 'mouse') ghost.visible = false; }
 };
@@ -2073,6 +2120,7 @@ function startLevel(i){
   else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
 }
 function enterPlace(){
+  setFollow(null);
   lockUI();
   state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
   world.userData.zones.forEach(z => z.visible = true);
@@ -2102,7 +2150,7 @@ function startBattle(){
   beginBattle();
 }
 function beginBattle(){ // from state.setup and state.seed: the first run and every replay
-  lockUI();
+  lockUI(); setFollow(null);
   battleDice(state.seed); flip = false; slowmo = 1; hitStop = 0; acc = 0;
   spawnSetup(state.setup);
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
@@ -2114,6 +2162,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   $('lvlname').textContent = (state.replay ? '🔁 ' : '') + state.level.name; setTimeout(() => bn.classList.remove('show'), 900);
   SFX.play('horn');
   cam.manual = false; followT = .6;
+  if(!store.get('isl-fhint', 0) && state.levelIdx !== 0) setTimeout(() => { if(state.mode === 'battle' && !follow && !state.paused){ toast('👆 Нажми на бойца, чтобы следить за ним'); store.set('isl-fhint', 1); } }, 2500);
 }
 const fmtN = v => Math.round(v).toLocaleString('ru-RU');
 /* v12 medals: checked after every campaign or daily battle (never in the sandbox); 'isl-medals' maps id -> day earned */
@@ -2239,11 +2288,13 @@ $('speedBtn').onclick = () => { const s = [1,2,.4]; state.speed = s[(s.indexOf(s
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('nextBtn').onclick = () => startLevel(state.levelIdx+1);
+$('follow').onclick = () => { setFollow(null); cam.manual = false; };
 $('replayBtn').onclick = () => { if(!state.setup || state.seed == null || state.mode !== 'over') return; $('result').hidden = true; state.replay = true; beginBattle(); };
 $('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
 $('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; };
 $('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
 function toMenu(){
+  setFollow(null);
   lockUI();
   clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
@@ -2503,6 +2554,13 @@ function drawOverlay(raw){
     octx.fillStyle = TEAM_COL[u.team].css; octx.fillRect(sx-w/2, sy, w*clamp(u.hp/u.maxHp,0,1), 3);
   }
   octx.globalAlpha = 1;
+  if(follow && !follow.u.dead && !follow.u.removed){ // v15: a gold pointer over the fighter the camera follows
+    const u = follow.u, h = u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
+    _v.set(u.x, u.y + h, u.z).project(camera);
+    if(_v.z <= 1){ const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 10 - (FOLLOW_STILL ? 0 : Math.sin(performance.now()/180)*2.5);
+      octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx-8, sy-11); octx.lineTo(sx+8, sy-11); octx.closePath();
+      octx.lineJoin = 'round'; octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,28,40,.75)'; octx.stroke(); octx.fillStyle = '#ffd84a'; octx.fill(); }
+  }
 }
 const clock = new THREE.Clock();
 let countT = 0, perfAcc = 0, perfN = 0, perfT = 0;
@@ -2528,6 +2586,7 @@ function frame(){
   if(world && world.userData.clouds) world.userData.clouds.rotation.y += raw*.006;
   if(cam.auto) cam.theta += raw*.08;
   if(state.mode === 'battle' || state.mode === 'over') followBattle(raw);
+  if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
   updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo));
