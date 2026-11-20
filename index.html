@@ -546,6 +546,19 @@ const LEVELS = [
   {name:'Без щита', theme:'dusk', map:'archipelago', budget:1500, stars:[1450,1350], color:'#9a4a3a', bonus:true, ban:['shield'], banNote:'Здесь без щитоносцев: до стрелков доберись иначе',
    hint:'Испытание: стрелки за щитами, а своих щитов нет. Всадники, крюки и молоты.',
    enemy:()=>[...F('shield',0,-14.6,6,6,1.3), ...F('hooker',0,-16.2,2,2,6), ...F('archer',0,-17.6,12,6,1.5), ...F('healer',0,-20.2,2,2,4), ...F('catapult',0,-22.5,1,1)]}, // sweep: 15 riders, hammers with hooks and boulders, or hammers with bombers all win
+  // v21: three more trials, each built around the new units on the enemy side. Sweeps (lvl2, 6 seeds): shields with archers or catapults win all three
+  // at the budget; 3★ needs a tuned army (shields+archers at 1450/1650, catapults+shields or drummers+shields+archers at 1000 on the bridge)
+  {name:'Степная орда', theme:'meadow', map:'island', budget:2000, stars:[1700,1450], color:'#a8862a', bonus:true,
+   hint:'Испытание: молоты ломают строй, степняки стреляют с флангов, всадники рвутся в тыл.',
+   enemy:()=>[...F('hammer',0,-4.5,4,4,1.6), ...F('brawler',0,-6,8,8,1.1), ...F('steppe',-7.5,-8.5,5,5,1.8), ...F('steppe',7.5,-8.5,5,5,1.8), ...F('rider',0,-9,4,4,2.2),
+     ...F('bomber',0,-10.6,3,3,2), ...F('drummer',0,-11.8,2,2,3), ...F('archer',0,-13,6,6,1.5)]},
+  {name:'Лес копий', theme:'bloom', map:'bridge', budget:1300, stars:[1150,1000], color:'#5f8a4a', bonus:true,
+   hint:'Испытание: копья и щиты стоят у моста. Молотобойцы сбивают стойку, катапульта бьёт по толпе.',
+   enemy:()=>[...F('shield',0,-9,5,5,1.3), ...F('spear',0,-10.6,12,6,1.1), ...F('archer',0,-13.6,8,8,1.3), ...F('healer',0,-15.4,3,3,2), ...F('catapult',0,-17.6,1,1)]},
+  {name:'Ночной набег', theme:'dusk', map:'lanes', budget:2200, stars:[1900,1650], color:'#4a3a7a', bonus:true,
+   hint:'Испытание: набег по трём мостам. Всадники идут по краям, степняки держатся за пехотой.',
+   enemy:()=>[...F('brawler',0,-14,12,12,1.1), ...F('hammer',0,-15.6,4,4,1.6), ...F('rider',-11.5,-16,3,1,2.2), ...F('rider',11.5,-16,3,1,2.2), ...F('steppe',0,-17.6,4,4,2),
+     ...F('bomber',0,-19.2,3,3,2), ...F('healer',0,-20.4,2,2,3), ...F('archer',0,-21.6,6,6,1.5), ...F('catapult',0,-23,1,1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -2218,7 +2231,7 @@ const MEDALS = [
   {id:'heal',   icon:'🌿', name:'Целебные травы',    how:'Травницы вернули своим 1000 здоровья за бой.',    test:c => c.healed >= 1000},
   {id:'stars',  icon:'⭐', name:'Звездопад',         how:'Собери три звезды на пяти уровнях.',              test:c => c.three >= 5},
   {id:'final',  icon:'👑', name:'Последний рубеж',   how:'Победи в финале похода.',                         test:c => c.win && c.final},
-  {id:'master', icon:'🎖️', name:'Мастер',            how:'Пройди все три испытания мастера.',               test:c => c.bonus >= 3},
+  {id:'master', icon:'🎖️', name:'Мастер',            how:'Пройди все испытания мастера.',                   test:c => c.bonus >= c.bonusAll}, // v21: six trials now
   {id:'streak', icon:'📅', name:'Три дня подряд',    how:'Выиграй испытание дня три дня подряд.',           test:c => c.streak >= 3},
   {id:'rush5',  icon:'🪨', name:'Волнорез',          how:'Отбей 5 волн в «Натиске».',                       test:c => c.wave >= 5}, // v17
   {id:'rush10', icon:'🏰', name:'Неприступная крепость', how:'Отбей 10 волн в «Натиске».',                 test:c => c.wave >= 10}
@@ -2231,7 +2244,7 @@ function checkMedals(win){ // returns the medals this battle earned
   const c = {win, lost:mine.filter(u => u.dead).length, time:state.time, sea:stats.rings[1], types:new Set(mine.map(u => u.type)).size,
     spent:state.spent, budget:L.budget, n0:mine.length, n1:foes.length, healed:mine.reduce((s, u) => s + (u.healed || 0), 0),
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
-    bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length,
+    bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
