@@ -149,7 +149,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex,#medals,#shareBox,#codeBox,#opts{background:rgba(20,32,52,.35)}
+#codex,#medals,#shareBox,#codeBox,#opts,#boonBox{background:rgba(20,32,52,.35)}
+#boonBox .cxh b{font-size:24px}
+#boonList{display:flex;flex-direction:column;gap:8px}
+.boon{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:2px solid var(--gold);box-shadow:0 3px 0 var(--line);border-radius:16px;padding:12px;font-family:var(--f-body);color:var(--ink);cursor:pointer}
+.boon:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.boon .bi{font-size:30px;width:38px;text-align:center;flex:none}.boon .bt{display:flex;flex-direction:column;gap:1px}.boon b{font-size:16px}.boon small{font-size:13px;color:var(--ink-soft)}.boon em{font-style:normal;font-size:11.5px;font-weight:800;color:var(--gold-ink)}
+@media (orientation:landscape) and (max-height:520px){#boonBox .mbox{width:min(720px,100%)}#boonList{flex-direction:row}.boon{flex:1;flex-direction:column;text-align:center}.boon .bt{align-items:center}}
 #optList{display:flex;flex-direction:column;gap:8px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:52px;font-family:var(--f-body);color:var(--ink)}
 .opt .oi{font-size:22px;width:28px;text-align:center}.opt .ot{flex:1;display:flex;flex-direction:column}.opt .ot b{font-size:15px}.opt .ot small{color:var(--ink-soft);font-size:12.5px}
@@ -399,6 +405,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <b>Скопируй и отправь другу</b>
       <textarea id="shareTxt" readonly></textarea>
       <button class="big" id="shareClose">Готово</button>
+    </div>
+  </div>
+
+  <div id="boonBox" class="overlay" hidden role="dialog" aria-label="Дар натиска">
+    <div class="mbox">
+      <div class="cxh"><b>🎁 Дар натиска</b></div>
+      <div class="sub" id="boonSub"></div>
+      <div id="boonList"></div>
     </div>
   </div>
 
@@ -2350,7 +2364,8 @@ function refreshHUD(){
   $('mirrorBtn').hidden = $('rivalBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort);
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
-    const goal = L.sandbox ? '' : L.rush ? (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
+    const gifts = L.rush ? Rush.boonLine(L.boons || {}) : '';
+    const goal = L.sandbox ? '' : L.rush ? (gifts ? ` · дары: ${gifts}` : '') + (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
     const sc = state.scout && DEFS[state.scout];
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
@@ -2471,7 +2486,7 @@ function startLevel(i){
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
-  if(L.rush){ toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
+  if(L.rush){ Rush.offerUI(); toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
   else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
@@ -2500,6 +2515,7 @@ function battleDice(seed){
   Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
 }
 function startBattle(){
+  if(state.level.rush && state.level.offer){ Rush.offerUI(); return; } // v33: the wave's gift comes first
   const [b, r] = updateCounts(true);
   if(!b || !r){ toast(!b ? 'Поставь хотя бы одного синего' : 'Поставь хотя бы одного красного'); SFX.play('nope'); return; }
   state.setup = units.filter(u => !u.removed).map(u => u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
@@ -2511,6 +2527,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   lockUI(); setFollow(null);
   battleDice(state.seed); flip = false; slowmo = 1; hitStop = 0; acc = 0;
   spawnSetup(state.setup);
+  if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
@@ -2752,6 +2769,7 @@ $('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
 function toMenu(){
   setFollow(null);
   lockUI();
+  $('boonBox').hidden = true;
   clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
   SFX.music('calm');
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
@@ -2955,6 +2973,57 @@ const Rush = (() => {
   const save = d => store.set(KEY, d);
   function cards(){ let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; }); return unlockedFor(reach).filter(k => DEFS[k]); }
   const bossOf = n => n % 5 ? 0 : Math.min(3, n/5);
+  /* v33 gifts: at the start of every wave from the second the player takes one of three. Gold and drill act at once; the others
+     stack and last the run, for the blue side only. The three are drawn from the run's seed and the wave, so a reload offers the same. */
+  const BOONS = {
+    gold:   {icon:'💰', name:'Казна'},
+    drill:  {icon:'🎖️', name:'Учения', desc:'Все бойцы в строю становятся опытнее на ступень: больше здоровья (до трёх ступеней).'},
+    arrows: {icon:'🏹', name:'Калёные стрелы', types:['archer', 'steppe'], dmg:.2, desc:'Лучники и степняки: урон +20%.'},
+    blades: {icon:'⚔️', name:'Точёные клинки', types:['brawler', 'spear', 'hammer'], dmg:.2, desc:'Рубаки, копейщики и молотобойцы: урон +20%.'},
+    shields:{icon:'🛡️', name:'Окованные щиты', types:['shield'], hp:.25, desc:'Щитоносцы: здоровье +25%.'},
+    herbs:  {icon:'🌿', name:'Целебный сбор', types:['healer'], heal:.4, desc:'Травницы лечат на 40% сильнее.'},
+    powder: {icon:'💥', name:'Порох', types:['bomber', 'catapult'], dmg:.25, desc:'Бочкари и катапульты: урон +25%.'},
+    horns:  {icon:'🐂', name:'Боевые рога', types:['rider', 'beast'], dmg:.2, desc:'Всадники и Рогачи: урон +20%.'}
+  };
+  const goldOf = n => r10(V0*Math.pow(GROW, n - 1)*.4);
+  function offerFor(seed, n, kept){
+    const R = rng((Math.imul(seed, 17) ^ Math.imul(n, 104729)) >>> 0), have = cards();
+    const pool = Object.keys(BOONS).filter(k => (k !== 'drill' || kept > 0) && (!BOONS[k].types || BOONS[k].types.some(t => have.includes(t))));
+    const out = []; while(out.length < 3 && pool.length) out.push(pool.splice(Math.floor(R()*pool.length), 1)[0]);
+    return out;
+  }
+  const boonsOf = run => run && run.boons && typeof run.boons === 'object' && !Array.isArray(run.boons) ? run.boons : {};
+  function boonDesc(k, n){ const B = BOONS[k]; return k === 'gold' ? `+${goldOf(n)} золота на эту волну.` : B.desc; }
+  function applyBoons(b){ // beginBattle, after the units are spawned: the same gifts, the same battle on a replay
+    if(!b) return;
+    for(const u of units){
+      if(u.team !== 0) continue;
+      let dm = 1, hm = 1, he = 1;
+      for(const k in b){ const B = BOONS[k], c = +b[k] || 0; if(!B || !B.types || !c || !B.types.includes(u.type)) continue;
+        dm += (B.dmg || 0)*c; hm += (B.hp || 0)*c; he += (B.heal || 0)*c; }
+      if(dm !== 1 || he !== 1){ const nd = Object.assign({}, u.def); if(nd.dmg) nd.dmg *= dm; if(nd.heal) nd.heal *= he; u.def = nd; }
+      if(hm !== 1){ u.maxHp *= hm; u.hp = u.shownHp = u.maxHp; }
+    }
+  }
+  function boonLine(b){ const ks = Object.keys(b).filter(k => BOONS[k] && +b[k] > 0); return ks.map(k => `${BOONS[k].icon}${+b[k] > 1 ? '×' + b[k] : ''}`).join(' '); }
+  function offerUI(){
+    const L = state.level; if(!L || !L.rush || !L.offer || !L.offer.length){ $('boonBox').hidden = true; return; }
+    const b = L.boons || {};
+    $('boonSub').textContent = `Волна ${L.wave}. Выбери один дар. Усиления действуют до конца натиска и складываются.`;
+    $('boonList').innerHTML = L.offer.map(k => { const B = BOONS[k]; return `<button class="boon" data-boon="${k}"><span class="bi">${B.icon}</span><span class="bt"><b>${B.name}</b><small>${boonDesc(k, L.wave)}</small>${+b[k] > 0 ? `<em>уже взят ×${b[k]}</em>` : ''}</span></button>`; }).join('');
+    $('boonBox').hidden = false;
+  }
+  function pick(k){
+    const d = data(), run = d.run; if(!run || !Array.isArray(run.offer) || !run.offer.includes(k)) return;
+    const b = boonsOf(run);
+    if(k === 'gold') run.budget += goldOf(run.wave);
+    else if(k === 'drill') run.army.forEach(a => { a[3] = Math.min(VET_MAX, (+a[3] || 0) + 1); });
+    else b[k] = (+b[k] || 0) + 1;
+    run.boons = b; run.offer = null; save(d);
+    $('boonBox').hidden = true; SFX.play('chime');
+    startLevel(RUSH_IDX); // the wave again from storage: new gold, new veterans, the gifts in its data
+    toast(`${BOONS[k].icon} ${BOONS[k].name}: ${boonDesc(k, run.wave).replace(/\.$/, '')}`, 3500);
+  }
   function army(n, seed){ // wave n of the run with this seed: a daily archetype scaled to the wave's gold, heavy units once the crowd is full
     const R = rng(Math.imul(seed, 31) + n*7919), span = (a, b) => a + R()*(b - a), pick = a => a[Math.floor(R()*a.length)];
     const V = V0*Math.pow(GROW, n - 1), pool = Daily.ARCH.filter(a => n >= 3 || (a.id !== 'zoo' && a.id !== 'arty')).concat(n >= 4 ? [Daily.RAID] : []);
@@ -2977,7 +3046,7 @@ const Rush = (() => {
     const d = data();
     if(!d.run){ d.run = {wave:1, budget:START, army:[], seed:(NATIVE_RANDOM()*4294967296) >>> 0}; save(d); }
     const run = d.run, n = run.wave, w = army(n, run.seed);
-    return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
+    return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, boons:Object.assign({}, boonsOf(run)), offer:Array.isArray(run.offer) && run.offer.length ? run.offer.slice() : null, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
       budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, boss:w.boss, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
   }
   function menu(box){
@@ -3002,10 +3071,11 @@ const Rush = (() => {
       if(win){
         const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100, Math.min(VET_MAX, vetOf(s[4]) + 1)]); }); // [type, x, z, waves survived]
         const kept = keep.reduce((t, a) => t + DEFS[a[0]].cost, 0), reward = r10(L.value*REWARD);
-        d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed, kills, lost};
+        d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed, kills, lost,
+          boons:boonsOf(d.run), offer:offerFor(L.seed, n + 1, keep.filter(a => a[3] < VET_MAX).length)}; // v33: drill only while someone can still grow
         const nx = army(n + 1, L.seed); // what comes next, so the player can plan the purchase
         lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места и станут опытнее.</div>`);
-        lines.push(`<div>Следующая волна: <b>${nx.title}</b>${nx.boost > 1 ? ` · закалка ❤×${nx.boost}` : ''}</div>`);
+        lines.push(`<div>Следующая волна: <b>${nx.title}</b>${nx.boost > 1 ? ` · закалка ❤×${nx.boost}` : ''}. Перед ней выберешь 🎁 дар.</div>`);
       } else {
         const rec = n - 1 > d.best && n > 1; d.best = Math.max(d.best, n - 1); d.run = null;
         lines.push(`<div class="unl rush">🌊 Пройдено волн: ${n - 1}. ${rec ? 'Новый рекорд!' : d.best ? 'Рекорд: ' + d.best : ''}</div>`);
@@ -3014,8 +3084,10 @@ const Rush = (() => {
       save(d);
     }catch(e){}
   }
-  return {level, menu, cards, result, restart, data, army, vetBoost, vetOf, START, V0, GROW, REWARD, VET_STEP, VET_MAX};
+  return {level, menu, cards, result, restart, data, army, vetBoost, vetOf, START, V0, GROW, REWARD, VET_STEP, VET_MAX, BOONS, offerFor, applyBoons, offerUI, pick, boonLine, goldOf};
 })();
+
+$('boonList').addEventListener('click', e => { const b = e.target.closest('[data-boon]'); if(b) Rush.pick(b.dataset.boon); });
 
 /* Card portraits rendered from the actual 3D models */
 function makeThumbs(){
