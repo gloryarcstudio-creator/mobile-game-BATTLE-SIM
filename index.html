@@ -614,7 +614,10 @@ const SFX = (() => {
     },
     get muted(){ return muted; },
     set quiet(v){ quiet = !!v; }, // simulate(): a headless battle is silent
-    toggle(){ muted = !muted; store.set('isl-mute', muted); if(master) master.gain.value = muted ? 0 : .5; return muted; }
+    toggle(){ muted = !muted; store.set('isl-mute', muted); if(master) master.gain.value = muted ? 0 : .5; return muted; },
+    buzz(pattern){ // v20: a short vibration on phones that have it; silent with the sound off, in headless runs, and at most four a second
+      if(quiet || muted) return; const now = performance.now(); if(now - (last.buzz || 0) < 250) return; last.buzz = now;
+      try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
   };
 })();
 document.addEventListener('pointerdown', () => SFX.init(), true);
@@ -1576,7 +1579,7 @@ function explode(u){
     else { const L = Math.hypot(ux,uz) || 1; v.kx += ux/L*d.knock*f*.4/v.mass; v.kz += uz/L*d.knock*f*.4/v.mass; v.vy += d.lift*f*.3/v.mass; }
   }
   puff(u.x, .6, u.z, 0xffb02e, 1.6); puff(u.x, 1.2, u.z, 0x777777, 2.2, true); puff(u.x, .2, u.z, 0xffffff, d.aoe, false, 'ring');
-  shake = Math.max(shake, .35); if(hits >= 3) hitStop = Math.max(hitStop, .08); SFX.play('boom');
+  shake = Math.max(shake, .35); if(hits >= 3) hitStop = Math.max(hitStop, .08); SFX.play('boom'); SFX.buzz(18);
   u.hp = 0; u.dead = true; lastKill = {x:u.x, z:u.z}; u.remove();
 }
 
@@ -2198,7 +2201,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
   $('lvlname').textContent = (state.replay ? '🔁 ' : '') + state.level.name; setTimeout(() => bn.classList.remove('show'), 900);
-  SFX.play('horn');
+  SFX.play('horn'); SFX.buzz(25);
   cam.manual = false; followT = .6;
   if(!store.get('isl-fhint', 0) && state.levelIdx !== 0) setTimeout(() => { if(state.mode === 'battle' && !follow && !state.paused){ toast('👆 Нажми на бойца, чтобы следить за ним'); store.set('isl-fhint', 1); } }, 2500);
 }
@@ -2306,7 +2309,7 @@ function endBattle(winner){
   $('nextBtn').hidden = !hasNext; $('nextBtn').textContent = L.rush ? `Волна ${L.wave + 1} ▶` : 'Дальше';
   $('retryBtn').hidden = !!L.rush && win; $('retryBtn').textContent = L.rush ? 'Новый натиск' : 'Переставить армию'; // a lost wave ends the run: no second try at it
   $('result').hidden = false; $('tray').hidden = true;
-  SFX.play(win || (L.sandbox && winner !== -1) ? 'win' : 'lose');
+  SFX.play(win || (L.sandbox && winner !== -1) ? 'win' : 'lose'); SFX.buzz(win ? [30, 60, 30] : 90);
   lockUI();
 }
 $('goBtn').onclick = startBattle;
@@ -2327,7 +2330,7 @@ $('clearBtn').onclick = () => {
 };
 $('teamBtn').onclick = () => { state.editTeam = 1 - state.editTeam; refreshHUD(); fitPlacement(); };
 $('pauseBtn').onclick = () => { state.paused = !state.paused; $('pauseBtn').textContent = state.paused ? 'Дальше' : 'Пауза'; };
-$('speedBtn').onclick = () => { const s = [1,2,.4]; state.speed = s[(s.indexOf(state.speed)+1)%s.length]; $('speedBtn').textContent = state.speed === .4 ? 'Медленно' : '×' + state.speed; };
+$('speedBtn').onclick = () => { const s = [1,2,3,.4]; state.speed = s[(s.indexOf(state.speed)+1)%s.length]; $('speedBtn').textContent = state.speed === .4 ? 'Медленно' : '×' + state.speed; };
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { if(state.level.rush){ startLevel(RUSH_IDX); return; } spawnSetup(state.setup); enterPlace(); }; // the rush: its run already ended, so this opens wave 1
 $('nextBtn').onclick = () => startLevel(state.level.rush ? RUSH_IDX : state.levelIdx+1);
@@ -2566,7 +2569,7 @@ const Rush = (() => {
     if(!d.run){ d.run = {wave:1, budget:START, army:[], seed:(NATIVE_RANDOM()*4294967296) >>> 0}; save(d); }
     const run = d.run, n = run.wave, w = army(n, run.seed);
     return {name:`Натиск · волна ${n}`, rush:true, wave:n, seed:run.seed, value:w.value, theme:THEME_ROT[Math.floor((n - 1)/3) % THEME_ROT.length], map:'island',
-      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
+      budget:run.budget, stars:[0, 0], color:'#2f8fd8', boost:w.boost, stats:{kills:+run.kills || 0, lost:+run.lost || 0}, hint:w.title + '. ' + w.hint, enemy:() => w.foes.map(a => a.slice()), mine:run.army.map(a => a.slice())};
   }
   function menu(box){
     if(!shown()) return;
@@ -2585,17 +2588,19 @@ const Rush = (() => {
   function restart(){ const d = data(); d.run = null; save(d); }
   function result(win, lines){ // called by endBattle: survivors and gold go on to the next wave, or the run ends
     try{
-      const L = state.level, d = data(), n = L.wave;
+      const L = state.level, d = data(), n = L.wave, mine = roster.filter(u => u.team === 0);
+      const kills = (L.stats ? L.stats.kills : 0) + mine.reduce((t, u) => t + u.kills, 0), lost = (L.stats ? L.stats.lost : 0) + mine.filter(u => u.dead).length; // v20: totals for the whole run
       if(win){
         const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100, Math.min(VET_MAX, vetOf(s[4]) + 1)]); }); // [type, x, z, waves survived]
         const kept = keep.reduce((t, a) => t + DEFS[a[0]].cost, 0), reward = r10(L.value*REWARD);
-        d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed};
+        d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed, kills, lost};
         const nx = army(n + 1, L.seed); // what comes next, so the player can plan the purchase
         lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места и станут опытнее.</div>`);
         lines.push(`<div>Следующая волна: <b>${nx.title}</b>${nx.boost > 1 ? ` · закалка ❤×${nx.boost}` : ''}</div>`);
       } else {
         const rec = n - 1 > d.best && n > 1; d.best = Math.max(d.best, n - 1); d.run = null;
         lines.push(`<div class="unl rush">🌊 Пройдено волн: ${n - 1}. ${rec ? 'Новый рекорд!' : d.best ? 'Рекорд: ' + d.best : ''}</div>`);
+        lines.push(`<div>За весь натиск: побеждено врагов ${kills}, павших своих ${lost}</div>`);
       }
       save(d);
     }catch(e){}
