@@ -142,13 +142,21 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex,#medals,#shareBox,#codeBox{background:rgba(20,32,52,.35)}
+#codex,#medals,#shareBox,#codeBox,#opts{background:rgba(20,32,52,.35)}
+#optList{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:52px;font-family:var(--f-body);color:var(--ink)}
+.opt .oi{font-size:22px;width:28px;text-align:center}.opt .ot{flex:1;display:flex;flex-direction:column}.opt .ot b{font-size:15px}.opt .ot small{color:var(--ink-soft);font-size:12.5px}
+.opt .sw{width:46px;height:28px;border-radius:14px;background:var(--lock);position:relative;flex:none;transition:background .15s}.opt .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.opt[aria-checked=true] .sw{background:#3fae5a}.opt[aria-checked=true] .sw::after{left:21px}
 #codeBox textarea{width:100%;min-height:96px;resize:none;border:2px solid var(--line);border-radius:12px;padding:10px;font:600 13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);word-break:break-all}
 #codeBox small{color:var(--ink-soft);font-size:13px;line-height:1.35}
 #codeBox .cbtns{display:flex;gap:8px}#codeBox .cbtns .big{flex:1}
 #shareBox textarea{width:100%;min-height:150px;resize:none;border:2px solid var(--line);border-radius:12px;padding:10px;font:600 14px/1.45 var(--f-body);color:var(--ink);background:var(--panel)}
 #codex .mbox,#medals .mbox{width:min(640px,100%)}
 .chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#optBtn{padding-left:12px;padding-right:12px}
+@media (max-width:420px){.chips{gap:6px}.chips .chip{padding-left:12px;padding-right:12px}#optBtn{padding-left:10px;padding-right:10px}}
+@media (max-width:380px){.chips .lng{display:none}}
 /* v12 medals */
 #medalList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .md{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 10px;border-radius:16px;background:var(--panel);border:2px solid var(--gold);box-shadow:0 3px 0 var(--line);text-align:center;font-size:12.5px;color:var(--ink-soft)}
@@ -321,9 +329,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div class="mbox">
       <div class="logo"><em>Битва</em> <span>островов</span></div>
       <div class="sub">Расставь армию и смотри, как она дерётся</div>
-      <div class="chips"><button class="chip" id="codexBtn">📖 Бойцы</button><button class="chip" id="medalBtn">🏅 Награды</button></div>
+      <div class="chips"><button class="chip" id="codexBtn">📖 Бойцы</button><button class="chip" id="medalBtn">🏅 Награды</button><button class="chip" id="optBtn" aria-label="Настройки">⚙️</button></div>
       <div id="levels"></div>
       <button class="linkbtn" id="unlockAll">Открыть все уровни</button>
+    </div>
+  </div>
+
+  <div id="opts" class="overlay" hidden role="dialog" aria-label="Настройки">
+    <div class="mbox">
+      <div class="cxh"><b>Настройки</b><button class="iconbtn" id="optClose" aria-label="Закрыть">✕</button></div>
+      <div id="optList"></div>
+      <div class="sub">Если игра на телефоне тормозит, выключи тени и погоду.</div>
     </div>
   </div>
 
@@ -409,6 +425,11 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
+const Opt = (() => { // v26 settings ('isl-opt'): vibration, weather and shadows can be turned off (sound keeps its own key, 'isl-mute')
+  const d = store.get('isl-opt', {}) || {}, o = {buzz:d.buzz !== false, weather:d.weather !== false, shadows:d.shadows !== false};
+  o.save = () => store.set('isl-opt', {buzz:o.buzz, weather:o.weather, shadows:o.shadows});
+  return o;
+})();
 
 /* ================= Data ================= */
 const DEFS = {
@@ -662,8 +683,8 @@ const SFX = (() => {
     get muted(){ return muted; },
     set quiet(v){ quiet = !!v; }, // simulate(): a headless battle is silent
     toggle(){ muted = !muted; store.set('isl-mute', muted); if(master) master.gain.value = muted ? 0 : .5; return muted; },
-    buzz(pattern){ // v20: a short vibration on phones that have it; silent with the sound off, in headless runs, and at most four a second
-      if(quiet || muted) return; const now = performance.now(); if(now - (last.buzz || 0) < 250) return; last.buzz = now;
+    buzz(pattern){ // v20: a short vibration on phones that have it; never in headless runs, at most four a second; v26: its own switch in the settings
+      if(quiet || !Opt.buzz) return; const now = performance.now(); if(now - (last.buzz || 0) < 250) return; last.buzz = now;
       try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
   };
 })();
@@ -674,12 +695,12 @@ const canvas = $('c'), ov = $('ov'), octx = ov.getContext('2d');
 let DPR = Math.min(window.devicePixelRatio||1, 1.5), ODPR = Math.min(window.devicePixelRatio||1, 2);
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false, powerPreference:'high-performance'});
 renderer.setPixelRatio(DPR);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = Opt.shadows; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, .5, 400);
 const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x5a6a48, .5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, .82);
-sun.position.set(18, 34, 14); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
+sun.position.set(18, 34, 14); sun.castShadow = Opt.shadows; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera, {left:-32,right:32,top:32,bottom:-32,near:1,far:95}); sun.shadow.bias = -0.0015;
 scene.add(sun);
 
@@ -1843,8 +1864,9 @@ const Ambient = (() => {
   let K = null, t = 0;
   const r = (a, b) => a + fxRand()*(b - a);
   function place(p, top){ p.x = cam.tx + r(-R, R); p.z = cam.tz + r(-R, R); p.y = top ? K.hi + r(0, 2) : r(K.lo, K.hi); p.ph = r(0, 6.3); p.sp = r(.7, 1.3); p.rx = r(0, 6.3); p.ry = r(0, 6.3); p.rz = r(0, 6.3); }
+  let last = null;
   function set(themeKey){
-    K = KINDS[themeKey] || null; const n = K && !quiet ? K.n : 0;
+    last = themeKey; K = KINDS[themeKey] || null; const n = K && !quiet && Opt.weather ? K.n : 0;
     mesh.count = n; mesh.visible = n > 0; if(!n) return;
     const cols = K.cols || T.leaves;
     for(let i = 0; i < n; i++){ place(P[i], false); mesh.setColorAt(i, col.setHex(cols[(fxRand()*cols.length)|0])); }
@@ -1864,7 +1886,7 @@ const Ambient = (() => {
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
-  return {set, tick};
+  return {set, tick, again:() => set(last)};
 })();
 let portrait = false, landscapeShort = false;
 function applyCam(withShake){
@@ -2364,7 +2386,7 @@ function buildMedals(){
   $('medalSub').textContent = `Получено ${n} из ${MEDALS.length}. Награды дают за победы в походе и испытании дня.`;
   $('medalList').innerHTML = MEDALS.map(m => `<div class="md${got[m.id] ? '' : ' off'}"><span class="i">${m.icon}</span><b>${m.name}</b><span>${m.how}</span>${got[m.id] ? `<small>получена ${got[m.id].split('-').reverse().join('.')}</small>` : '<small>ещё нет</small>'}</div>`).join('');
 }
-function medalLabel(){ const n = MEDALS.filter(m => medalsGot()[m.id]).length; $('medalBtn').textContent = `🏅 Награды ${n}/${MEDALS.length}`; }
+function medalLabel(){ const n = MEDALS.filter(m => medalsGot()[m.id]).length; $('medalBtn').innerHTML = `🏅<span class="lng"> Награды</span> ${n}/${MEDALS.length}`; }
 function summaryHTML(){ // v7: per unit type for both teams — how many went in, damage dealt (healing for herbalists), foes beaten, own losses
   const rows = team => { const m = {};
     for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {n:0, lost:0, dealt:0, kills:0, healed:0}); e.n++; if(u.dead) e.lost++; e.dealt += u.dealt; e.kills += u.kills; e.healed += u.healed; }
@@ -2493,7 +2515,28 @@ $('shareClose').onclick = () => { $('shareBox').hidden = true; };
 $('shareBox').onclick = e => { if(e.target === $('shareBox')) $('shareBox').hidden = true; };
 $('replayBtn').onclick = () => { if(!state.setup || state.seed == null || state.mode !== 'over') return; $('result').hidden = true; state.replay = true; beginBattle(); };
 $('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
-$('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; };
+$('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; if(!$('opts').hidden) buildOpts(); };
+function setShadows(on){ // the materials compile again without (or with) the shadow code
+  renderer.shadowMap.enabled = on; sun.castShadow = on;
+  scene.traverse(o => { const m = o.material; if(m) (Array.isArray(m) ? m : [m]).forEach(x => x.needsUpdate = true); });
+  renderer.shadowMap.needsUpdate = true;
+}
+function buildOpts(){ // v26
+  const rows = [
+    ['sound', '🔊', 'Звук', 'Звуки боя', !SFX.muted],
+    ['buzz', '📳', 'Вибрация', navigator.vibrate ? 'Толчок в начале боя, при взрывах и в конце' : 'Этот телефон или браузер не умеет вибрировать', Opt.buzz],
+    ['weather', '🍂', 'Погода', 'Листья, снег, пыльца и светлячки над полем', Opt.weather],
+    ['shadows', '🌗', 'Тени', 'Тени от бойцов, деревьев и камней', Opt.shadows]];
+  $('optList').innerHTML = rows.map(([k, i, t, d, on]) => `<button class="opt" role="switch" data-k="${k}" aria-checked="${on}"><span class="oi">${i}</span><span class="ot"><b>${t}</b><small>${d}</small></span><span class="sw"></span></button>`).join('');
+  $('optList').querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if(k === 'sound') $('muteBtn').onclick();
+    else { Opt[k] = !Opt[k]; Opt.save(); if(k === 'weather') Ambient.again(); if(k === 'shadows') setShadows(Opt.shadows); if(k === 'buzz' && Opt.buzz) SFX.buzz(30); }
+    buildOpts(); });
+}
+$('optBtn').onclick = () => { buildOpts(); $('opts').hidden = false; };
+$('optClose').onclick = () => { $('opts').hidden = true; };
+$('opts').onclick = e => { if(e.target === $('opts')) $('opts').hidden = true; };
 $('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
 function toMenu(){
   setFollow(null);
