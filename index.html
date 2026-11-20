@@ -123,6 +123,36 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (orientation:landscape) and (max-height:560px){ .lvl.daily{grid-column:1/-1} }
 .linkbtn{background:none;font-family:var(--f-body);font-weight:800;font-size:12.5px;color:var(--ink-soft);text-decoration:underline;padding:10px 8px;min-height:40px;align-self:center}
 #result .mbox{text-align:center;align-items:stretch}
+/* v7 battle summary: per unit type, both teams; opens in place of the text lines and scrolls inside the box, so the buttons stay on screen */
+#result.sumopen .mbox{max-height:100%;min-height:0}
+#result.sumopen #resText{display:none}
+#resSum{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:13px;color:var(--ink);overscroll-behavior:contain}
+#sumBtn{margin:-6px 0 -4px}
+.stot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-weight:800;font-size:12.5px}
+.stot .b{color:var(--blue)} .stot .r{color:var(--red);text-align:right}
+.stot .tg{height:10px;border-radius:5px;background:var(--red);overflow:hidden}
+.stot .tg i{display:block;height:100%;background:var(--blue)}
+.scols{display:grid;grid-template-columns:1fr;gap:10px}
+.scol{display:flex;flex-direction:column;gap:3px}
+.sh,.sr{display:grid;grid-template-columns:38px 1fr 38px 52px;align-items:center;gap:5px}
+.sh{font-size:10.5px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.02em}
+.sh span:nth-child(n+3),.sr>span:nth-child(n+3){text-align:center}
+.sh .tn{font-family:var(--f-display);font-size:14px;letter-spacing:0;text-transform:none}
+.scol.b .tn{color:var(--blue)} .scol.r .tn{color:var(--red)}
+.sr{border:2px solid var(--line);border-radius:10px;padding:1px 4px 1px 2px;min-height:34px}
+.si{position:relative;width:38px;height:30px;display:grid;place-items:center;font-size:20px}
+.si img{width:40px;height:40px;margin:-5px -1px}
+.si em{position:absolute;right:-3px;bottom:-2px;font-style:normal;font-size:10.5px;font-weight:900;background:var(--ink);color:var(--panel-solid);border-radius:8px;padding:0 4px;line-height:15px}
+.sbar{position:relative;height:20px;border-radius:7px;background:var(--line);overflow:hidden;display:flex;align-items:center}
+.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.scol.b .sbar i{background:rgba(58,124,230,.38)} .scol.r .sbar i{background:rgba(226,74,74,.36)}
+.scol .sbar.heal i{background:rgba(80,190,110,.45)}
+.sbar b{position:relative;padding-left:7px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.sbar small{position:relative;margin-left:auto;padding:0 7px 0 6px;font-size:11px;font-weight:700;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sr .z{color:var(--lock)}
+.sr .all{color:var(--red)}
+.snote{font-size:11.5px;color:var(--ink-soft);text-align:center}
+@media (orientation:landscape){ .scols{grid-template-columns:1fr 1fr} }
 .rbtns{display:flex;flex-direction:column;gap:10px}
 #resStars{font-size:40px;letter-spacing:6px;color:var(--gold);line-height:1}
 #resStars .e{color:var(--lock)}
@@ -146,6 +176,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   #resText{font-size:13px;gap:2px;line-height:1.3}
   #resText .tip,#resText .unl{padding:5px 8px;margin-top:2px}
   #resText .dly{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 12px;padding:4px 8px;margin-top:2px}
+  #sumBtn{min-height:30px;padding:4px 8px;margin:-2px 0}
+  #result.sumopen #resStars{display:none}
+  #resSum{gap:5px} .sr{min-height:30px} .si{height:26px} .si img{width:34px;height:34px;margin:-4px 0}
 }
 .big{height:52px;border-radius:16px;font-size:17px;font-weight:900;background:var(--go);color:#fff;box-shadow:0 4px 0 var(--go-dark)}
 .big.alt{background:var(--panel);color:var(--ink);box-shadow:0 4px 0 var(--line);border:2px solid var(--line)}
@@ -239,6 +272,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div id="resStars"></div>
       <div id="resTitle">Победа!</div>
       <div id="resText"></div>
+      <div id="resSum" hidden></div>
+      <button class="linkbtn" id="sumBtn" aria-expanded="false">📊 Итоги по бойцам</button>
       <div class="rbtns">
         <button class="big" id="nextBtn">Дальше</button>
         <button class="big alt" id="retryBtn">Переставить армию</button>
@@ -963,7 +998,7 @@ class Unit{
     this.face = team === 0 ? Math.PI : 0;
     this.cd = rand(.2, d.cd); this.target = null; this.retarget = 0; this.dead = false; this.removed = false; this.deadT = 0; this.fall = 0;
     this.phase = rand(0,6); this.atk = 0; this.spd = d.speed*rand(.92,1.08); this.wake = rand(0,.4); this.haste = false; this.slow = 0; this.near = null; this.squash = 0; this.hitT = 0;
-    this.dealt = 0; this.kills = 0; this.rings = 0; this.lastBy = null; this.fell = false; this.beat = rand(0,1); this.hookOut = false;
+    this.dealt = 0; this.kills = 0; this.rings = 0; this.healed = 0; this.lastBy = null; this.fell = false; this.beat = rand(0,1); this.hookOut = false;
     this.swT = -1; this.unbrace = 0; // swT: seconds into a hammer swing (-1: none); unbrace: seconds left with the brace knocked out
     this.run = 0; this.peel = 0; this.rc = 0; this.rear = 0; this.lanceA = -1; this.flank = 0; this.flankT = 0; this.boxed = 0; // rider: run-up metres, wheel-away timers
     this.mesh = offDice(() => template(type, team).clone()); this.p = {};
@@ -1146,7 +1181,7 @@ class Unit{
     else if(k === 'boulder'){ this.atk = 1; shoot('boulder', this, t); SFX.play('whoosh'); }
     else if(k === 'heal'){
       let n = 0;
-      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ u.hp = Math.min(u.maxHp, u.hp + d.heal); n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
+      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ const h0 = u.hp; u.hp = Math.min(u.maxHp, u.hp + d.heal); this.healed += u.hp - h0; n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
       if(n){ this.atk = 1; puff(t.x, .2, t.z, 0x6ee07a, 3.5, false, 'ring'); SFX.play('chime'); } else this.cd = .3;
     }
     else if(k === 'stomp'){
@@ -1898,6 +1933,31 @@ function startBattle(){
   SFX.play('horn');
   cam.manual = false; followT = .6;
 }
+const fmtN = v => Math.round(v).toLocaleString('ru-RU');
+function summaryHTML(){ // v7: per unit type for both teams — how many went in, damage dealt (healing for herbalists), foes beaten, own losses
+  const rows = team => { const m = {};
+    for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {n:0, lost:0, dealt:0, kills:0, healed:0}); e.n++; if(u.dead) e.lost++; e.dealt += u.dealt; e.kills += u.kills; e.healed += u.healed; }
+    return ORDER.filter(k => m[k]).map(k => [k, m[k]]).sort((a,b) => (b[1].dealt + b[1].healed) - (a[1].dealt + a[1].healed)); };
+  const R = [rows(0), rows(1)], tot = R.map(rs => rs.reduce((s,[,e]) => s + e.dealt, 0));
+  const top = Math.max(1, ...R.flat().map(([,e]) => Math.max(e.dealt, e.healed)));
+  const names = state.level && state.level.sandbox ? ['Синие','Красные'] : ['Твоя армия','Враги'];
+  const col = (rs, i) => `<div class="scol ${i ? 'r' : 'b'}"><div class="sh"><span class="tn" style="grid-column:1/3">${names[i]}</span><span>побед</span><span>потери</span></div>` +
+    rs.map(([k,e]) => { const heal = e.healed > e.dealt, v = heal ? e.healed : e.dealt;
+      const img = THUMB[i ? 'r:' + k : k] || THUMB[k];
+      return `<div class="sr"><span class="si">${img ? `<img src="${img}" alt="">` : DEFS[k].emoji}<em>${e.n}</em></span>` +
+        `<span class="sbar${heal ? ' heal' : ''}"><i style="width:${(v/top*100).toFixed(1)}%"></i><b>${v >= .5 ? (heal ? '+' : '') + fmtN(v) : '—'}</b><small>${DEFS[k].name}</small></span>` +
+        `<span class="${e.kills ? '' : 'z'}">${e.kills}</span><span class="${e.lost === 0 ? 'z' : e.lost === e.n ? 'all' : ''}">${e.lost}</span></div>`; }).join('') + `</div>`;
+  const share = tot[0] + tot[1] > 0 ? tot[0] / (tot[0] + tot[1]) * 100 : 50;
+  const healer = R.flat().some(([,e]) => e.healed > e.dealt);
+  return `<div class="stot"><span class="b">урон ${fmtN(tot[0])}</span><span class="tg"><i style="width:${share.toFixed(1)}%"></i></span><span class="r">${fmtN(tot[1])}</span></div>` +
+    `<div class="scols">${col(R[0], 0)}${col(R[1], 1)}</div>` +
+    `<div class="snote">Полоса — урон по врагам${healer ? ', зелёная — лечение своих' : ''}. Число на значке — сколько вышло в бой.</div>`;
+}
+function setSummary(open){
+  $('result').classList.toggle('sumopen', open); $('resSum').hidden = !open;
+  $('sumBtn').textContent = open ? '← Коротко' : '📊 Итоги по бойцам'; $('sumBtn').setAttribute('aria-expanded', open);
+  if(open) $('resSum').scrollTop = 0;
+}
 function endBattle(winner){
   state.mode = 'over'; slowmo = 1;
   const L = state.level, win = winner === 0;
@@ -1929,6 +1989,7 @@ function endBattle(winner){
   }
   if(L.daily) Daily.result(win, stars, lines);
   $('resText').innerHTML = lines.join('');
+  $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = win && !L.sandbox && !L.daily && state.levelIdx < LEVELS.length-2;
   $('nextBtn').hidden = !hasNext;
   $('result').hidden = false; $('tray').hidden = true;
@@ -1957,6 +2018,7 @@ $('speedBtn').onclick = () => { const s = [1,2,.4]; state.speed = s[(s.indexOf(s
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('nextBtn').onclick = () => startLevel(state.levelIdx+1);
+$('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
 $('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; };
 $('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
 function toMenu(){
@@ -2150,13 +2212,13 @@ function makeThumbs(){
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x667788, .5));
     const dl = new THREE.DirectionalLight(0xffffff, .75); dl.position.set(3,6,5); sc.add(dl);
     const cm = new THREE.PerspectiveCamera(30, 1, .1, 100), box = new THREE.Box3(), sph = new THREE.Sphere();
-    for(const k of ORDER){
-      const m = template(k, 0).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
+    for(const team of [0, 1]) for(const k of ORDER){ // red copies ('r:' keys) are for the enemy rows of the battle summary
+      const m = template(k, team).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
       const ln = m.getObjectByName('lance'), lp = ln && ln.parent; if(ln) lp.remove(ln); // frame the rider on its mount; the lance may run off the card
       box.setFromObject(m); box.getBoundingSphere(sph); if(ln){ ln.rotation.x = -.35; lp.add(ln); m.updateMatrixWorld(true); } // lowered on the card, so the tip and pennant stay in frame
       const dist = sph.radius/Math.sin(THREE.MathUtils.degToRad(15))*.92;
       cm.position.copy(sph.center).add(_v.set(.35,.45,1).normalize().multiplyScalar(dist)); cm.lookAt(sph.center);
-      r.clear(); r.render(sc, cm); out[k] = c.toDataURL('image/png'); sc.remove(m);
+      r.clear(); r.render(sc, cm); out[team ? 'r:' + k : k] = c.toDataURL('image/png'); sc.remove(m);
     }
     r.dispose(); r.forceContextLoss();
   }catch(e){}
