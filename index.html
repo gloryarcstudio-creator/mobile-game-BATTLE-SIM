@@ -819,6 +819,7 @@ const SFX = (() => {
     boom(){ tone('sine', 85, 28, .6, .65); nz('lowpass', 1000, .7, .6, .55, 120); },
     drum(){ tone('sine', 165*R(), 70, .12, .2); },
     whip(){ nz('bandpass', 700*R(), 4, .15, .2, 3600); },
+    net(){ nz('bandpass', 2600*R(), 3, .14, .07, 800); nz('lowpass', 700*R(), .8, .24, .22); tone('triangle', 170*R(), 85, .2, .1, .03); }, // v47: the net falls: a rope swish, then a soft thump
     clank(){ tone('square', 1480*R(), 1320, .06, .05); tone('triangle', 2350*R(), 2100, .16, .06, .012); nz('highpass', 2600, 1, .05, .12); },
     horn(){ tone('sawtooth', 196, 196, .6, .07); tone('sawtooth', 294, 294, .6, .05, .06); },
     smash(){ tone('sine', 105*R(), 36, .34, .5); nz('lowpass', 900, .8, .2, .3, 180); tone('triangle', 640*R(), 560, .14, .05, .01); }, // the hammer lands
@@ -1420,7 +1421,7 @@ class Unit{
     if(INST) this.own = rigOwners(this.mesh); else scene.add(this.mesh);
     this.sync();
   }
-  sync(){ this.mesh.position.set(this.x, this.y, this.z); if(!this.dead) this.mesh.rotation.set(0, this.face, 0); }
+  sync(){ this.mesh.position.set(this.x, this.y, this.z); if(!this.dead){ const w = this.netT > 0 ? Math.min(1, this.netT*2) : 0; this.mesh.rotation.set(0, this.face + (w ? Math.sin(this.netT*29)*.13*w : 0), w ? Math.sin(this.netT*21)*.06*w : 0); } } // v47: a tangled unit twists and rocks in the net
   hurt(amount, dx, dz, knock, lift, ranged, src){
     if(this.dead) return 0;
     const d = this.def;
@@ -2040,7 +2041,7 @@ function updateProjectiles(dt){
       if(land) for(const u of alive[1-p.team]){ if(u.dead || (u.x-p.tx)**2 + (u.z-p.tz)**2 > (p.aoe + u.r)**2) continue;
         const T = p.dur*(u.type === 'beast' ? .5 : 1); u.hurt(p.dmg, (u.x-p.tx) || .01, u.z-p.tz, 0, 0, true, p.src);
         if(!(u.netT > T)) u.netT = u.net0 = T; if(u.type === 'rider'){ u.run = 0; u.rpx = null; } n++; }
-      if(land) puff(p.tx, .12, p.tz, 0xe9dcb4, p.aoe + .2, false, 'ring'); if(n) SFX.play('whip'); releaseProj(p);
+      if(land) puff(p.tx, .12, p.tz, 0xe9dcb4, p.aoe + .2, false, 'ring'); if(n){ SFX.play('net'); if(n >= 3) hitStop = Math.max(hitStop, .05); } releaseProj(p);
       if(p.team === 0 && n > stats.net) stats.net = n; // v44: medal «Богатый улов»
     } else if(p.kind === 'hive'){ // v39: the hive bursts where it lands (in the sea it is lost): a swarm for dur s
       if(land){ swarms.push({team:p.team, src:p.src, x:p.tx, z:p.tz, r:p.aoe, t:p.dur, dps:p.dmg, tick:0, hit:new Set()}); p.mesh.position.y = .25; p.mesh.rotation.set(0, 0, 0); stuck.push({p, t:p.dur});
