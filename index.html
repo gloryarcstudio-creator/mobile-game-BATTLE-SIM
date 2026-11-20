@@ -625,6 +625,11 @@ const LEVELS = [
    // v23: sweeps (lvl2, 6 seeds) at 1900: catapults+shields, archers with shields or with a chief of your own win; at 1650 only tuned armies do
    enemy:()=>[...F('chief',0,-9,1,1), ...F('brawler',0,-10.6,14,14,1.05), ...F('hammer',0,-12.2,3,3,1.8), ...F('archer',0,-13.8,10,10,1.3), ...F('drummer',0,-15.3,2,2,3),
      ...F('healer',0,-16.4,2,2,3), ...F('catapult',0,-18,1,1)]},
+  {name:'Узкое горло', theme:'frost', map:'isthmus', budget:2100, stars:[1900,1700], color:'#3f7f9a', bonus:true,
+   hint:'Испытание: бой на перешейке. Бочки и Рогачи сбрасывают в море тех, кто толпится у перемычки. Не лезь в узкое место толпой.',
+   // v29: sweeps (lvl2, 6 seeds) at 2100: shields+archers, a chief with archers or with steppe riders, steppe with shields win; 3★ at 1700 only a tuned shield+archer line
+   enemy:()=>[...F('beast',0,-10,2,2,5), ...F('bomber',0,-11.8,8,8,1.6), ...F('brawler',0,-13.2,16,14,1.0), ...F('hammer',0,-14.6,3,3,1.8), ...F('drummer',0,-15.8,2,2,3),
+     ...F('archer',0,-17,10,10,1.2), ...F('catapult',0,-19,1,1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
