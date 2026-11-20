@@ -38,6 +38,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .chip{background:var(--panel);border-radius:14px;height:40px;padding:0 11px;font-family:var(--f-display);font-weight:700;font-size:14px;box-shadow:0 2px 0 var(--line);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .iconbtn{width:40px;height:40px;border-radius:12px;background:var(--panel);font-size:17px;font-weight:900;box-shadow:0 2px 0 var(--line);flex:none;display:grid;place-items:center}
 #lvlname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
+#hud .sbb{flex:none;border:0;color:var(--ink);cursor:pointer}@media (max-width:640px){#hud .sbb .w{display:none}} /* v32: the sandbox's mirror and rival in a landscape phone, where the info card is hidden */
 #budget .v{font-variant-numeric:tabular-nums}
 /* v15: the fighter the camera follows */
 #follow{position:absolute;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));z-index:4;border:0;color:var(--ink);cursor:pointer;height:38px;padding:0 10px 0 4px;max-width:calc(100% - 24px)}
@@ -313,6 +314,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <div id="hud" hidden>
     <button class="iconbtn" id="backBtn" aria-label="В меню">‹</button>
     <div class="chip" id="lvlname">Уровень</div>
+    <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button>
     <div class="chip" id="budget">💰 <span class="v">0</span></div>
     <div class="chip" id="counts"><span class="b" id="cB">0</span><span class="tug"><i id="tugB"></i></span><span class="r" id="cR">0</span></div>
     <button class="iconbtn" id="muteBtn" aria-label="Звук">🔊</button>
@@ -2295,8 +2297,42 @@ function scout(type, u){ // v27: the info card shows a foe and how to beat it, u
 $('info').addEventListener('click', e => {
   const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
   if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
-  const a = e.target.closest('[data-act]'); if(a){ if(a.dataset.act === 'map') $('mapBtn').onclick(); else openCode(); }
+  const a = e.target.closest('[data-act]'); if(!a) return;
+  const act = a.dataset.act; if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else openCode();
 });
+/* v32 sandbox helpers. Mirror: the side being edited is copied to the other side, reflected across the middle of the field.
+   Rival: the other side gets a random army of a daily archetype, worth about as much gold as the edited side (at least 600).
+   Both replace whatever the other side had; a spot outside its zone on this map is skipped. */
+function sbFill(team, list){
+  units.forEach(u => { if(u.team === team) u.remove(); }); units = units.filter(u => !u.removed);
+  const added = [];
+  for(const [type, x, z] of list) if(canPlace(team, type, x, z) === 'ok'){ const u = new Unit(type, team, x, z); units.push(u); added.push(u); }
+  if(added.length) state.undo.push(added);
+  state.scout = null; SFX.play('pop'); refreshHUD();
+  return added.length;
+}
+const sideName = t => t ? 'Красные' : 'Синие';
+$('mirrorBtn').onclick = () => mirrorArmy(); $('rivalBtn').onclick = () => rivalArmy();
+function mirrorArmy(){
+  if(state.mode !== 'place' || !state.level.sandbox) return;
+  const from = state.editTeam, src = units.filter(u => u.team === from && !u.removed);
+  if(!src.length){ toast(`Сначала поставь ${from ? 'красных' : 'синих'}: их и отразим`); SFX.play('nope'); return; }
+  const n = sbFill(1 - from, src.map(u => [u.type, u.x, -u.z]));
+  toast(`🪞 ${sideName(1 - from)} повторяют строй: ${n} из ${src.length}`);
+}
+function rivalArmy(){
+  if(state.mode !== 'place' || !state.level.sandbox) return;
+  const to = 1 - state.editTeam, R = (() => { let a = (NATIVE_RANDOM()*4294967296) >>> 0;
+    return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; })();
+  const pool = Daily.ARCH.concat([Daily.RAID]), arch = pool[Math.floor(R()*pool.length)];
+  const V = Math.max(600, spent(state.editTeam)), c = {};
+  for(const [type, share] of arch.parts) c[type] = Math.max(0, Math.round(V*share*(.8 + R()*.4)/DEFS[type].cost));
+  if(!Object.values(c).some(v => v > 0)) c.brawler = Math.round(V/DEFS.brawler.cost);
+  let total = 0; for(const t in c) total += c[t];
+  while(total > 56){ const t = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; c[t]--; total--; }
+  const n = sbFill(to, Daily.layout(ORDER.filter(t => c[t] > 0).map(t => [t, c[t]]), state.level.map, to));
+  toast(`🎲 ${sideName(to)}: ${arch.name}, ${n} ${pl(n, 'боец', 'бойца', 'бойцов')} на ${fmtN(spent(to))} 💰`, 3500);
+}
 function refreshHUD(){
   if(!state.level) return;
   const left = budgetOf(state.editTeam) - spent(state.editTeam);
@@ -2311,6 +2347,7 @@ function refreshHUD(){
   $('budget').classList.toggle('low', !L.sandbox && left < 20);
   $('budget').hidden = state.mode !== 'place' || L.sandbox; // no budget in the sandbox: leaves room for the title and both counts
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
+  $('mirrorBtn').hidden = $('rivalBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort);
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
     const goal = L.sandbox ? '' : L.rush ? (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
@@ -2320,7 +2357,7 @@ function refreshHUD(){
       : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
         (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
           (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
@@ -2477,7 +2514,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
-  SFX.music('battle');
+  SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
@@ -2487,6 +2524,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   if(!store.get('isl-fhint', 0) && state.levelIdx !== 0) setTimeout(() => { if(state.mode === 'battle' && !follow && !state.paused){ toast('👆 Нажми на бойца, чтобы следить за ним'); store.set('isl-fhint', 1); } }, 2500);
 }
 const fmtN = v => Math.round(v).toLocaleString('ru-RU');
+const pl = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many; // 1 бой, 2 боя, 5 боёв
 /* v12 medals: checked after every campaign or daily battle (never in the sandbox); 'isl-medals' maps id -> day earned */
 const MEDALS = [
   {id:'first',  icon:'🏆', name:'Первая победа',     how:'Выиграй любой бой.',                               test:c => c.win},
@@ -2538,7 +2576,7 @@ const Chron = {
     const w = +s.w || 0, t = +s.t || 0, mins = Math.round(t/60);
     const time = t < 60 ? `${Math.round(t)}<small> с</small>` : mins < 60 ? `${mins}<small> мин</small>` : `${Math.floor(mins/60)}<small> ч</small> ${mins % 60}<small> мин</small>`;
     const rush = Rush.data().best || 0;
-    const tile = (v, l) => `<div class="ct"><b>${v}</b><span>${l}</span></div>`, pl = (n, a, b2, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b2 : c;
+    const tile = (v, l) => `<div class="ct"><b>${v}</b><span>${l}</span></div>`;
     const top = o => Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => DEFS[k] && +v > 0).sort((a, c) => c[1] - a[1])[0];
     const fav = top(s.u), dmg = top(s.d);
     const pic = k => THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : `<span style="font-size:24px">${DEFS[k].emoji}</span>`;
