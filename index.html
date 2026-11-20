@@ -165,6 +165,16 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (max-width:380px){.chips .lng{display:none}}
 /* v12 medals */
 #medalList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chr{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.chh{font-family:var(--f-display);font-weight:700;font-size:17px;color:var(--ink);display:flex;align-items:baseline;gap:8px}.chh small{font-family:var(--f-body);font-size:12px;color:var(--ink-soft);font-weight:600}
+.chg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ct{display:flex;flex-direction:column;align-items:center;padding:7px 4px 6px;border-radius:12px;background:var(--panel-solid);text-align:center;min-width:0}
+.ct b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}.ct b small{font-size:12px;color:var(--ink-soft);font-weight:700}
+.ct span{font-size:11.5px;color:var(--ink-soft);line-height:1.2}
+.cf{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft)}.cf img{width:30px;height:30px;flex:none}.cf b{color:var(--ink)}
+.chr.empty{font-size:13px;color:var(--ink-soft)}
+@media (min-width:560px){.chg{grid-template-columns:repeat(6,1fr)}}
+@media (orientation:landscape) and (max-height:520px){#opts .mbox{width:min(660px,100%)}#optList{display:grid;grid-template-columns:1fr 1fr}}
 .md{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 10px;border-radius:16px;background:var(--panel);border:2px solid var(--gold);box-shadow:0 3px 0 var(--line);text-align:center;font-size:12.5px;color:var(--ink-soft)}
 .md .i{font-size:34px;line-height:1.1}
 .md b{font-size:14.5px;color:var(--ink);line-height:1.2}
@@ -361,6 +371,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <div id="medals" class="overlay" hidden>
     <div class="mbox">
       <div class="cxh"><b>Награды</b><button class="iconbtn" id="medalsClose" aria-label="Закрыть">✕</button></div>
+      <div id="chron"></div>
       <div class="sub" id="medalSub"></div>
       <div id="medalList"></div>
     </div>
@@ -2508,8 +2519,40 @@ function checkMedals(win){ // returns the medals this battle earned
   if(fresh.length) store.set('isl-medals', got);
   return fresh;
 }
+/* v31 «Летопись»: career totals in 'isl-stats', from every campaign, trial, daily and rush battle (never the sandbox, where
+   the player sets up both sides, and never a replay). Counted from the first battle after this version: older battles left no record. */
+const Chron = {
+  get(){ const s = store.get('isl-stats', null); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; },
+  add(win){
+    const L = state.level; if(!L || L.sandbox) return;
+    const s = this.get(), n = k => +s[k] || 0, u = s.u && typeof s.u === 'object' ? s.u : {}, d = s.d && typeof s.d === 'object' ? s.d : {};
+    let k = 0, lost = 0;
+    for(const x of roster){ if(x.team === 1){ if(x.dead) k++; continue; }
+      u[x.type] = (+u[x.type] || 0) + 1; d[x.type] = (+d[x.type] || 0) + Math.round(x.dealt || 0); if(x.dead) lost++; }
+    store.set('isl-stats', {b:n('b') + 1, w:n('w') + (win ? 1 : 0), k:n('k') + k, sea:n('sea') + (stats.rings[1] || 0), lost:n('lost') + lost,
+      t:Math.round(n('t') + state.time), u, d, since:typeof s.since === 'string' && s.since ? s.since : new Date().toISOString().slice(0, 10)});
+  },
+  html(){
+    const s = this.get(), b = +s.b || 0;
+    if(!b) return `<div class="chr empty"><div class="chh">📜 Летопись</div>Здесь появятся твои итоги: бои, победы, побеждённые враги и любимые бойцы. Считаются бои в походе, испытаниях, испытании дня и натиске.</div>`;
+    const w = +s.w || 0, t = +s.t || 0, mins = Math.round(t/60);
+    const time = t < 60 ? `${Math.round(t)}<small> с</small>` : mins < 60 ? `${mins}<small> мин</small>` : `${Math.floor(mins/60)}<small> ч</small> ${mins % 60}<small> мин</small>`;
+    const rush = Rush.data().best || 0;
+    const tile = (v, l) => `<div class="ct"><b>${v}</b><span>${l}</span></div>`, pl = (n, a, b2, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b2 : c;
+    const top = o => Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => DEFS[k] && +v > 0).sort((a, c) => c[1] - a[1])[0];
+    const fav = top(s.u), dmg = top(s.d);
+    const pic = k => THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : `<span style="font-size:24px">${DEFS[k].emoji}</span>`;
+    return `<div class="chr"><div class="chh">📜 Летопись${s.since ? `<small>с ${s.since.split('-').reverse().join('.')}</small>` : ''}</div><div class="chg">` +
+      tile(fmtN(b), pl(b, 'бой', 'боя', 'боёв')) + tile(`${fmtN(w)}<small> ${Math.round(w/b*100)}%</small>`, pl(w, 'победа', 'победы', 'побед')) + tile(fmtN(+s.k || 0), 'врагов побеждено') +
+      tile(fmtN(+s.sea || 0), 'сброшено в море') + tile(time, 'в бою') + tile(rush ? fmtN(rush) : '—', 'рекорд натиска') + `</div>` +
+      (fav ? `<div class="cf">${pic(fav[0])}<span>Чаще всех в бой идёт <b>${DEFS[fav[0]].name}</b>: ${fmtN(fav[1])} ${pl(+fav[1], 'раз', 'раза', 'раз')}</span></div>` : '') +
+      (dmg && dmg[0] !== (fav && fav[0]) ? `<div class="cf">${pic(dmg[0])}<span>Больше всех урона: <b>${DEFS[dmg[0]].name}</b>, ${fmtN(dmg[1])}</span></div>` :
+        dmg ? `<div class="cf"><span style="width:30px;text-align:center">⚔️</span><span>Он же нанёс больше всех урона: ${fmtN(dmg[1])}</span></div>` : '') + `</div>`;
+  }
+};
 function buildMedals(){
   const got = medalsGot(), n = MEDALS.filter(m => got[m.id]).length;
+  $('chron').innerHTML = Chron.html();
   $('medalSub').textContent = `Получено ${n} из ${MEDALS.length}. Награды дают за победы в походе и испытании дня.`;
   $('medalList').innerHTML = MEDALS.map(m => `<div class="md${got[m.id] ? '' : ' off'}"><span class="i">${m.icon}</span><b>${m.name}</b><span>${m.how}</span>${got[m.id] ? `<small>получена ${got[m.id].split('-').reverse().join('.')}</small>` : '<small>ещё нет</small>'}</div>`).join('');
 }
@@ -2596,6 +2639,7 @@ function endBattle(winner){
       if(firstWin && next && !next.sandbox && next.unlock){ const nu = next.unlock[0]; lines.push(`<div class="unl">${THUMB[nu] ? `<img src="${THUMB[nu]}" alt="">` : DEFS[nu].emoji} Новый юнит: ${DEFS[nu].name}</div>`); }
     }
   }
+  Chron.add(win); // v31: before Rush.result, which may close the run
   if(L.daily) Daily.result(win, stars, lines);
   if(L.rush) Rush.result(win, lines);
   const fresh = checkMedals(win);
