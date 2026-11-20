@@ -2639,7 +2639,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Степная конница', parts:[['steppe',.4],['rider',.4],['drummer',.2]]},
   {name:'Баллисты за копьями', parts:[['ballista',.35],['shield',.3],['spear',.35]]},
   {name:'Вождь и дружина', parts:[['chief',.35],['brawler',.35],['hooker',.15],['drummer',.15]]},
-  {name:'Копейный лес', parts:[['spear',.5],['archer',.3],['healer',.2]]}
+  {name:'Копейный лес', parts:[['spear',.5],['archer',.3],['healer',.2]]},
+  {name:'Под знамёнами', parts:[['banner',.12],['shield',.3],['brawler',.25],['archer',.33]]} // v56
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -3539,7 +3540,8 @@ function drawOverlay(raw){
     const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'ballista' ? 2.8 : u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'chief' ? 3.9 : u.def.mount ? 3.1 : 2.25;
     _v.set(u.x, u.y + h, u.z).project(camera); if(_v.z > 1) continue;
     const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H, w = u.type === 'beast' ? 36 : u.type === 'catapult' || u.type === 'ballista' ? 26 : u.type === 'hammer' ? 22 : u.type === 'chief' ? 30 : u.def.mount ? 24 : 18;
-    octx.globalAlpha = Math.min(1, u.hitT/.5); octx.fillStyle = 'rgba(20,28,40,.6)'; octx.fillRect(sx-w/2-1, sy-1, w+2, 5);
+    octx.globalAlpha = Math.min(1, u.hitT/.5); octx.fillStyle = u.guard > 0 ? '#f2c94c' : 'rgba(20,28,40,.6)'; octx.fillRect(sx-w/2-1, sy-1, w+2, 5); // v56: a gold frame while a banner guards it
+    if(u.guard > 0){ octx.fillStyle = 'rgba(20,28,40,.6)'; octx.fillRect(sx-w/2, sy, w, 3); }
     octx.fillStyle = '#fff'; octx.fillRect(sx-w/2, sy, w*clamp(u.shownHp/u.maxHp,0,1), 3);
     octx.fillStyle = TEAM_COL[u.team].css; octx.fillRect(sx-w/2, sy, w*clamp(u.hp/u.maxHp,0,1), 3);
   }
