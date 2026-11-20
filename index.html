@@ -701,6 +701,11 @@ const LEVELS = [
    hint:'Испытание: орда с Рогачами и бочкарями идёт на тебя через три прохода в руинах. Перекрой проходы щитами (можно с приказом 🚩) и бей тех, кто в них толпится.',
    // v48: sweeps (lvl2, 6 seeds) at 1600: shields with archers, catapults, bees, netters or hammers all win; a one-type army only as horse archers (33%); 3★ at 1300 needs a tuned mix
    enemy:()=>[...F('beast',0,-5,2,2,7), ...F('brawler',0,-7,30,15,1.1), ...F('bomber',0,-9.5,4,4,3), ...F('drummer',0,-10.5,2,2,6), ...F('archer',0,-12,8,8,1.5)]},
+  {name:'Стяг на перешейке', theme:'autumn', map:'isthmus', budget:1700, stars:[1550,1400], unlock:['banner'], color:'#c9862f', bonus:true,
+   hint:'Испытание: бочки, катапульты и баллисты бьют по плотному строю и сбрасывают его с перешейка. Новый боец Знаменосец бережёт всех рядом: им меньше урона, и их труднее столкнуть. Поставь его за щитами, у лучников.',
+   // v54: sweeps (lvl2, 8 seeds) at 1700: shields with archers, catapults with shields and drummer mixes win; at 1400 (3★) banners+drummers+shields+archers 88%
+   // (63% without the banners), banners+shields+archers 50% (25% without); one-type armies at most 25% (chiefs)
+   enemy:()=>[...F('hammer',0,-10,3,3,2.4), ...F('spear',0,-11.2,4,4,1.6), ...F('bomber',0,-12.4,6,6,1.6), ...F('brawler',0,-13.6,8,8,1.1), ...F('netter',0,-14.8,2,2,6), ...F('archer',0,-15.8,6,6,1.6), ...F('ballista',0,-17.4,2,2,6), ...F('catapult',0,-19.2,3,3,4.5)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
