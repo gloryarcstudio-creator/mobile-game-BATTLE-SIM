@@ -591,6 +591,7 @@ function F(type, cx, cz, n, cols, sp){ // formation helper; rows extend away fro
     out.push([type, cx + (c-(Math.min(cols,n)-1)/2)*sp, cz - (r-(rows-1)/2)*sp]); }
   return out;
 }
+const H = list => list.map(a => [a[0], a[1], a[2], 1, 1]); // v36: enemies told to hold their spot (see Hold): F(...) wrapped in H(...)
 const LEVELS = [
   {name:'Зелёная опушка', theme:'meadow', map:'island', budget:340, stars:[340,300], unlock:['brawler','shield','archer'], color:'#5fa83a',
    hint:'Разминка. Рубаки дешёвые и быстро добегают до лучников.',
@@ -668,6 +669,11 @@ const LEVELS = [
    // v34: sweeps (lvl2, 6 seeds) at 1500: ballistas with shields and archers, Рогачи with archers win; no one-type army does; 3★ at 1300 needs a tuned mix
    enemy:()=>[...F('shield',0,-8.6,6,6,1.3), ...F('shield',0,-10.2,6,6,1.3), ...F('hammer',0,-11.8,3,3,1.8), ...F('brawler',0,-13.2,8,8,1.1), ...F('archer',0,-14.8,8,8,1.3),
      ...F('healer',0,-16.4,3,3,2.4), ...F('drummer',0,-17.6,2,2,3), ...F('catapult',0,-19.2,1,1)]},
+  {name:'Застава у брода', theme:'bloom', map:'bridge', budget:1600, stars:[1450,1300], color:'#3f8a5a', bonus:true,
+   hint:'Испытание: застава ждёт у моста 🚩 и бьёт по переправе, только всадники скачут к тебе сами. Ломай её строй издалека, прикрыв стрелков щитами.',
+   // v36: the first level whose enemies hold (H). Sweeps (lvl2, 6 seeds) at 1600: catapults or ballistas behind shields win, no one-type army does; 3★ at 1300 needs a tuned mix
+   enemy:()=>[...H(F('bomber',0,-8.6,3,3,1.6)), ...H(F('shield',0,-9.8,6,6,1.3)), ...H(F('hammer',0,-11.2,3,3,1.8)), ...F('rider',-5,-14,2,1,2.2), ...F('rider',5,-14,2,1,2.2), ...H(F('archer',0,-12.8,8,8,1.3)),
+     ...H(F('healer',0,-14.2,2,2,3)), ...H(F('catapult',0,-16.5,1,1))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -2368,8 +2374,8 @@ function vetNote(){ // v18: veterans standing in the rush's zone
   return n ? `<br><span style="white-space:nowrap"><b style="color:var(--gold-ink)">⌃ Ветераны: ${n}</b> · ❤ +10% за каждую пережитую волну</span>` : '';
 }
 function enemySummary(){
-  const c = {}; for(const u of units) if(u.team === 1 && !u.removed) c[u.type] = (c[u.type]||0) + 1;
-  return ORDER.filter(k => c[k]).map(k => `<button class="es${state.scout === k ? ' on' : ''}" data-scout="${k}" aria-label="${DEFS[k].name}: как победить">${THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : DEFS[k].emoji}×${c[k]}</button>`).join('');
+  const c = {}, h = {}; for(const u of units) if(u.team === 1 && !u.removed){ c[u.type] = (c[u.type]||0) + 1; if(u.hold > 0) h[u.type] = 1; }
+  return ORDER.filter(k => c[k]).map(k => `<button class="es${state.scout === k ? ' on' : ''}" data-scout="${k}" aria-label="${DEFS[k].name}: как победить">${THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : DEFS[k].emoji}×${c[k]}${h[k] ? '🚩' : ''}</button>`).join(''); // v36: 🚩 these wait in place
 }
 function scout(type, u){ // v27: the info card shows a foe and how to beat it, until the player picks a card or places a unit
   state.scout = type; state.erase = false; SFX.play('pop'); refreshHUD();
@@ -2507,8 +2513,8 @@ const Hold = { // v35: the order «стоять»: every fighter of a chosen typ
     const R = u.def.range + u.r + 4 + (u.def.run || 0);
     for(const f of alive[1-u.team]) if((f.x-u.x)**2 + (f.z-u.z)**2 < (R + f.r)**2) return this.release(u);
   },
-  release(u){ // the wait ends for u and for every holder of its side within 8 m: an ambush springs together
-    for(const o of alive[u.team]) if(o.hold > 0 && (o.x-u.x)**2 + (o.z-u.z)**2 < 64){ o.hold = 0; o.retarget = 0; }
+  release(u){ // the wait ends for u and for every holder of its type and side within 8 m: an ambush springs together (v36: same type only, so archers stepping up never pull a holding shield line along)
+    for(const o of alive[u.team]) if(o.hold > 0 && o.type === u.type && (o.x-u.x)**2 + (o.z-u.z)**2 < 64){ o.hold = 0; o.retarget = 0; }
     u.hold = 0; u.retarget = 0;
   },
   hint(){ // once, on the first level where it helps: the order exists
@@ -2581,7 +2587,7 @@ function startLevel(i){
   state.erase = false; state.scout = null; Hold.load();
   if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } } // v28: the sandbox keeps the map it was left on
   buildWorld(L.theme, L.map);
-  spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
+  spawnSetup(L.enemy().map(([t,x,z,m,h]) => h ? [t,1,x,z,m||1,1] : m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; $('mapBtn').hidden = !L.maps; $('tools').classList.toggle('sb', !!L.sandbox); // v25: a rush army is its survivors, no code for it
   buildCards();
   enterPlace();
@@ -2619,7 +2625,8 @@ function startBattle(){
   if(state.level.rush && state.level.offer){ Rush.offerUI(); return; } // v33: the wave's gift comes first
   const [b, r] = updateCounts(true);
   if(!b || !r){ toast(!b ? 'Поставь хотя бы одного синего' : 'Поставь хотя бы одного красного'); SFX.play('nope'); return; }
-  state.setup = units.filter(u => !u.removed).map(u => Hold.has(u.team, u.type) ? [u.type, u.team, u.x, u.z, u.boost || 1, 1] : u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
+  const held = u => u.team === 1 && !state.level.sandbox ? u.hold > 0 : Hold.has(u.team, u.type); // a level's enemies bring their own orders
+  state.setup = units.filter(u => !u.removed).map(u => held(u) ? [u.type, u.team, u.x, u.z, u.boost || 1, 1] : u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
   state.spent = spent(0); Army.save();
   state.seed = (NATIVE_RANDOM()*4294967296) >>> 0; state.replay = false;
   beginBattle();
@@ -3289,7 +3296,7 @@ const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type ==
 function drawHolds(W, H){ // v35: a pennant over each fighter told to hold its spot (placement: by its type's order; battle: until the wait ends)
   const place = state.mode === 'place'; camera.updateMatrixWorld(); octx.lineJoin = 'round'; octx.lineCap = 'round';
   for(const u of units){
-    if(u.dead || u.removed || !(place ? Hold.has(u.team, u.type) : u.hold > 0)) continue;
+    if(u.dead || u.removed || !(place && (u.team === 0 || state.level.sandbox) ? Hold.has(u.team, u.type) : u.hold > 0)) continue;
     _v.set(u.x, u.y + headH(u), u.z).project(camera); if(_v.z > 1) continue;
     const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 5 - (place && u.boost > 1 ? 4.5*Rush.vetOf(u.boost) + 2 : 0);
     octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx, sy - 15); octx.lineWidth = 3.5; octx.strokeStyle = 'rgba(20,28,40,.7)'; octx.stroke();
@@ -3518,7 +3525,7 @@ resize(); THUMB = makeThumbs(); buildMenu(); menuToHot(); buildWorld('meadow', '
 renderer.compile(scene, camera); // every shader program up front (r128 also visits hidden objects): fx batches, the puff shader, and the ghost ring,
                                  // whose persistent material keeps the zone overlays' program alive across level changes
 frame();
-window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS, MAPS, THEMES, simulate, F, renderer, cam,
+window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS, MAPS, THEMES, simulate, F, H, renderer, cam,
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
