@@ -126,8 +126,20 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex{background:rgba(20,32,52,.35)}
-#codex .mbox{width:min(640px,100%)}
+#codex,#medals{background:rgba(20,32,52,.35)}
+#codex .mbox,#medals .mbox{width:min(640px,100%)}
+.chips{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+/* v12 medals */
+#medalList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.md{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 10px;border-radius:16px;background:var(--panel);border:2px solid var(--gold);box-shadow:0 3px 0 var(--line);text-align:center;font-size:12.5px;color:var(--ink-soft)}
+.md .i{font-size:34px;line-height:1.1}
+.md b{font-size:14.5px;color:var(--ink);line-height:1.2}
+.md small{font-size:11px;font-weight:800;color:var(--gold-ink)}
+.md.off{border-color:var(--line)}
+.md.off .i{filter:grayscale(1);opacity:.4}
+.md.off small{color:var(--ink-soft)}
+#resText .unl.med{background:none;border:2px solid var(--gold);color:var(--ink);flex-wrap:wrap}
+@media (orientation:landscape){ #medalList{grid-template-columns:repeat(4,1fr)} }
 .cxh{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-20px;background:var(--panel-solid);padding:6px 0 4px;margin-top:-6px;z-index:1}
 .cxh b{font-family:var(--f-display);font-weight:900;font-size:28px}
 #codexList{display:grid;grid-template-columns:1fr;gap:10px}
@@ -285,7 +297,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <div class="mbox">
       <div class="logo"><em>Битва</em> <span>островов</span></div>
       <div class="sub">Расставь армию и смотри, как она дерётся</div>
-      <button class="chip" id="codexBtn">📖 Бойцы: кто против кого</button>
+      <div class="chips"><button class="chip" id="codexBtn">📖 Бойцы</button><button class="chip" id="medalBtn">🏅 Награды</button></div>
       <div id="levels"></div>
       <button class="linkbtn" id="unlockAll">Открыть все уровни</button>
     </div>
@@ -296,6 +308,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div class="cxh"><b>Бойцы</b><button class="iconbtn" id="codexClose" aria-label="Закрыть">✕</button></div>
       <div class="sub">Кого каждый боец бьёт, кого боится и как его победить.</div>
       <div id="codexList"></div>
+    </div>
+  </div>
+
+  <div id="medals" class="overlay" hidden>
+    <div class="mbox">
+      <div class="cxh"><b>Награды</b><button class="iconbtn" id="medalsClose" aria-label="Закрыть">✕</button></div>
+      <div class="sub" id="medalSub"></div>
+      <div id="medalList"></div>
     </div>
   </div>
 
@@ -1883,6 +1903,7 @@ function buildMenu(){
   });
   try{ Daily.menu(box); }catch(e){} // a daily-side failure never blocks the campaign menu or start-up
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
+  medalLabel();
 }
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
@@ -1902,6 +1923,8 @@ function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each
 }
 $('codexBtn').onclick = () => { buildCodex(); $('codex').hidden = false; $('codex').scrollTop = 0; };
 $('codexClose').onclick = () => { $('codex').hidden = true; };
+$('medalBtn').onclick = () => { buildMedals(); $('medals').hidden = false; $('medals').scrollTop = 0; };
+$('medalsClose').onclick = () => { $('medals').hidden = true; };
 function menuToHot(){ // when the menu opens, a level waiting below the fold (new levels for a returning player) scrolls into view
   const m = $('menu'), h = m.querySelector('.lvl.hot'); if(!h || m.hidden) return;
   const r = h.getBoundingClientRect(), mr = m.getBoundingClientRect();
@@ -2063,6 +2086,42 @@ function startBattle(){
   cam.manual = false; followT = .6;
 }
 const fmtN = v => Math.round(v).toLocaleString('ru-RU');
+/* v12 medals: checked after every campaign or daily battle (never in the sandbox); 'isl-medals' maps id -> day earned */
+const MEDALS = [
+  {id:'first',  icon:'🏆', name:'Первая победа',     how:'Выиграй любой бой.',                               test:c => c.win},
+  {id:'clean',  icon:'🛡️', name:'Без потерь',        how:'Победи и не потеряй ни одного бойца.',             test:c => c.win && c.lost === 0},
+  {id:'fast',   icon:'⚡', name:'Молния',            how:'Победи армию из 20+ бойцов быстрее чем за 15 секунд.', test:c => c.win && c.time < 15 && c.n1 >= 20},
+  {id:'sea',    icon:'🌊', name:'Морской бой',       how:'Сбрось в море 10 врагов за один бой.',            test:c => c.sea >= 10},
+  {id:'mono',   icon:'🎯', name:'Один в поле воин',  how:'Победи армию из 20+ бойцов бойцами одного вида.', test:c => c.win && c.types === 1 && c.n1 >= 20},
+  {id:'thrift', icon:'💰', name:'Скупой полководец', how:'Победи, потратив не больше 70% бюджета.',          test:c => c.win && c.spent <= c.budget*.7},
+  {id:'few',    icon:'🐜', name:'Мал, да удал',      how:'Победи армией втрое меньше вражеской.',            test:c => c.win && c.n0*3 <= c.n1},
+  {id:'heal',   icon:'🌿', name:'Целебные травы',    how:'Травницы вернули своим 1000 здоровья за бой.',    test:c => c.healed >= 1000},
+  {id:'stars',  icon:'⭐', name:'Звездопад',         how:'Собери три звезды на пяти уровнях.',              test:c => c.three >= 5},
+  {id:'final',  icon:'👑', name:'Последний рубеж',   how:'Победи в финале похода.',                         test:c => c.win && c.final},
+  {id:'master', icon:'🎖️', name:'Мастер',            how:'Пройди все три испытания мастера.',               test:c => c.bonus >= 3},
+  {id:'streak', icon:'📅', name:'Три дня подряд',    how:'Выиграй испытание дня три дня подряд.',           test:c => c.streak >= 3}
+];
+const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
+function checkMedals(win){ // returns the medals this battle earned
+  const L = state.level; if(L.sandbox) return [];
+  const mine = roster.filter(u => u.team === 0), foes = roster.filter(u => u.team === 1);
+  const finalIdx = LEVELS.findIndex(l => l.name === 'Последний рубеж');
+  const c = {win, lost:mine.filter(u => u.dead).length, time:state.time, sea:stats.rings[1], types:new Set(mine.map(u => u.type)).size,
+    spent:state.spent, budget:L.budget, n0:mine.length, n1:foes.length, healed:mine.reduce((s, u) => s + (u.healed || 0), 0),
+    three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
+    bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length,
+    streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0};
+  const got = medalsGot(), fresh = [];
+  for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
+  if(fresh.length) store.set('isl-medals', got);
+  return fresh;
+}
+function buildMedals(){
+  const got = medalsGot(), n = MEDALS.filter(m => got[m.id]).length;
+  $('medalSub').textContent = `Получено ${n} из ${MEDALS.length}. Награды дают за победы в походе и испытании дня.`;
+  $('medalList').innerHTML = MEDALS.map(m => `<div class="md${got[m.id] ? '' : ' off'}"><span class="i">${m.icon}</span><b>${m.name}</b><span>${m.how}</span>${got[m.id] ? `<small>получена ${got[m.id].split('-').reverse().join('.')}</small>` : '<small>ещё нет</small>'}</div>`).join('');
+}
+function medalLabel(){ const n = MEDALS.filter(m => medalsGot()[m.id]).length; $('medalBtn').textContent = `🏅 Награды ${n}/${MEDALS.length}`; }
 function summaryHTML(){ // v7: per unit type for both teams — how many went in, damage dealt (healing for herbalists), foes beaten, own losses
   const rows = team => { const m = {};
     for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {n:0, lost:0, dealt:0, kills:0, healed:0}); e.n++; if(u.dead) e.lost++; e.dealt += u.dealt; e.kills += u.kills; e.healed += u.healed; }
@@ -2117,6 +2176,8 @@ function endBattle(winner){
     }
   }
   if(L.daily) Daily.result(win, stars, lines);
+  const fresh = checkMedals(win);
+  if(fresh.length){ lines.push(`<div class="unl med">🏅 ${fresh.length > 1 ? 'Новые награды' : 'Новая награда'}: ${fresh.map(m => `${m.icon} ${m.name}`).join(', ')}</div>`); SFX.play('chime'); }
   $('resText').innerHTML = lines.join('');
   $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = win && !L.sandbox && !L.daily && state.levelIdx < LEVELS.length-2;
