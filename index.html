@@ -384,9 +384,12 @@ const DEFS = {
   // charge: hit after a run of `run` m; cknock/clift its push; rc: s of melee before it may wheel away (for at most peel s) for a new run; stun: s dazed after a braced shield stops the charge
   // (v6 fix: hp 260 -> 230: a rider-only army won about half of the daily challenges)
   rider:    {name:'Всадник',     emoji:'🐎', cost:90,  hp:230,  dmg:20, range:.6, cd:1.1, speed:5.6, r:.75, mass:3,   kind:'charge', knock:2, charge:70, cknock:10, clift:3, run:4, rc:2, peel:1.6, stun:1.4,
-             desc:'Скачет в обход строя к лучникам, травницам и катапультам. Удар с разгона сбивает с ног. Боится щитов и толпы рубак.'}
+             desc:'Скачет в обход строя к лучникам, травницам и катапультам. Удар с разгона сбивает с ног. Боится щитов и толпы рубак.'},
+  // v13 pike: reaches past a front rank (range 1.4); vs: damage multiplier by target type; pike: stops a rider's charge like a braced shield, and the rider runs onto the point
+  spear:    {name:'Копейщик',    emoji:'🔱', cost:45,  hp:110,  dmg:14, range:1.4, cd:1.0, speed:2.9, r:.42, mass:1.2, kind:'melee', knock:1.5, vs:{rider:3, beast:3}, pike:true,
+             desc:'Колет из-за спин соседей. Останавливает разгон всадников, а им и Рогачу наносит тройной урон. Против пехоты слабоват.'}
 };
-const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider'];
+const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear'];
 const HOOK_PREY = {catapult:14, healer:12, drummer:12, archer:10}; // whom the hook goes for first
 const RIDER_PREY = {catapult:16, archer:14, healer:14, drummer:14, hooker:8}; // whom the rider rides at first (metres of detour it accepts)
 const TIPS = {
@@ -400,9 +403,10 @@ const TIPS = {
   drummer:'Барабанщица ускоряет всех рядом. Выбей её издалека.',
   hooker:'Крюкари выдёргивают тыл. Задави их толпой рубак: крюк тянет по одному.',
   hammer:'Молотобойцы медленные. Расстреляй их лучниками на подходе или задави толпой рубак, пока замахиваются.',
+  spear:'Копейщики опасны только всадникам и Рогачу. Задави их толпой рубак или расстреляй лучниками.',
   rider:'Всадники скачут в обход к тылу. Прикрой тыл щитоносцами: щит остановит удар с разгона. Толпа рубак окружит всадника.'
 };
-const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler'], hammer:['archer','brawler'], rider:['shield','brawler']}; // the cards each tip tells the player to use
+const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler']}; // the cards each tip tells the player to use
 
 const THEMES = {
   meadow:{skyTop:'#8fd3ec', skyBot:'#e9f7fb', grass:0x9fcd4c, grass2:0x8cbd3f, cliff:0xa9abba, water:0x46b6bd, leaves:[0x8fbf3a,0xa6cf4c,0x7aa833,0x98c844], trunk:0x8a5a3b, rock:0x9c9eac},
@@ -512,9 +516,9 @@ const LEVELS = [
    enemy:()=>[...F('beast',0,-14.6,2,2,17), ...F('shield',0,-14.5,8,8,1.3), ...F('hammer',0,-16,4,4,2), ...F('brawler',0,-17.3,12,12,1.1), ...F('rider',-11,-16,3,1,2.2), ...F('rider',11,-16,3,1,2.2),
      ...F('bomber',0,-18.6,3,3,3), ...F('hooker',0,-19.6,2,2,6), ...F('drummer',0,-20.4,2,2,9), ...F('healer',0,-21.2,3,3,4), ...F('archer',0,-22.2,6,6,1.6), ...F('catapult',0,-23.5,5,5,5)]}, // v6: 5 catapults (were 3): they aim at the densest group, so a shield-and-archer wall no longer takes 3 stars
   // v10: three master trials after the final, one twist each (bonus: the menu puts them under their own heading)
-  {name:'Конная лава', theme:'autumn', map:'island', budget:1400, stars:[1350,1290], color:'#b8742a', bonus:true,
-   hint:'Испытание: двенадцать всадников бьют с флангов. Щит в стойке остановит разгон, толпа рубак окружит.',
-   enemy:()=>[...F('brawler',0,-5,10,10,1.1), ...F('rider',-6.5,-8,6,2,1.8), ...F('rider',6.5,-8,6,2,1.8), ...F('bomber',0,-9.6,2,2,4), ...F('drummer',0,-10.8,2,2,4), ...F('archer',0,-12.5,6,6,1.6)]}, // sweep: shields with hammers, a brawler swarm or a shield wall win; 2 bombers keep a cheap swarm from 3 stars
+  {name:'Конная лава', theme:'autumn', map:'island', budget:1400, stars:[1300,1150], unlock:['spear'], color:'#b8742a', bonus:true,
+   hint:'Испытание: двенадцать всадников бьют с флангов. Копья и щиты в стойке остановят разгон.',
+   enemy:()=>[...F('brawler',0,-5,10,10,1.1), ...F('rider',-6.5,-8,6,2,1.8), ...F('rider',6.5,-8,6,2,1.8), ...F('bomber',0,-9.6,2,2,4), ...F('drummer',0,-10.8,2,2,4), ...F('archer',0,-12.5,6,6,1.6)]}, // sweep: shields with hammers, a brawler swarm or a shield wall win; 2 bombers keep a cheap swarm from 3 stars; v13: ★★★ (≤1150) wants the new spearmen with shields
   {name:'Бочки на мосту', theme:'frost', map:'bridge', budget:1000, stars:[950,890], color:'#4f86a8', bonus:true,
    hint:'Испытание: за мостом ждут бочкари. Не сбивай армию в кучу, сбей их стрелами.',
    enemy:()=>[...F('shield',0,-8.6,4,4,1.4), ...F('bomber',0,-12,14,7,1.3), ...F('archer',0,-16,6,6,1.4), ...F('catapult',0,-18.5,1,1)]},
@@ -814,7 +818,12 @@ function buildHumanoid(type, team){
   const armL = pivot(body,-.33*big*lean,1.3*big,0,'armL'); part(armL,GEO.box,C.main,.14,.55,.14,0,-.25,0); part(armL,GEO.ico,SKIN,.08,.08,.08,0,-.55,0);
   const armR = pivot(body, .33*big*lean,1.3*big,0,'armR'); part(armR,GEO.box,C.main,.14,.55,.14,0,-.25,0); part(armR,GEO.ico,SKIN,.08,.08,.08,0,-.55,0);
   const hand = pivot(armR,0,-.55,0);
-  if(type === 'brawler'){
+  if(type === 'spear'){ // round iron cap, long spear levelled forward from the right hand (the arm holds at -1.0, see animate)
+    part(head,GEO.ico,METAL,1.12,.62,1.12,0,.42,0); part(head,GEO.box,C.dark,1.2,.16,1.2,0,.18,0);
+    const sp = pivot(hand,0,0,0); sp.rotation.x = Math.PI/2 + 1.0 - .1;
+    part(sp,GEO.box,WOOD,.06,2.3,.06,0,.45,0); part(sp,GEO.cone,METAL,.11,.36,.11,0,1.75,0); part(sp,GEO.box,C.light,.14,.1,.14,0,1.5,0);
+    armR.rotation.x = -1.0; armL.rotation.x = -.9; // the card portrait shows the spear levelled too
+  } else if(type === 'brawler'){
     part(head,GEO.cone,C.dark,1.1,.7,1.1,0,.75,0);
     const sw = pivot(hand,0,0,0); sw.rotation.x = Math.PI/2;
     part(sw,GEO.box,METAL,.07,.8,.12,0,.45,0); part(sw,GEO.box,DARKW,.28,.06,.1,0,.05,0);
@@ -1223,7 +1232,7 @@ class Unit{
       let near = null, nd = 1e9;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
         if(dd < nd){ nd = dd; near = f; }
-        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (RIDER_PREY[f.type] || 0) + (braced(f) ? 6 : f.type === 'beast' ? 4 : 0); // lanes: walking length
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (RIDER_PREY[f.type] || 0) + (braced(f) || f.def.pike ? 6 : f.type === 'beast' ? 4 : 0); // lanes: walking length
         if(score < bd){ bd = score; best = f; } }
       if(this.boxed >= 2) best = near;
     } else if(this.type === 'hooker'){ // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
@@ -1238,7 +1247,7 @@ class Unit{
   }
   attack(t, nx, nz, dist){
     const d = this.def, k = d.kind;
-    if(k === 'melee'){ this.atk = 1; t.hurt(d.dmg*rand(.85,1.15), nx, nz, d.knock, .8, false, this); puff(t.x, 1.1, t.z, 0xfff1c4, .25); SFX.play('clack'); }
+    if(k === 'melee'){ this.atk = 1; t.hurt(d.dmg*rand(.85,1.15)*(d.vs && d.vs[t.type] || 1), nx, nz, d.knock, .8, false, this); puff(t.x, 1.1, t.z, 0xfff1c4, .25); SFX.play('clack'); }
     else if(k === 'arrow'){ this.atk = 1; shoot('arrow', this, t); SFX.play('twang'); }
     else if(k === 'boulder'){ this.atk = 1; shoot('boulder', this, t); SFX.play('whoosh'); }
     else if(k === 'heal'){
@@ -1311,6 +1320,9 @@ class Unit{
     } else if(k === 'drummer'){
       const b = this.atk > 0 ? Math.sin(this.atk*Math.PI*2) : 0;
       p.armL.rotation.x = -.9 - b*.7; p.armR.rotation.x = -.9 + b*.7;
+    } else if(k === 'spear'){ // spear held level at the hip; a hit is a straight thrust
+      p.armL.rotation.x = -.9 + (moving ? -sw*.15 : 0); p.armR.rotation.x = -1.0 + (moving ? sw*.08 : 0);
+      p.armR.position.z = this.armRz + (this.atk > 0 ? Math.sin(this.atk*Math.PI)*.38 : 0);
     } else if(k === 'bomber'){
       p.body.rotation.x = moving ? .22 : 0;
     } else if(k === 'hooker'){ // twirls the hook overhead when a throw is near, holds the rope while it is out
@@ -1406,8 +1418,9 @@ function riderSteer(u, t, dx, dz, dist, direct, mx, mz, dt){
 }
 function riderStrike(u, t, nx, nz){ // after a run of def.run metres the next hit is a charge, unless a braced shield takes it
   const d = u.def, charged = u.run >= d.run; u.atk = 1; u.run = 0;
-  if(charged && braced(t)){ // a braced shield (not one a hammer knocked out of its stance) stops it cold: plain damage, no push; the rider is thrown back and dazed
+  if(charged && (braced(t) || t.def.pike)){ // a braced shield (not one a hammer knocked out of its stance) or a pike stops it cold: plain damage, no push; the rider is thrown back and dazed
     t.hurt(d.dmg*rand(.85,1.15), nx, nz, 0, 0, false, u);
+    if(t.def.pike && !t.dead) u.hurt(t.def.dmg*(t.def.vs.rider || 1), -nx, -nz, 0, 0, false, t); // ran onto the point
     u.kx -= nx*2; u.kz -= nz*2; u.wake = d.stun; u.rear = d.stun; u.peel = 0; u.rc = d.rc;
     puff(t.x - nx*.6, 1.3, t.z - nz*.6, 0xffffff, .5); SFX.play('clank'); SFX.play('thud');
   } else if(charged){
@@ -1908,7 +1921,8 @@ function buildMenu(){
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
   const beats0 = k => ORDER.filter(o => (TIP_USES[o] || []).includes(k)), fears0 = k => (TIP_USES[k] || []).filter(o => DEFS[o]);
-  const beats = k => beats0(k).filter(o => !fears0(k).includes(o)), fears = k => fears0(k).filter(o => !beats0(k).includes(o)); // a pair that counters both ways (brawlers and catapults) would read as a contradiction
+  const EXTRA = {spear:['rider','beast']}; // a unit the loss tips never name as a counter yet
+  const beats = k => [...new Set([...beats0(k), ...(EXTRA[k] || [])])].filter(o => !fears0(k).includes(o)), fears = k => fears0(k).filter(o => !beats0(k).includes(o)); // a pair that counters both ways (brawlers and catapults) would read as a contradiction
   let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; });
   const have = new Set(unlockedFor(reach));
   const pic = k => THUMB[k] ? `<img src="${THUMB[k]}" alt="${DEFS[k].name}" title="${DEFS[k].name}">` : `<span class="em" title="${DEFS[k].name}">${DEFS[k].emoji}</span>`;
@@ -1970,6 +1984,7 @@ function statLine(d){
   else if(d.kind === 'smash') parts.push(`🔨 ${d.dmg} за удар, до ${d.cleave} врагов`);
   else parts.push(`⚔ ${Math.round(d.dmg/d.cd)}/с${d.aoe ? ' по площади' : ''}`);
   if(d.kind === 'charge') parts.push(`💥 ${d.charge} с разгона`);
+  if(d.vs) parts.push('×3 всадникам и Рогачу');
   if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook') parts.push(`🎯 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
   return parts.join(' · ');
 }
@@ -2265,6 +2280,7 @@ const Daily = (() => {
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
+  const D_ORDER = ORDER.filter(t => t !== 'spear'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
   const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8}; // row order, front first
   const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2}; // spacing in a row
@@ -2313,9 +2329,9 @@ const Daily = (() => {
       if(R3() < EXTRA_P && (n[t] || Object.keys(n).length < EXTRA_TYPES)) n[t] = Math.max(n[t] || 0, lo + Math.floor(R3()*(hi - lo + 1)));
     let total = 0; for(const t in n) total += n[t];
     while(total > MAX_UNITS){ const t = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; n[t]--; total--; } // thin the biggest crowd
-    const army = layout(ORDER.filter(t => n[t] > 0).map(t => [t, n[t]]), map, 1);
+    const army = layout(D_ORDER.filter(t => n[t] > 0).map(t => [t, n[t]]), map, 1);
     const value = army.reduce((s, a) => s + DEFS[a[0]].cost, 0);
-    let mod = R() < .5 ? pick(MODS) : null, cards = (late ? ORDER : POOL).slice();
+    let mod = R() < .5 ? pick(MODS) : null, cards = (late ? D_ORDER : POOL).slice();
     if(mod && mod.keep){ // two answers to this army, a front line, then random others
       const shuf = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(R()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       const keep = shuf(arch.counters).slice(0, 2), line = pick(['brawler', 'shield']);
@@ -2324,14 +2340,14 @@ const Daily = (() => {
       for(const t of shuf(POOL)) if(keep.length < mod.keep && !keep.includes(t)) keep.push(t);
       // units added after that draw from their own stream for a fair share of the random slots: the main stream, so every day's budget, stays as it was
       const R2 = prng('isl-daily/new/' + day);
-      if(late) for(const t of ORDER) if(!POOL.includes(t) && !keep.includes(t) && R2() < (mod.keep - fixed)/(ORDER.length - fixed)){
+      if(late) for(const t of D_ORDER) if(!POOL.includes(t) && !keep.includes(t) && R2() < (mod.keep - fixed)/(D_ORDER.length - fixed)){
         const slots = keep.map((k, i) => i).filter(i => i >= fixed && POOL.includes(keep[i])); if(slots.length) keep[slots[Math.floor(R2()*slots.length)]] = t; }
-      cards = ORDER.filter(t => keep.includes(t));
+      cards = D_ORDER.filter(t => keep.includes(t));
     } else if(mod){
-      if(arch.counters.filter(t => !mod.ban.includes(t)).length < 2) mod = null; else cards = (late ? ORDER : POOL).filter(t => !mod.ban.includes(t));
+      if(arch.counters.filter(t => !mod.ban.includes(t)).length < 2) mod = null; else cards = (late ? D_ORDER : POOL).filter(t => !mod.ban.includes(t));
     }
     if(late && map === 'lanes' && cards.includes('rider')){ // «Три моста»: riders flank over the long side bridges and charge foes off them, so a rider-only army won almost every such day
-      if(mod && mod.keep){ const alt = POOL.filter(t => !cards.includes(t)), sub = alt[Math.floor(R3()*alt.length)]; cards = ORDER.filter(t => t !== 'rider' && (cards.includes(t) || t === sub)); } // five types still, no rider
+      if(mod && mod.keep){ const alt = POOL.filter(t => !cards.includes(t)), sub = alt[Math.floor(R3()*alt.length)]; cards = D_ORDER.filter(t => t !== 'rider' && (cards.includes(t) || t === sub)); } // five types still, no rider
       else { mod = mod ? {name:mod.name + ' и всадников', ban:mod.ban.concat('rider')} : NO_RIDER; cards = cards.filter(t => t !== 'rider'); }
     }
     const budget = r10(value*clamp(arch.bf + (map === 'bridge' ? .06 : 0) + R()*.08 - (late ? LATE_CUT[arch.id] + LATE_MAP[map] : 0), late ? LATE_FLOOR : 1.1, 1.3)); // the narrow bridge favours the defender
@@ -2405,7 +2421,7 @@ function makeThumbs(){
     for(const team of [0, 1]) for(const k of ORDER){ // red copies ('r:' keys) are for the enemy rows of the battle summary
       const m = template(k, team).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
       const ln = m.getObjectByName('lance'), lp = ln && ln.parent; if(ln) lp.remove(ln); // frame the rider on its mount; the lance may run off the card
-      box.setFromObject(m); box.getBoundingSphere(sph); if(ln){ ln.rotation.x = -.35; lp.add(ln); m.updateMatrixWorld(true); } // lowered on the card, so the tip and pennant stay in frame
+      box.setFromObject(m); box.getBoundingSphere(sph); if(k === 'spear'){ sph.radius *= .74; sph.center.y += .25; } // frame the man; the spear point may run off the card if(ln){ ln.rotation.x = -.35; lp.add(ln); m.updateMatrixWorld(true); } // lowered on the card, so the tip and pennant stay in frame
       const dist = sph.radius/Math.sin(THREE.MathUtils.degToRad(15))*.92;
       cm.position.copy(sph.center).add(_v.set(.35,.45,1).normalize().multiplyScalar(dist)); cm.lookAt(sph.center);
       r.clear(); r.render(sc, cm); out[team ? 'r:' + k : k] = c.toDataURL('image/png'); sc.remove(m);
