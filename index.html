@@ -3033,6 +3033,7 @@ function endBattle(winner){
   const lines = [`<div>Выжило: <b style="color:var(--blue)">синих ${b}</b>, <b style="color:var(--red)">красных ${r}</b> · ${Math.round(state.time)} с</div>`];
   if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в море` : ''}</div>`);
   if(stats.rings[1] || stats.rings[0]) lines.push(`<div>Упали в море: красных ${stats.rings[1]}, синих ${stats.rings[0]}</div>`);
+  if(stats.saved >= 1) lines.push(`<div>🎌 Знамёна сберегли синим ${Math.round(stats.saved)} здоровья</div>`); // v57
   if(!L.sandbox){
     if(!L.rush) lines.push(`<div>Потрачено ${state.spent} из ${L.budget}. ★★ за ≤ ${L.stars[0]}, ★★★ за ≤ ${L.stars[1]}</div>`);
     if(!win){ // the enemy type that hurt most; in the daily and on level 1 only a tip whose advice uses cards the player has right now
@@ -3530,7 +3531,7 @@ function step(dt){
 function drawOverlay(raw){
   const W = window.innerWidth, H = window.innerHeight;
   octx.setTransform(ODPR,0,0,ODPR,0,0); octx.clearRect(0,0,W,H);
-  if(state.mode === 'place' && state.level){ if(state.level.rush) drawVets(W, H); drawHolds(W, H); return; }
+  if(state.mode === 'place' && state.level){ drawAuras(W, H); if(state.level.rush) drawVets(W, H); drawHolds(W, H); return; }
   if(state.mode !== 'battle' && state.mode !== 'over') return;
   if(state.mode === 'battle' && !photo) drawHolds(W, H);
   drawSwarms(W, H); drawNets(W, H);
@@ -3555,6 +3556,16 @@ function drawOverlay(raw){
   }
 }
 const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'ballista' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'chief' ? 3.9 : u.def.mount ? 3.1 : 2.25;
+function drawAuras(W, H){ // v57 placement: the ground circle each banner (gold) and drummer (white) will cover, so the support can be placed where it counts
+  let any = false;
+  for(const u of units){ if(u.dead || u.removed || (u.type !== 'banner' && u.type !== 'drummer')) continue;
+    const R = u.def.aura; octx.beginPath();
+    for(let i = 0; i <= 32; i++){ const a = i/32*Math.PI*2; _v.set(u.x + Math.cos(a)*R, .05, u.z + Math.sin(a)*R).project(camera); const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H; if(i) octx.lineTo(sx, sy); else octx.moveTo(sx, sy); }
+    if(!any){ octx.save(); octx.lineWidth = 2; octx.setLineDash([6, 5]); any = true; }
+    const gold = u.type === 'banner'; octx.fillStyle = gold ? 'rgba(242,201,76,.10)' : 'rgba(255,255,255,.08)'; octx.fill();
+    octx.strokeStyle = gold ? 'rgba(242,201,76,.9)' : 'rgba(255,255,255,.75)'; octx.stroke(); }
+  if(any) octx.restore();
+}
 function drawNets(W, H){ // v42: a rope lattice over each tangled unit, fading as it works itself free
   const k = H/2/Math.tan(camera.fov*Math.PI/360); let any = false;
   for(const u of units){ if(!(u.netT > 0) || u.dead || u.removed) continue;
