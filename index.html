@@ -2501,11 +2501,19 @@ function mirrorArmy(){
   const n = sbFill(1 - from, src.map(u => [u.type, u.x, -u.z]));
   toast(`🪞 ${sideName(1 - from)} повторяют строй: ${n} из ${src.length}`);
 }
+const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily never uses ([type, share of the gold])
+  {name:'Пасечники и молоты', parts:[['bee',.3],['shield',.3],['hammer',.25],['archer',.15]]},
+  {name:'Ловчие и лучники', parts:[['netter',.25],['shield',.3],['archer',.3],['brawler',.15]]},
+  {name:'Степная конница', parts:[['steppe',.4],['rider',.4],['drummer',.2]]},
+  {name:'Баллисты за копьями', parts:[['ballista',.35],['shield',.3],['spear',.35]]},
+  {name:'Вождь и дружина', parts:[['chief',.35],['brawler',.35],['hooker',.15],['drummer',.15]]},
+  {name:'Копейный лес', parts:[['spear',.5],['archer',.3],['healer',.2]]}
+];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
   const to = 1 - state.editTeam, R = (() => { let a = (NATIVE_RANDOM()*4294967296) >>> 0;
     return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; })();
-  const pool = Daily.ARCH.concat([Daily.RAID]), arch = pool[Math.floor(R()*pool.length)];
+  const pool = Daily.ARCH.concat([Daily.RAID], RIVAL_ARCH), arch = pool[Math.floor(R()*pool.length)];
   const V = Math.max(600, spent(state.editTeam)), c = {};
   for(const [type, share] of arch.parts) c[type] = Math.max(0, Math.round(V*share*(.8 + R()*.4)/DEFS[type].cost));
   if(!Object.values(c).some(v => v > 0)) c.brawler = Math.round(V/DEFS.brawler.cost);
@@ -3041,9 +3049,9 @@ const Daily = (() => {
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
   const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
-  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5}; // row order, front first (chief: v24 rush boss waves only)
-  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4}; // spacing in a row
-  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3};
+  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
+  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4, spear:1.3, netter:2, bee:2.2, steppe:2.2, ballista:4.4}; // spacing in a row
+  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3, spear:10, netter:6, bee:6, steppe:6, ballista:3};
   const MAX_UNITS = 50;
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local calendar day
