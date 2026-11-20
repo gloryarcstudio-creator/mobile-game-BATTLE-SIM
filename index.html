@@ -68,6 +68,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #info .en .es{background:none;padding:2px 4px;margin:-2px 0;border-radius:8px;font:inherit;color:inherit;min-height:26px}
 #info .en .es.on{box-shadow:inset 0 0 0 2px var(--red)}
 #info .scouthint{margin-top:3px;color:var(--ink);font-weight:700}
+#info .sbx{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px}#info .sbx .linkbtn{padding:4px 0;min-height:30px;font-size:13px}
+@media (orientation:portrait), (min-height:561px){#tools.sb #mapBtn,#tools.sb #codeBtn{display:none}} /* v28: the portrait row has no room for six tools in the sandbox; the info card links to them */
 #info #scoutX{padding:0 6px;min-height:0;font-size:13px;text-decoration:none}
 #placeUI{display:flex;flex-direction:column;gap:8px}
 #cards{display:flex;gap:6px;overflow-x:auto;padding:6px max(10px,env(safe-area-inset-right,0px)) 2px max(10px,env(safe-area-inset-left,0px));scrollbar-width:none}
@@ -102,7 +104,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   .card img{max-width:44px}
   .card .em{line-height:44px;height:44px;font-size:22px}
   #tools{position:absolute;right:max(8px,env(safe-area-inset-right,0px));top:calc(54px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));flex-direction:column;align-items:stretch;padding:0;pointer-events:auto;gap:6px}
-  #tools .tbtn{height:42px}
+  #tools .tbtn{height:38px}
   #battleTools{position:absolute;right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));flex-direction:column;padding:0}
   #levels{display:grid!important;grid-template-columns:1fr 1fr}
   #menu .mbox,#result .mbox{width:min(640px,100%)}
@@ -317,6 +319,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
         <button class="tbtn" id="undoBtn" aria-label="Отменить">↶</button>
         <button class="tbtn" id="clearBtn" aria-label="Убрать всех">🗑</button>
         <button class="tbtn" id="codeBtn" aria-label="Код армии">📋</button>
+        <button class="tbtn" id="mapBtn" aria-label="Сменить карту" hidden>🗺</button>
         <div class="spacer"></div>
         <button id="goBtn">В бой!</button>
       </div>
@@ -496,8 +499,12 @@ const MAPS = {
   // bridges run along z; units route across them in order (bridgeWaypoint). ruins: [x, z, yaw] of small broken colonnades
   bridge:{circles:[{x:0,z:13,r:10.5},{x:0,z:-13,r:10.5}], bridges:[{x0:-2.4,x1:2.4,z0:-4,z1:4}], zones:[{x0:-7,x1:7,z0:8,z1:19},{x0:-7,x1:7,z0:-19,z1:-8}]},
   archipelago:{circles:[{x:0,z:20,r:10},{x:0,z:-20,r:10},{x:0,z:0,r:6}], bridges:[{x0:-2,x1:2,z0:5.3,z1:10.8},{x0:-2,x1:2,z0:-10.8,z1:-5.3}],
-    zones:[{x0:-7,x1:7,z0:14,z1:25},{x0:-7,x1:7,z0:-25,z1:-14}], ruins:[[-4.3,-.4,1.75],[4.5,1.6,-1.2]]}
+    zones:[{x0:-7,x1:7,z0:14,z1:25},{x0:-7,x1:7,z0:-25,z1:-14}], ruins:[[-4.3,-.4,1.75],[4.5,1.6,-1.2]]},
+  // v28 «Перешеек»: two round islands joined by a waist about 15 m wide; the strip |x| <= 7 is land all along, but either side
+  // of the waist the shore cuts in, so a push there (barrels, horns, the chief's war cry) ends in the sea
+  isthmus:{circles:[{x:0,z:12,r:11},{x:0,z:-12,r:11},{x:0,z:0,r:8}], zones:[{x0:-7,x1:7,z0:9,z1:20},{x0:-7,x1:7,z0:-20,z1:-9}]}
 };
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек'};
 
 /* ================= Extra map «Три моста» and theme «Цветущий сад» (own block; the data above stays as it was) =================
    Map: two wide islands (three touching circles each) joined by a left, a centre and a right bridge. The centre bridge is cut by
@@ -618,7 +625,7 @@ const LEVELS = [
    // v23: sweeps (lvl2, 6 seeds) at 1900: catapults+shields, archers with shields or with a chief of your own win; at 1650 only tuned armies do
    enemy:()=>[...F('chief',0,-9,1,1), ...F('brawler',0,-10.6,14,14,1.05), ...F('hammer',0,-12.2,3,3,1.8), ...F('archer',0,-13.8,10,10,1.3), ...F('drummer',0,-15.3,2,2,3),
      ...F('healer',0,-16.4,2,2,3), ...F('catapult',0,-18,1,1)]},
-  {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
+  {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
 const TEAM_COL = [{main:0x3d6fd6, dark:0x274a9a, light:0x8fb0f0, css:'#3d6fd6'}, {main:0xd6463d, dark:0x9a2f28, light:0xf09a8f, css:'#d6463d'}];
@@ -2190,6 +2197,7 @@ function scout(type, u){ // v27: the info card shows a foe and how to beat it, u
 $('info').addEventListener('click', e => {
   const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
   if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
+  const a = e.target.closest('[data-act]'); if(a){ if(a.dataset.act === 'map') $('mapBtn').onclick(); else openCode(); }
 });
 function refreshHUD(){
   if(!state.level) return;
@@ -2214,7 +2222,7 @@ function refreshHUD(){
       : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
         (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
           (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
@@ -2307,14 +2315,24 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn'}; // v28: sandbox maps in switch order, each with its theme
+$('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
+  const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
+  const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
+  L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m);
+  MAP = MAPS[m]; buildWorld(L.theme, m); world.userData.zones.forEach(z => z.visible = true); fitPlacement();
+  let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
+  SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
+};
 function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
   state.erase = false; state.scout = null;
+  if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } } // v28: the sandbox keeps the map it was left on
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
-  $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; // v25: a rush army is its survivors, no code for it
+  $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; $('mapBtn').hidden = !L.maps; $('tools').classList.toggle('sb', !!L.sandbox); // v25: a rush army is its survivors, no code for it
   buildCards();
   enterPlace();
   if(Tut.level(i)) return;
