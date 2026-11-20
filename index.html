@@ -2044,6 +2044,10 @@ function statLine(d){
   if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook') parts.push(`🎯 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
   return parts.join(' · ');
 }
+function vetNote(){ // v18: veterans standing in the rush's zone
+  const n = units.filter(u => u.team === 0 && !u.removed && u.boost > 1).length;
+  return n ? `<br><span style="white-space:nowrap"><b style="color:var(--gold-ink)">⌃ Ветераны: ${n}</b> · ❤ +10% за каждую пережитую волну</span>` : '';
+}
 function enemySummary(){
   const c = {}; for(const u of units) if(u.team === 1 && !u.removed) c[u.type] = (c[u.type]||0) + 1;
   return ORDER.filter(k => c[k]).map(k => `<span>${THUMB[k] ? `<img src="${THUMB[k]}" alt="${DEFS[k].name}">` : DEFS[k].emoji}×${c[k]}</span>`).join('');
@@ -2068,7 +2072,7 @@ function refreshHUD(){
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${goal}</div>`);
+        (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>`);
   }
   updateCounts(true);
 }
@@ -2120,7 +2124,7 @@ function startLevel(i){
   if(!L.sandbox) state.editTeam = 0;
   state.erase = false;
   buildWorld(L.theme, L.map);
-  spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z]) => [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
+  spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox;
   buildCards();
   enterPlace();
@@ -2504,6 +2508,8 @@ const Daily = (() => {
    Enemy armies come from the daily's archetypes and layout, on their own seeded dice (never Math.random). */
 const RUSH_IDX = -2;
 const Rush = (() => {
+  const VET_STEP = .1, VET_MAX = 3; // v18 veterans: +10% health for each wave survived, up to three
+  const vetBoost = v => 1 + VET_STEP*Math.min(v, VET_MAX), vetOf = m => clamp(Math.round(((m || 1) - 1)/VET_STEP), 0, VET_MAX);
   const KEY = 'isl-rush', START = 600, V0 = 340, GROW = 1.22, REWARD = .55, MAX_UNITS = 56, HEAVY = ['beast', 'catapult', 'rider', 'hammer'];
   const r10 = v => Math.round(v/10)*10;
   const THEME_ROT = ['meadow', 'autumn', 'frost', 'dusk', 'bloom'].filter(k => THEMES[k]);
@@ -2558,11 +2564,11 @@ const Rush = (() => {
     try{
       const L = state.level, d = data(), n = L.wave;
       if(win){
-        const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100]); });
+        const keep = []; roster.forEach((u, i) => { const s = state.setup[i]; if(u.team === 0 && !u.dead && s) keep.push([s[0], Math.round(s[2]*100)/100, Math.round(s[3]*100)/100, Math.min(VET_MAX, vetOf(s[4]) + 1)]); }); // [type, x, z, waves survived]
         const kept = keep.reduce((t, a) => t + DEFS[a[0]].cost, 0), reward = r10(L.value*REWARD);
         d.best = Math.max(d.best, n); d.run = {wave:n + 1, budget:kept + Math.max(0, L.budget - state.spent) + reward, army:keep, seed:L.seed};
         const nx = army(n + 1, L.seed); // what comes next, so the player can plan the purchase
-        lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места.</div>`);
+        lines.push(`<div class="unl rush">🌊 Награда: +${reward} 💰. В строю ${keep.length}: они вернутся на свои места и станут опытнее.</div>`);
         lines.push(`<div>Следующая волна: <b>${nx.title}</b>${nx.boost > 1 ? ` · закалка ❤×${nx.boost}` : ''}</div>`);
       } else {
         const rec = n - 1 > d.best && n > 1; d.best = Math.max(d.best, n - 1); d.run = null;
@@ -2571,7 +2577,7 @@ const Rush = (() => {
       save(d);
     }catch(e){}
   }
-  return {level, menu, cards, result, restart, data, army, START, V0, GROW, REWARD};
+  return {level, menu, cards, result, restart, data, army, vetBoost, vetOf, START, V0, GROW, REWARD, VET_STEP, VET_MAX};
 })();
 
 /* Card portraits rendered from the actual 3D models */
@@ -2640,6 +2646,7 @@ function step(dt){
 function drawOverlay(raw){
   const W = window.innerWidth, H = window.innerHeight;
   octx.setTransform(ODPR,0,0,ODPR,0,0); octx.clearRect(0,0,W,H);
+  if(state.mode === 'place' && state.level && state.level.rush){ drawVets(W, H); return; }
   if(state.mode !== 'battle' && state.mode !== 'over') return;
   for(const u of units){
     if(u.dead || u.removed || u.hitT <= 0) continue;
@@ -2658,6 +2665,18 @@ function drawOverlay(raw){
     if(_v.z <= 1){ const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 10 - (FOLLOW_STILL ? 0 : Math.sin(performance.now()/180)*2.5);
       octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx-8, sy-11); octx.lineTo(sx+8, sy-11); octx.closePath();
       octx.lineJoin = 'round'; octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,28,40,.75)'; octx.stroke(); octx.fillStyle = '#ffd84a'; octx.fill(); }
+  }
+}
+const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
+function drawVets(W, H){ // v18: gold chevrons over the rush's veterans (one per wave survived), while the army is placed
+  camera.updateMatrixWorld(); octx.lineJoin = 'round'; octx.lineCap = 'round';
+  for(const u of units){
+    if(u.team !== 0 || u.removed || !(u.boost > 1)) continue;
+    const v = Rush.vetOf(u.boost); _v.set(u.x, u.y + headH(u), u.z).project(camera); if(_v.z > 1) continue;
+    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 4;
+    for(let k = 0; k < v; k++){ const y = sy - k*4.5;
+      octx.beginPath(); octx.moveTo(sx-5, y); octx.lineTo(sx, y-4); octx.lineTo(sx+5, y);
+      octx.lineWidth = 4; octx.strokeStyle = 'rgba(20,28,40,.7)'; octx.stroke(); octx.lineWidth = 2; octx.strokeStyle = '#ffd84a'; octx.stroke(); }
   }
 }
 const clock = new THREE.Clock();
