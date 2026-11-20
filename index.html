@@ -70,7 +70,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #info .en .es.on{box-shadow:inset 0 0 0 2px var(--red)}
 #info .scouthint{margin-top:3px;color:var(--ink);font-weight:700}
 #info .sbx{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px}#info .sbx .linkbtn{padding:4px 0;min-height:30px;font-size:13px}
-@media (orientation:portrait), (min-height:561px){#tools.sb #mapBtn,#tools.sb #codeBtn{display:none}} /* v28: the portrait row has no room for six tools in the sandbox; the info card links to them */
+@media (orientation:portrait), (min-height:561px){#tools.sb #mapBtn,#tools.sb #codeBtn,#tools.sb #holdBtn{display:none}} /* v28: the portrait row has no room for six tools in the sandbox; the info card links to them */
 #info #scoutX{padding:0 6px;min-height:0;font-size:13px;text-decoration:none}
 #placeUI{display:flex;flex-direction:column;gap:8px}
 #cards{display:flex;gap:6px;overflow-x:auto;padding:6px max(10px,env(safe-area-inset-right,0px)) 2px max(10px,env(safe-area-inset-left,0px));scrollbar-width:none}
@@ -82,6 +82,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card .cs{font-size:12px;font-weight:900;color:var(--gold-ink);font-variant-numeric:tabular-nums}
 .card.sel{border-color:var(--gold);transform:translateY(-4px)}
 .card.off{opacity:.45}
+.card .hd{position:absolute;top:-4px;left:1px;font-size:13px;line-height:1;filter:drop-shadow(0 1px 0 rgba(20,28,40,.35))} /* v35: this type holds its spot */
 .card .new{position:absolute;top:-5px;right:2px;background:var(--red);color:#fff;font-size:9.5px;font-weight:900;padding:2px 4px;border-radius:8px;letter-spacing:0}
 #tools{display:flex;gap:7px;align-items:center;padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}
 .tbtn{height:46px;min-width:46px;padding:0 12px;border-radius:14px;background:var(--panel);font-weight:700;font-size:15px;box-shadow:0 3px 0 var(--line);white-space:nowrap}
@@ -90,6 +91,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #teamBtn.t1{background:var(--red);color:#fff}
 .spacer{flex:1}
 #goBtn{height:54px;padding:0 22px;border-radius:16px;background:var(--go);color:#fff;font-size:19px;font-weight:900;letter-spacing:.04em;box-shadow:0 4px 0 var(--go-dark);text-transform:uppercase;white-space:nowrap}
+@media (orientation:portrait) and (max-width:400px){#tools{gap:5px}#tools .tbtn{min-width:40px;padding:0 8px}#goBtn{padding:0 15px;font-size:18px}} /* v35: six buttons share the row */
+@media (orientation:portrait) and (max-width:350px){#codeBtn{display:none}}
 #goBtn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--go-dark)}
 #battleTools{display:flex;gap:7px;padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}
 
@@ -334,6 +337,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div id="tools">
         <button class="tbtn" id="teamBtn" hidden>Синие</button>
         <button class="tbtn" id="eraseBtn" aria-label="Ластик">🧽</button>
+        <button class="tbtn" id="holdBtn" aria-label="Приказ: стоять на месте">🚩</button>
         <button class="tbtn" id="undoBtn" aria-label="Отменить">↶</button>
         <button class="tbtn" id="clearBtn" aria-label="Убрать всех">🗑</button>
         <button class="tbtn" id="codeBtn" aria-label="Код армии">📋</button>
@@ -1370,7 +1374,7 @@ class Unit{
     this.cd = rand(.2, d.cd); this.target = null; this.retarget = 0; this.dead = false; this.removed = false; this.deadT = 0; this.fall = 0;
     this.phase = rand(0,6); this.atk = 0; this.spd = d.speed*rand(.92,1.08); this.wake = rand(0,.4); this.haste = false; this.slow = 0; this.near = null; this.squash = 0; this.hitT = 0;
     this.dealt = 0; this.kills = 0; this.rings = 0; this.healed = 0; this.lastBy = null; this.fell = false; this.beat = rand(0,1); this.hookOut = false;
-    this.swT = -1; this.unbrace = 0; // swT: seconds into a hammer swing (-1: none); unbrace: seconds left with the brace knocked out
+    this.swT = -1; this.unbrace = 0; this.hold = 0; // swT: seconds into a hammer swing (-1: none); unbrace: seconds left with the brace knocked out
     this.run = 0; this.peel = 0; this.rc = 0; this.rear = 0; this.lanceA = -1; this.flank = 0; this.flankT = 0; this.boxed = 0; // rider: run-up metres, wheel-away timers
     this.mesh = offDice(() => template(type, team).clone()); this.p = {};
     for(const n of PIVOTS[rigOf(type)]) this.p[n] = this.mesh.getObjectByName(n);
@@ -1388,6 +1392,7 @@ class Unit{
     const L = Math.hypot(dx,dz) || 1; dx /= L; dz /= L;
     this.kx += dx*knock/this.mass; this.kz += dz*knock/this.mass; this.vy += (lift||0)/this.mass;
     this.hitT = 2.5; this.squash = .14;
+    if(this.hold > 0 && amount > 0 && state.mode === 'battle') Hold.release(this); // v35: a holder that is hit stops waiting
     if(src){ src.dealt += amount; if(src.team !== this.team) this.lastBy = src; }
     if(this.hp <= 0){ if(src && src.team !== this.team) src.kills++; this.die(dx, dz); }
     return amount;
@@ -1450,6 +1455,7 @@ class Unit{
       if(this.roarT <= 0){ const R = d.roarR, near = alive[1-this.team].filter(f => (f.x-this.x)**2 + (f.z-this.z)**2 < (R + f.r)**2);
         if(near.length >= 3){ roar(this, near); this.roarT = d.roar; } else this.roarT = .3; }
     }
+    if(battle && this.hold > 0 && (this.holdChk = (this.holdChk || 0) - dt) <= 0){ this.holdChk = .2; Hold.check(this); } // v35
     if(battle && grounded && (this.wake -= dt) <= 0 && Math.hypot(this.kx, this.kz) < 2.5){
       this.retarget -= dt;
       if(this.retarget <= 0 || !this.target || this.target.dead){ this.pickTarget(); this.retarget = rand(.35,.6); }
@@ -1476,6 +1482,7 @@ class Unit{
           if(n && !n.dead && fd < 3.4 && n.def.range < 3 && this.kiteT > 0){ want = true; away = true; this.kiteT -= dt; } else this.kiteT = Math.min(d.kite, this.kiteT + dt*.5); }
         else if(this.type === 'hooker' && dist < 2.5){ want = true; away = true; }
         if(this.swT >= 0 && this.swT < d.windup + .2) want = false; // planted while the hammer goes up and comes down
+        const held = this.hold > 0 && want && !away; if(held) want = false; // v35: holding its spot: it faces the foe and strikes only what comes within reach
         let mx, mz;
         if(away){ mx = -fx/fd; mz = -fz/fd; }
         else { let gx = t.x, gz = t.z; if(MAP.bridges){ const w = bridgeWaypoint(this, t); gx = w[0]; gz = w[1]; }
@@ -1501,7 +1508,7 @@ class Unit{
           else if(onGround(nx, this.z)) this.x = nx; else if(onGround(this.x, nz)) this.z = nz;
           this.mvx = mx*s; this.mvz = mz*s; moving = true;
           if(rider){ const r0 = this.run; if(this.rpx != null) this.run += Math.hypot(ox - this.rpx, oz - this.rpz); this.rpx = ox; this.rpz = oz; if(r0 < d.run && this.run >= d.run) SFX.play('gallop'); } // run-up: the ground really covered since the last step (after crowding pushed it back), so pressing into a crowd builds no charge
-        } else if(canAct && this.cd <= 0 && Math.abs(df) < .6){
+        } else if(canAct && !held && this.cd <= 0 && Math.abs(df) < .6){
           this.cd = d.cd*rand(.9,1.1); this.attack(t, dx/dist, dz/dist, dist);
         }
       }
@@ -2374,7 +2381,7 @@ $('info').addEventListener('click', e => {
   const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
   if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
   const a = e.target.closest('[data-act]'); if(!a) return;
-  const act = a.dataset.act; if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else openCode();
+  const act = a.dataset.act; if(act === 'hold') toggleHold(); else if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else openCode();
 });
 /* v32 sandbox helpers. Mirror: the side being edited is copied to the other side, reflected across the middle of the field.
    Rival: the other side gets a random army of a daily archetype, worth about as much gold as the edited side (at least 600).
@@ -2417,6 +2424,8 @@ function refreshHUD(){
     c.classList.toggle('off', DEFS[c.dataset.k].cost > left);
   });
   $('eraseBtn').classList.toggle('on', state.erase);
+  $('holdBtn').classList.toggle('on', !state.erase && Hold.has(state.editTeam, state.sel));
+  document.querySelectorAll('.card').forEach(c => { const h = Hold.has(state.editTeam, c.dataset.k), b = c.querySelector('.hd'); if(h && !b) c.insertAdjacentHTML('beforeend', '<span class="hd">🚩</span>'); else if(!h && b) b.remove(); });
   const tb = $('teamBtn'); tb.className = 'tbtn t' + state.editTeam; tb.textContent = state.editTeam === 0 ? 'Синие' : 'Красные';
   const L = state.level;
   $('budget').innerHTML = L.sandbox ? '💰 <span class="v">∞</span>' : `💰 <span class="v">${left}</span>`;
@@ -2434,7 +2443,7 @@ function refreshHUD(){
       : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
         (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="hold">${Hold.has(state.editTeam, state.sel) ? '🚩 Приказ: стоять' : '⚔️ Приказ: в атаку'}</button><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
           (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
@@ -2454,7 +2463,7 @@ function clearUnits(){
   for(const p of puffPool){ p.on = false; p.m.visible = false; }
   alive[0].length = alive[1].length = 0;
 }
-function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z, m] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } units.push(u); } } // m: v16 rush veterans' health multiplier
+function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
 const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
   key(){ const L = state.level; return L.daily ? 'd' + L.day : L.sandbox ? 'sb' : String(state.levelIdx); },
   save(){
@@ -2481,19 +2490,47 @@ const Army = { // v8: the army last sent into battle on each level comes back wh
     return groups[0].length + groups[1].length;
   }
 };
+const MANY = {brawler:'Рубаки', shield:'Щитоносцы', archer:'Лучники', healer:'Травницы', catapult:'Катапульты', bomber:'Бочкари', beast:'Рогачи', drummer:'Барабанщицы',
+  hooker:'Крюкари', hammer:'Молотобойцы', rider:'Всадники', spear:'Копейщики', steppe:'Степняки', chief:'Вожди', ballista:'Баллисты'};
+const Hold = { // v35: the order «стоять»: every fighter of a chosen type waits where it was put until a foe comes close or hits it; kept per level in 'isl-hold'
+  MAX: 30, // s into the battle when every order ends, so two waiting armies still meet
+  sets: [new Set(), new Set()],
+  load(){ const a = store.get('isl-hold', {})[Army.key()]; this.sets = [0, 1].map(t => new Set(Array.isArray(a) && Array.isArray(a[t]) ? a[t].filter(k => DEFS[k]) : [])); },
+  save(){ const all = store.get('isl-hold', {}), k = Army.key();
+    for(const old of Object.keys(all)) if(old[0] === 'd' && old !== k) delete all[old]; // only today's challenge is worth keeping
+    if(this.sets[0].size || this.sets[1].size) all[k] = this.sets.map(s => [...s]); else delete all[k];
+    store.set('isl-hold', all); },
+  has(team, type){ return this.sets[team].has(type); },
+  toggle(team, type){ const s = this.sets[team], on = !s.has(type); if(on) s.add(type); else s.delete(type); this.save(); return on; },
+  check(u){ // a foe within reach + 4 m (a rider adds its run-up) ends the wait; so does the time limit
+    if(state.time > this.MAX) return this.release(u);
+    const R = u.def.range + u.r + 4 + (u.def.run || 0);
+    for(const f of alive[1-u.team]) if((f.x-u.x)**2 + (f.z-u.z)**2 < (R + f.r)**2) return this.release(u);
+  },
+  release(u){ // the wait ends for u and for every holder of its side within 8 m: an ambush springs together
+    for(const o of alive[u.team]) if(o.hold > 0 && (o.x-u.x)**2 + (o.z-u.z)**2 < 64){ o.hold = 0; o.retarget = 0; }
+    u.hold = 0; u.retarget = 0;
+  },
+  hint(){ // once, on the first level where it helps: the order exists
+    if(store.get('isl-holdhint', 0) || state.levelIdx < 2) return;
+    setTimeout(() => { if(state.mode !== 'place' || store.get('isl-holdhint', 0)) return; store.set('isl-holdhint', 1);
+      toast('🚩 Новое: приказ «Стоять». Выбери карточку и нажми 🚩: эти бойцы ждут, пока враг не подойдёт', 5200); }, 2600);
+  }
+};
 const ArmyCode = { // v25: an army layout as a short text code: 'BI1.' + level key + '.' + 5 chars a unit (type+team, x, z on a 0.1 m grid)
   A:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
   q(v){ const n = clamp(Math.round((v + 64)*10), 0, 4095); return this.A[n >> 6] + this.A[n & 63]; },
   dq(s){ const a = this.A.indexOf(s[0]), b = this.A.indexOf(s[1]); return a < 0 || b < 0 ? NaN : ((a << 6) + b)/10 - 64; },
   make(){ const L = state.level;
     return 'BI1.' + Army.key() + '.' + units.filter(u => !u.removed && (L.sandbox || u.team === 0) && ORDER.includes(u.type))
-      .map(u => this.A[ORDER.indexOf(u.type) + (u.team ? 32 : 0)] + this.q(u.x) + this.q(u.z)).join(''); },
+      .map(u => this.A[ORDER.indexOf(u.type) + (u.team ? 32 : 0)] + this.q(u.x) + this.q(u.z)).join('') +
+      (h => h ? '.' + h : '')([0, 1].filter(t => L.sandbox || t === 0).map(t => [...Hold.sets[t]].filter(k => ORDER.includes(k)).map(k => this.A[ORDER.indexOf(k) + (t ? 32 : 0)]).join('')).join('')); }, // v35: '.' + the types told to hold
   parse(text){ // -> {key, list:[[type, team, x, z]]} or null
-    const m = String(text || '').replace(/\s+/g, '').match(/BI1\.([A-Za-z0-9-]*)\.([A-Za-z0-9_-]*)/); if(!m) return null;
-    const list = [], p = m[2];
+    const m = String(text || '').replace(/\s+/g, '').match(/BI1\.([A-Za-z0-9-]*)\.([A-Za-z0-9_-]*)(?:\.([A-Za-z0-9_-]*))?/); if(!m) return null;
+    const list = [], p = m[2], hold = [...(m[3] || '')].map(ch => this.A.indexOf(ch)).filter(c => c >= 0 && ORDER[c & 31]).map(c => [ORDER[c & 31], c >> 5 ? 1 : 0]);
     for(let i = 0; i + 5 <= p.length; i += 5){ const c = this.A.indexOf(p[i]), type = ORDER[c & 31], x = this.dq(p.slice(i + 1, i + 3)), z = this.dq(p.slice(i + 3, i + 5));
       if(c >= 0 && type && isFinite(x) && isFinite(z)) list.push([type, c >> 5 ? 1 : 0, x, z]); }
-    return {key:m[1], list};
+    return {key:m[1], list, hold};
   },
   load(text){ // replaces the player's army (both armies in the sandbox) with what fits here: cards of this level, zone, gold, free spot
     const c = this.parse(text), L = state.level; if(!c) return {err:'Это не код армии'};
@@ -2506,6 +2543,7 @@ const ArmyCode = { // v25: an army layout as a short text code: 'BI1.' + level k
       const u = new Unit(type, team, x, z); units.push(u); groups[team].push(u);
     }
     for(const g of groups) if(g.length) state.undo.push(g);
+    for(const t of teams) Hold.sets[t] = new Set(c.hold.filter(h => h[1] === t).map(h => h[0])); Hold.save(); // v35: the code's orders replace this side's
     return {placed:groups[0].length + groups[1].length, skip, other:c.key !== Army.key()};
   }
 };
@@ -2540,7 +2578,7 @@ function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
-  state.erase = false; state.scout = null;
+  state.erase = false; state.scout = null; Hold.load();
   if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } } // v28: the sandbox keeps the map it was left on
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m]) => m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
@@ -2549,6 +2587,7 @@ function startLevel(i){
   enterPlace();
   if(Tut.level(i)) return;
   if(L.rush){ Rush.offerUI(); toast(L.wave === 1 ? 'Натиск: держись как можно больше волн' : L.boss ? `👑 Волна ${L.wave}: ${L.boss > 1 ? 'ведут Вожди' : 'ведёт Вождь'}! Бей издалека` : `Волна ${L.wave}. Выжившие на месте, докупи бойцов`); return; }
+  Hold.hint();
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
   else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
@@ -2580,7 +2619,7 @@ function startBattle(){
   if(state.level.rush && state.level.offer){ Rush.offerUI(); return; } // v33: the wave's gift comes first
   const [b, r] = updateCounts(true);
   if(!b || !r){ toast(!b ? 'Поставь хотя бы одного синего' : 'Поставь хотя бы одного красного'); SFX.play('nope'); return; }
-  state.setup = units.filter(u => !u.removed).map(u => u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
+  state.setup = units.filter(u => !u.removed).map(u => Hold.has(u.team, u.type) ? [u.type, u.team, u.x, u.z, u.boost || 1, 1] : u.boost ? [u.type, u.team, u.x, u.z, u.boost] : [u.type, u.team, u.x, u.z]);
   state.spent = spent(0); Army.save();
   state.seed = (NATIVE_RANDOM()*4294967296) >>> 0; state.replay = false;
   beginBattle();
@@ -2773,6 +2812,13 @@ function endBattle(winner){
 }
 $('goBtn').onclick = startBattle;
 $('eraseBtn').onclick = () => { state.erase = !state.erase; state.scout = null; refreshHUD(); };
+function toggleHold(){ // v35: the selected card's type holds its spot, or attacks at once again
+  if(state.mode !== 'place' || !state.sel) return;
+  const k = state.sel, on = Hold.toggle(state.editTeam, k); state.erase = false; state.scout = null; refreshHUD(); SFX.play('pop');
+  for(const v of units) if(v.type === k && v.team === state.editTeam && !v.removed) puff(v.x, .12, v.z, on ? 0xffd84a : 0xffffff, v.r + .6, false, 'ring');
+  toast(on ? `🚩 ${MANY[k]} стоят на месте, пока враг не подойдёт или не ранит их` : `⚔️ ${MANY[k]} сразу идут в бой`);
+}
+$('holdBtn').onclick = toggleHold;
 $('undoBtn').onclick = () => {
   for(let i = state.undo.length-1; i >= 0; i--){
     const g = state.undo[i].filter(u => !u.removed);
@@ -3217,8 +3263,9 @@ function step(dt){
 function drawOverlay(raw){
   const W = window.innerWidth, H = window.innerHeight;
   octx.setTransform(ODPR,0,0,ODPR,0,0); octx.clearRect(0,0,W,H);
-  if(state.mode === 'place' && state.level && state.level.rush){ drawVets(W, H); return; }
+  if(state.mode === 'place' && state.level){ if(state.level.rush) drawVets(W, H); drawHolds(W, H); return; }
   if(state.mode !== 'battle' && state.mode !== 'over') return;
+  if(state.mode === 'battle') drawHolds(W, H);
   for(const u of units){
     if(u.dead || u.removed || u.hitT <= 0) continue;
     u.shownHp += (u.hp - u.shownHp)*Math.min(1, raw*4);
@@ -3239,6 +3286,18 @@ function drawOverlay(raw){
   }
 }
 const headH = u => u.type === 'beast' ? 4.2 : u.type === 'catapult' || u.type === 'ballista' || u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'chief' ? 3.9 : u.def.mount ? 3.1 : 2.25;
+function drawHolds(W, H){ // v35: a pennant over each fighter told to hold its spot (placement: by its type's order; battle: until the wait ends)
+  const place = state.mode === 'place'; camera.updateMatrixWorld(); octx.lineJoin = 'round'; octx.lineCap = 'round';
+  for(const u of units){
+    if(u.dead || u.removed || !(place ? Hold.has(u.team, u.type) : u.hold > 0)) continue;
+    _v.set(u.x, u.y + headH(u), u.z).project(camera); if(_v.z > 1) continue;
+    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H - 5 - (place && u.boost > 1 ? 4.5*Rush.vetOf(u.boost) + 2 : 0);
+    octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx, sy - 15); octx.lineWidth = 3.5; octx.strokeStyle = 'rgba(20,28,40,.7)'; octx.stroke();
+    octx.beginPath(); octx.moveTo(sx, sy - 15); octx.lineTo(sx + 10, sy - 11.5); octx.lineTo(sx, sy - 8); octx.closePath();
+    octx.lineWidth = 3; octx.stroke(); octx.fillStyle = TEAM_COL[u.team].css; octx.fill();
+    octx.beginPath(); octx.moveTo(sx, sy); octx.lineTo(sx, sy - 15); octx.lineWidth = 1.5; octx.strokeStyle = '#fff'; octx.stroke();
+  }
+}
 function drawVets(W, H){ // v18: gold chevrons over the rush's veterans (one per wave survived), while the army is placed
   camera.updateMatrixWorld(); octx.lineJoin = 'round'; octx.lineCap = 'round';
   for(const u of units){
@@ -3463,6 +3522,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.hold = Hold; // v35 headless access: sets[team] of held types, toggle(team, type)
 window.__game.rush = Rush; // v16 headless access: army(wave, seed), data(), restart(); startLevel(-2) opens the current wave
 window.__game.daily = Daily; // headless access: gen(day), level(), layout(groups, map, team), data(); startLevel(-1) opens today's challenge
 window.__game.nav = {path:(x, z, tx, tz) => MAP.lanes ? [navWalk({x, z}, {x:tx, z:tz}, false), NAV.first] : null, region:(x, z) => { if(!MAP.lanes) return null; navInit(); return navRegion(x, z); }, menuDemo}; // «Три моста» route lengths and the menu armies, for tests
