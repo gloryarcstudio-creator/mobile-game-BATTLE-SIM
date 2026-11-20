@@ -1904,6 +1904,7 @@ function updateBolt(p, dt){ // true when the bolt is done
     if(Math.abs(ox*p.uz - oz*p.ux) > u.r + .3) continue;
     u.hurt(p.dmg*Math.pow(p.fall, p.n)*(u.def.armor ? p.anti : 1)*rand(.9,1.1), p.ux, p.uz, 3.5, .3, false, p.src); p.hit.push(u); p.n++;
     puff(u.x, 1.2, u.z, 0xfff1c4, .3); if(p.n === 1) SFX.play('crack');
+    if(p.team === 0 && p.n > stats.pierce) stats.pierce = p.n; // v37: the most foes one blue bolt went through (medal «Страйк»)
     if(p.n >= p.max) return true; }
   p.mesh.position.set(p.x, 1.45, p.z); _v.set(p.x + p.ux, 1.45, p.z + p.uz); p.mesh.lookAt(_v);
   return p.left <= 0;
@@ -2267,7 +2268,7 @@ function endPaint(){
 
 /* ================= Game state & UI ================= */
 const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, editTeam:0, undo:[], setup:null, speed:1, paused:false, time:0, finale:null, spent:0};
-const stats = {rings:[0,0]};
+const stats = {rings:[0,0], pierce:0};
 let THUMB = {};
 let toastT = 0;
 function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1500); }
@@ -2469,7 +2470,7 @@ function clearUnits(){
   for(const p of puffPool){ p.on = false; p.m.visible = false; }
   alive[0].length = alive[1].length = 0;
 }
-function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
+function spawnSetup(setup){ clearUnits(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = u.held0 = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
 const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
   key(){ const L = state.level; return L.daily ? 'd' + L.day : L.sandbox ? 'sb' : String(state.levelIdx); },
   save(){
@@ -2637,7 +2638,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   spawnSetup(state.setup);
   if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
-  roster = units.slice(); stats.rings = [0,0]; lastKill = null;
+  roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
   SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
@@ -2665,7 +2666,9 @@ const MEDALS = [
   {id:'master', icon:'🎖️', name:'Мастер',            how:'Пройди все испытания мастера.',                   test:c => c.bonus >= c.bonusAll}, // v21: six trials now
   {id:'streak', icon:'📅', name:'Три дня подряд',    how:'Выиграй испытание дня три дня подряд.',           test:c => c.streak >= 3},
   {id:'rush5',  icon:'🪨', name:'Волнорез',          how:'Отбей 5 волн в «Натиске».',                       test:c => c.wave >= 5}, // v17
-  {id:'rush10', icon:'🏰', name:'Неприступная крепость', how:'Отбей 10 волн в «Натиске».',                 test:c => c.wave >= 10}
+  {id:'rush10', icon:'🏰', name:'Неприступная крепость', how:'Отбей 10 волн в «Натиске».',                 test:c => c.wave >= 10},
+  {id:'ambush', icon:'🚩', name:'Засадный полк',     how:'Победи, когда пять или больше твоих бойцов начали бой с приказом «Стоять».', test:c => c.win && c.held >= 5}, // v37
+  {id:'strike', icon:'🎳', name:'Страйк',            how:'Один болт баллисты ранил четырёх врагов.',        test:c => c.pierce >= 4}
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -2676,7 +2679,8 @@ function checkMedals(win){ // returns the medals this battle earned
     spent:state.spent, budget:L.budget, n0:mine.length, n1:foes.length, healed:mine.reduce((s, u) => s + (u.healed || 0), 0),
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
-    streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0};
+    streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
+    held:mine.filter(u => u.held0).length, pierce:stats.pierce};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -3354,7 +3358,7 @@ const armed = team => alive[team].some(u => u.def.kind !== 'heal' && u.def.kind 
 /* Headless helper for balance testing: runs a battle with the real rules, no rendering. */
 function simulate(setup, maxT){
   const prevMode = state.mode, prevFlip = flip; flip = false; // same seed, same run: the update order does not depend on what ran before
-  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0];
+  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0;
   state.mode = 'battle'; state.time = 0;
   let t = 0; SFX.quiet = true; step(STEP);
   while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length || !armed(0) || !armed(1)) break; }
