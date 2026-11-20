@@ -275,6 +275,14 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 .big{height:52px;border-radius:16px;font-size:17px;font-weight:900;background:var(--go);color:#fff;box-shadow:0 4px 0 var(--go-dark)}
 .big.alt{background:var(--panel);color:var(--ink);box-shadow:0 4px 0 var(--line);border:2px solid var(--line)}
 #toast{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel-solid);padding:8px 14px;border-radius:12px;font-weight:800;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+/* v58 battle callouts: a short line pops up over the field for big moments (first blood, a giant in the sea, a long bolt, a big catch) */
+#callout{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);font-family:var(--f-display);font-weight:900;font-size:27px;letter-spacing:.01em;color:#fff;opacity:0;pointer-events:none;white-space:nowrap;
+  --cc:#274a9a;text-shadow:0 2px 0 var(--cc),2px 0 0 var(--cc),-2px 0 0 var(--cc),0 -2px 0 var(--cc),2px 2px 0 var(--cc),-2px 2px 0 var(--cc),2px -2px 0 var(--cc),-2px -2px 0 var(--cc),0 5px 10px rgba(0,0,0,.25)}
+#callout.show{animation:callPop 1.6s ease-out forwards}
+@keyframes callPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}22%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-75%)}}
+body.photo #callout{visibility:hidden}
+@media (max-height:560px){#callout{font-size:22px;top:26%}}
+@media (prefers-reduced-motion:reduce){#callout.show{animation:none;opacity:1}}
 #toast.show{opacity:1}
 #banner{position:absolute;left:0;right:0;top:36%;text-align:center;font-family:var(--f-display);font-weight:900;font-size:56px;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.25);pointer-events:none;opacity:0;transition:opacity .3s, transform .3s;transform:scale(.8)}
 #banner.show{opacity:1;transform:scale(1)}
@@ -449,6 +457,7 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 
   <div id="banner">В БОЙ!</div>
   <div id="toast"></div>
+  <div id="callout" aria-live="polite"></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1467,6 +1476,7 @@ class Unit{
     this.mesh.traverse(o => { if(o.isMesh) o.material = CORPSE_MAT; });
     if(this.p.lance){ this.p.lance.rotation.x = -.06; this.p.lance.position.z = .22; } // poses stop at death: lower the lance, or it stands up out of the corpse
     lastKill = {x:this.x, z:this.z};
+    if(!state.blood && state.mode === 'battle'){ state.blood = true; Callout.say('Первая кровь!', 1 - this.team, 1); } // v58
     puff(this.x, this.y+.8, this.z, 0xffffff, .5);
     SFX.play('boink');
   }
@@ -1791,14 +1801,16 @@ class Unit{
   }
 }
 function roar(u, near){ // v23: push every close foe straight away from the chief, harder the closer it stands
-  const d = u.def; u.roarA = .7; u.atk = 0;
+  const d = u.def; u.roarA = .7; u.atk = 0; if(near.length >= 4) Callout.say('Рёв Вождя!', u.team, 2); // v58
   for(const f of near){ const dx = f.x - u.x, dz = f.z - u.z, dd = Math.hypot(dx, dz) || .01, k = 1.25 - .5*Math.min(1, dd/d.roarR);
     f.hurt(d.roarDmg*rand(.85,1.15), dx, dz, d.roarKnock*k, d.roarLift*k*rand(.8,1.2), false, u); }
   puff(u.x, .25, u.z, 0xfff1c4, d.roarR + .4, false, 'ring'); puff(u.x, 3.6, u.z, 0xffd84a, .5, true);
   shake = Math.max(shake, .3); hitStop = Math.max(hitStop, .06); SFX.play('horn'); SFX.play('stomp');
 }
+const BIG = {beast:1, chief:1, rider:1, steppe:1, catapult:1, ballista:1, hammer:1}; // v58: a fall worth naming
 function ringOut(u){
   u.fell = true; stats.rings[u.team]++;
+  Callout.say(BIG[u.type] ? `${u.def.name} за бортом!` : 'За борт!', 1 - u.team, BIG[u.type] ? 3 : 1);
   const by = u.lastBy;
   if(by){ by.rings++; if(!u.dead) by.kills++; }
   if(!u.dead) u.die(u.kx || .01, u.kz || .01);
@@ -2002,7 +2014,7 @@ function updateBolt(p, dt){ // true when the bolt is done
     const ox = u.x - x0, oz = u.z - z0, along = ox*p.ux + oz*p.uz; if(along < -u.r || along > step + u.r) continue;
     if(Math.abs(ox*p.uz - oz*p.ux) > u.r + .3) continue;
     u.hurt(p.dmg*Math.pow(p.fall, p.n)*(u.def.armor ? p.anti : 1)*rand(.9,1.1), p.ux, p.uz, 3.5, .3, false, p.src); p.hit.push(u); p.n++;
-    puff(u.x, 1.2, u.z, 0xfff1c4, .3); if(p.n === 1) SFX.play('crack');
+    puff(u.x, 1.2, u.z, 0xfff1c4, .3); if(p.n === 1) SFX.play('crack'); if(p.n === 4) Callout.say('Навылет четверых!', p.team, 2); // v58: a full strike only
     if(p.team === 0 && p.n > stats.pierce) stats.pierce = p.n; // v37: the most foes one blue bolt went through (medal «Страйк»)
     if(p.n >= p.max) return true; }
   p.mesh.position.set(p.x, 1.45, p.z); _v.set(p.x + p.ux, 1.45, p.z + p.uz); p.mesh.lookAt(_v);
@@ -2070,6 +2082,7 @@ function updateProjectiles(dt){
         if(!(u.netT > T)) u.netT = u.net0 = T; if(u.type === 'rider'){ u.run = 0; u.rpx = null; } n++; }
       if(land) puff(p.tx, .12, p.tz, 0xe9dcb4, p.aoe + .2, false, 'ring'); if(n){ SFX.play('net'); if(n >= 3) hitStop = Math.max(hitStop, .05); } releaseProj(p);
       if(p.team === 0 && n > stats.net) stats.net = n; // v44: medal «Богатый улов»
+      if(n >= 4) Callout.say(`Улов: ${n}!`, p.team, 2); // v58
     } else if(p.kind === 'hive'){ // v39: the hive bursts where it lands (in the sea it is lost): a swarm for dur s
       if(land){ swarms.push({team:p.team, src:p.src, x:p.tx, z:p.tz, r:p.aoe, t:p.dur, dps:p.dmg, tick:0, hit:new Set()}); p.mesh.position.y = .25; p.mesh.rotation.set(0, 0, 0); stuck.push({p, t:p.dur});
         puff(p.tx, .15, p.tz, 0xf2c14e, p.aoe, false, 'ring'); puff(p.tx, .5, p.tz, 0xe6dccb, .8); SFX.play('hum'); }
@@ -2492,6 +2505,18 @@ const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, 
 const stats = {rings:[0,0], pierce:0, net:0, sting:0, saved:0}; // net, sting: v44 the most foes one blue net caught / one blue swarm stung; saved: v55 damage blue banners spared their side
 let THUMB = {};
 let toastT = 0;
+const Callout = (() => { // v58: one line at a time; a stronger moment replaces a weaker one, and a weaker one waits its turn out. Silent in simulate() (SFX.quiet)
+  let until = 0, pri = 0, offT = 0;
+  function say(text, team, p){
+    if(SFX.quiet || (state.mode !== 'battle' && state.mode !== 'over')) return;
+    const now = performance.now(); if(now < until && (p || 1) <= pri) return;
+    const el = $('callout'); el.textContent = text; el.style.setProperty('--cc', team === 1 ? '#9a2f28' : team === 0 ? '#274a9a' : '#5a4a32');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); until = now + 1300; pri = p || 1;
+    clearTimeout(offT); offT = setTimeout(() => el.classList.remove('show'), 1650);
+  }
+  function clear(){ const el = $('callout'); el.classList.remove('show'); until = 0; clearTimeout(offT); }
+  return {say, clear};
+})();
 function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1500); }
 function unlockedFor(idx){
   if(idx === -2) return Rush.cards(); // RUSH_IDX (v16): what the campaign has unlocked so far
@@ -2839,7 +2864,7 @@ function startLevel(i){
 function enterPlace(){
   setFollow(null);
   lockUI();
-  setPhoto(false); Confetti.clear(); state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  setPhoto(false); Confetti.clear(); Callout.clear(); state.mode = 'place'; state.undo = []; state.paused = false; state.replay = false; battleDice(null); state.speed = 1; state.time = 0; state.finale = null; slowmo = 1; hitStop = 0;
   SFX.music('calm');
   world.userData.zones.forEach(z => z.visible = true);
   $('hud').hidden = false; $('tray').hidden = false; $('placeUI').hidden = false; $('battleTools').hidden = true; $('result').hidden = true; $('info').hidden = false;
@@ -2876,7 +2901,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = 0; lastKill = null;
-  state.mode = 'battle'; state.time = 0; state.finale = null; Confetti.clear(); ghost.visible = false; paint = null; state.erase = false; state.build = false;
+  state.mode = 'battle'; state.time = 0; state.finale = null; Confetti.clear(); Callout.clear(); state.blood = false; state.last = [false, false]; ghost.visible = false; paint = null; state.erase = false; state.build = false;
   SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
@@ -3134,7 +3159,7 @@ function toMenu(){
   setFollow(null);
   lockUI();
   $('boonBox').hidden = true;
-  setPhoto(false); Confetti.clear(); clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
+  setPhoto(false); Confetti.clear(); Callout.clear(); clearUnits(); battleDice(null); state.replay = false; state.mode = 'menu'; state.level = null; state.paused = false; state.speed = 1; state.editTeam = 0; state.finale = null; slowmo = 1; hitStop = 0;
   SFX.music('calm');
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
   buildMenu();
@@ -3625,6 +3650,8 @@ function frame(){
   }
   if(state.mode === 'battle' && !state.finale){
     const b = alive[0].length, r = alive[1].length, ab = armed(0), ar = armed(1);
+    if(state.last) for(const t of [0, 1]) if(alive[t].length === 1 && !state.last[t] && roster.filter(u => u.team === t).length >= 5 && alive[1-t].length > 1){ state.last[t] = true; // v58
+      Callout.say(state.level && state.level.sandbox ? (t ? 'Остался один красный!' : 'Остался один синий!') : t ? 'Последний враг!' : 'Остался один боец!', 1 - t, 3); }
     if(!b || !r || !ab || !ar || state.time > 150){ // also over when a side has only drummers and healers left: they cannot hurt anyone
       let w; if(!b && !r) w = -1; else if(!r) w = 0; else if(!b) w = 1; else if(ab && !ar) w = 0; else if(ar && !ab) w = 1; else { const c = updateCounts(true); w = c[2] > c[3]*1.05 ? 0 : c[3] > c[2]*1.05 ? 1 : -1; }
       state.finale = {t:0, winner:w}; slowmo = .3;
