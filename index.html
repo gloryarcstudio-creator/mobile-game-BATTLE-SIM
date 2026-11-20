@@ -324,7 +324,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   <div id="hud" hidden>
     <button class="iconbtn" id="backBtn" aria-label="В меню">‹</button>
     <div class="chip" id="lvlname">Уровень</div>
-    <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button>
+    <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button><button class="chip sbb" id="buildBtn" hidden aria-label="Руины">🧱<span class="w"> Руины</span></button>
     <div class="chip" id="budget">💰 <span class="v">0</span></div>
     <div class="chip" id="counts"><span class="b" id="cB">0</span><span class="tug"><i id="tugB"></i></span><span class="r" id="cR">0</span></div>
     <button class="iconbtn" id="muteBtn" aria-label="Звук">🔊</button>
@@ -928,7 +928,7 @@ function bake(root, names, mat){
 }
 
 /* ================= World ================= */
-let world = null, T = THEMES.meadow, MAP = MAPS.island, skyTexture = null, blockers = []; // blockers: solid circles [x, z] of the ruins
+let world = null, T = THEMES.meadow, MAP = MAPS.island, skyTexture = null, blockers = [], ownRuins = []; // blockers: solid circles [x, z] of the ruins; ownRuins: v49 the sandbox player's own {x, z, g, b}
 function onGround(x, z){
   for(const c of MAP.circles){ const dx = x-c.x, dz = z-c.z; if(dx*dx + dz*dz < c.r*c.r) return true; }
   const bs = MAP.bridges; if(bs) for(const b of bs) if(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true;
@@ -981,7 +981,7 @@ function buildWorld(themeKey, mapKey){
       part(deco, GEO.box, 0xc9a77a, .06, .06, b.z1-b.z0, x, .85, (b.z0+b.z1)/2);
     }
   }
-  blockers = [];
+  blockers = []; ownRuins = [];
   for(const [rx, rz, ry] of MAP.ruins || []){ // low broken colonnade at the island rim; the middle stays open for fighting
     const g = pivot(deco, rx, 0, rz); g.rotation.y = ry;
     for(const k of [-1, 0, 1]) blockers.push([rx + k*Math.cos(ry), rz - k*Math.sin(ry)]); // three circles along the base slab
@@ -2275,7 +2275,7 @@ canvas.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
   if(pointers.size === 1){
     const hit = state.mode === 'place' ? groundAt(e.clientX, e.clientY) : null;
-    if(hit && inZone(state.editTeam, hit.x, hit.z)){ paint = {last:null, placed:[], goldWarned:false, any:false}; paintAt(hit, true); showGhost(hit); }
+    if(hit && !state.build && inZone(state.editTeam, hit.x, hit.z)){ paint = {last:null, placed:[], goldWarned:false, any:false}; paintAt(hit, true); showGhost(hit); }
     else drag = {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, t:performance.now(), moved:false};
   }
   if(pointers.size === 2){
@@ -2309,8 +2309,9 @@ const endPointer = e => {
   pointers.delete(e.pointerId);
   if(paint && pointers.size === 0) endPaint();
   if(drag && !drag.moved && e.type === 'pointerup' && state.mode === 'place' && performance.now() - drag.t < 450){ // v27: a tap on a foe scouts it
-    const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse');
-    if(u && u.team !== state.editTeam) scout(u.type, u); else { toast('Ставь юнитов в своей зоне'); SFX.play('nope'); } }
+    if(state.build){ const g = groundAt(e.clientX, e.clientY); if(g) toggleRuin(g); } // v49: the sandbox builder
+    else { const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse');
+      if(u && u.team !== state.editTeam) scout(u.type, u); else { toast('Ставь юнитов в своей зоне'); SFX.play('nope'); } } }
   if(drag && !drag.moved && e.type === 'pointerup' && (state.mode === 'battle' || state.mode === 'over') && performance.now() - drag.t < 450){
     const u = unitAt(e.clientX, e.clientY, e.pointerType !== 'mouse'); if(u){ if(!follow || follow.u !== u) setFollow(u); } else if(follow) setFollow(null); }
   if(pointers.size < 2) pinch = null;
@@ -2320,17 +2321,44 @@ canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('point
 canvas.addEventListener('pointerleave', e => { if(e.pointerType === 'mouse' && !pointers.size) ghost.visible = false; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.r = clamp(cam.r*(1 + Math.sign(e.deltaY)*.08), 12, 150); cam.manual = true; }, {passive:false});
 
+/* v49 sandbox builder: the player's own broken colonnades, across the field like the «Руины» map's; solid for units (blockers),
+   shots fly over. They live in the world group, so a map change (a new world) clears them; not part of an army code. */
+const ownLand = (x, z) => MAP.circles.some(c => (x-c.x)**2 + (z-c.z)**2 < (c.r - .4)**2);
+function addRuin(x, z){
+  const g = pivot(world, x, 0, z);
+  part(g, GEO.box, T.rock, 2.9, .24, 1.1, 0, .08, 0);
+  part(g, GEO.cyl, T.cliff, .3, 1.6, .3, -1, 1, 0); part(g, GEO.box, T.rock, .78, .22, .78, -1, 1.9, 0);
+  part(g, GEO.cyl, T.cliff, .3, .62, .3, .95, .5, 0).rotation.y = .5;
+  part(g, GEO.cyl, T.cliff, .27, 1.2, .27, .35, .27, .95).rotation.set(.2, 0, Math.PI/2);
+  const b = [-1, 0, 1].map(k => [x + k, z]); blockers.push(...b); ownRuins.push({x, z, g, b});
+}
+function toggleRuin(hit){
+  const near = ownRuins.find(r => Math.abs(r.x - hit.x) < 1.9 && Math.abs(r.z - hit.z) < 1.1);
+  if(near){ world.remove(near.g); ownRuins.splice(ownRuins.indexOf(near), 1); blockers = blockers.filter(b => !near.b.includes(b)); SFX.play('erase'); refreshHUD(); return; }
+  const x = Math.round(hit.x*2)/2, z = Math.round(hit.z*2)/2;
+  if(![-1.6, 0, 1.6].every(k => ownLand(x + k, z))){ toast('Руины ставятся только на сушу'); SFX.play('nope'); return; }
+  if(ownRuins.length >= 12){ toast('Не больше 12 руин'); SFX.play('nope'); return; }
+  if(blockers.some(([bx, bz]) => Math.abs(bx - x) < 2.4 && Math.abs(bz - z) < 1.3)){ toast('Тут уже руины'); SFX.play('nope'); return; }
+  addRuin(x, z); puff(x, .4, z, 0xe6dccb, 1.3); SFX.play('thud');
+  const nb = ownRuins[ownRuins.length - 1].b; let n = 0;
+  for(const u of units) if(!u.removed && nb.some(([bx, bz]) => Math.hypot(u.x-bx, u.z-bz) < u.r + .7)){ u.remove(); n++; }
+  if(n){ units = units.filter(u => !u.removed); state.undo = []; toast(`Убрано бойцов с этого места: ${n}`); }
+  refreshHUD();
+}
+function toggleBuild(){ state.build = !state.build; state.erase = false; state.scout = null; ghost.visible = false; SFX.play('pop'); refreshHUD(); }
 function inZone(team, x, z){ const zn = MAP.zones[team]; return x >= zn.x0 && x <= zn.x1 && z >= zn.z0 && z <= zn.z1 && onGround(x, z); }
 function spent(team){ let s = 0; for(const u of units) if(u.team === team && !u.removed) s += u.def.cost; return s; }
 function budgetOf(team){ return state.level.sandbox || team === 1 ? Infinity : state.level.budget; }
 function canPlace(team, type, x, z){
   if(!inZone(team, x, z)) return 'zone';
   const r = DEFS[type].r; for(const u of units) if(!u.removed && Math.hypot(u.x-x, u.z-z) < (u.r + r)*.95) return 'busy';
+  for(const [bx, bz] of blockers) if(Math.hypot(bx-x, bz-z) < r + .7) return 'busy'; // v49: not on top of ruins
   if(spent(team) + DEFS[type].cost > budgetOf(team)) return 'gold';
   return 'ok';
 }
 function showGhost(hit){
   if(state.mode !== 'place'){ ghost.visible = false; return; }
+  if(state.build){ ghost.visible = true; ghost.position.set(hit.x, .09, hit.z); ghost.scale.set(1.7, 1, 1.7); ghost.material.color.setHex(0xc9a77a); return; } // v49
   const why = state.erase ? (inZone(state.editTeam, hit.x, hit.z) ? 'ok' : 'zone') : canPlace(state.editTeam, state.sel, hit.x, hit.z);
   const s = state.erase ? .7 : DEFS[state.sel].r*1.3;
   ghost.visible = true; ghost.position.set(hit.x, .09, hit.z); ghost.scale.set(s, 1, s);
@@ -2363,7 +2391,7 @@ function endPaint(){
 }
 
 /* ================= Game state & UI ================= */
-const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, editTeam:0, undo:[], setup:null, speed:1, paused:false, time:0, finale:null, spent:0};
+const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, build:false, editTeam:0, undo:[], setup:null, speed:1, paused:false, time:0, finale:null, spent:0};
 const stats = {rings:[0,0], pierce:0, net:0, sting:0}; // net, sting: v44 the most foes one blue net caught / one blue swarm stung
 let THUMB = {};
 let toastT = 0;
@@ -2430,7 +2458,7 @@ function buildCards(){
     const d = DEFS[k], b = document.createElement('button'); b.className = 'card'; b.dataset.k = k; b.setAttribute('aria-label', d.name + ', ' + d.cost);
     const isNew = !L.sandbox && isNewUnit(k); // until the player taps that card once
     b.innerHTML = `${iconHTML(k)}<span class="cs">${d.cost}</span>${isNew ? `<span class="new">${d.fem ? 'Новая!' : 'Новый!'}</span>` : ''}`;
-    b.onclick = () => { state.sel = k; state.erase = false; state.scout = null; refreshHUD(); if(landscapeShort) toast(`${d.name}: ${d.desc}`); };
+    b.onclick = () => { state.sel = k; state.erase = false; state.build = false; state.scout = null; refreshHUD(); if(landscapeShort) toast(`${d.name}: ${d.desc}`); };
     box.appendChild(b);
   });
   railCols();
@@ -2486,7 +2514,7 @@ $('info').addEventListener('click', e => {
   const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
   if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
   const a = e.target.closest('[data-act]'); if(!a) return;
-  const act = a.dataset.act; if(act === 'hold') toggleHold(); else if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else openCode();
+  const act = a.dataset.act; if(act === 'hold') toggleHold(); else if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else if(act === 'build') toggleBuild(); else openCode();
 });
 /* v32 sandbox helpers. Mirror: the side being edited is copied to the other side, reflected across the middle of the field.
    Rival: the other side gets a random army of a daily archetype, worth about as much gold as the edited side (at least 600).
@@ -2500,7 +2528,7 @@ function sbFill(team, list){
   return added.length;
 }
 const sideName = t => t ? 'Красные' : 'Синие';
-$('mirrorBtn').onclick = () => mirrorArmy(); $('rivalBtn').onclick = () => rivalArmy();
+$('mirrorBtn').onclick = () => mirrorArmy(); $('rivalBtn').onclick = () => rivalArmy(); $('buildBtn').onclick = () => toggleBuild();
 function mirrorArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
   const from = state.editTeam, src = units.filter(u => u.team === from && !u.removed);
@@ -2534,7 +2562,7 @@ function refreshHUD(){
   const left = budgetOf(state.editTeam) - spent(state.editTeam);
   const cnt = {}; for(const u of units) if(!u.removed && u.team === state.editTeam) cnt[u.type] = (cnt[u.type] || 0) + 1; // v41: how many of each card are on the field
   document.querySelectorAll('.card').forEach(c => {
-    c.classList.toggle('sel', c.dataset.k === state.sel && !state.erase);
+    c.classList.toggle('sel', c.dataset.k === state.sel && !state.erase && !state.build);
     c.classList.toggle('off', DEFS[c.dataset.k].cost > left);
     const n = cnt[c.dataset.k] || 0; let nb = c.querySelector('.nb');
     if(n && !nb){ nb = document.createElement('span'); nb.className = 'nb'; c.appendChild(nb); }
@@ -2549,7 +2577,7 @@ function refreshHUD(){
   $('budget').classList.toggle('low', !L.sandbox && left < 20);
   $('budget').hidden = state.mode !== 'place' || L.sandbox; // no budget in the sandbox: leaves room for the title and both counts
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
-  $('mirrorBtn').hidden = $('rivalBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort);
+  $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort); $('buildBtn').classList.toggle('on', !!state.build);
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
     const gifts = L.rush ? Rush.boonLine(L.boons || {}) : '';
@@ -2557,10 +2585,11 @@ function refreshHUD(){
     const sc = state.scout && DEFS[state.scout];
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
+      : state.build ? `<b>🧱 Руины.</b> Нажми на поле, чтобы поставить разрушенную колоннаду, или на руины, чтобы убрать их. Бойцы обходят руины, а стрелы и ядра летят поверх.<div class="sbx"><button class="linkbtn" data-act="build">✓ Готово${ownRuins.length ? ` · руин: ${ownRuins.length}` : ''}</button></div>`
       : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
         (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="hold">${Hold.has(state.editTeam, state.sel) ? '🚩 Приказ: стоять' : '⚔️ Приказ: в атаку'}</button><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="hold">${Hold.has(state.editTeam, state.sel) ? '🚩 Приказ: стоять' : '⚔️ Приказ: в атаку'}</button><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button><button class="linkbtn" data-act="build">🧱 Руины${ownRuins.length ? `: ${ownRuins.length}` : ''}</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
           (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
@@ -2695,7 +2724,7 @@ function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
-  state.erase = false; state.scout = null; Hold.load();
+  state.erase = false; state.build = false; state.scout = null; Hold.load();
   if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } } // v28: the sandbox keeps the map it was left on
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m,h]) => h ? [t,1,x,z,m||1,1] : m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
@@ -2749,8 +2778,8 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = 0; lastKill = null;
-  state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false;
-  SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = true;
+  state.mode = 'battle'; state.time = 0; state.finale = null; ghost.visible = false; paint = null; state.erase = false; state.build = false;
+  SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
@@ -2934,7 +2963,7 @@ function endBattle(winner){
   lockUI();
 }
 $('goBtn').onclick = startBattle;
-$('eraseBtn').onclick = () => { state.erase = !state.erase; state.scout = null; refreshHUD(); };
+$('eraseBtn').onclick = () => { state.erase = !state.erase; state.build = false; state.scout = null; refreshHUD(); };
 function toggleHold(){ // v35: the selected card's type holds its spot, or attacks at once again
   if(state.mode !== 'place' || !state.sel) return;
   const k = state.sel, on = Hold.toggle(state.editTeam, k); state.erase = false; state.scout = null; refreshHUD(); SFX.play('pop');
