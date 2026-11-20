@@ -35,9 +35,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #hud{position:absolute;left:0;right:0;top:0;display:flex;gap:6px;align-items:center;
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));pointer-events:none}
 #hud>*{pointer-events:auto}
-.chip{background:var(--panel);border-radius:14px;height:38px;padding:0 11px;font-family:var(--f-display);font-weight:700;font-size:14px;box-shadow:0 2px 0 var(--line);display:flex;align-items:center;gap:6px;white-space:nowrap}
-.iconbtn{width:38px;height:38px;border-radius:12px;background:var(--panel);font-size:17px;font-weight:900;box-shadow:0 2px 0 var(--line);flex:none;display:grid;place-items:center}
-#lvlname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;line-height:38px}
+.chip{background:var(--panel);border-radius:14px;height:40px;padding:0 11px;font-family:var(--f-display);font-weight:700;font-size:14px;box-shadow:0 2px 0 var(--line);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.iconbtn{width:40px;height:40px;border-radius:12px;background:var(--panel);font-size:17px;font-weight:900;box-shadow:0 2px 0 var(--line);flex:none;display:grid;place-items:center}
+#lvlname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
 #budget .v{font-variant-numeric:tabular-nums}
 #budget.low{color:var(--red)}
 #budget.bump{animation:bump .35s}
@@ -84,6 +84,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   #placeUI{position:absolute;inset:0;pointer-events:none}
   #cards{position:absolute;left:max(8px,env(safe-area-inset-left,0px));top:calc(54px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,54px);grid-auto-rows:min-content;align-content:start;gap:6px;overflow-y:auto;overflow-x:hidden;padding:6px 2px;pointer-events:auto;-webkit-mask-image:none;mask-image:none}
   #cards.c3{grid-template-columns:repeat(3,54px)}
+  #cards.tight .card{padding:2px 2px 3px} #cards.tight .card img{max-width:36px} #cards.tight .card .em{line-height:36px;height:36px} #cards.tight .card .cs{font-size:11px} /* 10-11 cards on a short landscape screen */
   .card{width:54px;min-width:0;max-width:none;flex:none}
   .card img{max-width:44px}
   .card .em{line-height:44px;height:44px;font-size:22px}
@@ -120,8 +121,38 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #resText .dly .st{color:var(--gold);letter-spacing:1px}
 #resText .dly .st .e{color:var(--lock)}
 @media (orientation:landscape) and (max-height:560px){ .lvl.daily{grid-column:1/-1} }
-.linkbtn{background:none;font-family:var(--f-body);font-weight:800;font-size:12.5px;color:var(--ink-soft);text-decoration:underline;padding:4px;align-self:center}
+.linkbtn{background:none;font-family:var(--f-body);font-weight:800;font-size:12.5px;color:var(--ink-soft);text-decoration:underline;padding:10px 8px;min-height:40px;align-self:center}
 #result .mbox{text-align:center;align-items:stretch}
+/* v7 battle summary: per unit type, both teams; opens in place of the text lines and scrolls inside the box, so the buttons stay on screen */
+#result.sumopen .mbox{max-height:100%;min-height:0}
+#result.sumopen #resText{display:none}
+#resSum{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:13px;color:var(--ink);overscroll-behavior:contain}
+#sumBtn{margin:-6px 0 -4px}
+.stot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-weight:800;font-size:12.5px}
+.stot .b{color:var(--blue)} .stot .r{color:var(--red);text-align:right}
+.stot .tg{height:10px;border-radius:5px;background:var(--red);overflow:hidden}
+.stot .tg i{display:block;height:100%;background:var(--blue)}
+.scols{display:grid;grid-template-columns:1fr;gap:10px}
+.scol{display:flex;flex-direction:column;gap:3px}
+.sh,.sr{display:grid;grid-template-columns:38px 1fr 38px 52px;align-items:center;gap:5px}
+.sh{font-size:10.5px;font-weight:800;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.02em}
+.sh span:nth-child(n+3),.sr>span:nth-child(n+3){text-align:center}
+.sh .tn{font-family:var(--f-display);font-size:14px;letter-spacing:0;text-transform:none}
+.scol.b .tn{color:var(--blue)} .scol.r .tn{color:var(--red)}
+.sr{border:2px solid var(--line);border-radius:10px;padding:1px 4px 1px 2px;min-height:34px}
+.si{position:relative;width:38px;height:30px;display:grid;place-items:center;font-size:20px}
+.si img{width:40px;height:40px;margin:-5px -1px}
+.si em{position:absolute;right:-3px;bottom:-2px;font-style:normal;font-size:10.5px;font-weight:900;background:var(--ink);color:var(--panel-solid);border-radius:8px;padding:0 4px;line-height:15px}
+.sbar{position:relative;height:20px;border-radius:7px;background:var(--line);overflow:hidden;display:flex;align-items:center}
+.sbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.scol.b .sbar i{background:rgba(58,124,230,.38)} .scol.r .sbar i{background:rgba(226,74,74,.36)}
+.scol .sbar.heal i{background:rgba(80,190,110,.45)}
+.sbar b{position:relative;padding-left:7px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.sbar small{position:relative;margin-left:auto;padding:0 7px 0 6px;font-size:11px;font-weight:700;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sr .z{color:var(--lock)}
+.sr .all{color:var(--red)}
+.snote{font-size:11.5px;color:var(--ink-soft);text-align:center}
+@media (orientation:landscape){ .scols{grid-template-columns:1fr 1fr} }
 .rbtns{display:flex;flex-direction:column;gap:10px}
 #resStars{font-size:40px;letter-spacing:6px;color:var(--gold);line-height:1}
 #resStars .e{color:var(--lock)}
@@ -137,6 +168,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   #resStars{font-size:30px} #resTitle{font-size:28px}
   .rbtns{flex-direction:row}
   .rbtns .big{flex:1 1 0;height:46px;font-size:15px;padding:0 8px}
+}
+@media (orientation:landscape) and (max-height:400px){ /* short landscape: a lost daily (tip and record box) still shows its buttons without scrolling */
+  #result{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #result .mbox{padding:10px 16px;gap:4px}
+  #resStars{font-size:24px} #resTitle{font-size:24px}
+  #resText{font-size:13px;gap:2px;line-height:1.3}
+  #resText .tip,#resText .unl{padding:5px 8px;margin-top:2px}
+  #resText .dly{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 12px;padding:4px 8px;margin-top:2px}
+  #sumBtn{min-height:30px;padding:4px 8px;margin:-2px 0}
+  #result.sumopen #resStars{display:none}
+  #resSum{gap:5px} .sr{min-height:30px} .si{height:26px} .si img{width:34px;height:34px;margin:-4px 0}
 }
 .big{height:52px;border-radius:16px;font-size:17px;font-weight:900;background:var(--go);color:#fff;box-shadow:0 4px 0 var(--go-dark)}
 .big.alt{background:var(--panel);color:var(--ink);box-shadow:0 4px 0 var(--line);border:2px solid var(--line)}
@@ -230,6 +272,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
       <div id="resStars"></div>
       <div id="resTitle">Победа!</div>
       <div id="resText"></div>
+      <div id="resSum" hidden></div>
+      <button class="linkbtn" id="sumBtn" aria-expanded="false">📊 Итоги по бойцам</button>
       <div class="rbtns">
         <button class="big" id="nextBtn">Дальше</button>
         <button class="big alt" id="retryBtn">Переставить армию</button>
@@ -274,18 +318,25 @@ const store = {
 
 /* ================= Data ================= */
 const DEFS = {
-  brawler:  {name:'Рубака',      emoji:'⚔️', cost:20,  hp:80,   dmg:18, range:.5,  cd:.9,  speed:3.4, r:.4,  mass:1,   kind:'melee', knock:2.5, desc:'Дешёвый и быстрый. Хорош против щитов и катапульт.'},
-  shield:   {name:'Щитоносец',   emoji:'🛡️', cost:50,  hp:280,  dmg:12, range:.5,  cd:1.2, speed:2.4, r:.5,  mass:1.8, kind:'melee', knock:3, armor:.3, brace:true, desc:'Стрелы и камни почти не ранят. Стоит крепко, держит Рогача.'},
+  brawler:  {name:'Рубака',      emoji:'⚔️', cost:20,  hp:72,   dmg:18, range:.5,  cd:.9,  speed:3.2, r:.4,  mass:1,   kind:'melee', knock:2.5, desc:'Дешёвый и быстрый. Хорош против щитов и катапульт.'},
+  shield:   {name:'Щитоносец',   emoji:'🛡️', cost:50,  hp:280,  dmg:12, range:.5,  cd:1.2, speed:2.4, r:.5,  mass:1.8, kind:'melee', knock:3, armor:.2, brace:true, desc:'Стрелы и камни почти не ранят. Стоит крепко, держит Рогача.'},
   archer:   {name:'Лучник',      emoji:'🏹', cost:40,  hp:60,   dmg:15, range:13,  cd:1.8, speed:3.0, r:.4,  mass:1,   kind:'arrow', aoe:1.1, pin:1, desc:'Бьёт залпом по толпе. Задетые враги замедлены, их не лечат. Слаб вблизи.'},
   healer:   {name:'Травница',    emoji:'🌿', cost:45,  hp:70,   heal:5, range:3,  cd:1.4, speed:2.9, r:.4,  mass:1,   kind:'heal', fem:true, desc:'Лечит всех раненых союзников вокруг цели.'},
-  catapult: {name:'Катапульта',  emoji:'🪵', cost:140, hp:220,  dmg:50, aoe:2.7, range:24, cd:5, speed:.9, r:1.2, mass:6, kind:'boulder', fem:true, desc:'Бьёт камнями по площади издалека. Беззащитна вблизи.'},
+  catapult: {name:'Катапульта',  emoji:'🪵', cost:140, hp:220,  dmg:46, aoe:2.7, range:24, cd:5, speed:.9, r:1.2, mass:6, kind:'boulder', fem:true, desc:'Бьёт камнями издалека по самой плотной толпе. Беззащитна вблизи.'},
   bomber:   {name:'Бочкарь',     emoji:'💣', cost:50,  hp:75,   dmg:75, aoe:2.8, range:1, cd:1, speed:3.9, r:.45, mass:1.2, kind:'bomb', knock:13, lift:9, desc:'Бежит в самую толпу и взрывается. Сбрасывает врагов в море.'},
   beast:    {name:'Рогач',       emoji:'🐗', cost:350, hp:1250, dmg:30, range:1.6, cd:1.6, speed:2.3, r:1.4, mass:10, kind:'stomp', knock:9, lift:7, desc:'Раскидывает толпу рогами. Боится стрел и щитоносцев.'},
   drummer:  {name:'Барабанщица', emoji:'🥁', cost:45,  hp:80,   range:0, cd:1, speed:2.9, r:.4, mass:1, kind:'aura', aura:4, fem:true, desc:'Союзники рядом бегают на 15% и бьют на 30% быстрее.'},
-  hooker:   {name:'Крюкарь',     emoji:'🪝', cost:50,  hp:75,   dmg:30, range:9,  cd:4, speed:3.1, r:.4,  mass:1,   kind:'hook', desc:'Цепляет крюком катапульты, травниц и стрелков и тащит к своим. Хрупкий, Рогача не сдвинет.'}
+  hooker:   {name:'Крюкарь',     emoji:'🪝', cost:50,  hp:75,   dmg:30, range:9,  cd:4, speed:3.1, r:.4,  mass:1,   kind:'hook', desc:'Цепляет крюком катапульты, травниц и стрелков и тащит к своим. Хрупкий, Рогача не сдвинет.'},
+  // smash: a slow overhead swing (windup s before it lands) that hits up to `cleave` foes in a short frontal arc, ignores armour and breaks a brace for breakT s
+  hammer:   {name:'Молотобоец',  emoji:'🔨', cost:70,  hp:240,  dmg:44, range:.7, cd:2.3, speed:1.7, r:.5,  mass:2,   kind:'smash', knock:2, cleave:3, windup:.45, breakT:3, desc:'Бьёт молотом до трёх врагов сразу и сбивает щитоносцев со стойки. Медленный: боится стрел и толпы рубак.'},
+  // charge: hit after a run of `run` m; cknock/clift its push; rc: s of melee before it may wheel away (for at most peel s) for a new run; stun: s dazed after a braced shield stops the charge
+  // (v6 fix: hp 260 -> 230: a rider-only army won about half of the daily challenges)
+  rider:    {name:'Всадник',     emoji:'🐎', cost:90,  hp:230,  dmg:20, range:.6, cd:1.1, speed:5.6, r:.75, mass:3,   kind:'charge', knock:2, charge:70, cknock:10, clift:3, run:4, rc:2, peel:1.6, stun:1.4,
+             desc:'Скачет в обход строя к лучникам, травницам и катапультам. Удар с разгона сбивает с ног. Боится щитов и толпы рубак.'}
 };
-const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker'];
+const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider'];
 const HOOK_PREY = {catapult:14, healer:12, drummer:12, archer:10}; // whom the hook goes for first
+const RIDER_PREY = {catapult:16, archer:14, healer:14, drummer:14, hooker:8}; // whom the rider rides at first (metres of detour it accepts)
 const TIPS = {
   brawler:'Толпу рубак бей своей толпой побольше. Позже её раскидают бочкари, катапульта и Рогач.',
   shield:'Щитоносцы медленные и плохо бьют. Их задавит толпа рубак.',
@@ -295,9 +346,11 @@ const TIPS = {
   bomber:'Бочкари ищут плотную толпу. Разреди строй или сбей их лучниками.',
   beast:'Рогача лучше встречать лучниками за стеной щитоносцев.',
   drummer:'Барабанщица ускоряет всех рядом. Выбей её издалека.',
-  hooker:'Крюкари выдёргивают тыл. Задави их толпой рубак: крюк тянет по одному.'
+  hooker:'Крюкари выдёргивают тыл. Задави их толпой рубак: крюк тянет по одному.',
+  hammer:'Молотобойцы медленные. Расстреляй их лучниками на подходе или задави толпой рубак, пока замахиваются.',
+  rider:'Всадники скачут в обход к тылу. Прикрой тыл щитоносцами: щит остановит удар с разгона. Толпа рубак окружит всадника.'
 };
-const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler']}; // the cards each tip tells the player to use
+const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler'], archer:['shield'], healer:['catapult','bomber'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], hooker:['brawler'], hammer:['archer','brawler'], rider:['shield','brawler']}; // the cards each tip tells the player to use
 
 const THEMES = {
   meadow:{skyTop:'#8fd3ec', skyBot:'#e9f7fb', grass:0x9fcd4c, grass2:0x8cbd3f, cliff:0xa9abba, water:0x46b6bd, leaves:[0x8fbf3a,0xa6cf4c,0x7aa833,0x98c844], trunk:0x8a5a3b, rock:0x9c9eac},
@@ -315,6 +368,51 @@ const MAPS = {
     zones:[{x0:-7,x1:7,z0:14,z1:25},{x0:-7,x1:7,z0:-25,z1:-14}], ruins:[[-4.3,-.4,1.75],[4.5,1.6,-1.2]]}
 };
 
+/* ================= Extra map «Три моста» and theme «Цветущий сад» (own block; the data above stays as it was) =================
+   Map: two wide islands (three touching circles each) joined by a left, a centre and a right bridge. The centre bridge is cut by
+   a small islet with two broken colonnades: the middle is the short way, the long side bridges are the flanks. lanes:true hands
+   its pathing to laneWaypoint (route choice between bridges); demo moves the menu armies into its zones; build() adds stilts
+   under the long bridges. Theme: a spring orchard with blossom trees, petal carpets and flower dots; tree() and ground() are its
+   own decoration, merged into the same static meshes as every other theme. */
+THEMES.bloom = {name:'Цветущий сад', skyTop:'#a9c4ee', skyBot:'#fde6ef', grass:0xa8d46f, grass2:0xf4c6d7, cliff:0xb5a8c4, water:0x5fc2d2,
+  leaves:[0xf9b8d0,0xfcd7e4,0xf39cbf,0xfff1f5], trunk:0x6f4f45, rock:0xa59cb6, sun:0xfff2ea, sky:0xf6f0ff, gnd:0x6b7a5a, cloud:0xc79db6,
+  tree(t, s){ // blossom tree: short trunk, two forks, a crown of pink and white blossom; now and then a flowering bush instead
+    const bloom = () => T.leaves[(Math.random()*T.leaves.length)|0];
+    t.rotation.y = rand(0, 3);
+    if(Math.random() < .3){
+      part(t, GEO.ico, 0x8fbf55, .75*s, .32*s, .75*s, 0, .12*s, 0);
+      for(let k=0;k<3;k++) part(t, GEO.ico, bloom(), rand(.4,.6)*s, rand(.32,.45)*s, rand(.4,.6)*s, rand(-.45,.45)*s, .38*s, rand(-.45,.45)*s).rotation.y = rand(0,3);
+      return;
+    }
+    part(t, GEO.cyl, T.trunk, .2*s, 1.5*s, .2*s, 0, .75*s, 0);
+    for(const sd of [-1, 1]) part(t, GEO.cyl, T.trunk, .12*s, 1.1*s, .12*s, sd*.32*s, 1.8*s, 0).rotation.z = -sd*.6;
+    for(let k=0;k<5;k++){ const a = k/5*Math.PI*2 + rand(-.3,.3), rr = k ? rand(.55,.9) : 0;
+      part(t, GEO.ico, bloom(), rand(.75,1.05)*s, rand(.6,.8)*s, rand(.75,1.05)*s, Math.cos(a)*rr*s, (k ? rand(2.2,2.7) : 2.95)*s, Math.sin(a)*rr*s).rotation.set(rand(0,3), rand(0,3), 0); }
+    part(t, GEO.cyl, T.grass2, 1.25*s, .03, 1.25*s, 0, .03, 0); // fallen petals under the crown
+  },
+  ground(flat, c){ // little flowers in white, yellow and lilac all over the island top (they stay under the zone tint)
+    const n = 70*(c.r*c.r)/(25.5*25.5) + 4;
+    for(let i=0;i<n;i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r-1.2), col = [0xffffff, 0xffe27a, 0xd9b8f0][i%3];
+      const x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      for(let k=0;k<3;k++) part(flat, GEO.ico, col, .12, .04, .12, x + rand(-.35,.35), .01, z + rand(-.35,.35)); }
+  }};
+MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
+  circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
+  bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
+  zones:[{x0:-14,x1:14,z0:13,z1:24},{x0:-14,x1:14,z0:-24,z1:-13}],
+  ruins:[[-3.7,0,Math.PI/2],[3.7,0,Math.PI/2]],
+  build(deco, land){ // stilts down to the sea under the long side bridges, with a cross beam under the planks
+    for(const b of this.bridges){ if(b.z1 - b.z0 < 12) continue; const cx = (b.x0 + b.x1)/2;
+      for(const z of [-8, 0, 8]){ for(const sd of [-1, 1]) part(deco, GEO.cyl, 0x6b4630, .24, 13.8, .24, cx + sd*1.75, -7.1, z);
+        part(deco, GEO.box, 0x5a3a28, b.x1 - b.x0 + .2, .3, .4, cx, -.35, z); } }
+    // the circles of one island overlap: a top's side wall running on under the neighbour's top shows its rim as a thin dark line, so drop it
+    const g = land.geometry, p = g.attributes.position.array, n = g.attributes.normal.array, kp = [], kn = [];
+    for(let i=0;i<p.length;i+=9){ const ny = (n[i+1] + n[i+4] + n[i+7])/3, cx = (p[i] + p[i+3] + p[i+6])/3, cz = (p[i+2] + p[i+5] + p[i+8])/3;
+      if(Math.abs(ny) < .9 && this.circles.some(c => Math.hypot(cx - c.x, cz - c.z) < c.r - .3)) continue;
+      for(let k=0;k<9;k++){ kp.push(p[i+k]); kn.push(n[i+k]); } }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(kp), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(kn), 3)); g.computeBoundingSphere();
+  }};
+
 function F(type, cx, cz, n, cols, sp){ // formation helper; rows extend away from the centre line
   const out = []; sp = sp || (DEFS[type].r*2 + .35);
   const rows = Math.ceil(n/cols);
@@ -328,7 +426,7 @@ const LEVELS = [
    enemy:()=>[...F('brawler',0,-6,12,12), ...F('archer',0,-9.5,2,2,3)]},
   {name:'Ливень стрел', theme:'meadow', map:'island', budget:360, stars:[320,280], unlock:['healer'], color:'#3e9a6a',
    hint:'Щиты держат стрелы, травницы лечат щиты.',
-   enemy:()=>[...F('shield',0,-4.5,2,2,3), ...F('archer',0,-7.5,12,12,1.3)]},
+   enemy:()=>[...F('shield',0,-4.5,3,3,3), ...F('archer',0,-7.5,13,13,1.3)]}, // v6: +1 shield +1 archer: with shield armor .2 five shields 3-starred this level
   {name:'Рыжий перевал', theme:'autumn', map:'island', budget:760, stars:[720,660], unlock:['catapult'], color:'#e0862f',
    hint:'Стена щитов. Задави её толпой рубак с травницами.',
    enemy:()=>[...F('shield',0,-6,9,9), ...F('brawler',0,-8,4,4), ...F('healer',0,-9.5,2,2,3), ...F('archer',0,-11,1,1), ...F('catapult',0,-14,2,2,6)]},
@@ -338,7 +436,7 @@ const LEVELS = [
   {name:'Стадо', theme:'frost', map:'island', budget:850, stars:[760,640], unlock:['beast'], color:'#5b8fd0',
    hint:'Два Рогача. Лучники за щитами держат зверя.',
    enemy:()=>[...F('beast',0,-6,2,2,4), ...F('brawler',0,-9,6,6), ...F('archer',0,-12,4,4,1.4)]},
-  {name:'Ледяной утёс', theme:'frost', map:'island', budget:1450, stars:[1400,1300], unlock:['drummer'], color:'#4a6fb8',
+  {name:'Ледяной утёс', theme:'frost', map:'island', budget:1500, stars:[1450,1300], unlock:['drummer'], color:'#4a6fb8',
    hint:'У врага есть всё. Камни крошат плотные ряды.',
    enemy:()=>[...F('beast',0,-6,1,1), ...F('shield',0,-8,8,8), ...F('brawler',0,-10,10,10), ...F('drummer',0,-11.5,2,2,6), ...F('healer',0,-12.5,2,2,4), ...F('archer',0,-13.5,4,4,1.4), ...F('catapult',0,-15,2,2,8)]},
   {name:'Закатный тыл', theme:'dusk', map:'island', budget:1400, stars:[1300,1220], unlock:['hooker'], color:'#c8603e',
@@ -347,27 +445,41 @@ const LEVELS = [
   {name:'Три острова', theme:'dusk', map:'archipelago', budget:1350, stars:[1250,1090], color:'#b04e62',
    hint:'Два моста и тесный остров. Камни сбросят толпу в море!',
    enemy:()=>[...F('shield',0,-14.6,6,6), ...F('brawler',0,-16.6,20,10), ...F('hooker',0,-19,4,4,2.4), ...F('drummer',0,-20.1,2,2,5), ...F('healer',0,-21.1,2,2,3), ...F('archer',0,-22.2,8,8,1.4), ...F('catapult',0,-24,2,2,6)]},
-  {name:'Последний рубеж', theme:'autumn', map:'archipelago', budget:2100, stars:[2000,1750], color:'#8e3b8a',
-   hint:'Финал: у врага все бойцы. Рогачи и камни пробьют строй.',
+  {name:'Осенний штурм', theme:'autumn', map:'archipelago', budget:2100, stars:[2000,1750], color:'#8e3b8a',
+   hint:'У врага почти все бойцы. Рогачи и камни пробьют строй.',
    enemy:()=>[...F('beast',0,-15.4,2,2,7), ...F('shield',0,-17.4,8,8,1.1), ...F('brawler',0,-18.8,8,8,1.15), ...F('hooker',0,-20,4,4,2.6), ...F('drummer',0,-21,2,2,6), ...F('healer',0,-21.9,3,3,3), ...F('archer',0,-22.9,7,7,1.5), ...F('catapult',0,-24.3,2,2,6)]}, // 2 shields and 1 archer fewer, budget +100 (the 50 g shield made the final level a coin flip); ★★★ stays out of reach for a plain shield wall
+  // v6: three more levels (indices 9-11); the sandbox stays last. Levels 0-8 keep their index, so stored stars keep their meaning.
+  {name:'Железная стена', theme:'frost', map:'island', budget:1500, stars:[1460,1400], unlock:['hammer'], color:'#5f7896', ban:['beast'], banNote:'Здесь без Рогача: стену ломай молотом', // ban: cards this level leaves off the rail (the hammer lesson: four beasts broke the wall too)
+   hint:'Без Рогача. Щиты впереди, за ними молотобойцы. Молот сбивает щиты.',
+   enemy:()=>[...F('shield',0,-4.5,14,7), ...F('hammer',0,-7.4,5,5,2.4), ...F('healer',0,-8.8,3,3,3), ...F('archer',0,-10.4,6,6,1.6), ...F('catapult',0,-13,1,1)]}, // v6 fix: a deeper shield wall (14, two rows) and no bombers: a shield-and-archer wall or beasts no longer take 3 stars, hammers do
+  {name:'Цветущий тыл', theme:'bloom', map:'island', budget:1700, stars:[1650,1560], unlock:['rider'], color:'#d0679a',
+   hint:'Катапульты и лучники за редким строем. Всадники обойдут его с флангов.',
+   enemy:()=>[...F('shield',0,-4.5,6,6,1.4), ...F('hammer',0,-6,3,3,2.4), ...F('brawler',0,-7.3,10,10,1.1), ...F('archer',0,-8.6,10,10,1.5), ...F('healer',0,-10,3,3,4), ...F('drummer',0,-11,2,2,8), ...F('catapult',0,-13.2,4,4,5.5)]},
+  {name:'Последний рубеж', theme:'dusk', map:'lanes', budget:2700, stars:[2600,2450], color:'#7a2f5a',
+   hint:'Финал: у врага все бойцы. Ищи слабое место в строю.',
+   enemy:()=>[...F('beast',0,-14.6,2,2,17), ...F('shield',0,-14.5,8,8,1.3), ...F('hammer',0,-16,4,4,2), ...F('brawler',0,-17.3,12,12,1.1), ...F('rider',-11,-16,3,1,2.2), ...F('rider',11,-16,3,1,2.2),
+     ...F('bomber',0,-18.6,3,3,3), ...F('hooker',0,-19.6,2,2,6), ...F('drummer',0,-20.4,2,2,9), ...F('healer',0,-21.2,3,3,4), ...F('archer',0,-22.2,6,6,1.6), ...F('catapult',0,-23.5,5,5,5)]}, // v6: 5 catapults (were 3): they aim at the densest group, so a shield-and-archer wall no longer takes 3 stars
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
 const TEAM_COL = [{main:0x3d6fd6, dark:0x274a9a, light:0x8fb0f0, css:'#3d6fd6'}, {main:0xd6463d, dark:0x9a2f28, light:0xf09a8f, css:'#d6463d'}];
 let progress = store.get('isl-v2', {stars:{}, all:false});
+if(!progress || typeof progress !== 'object' || Array.isArray(progress)) progress = {stars:{}, all:false}; // foreign or corrupt data: start fresh rather than fail to load
+if(!progress.stars || typeof progress.stars !== 'object' || Array.isArray(progress.stars)) progress.stars = {};
+progress.all = !!progress.all;
 const saveProgress = () => store.set('isl-v2', progress);
 
 /* ================= Sound (synthesised, no assets) ================= */
 const SFX = (() => {
-  let ctx = null, master = null, noise = null, voices = 0, muted = !!store.get('isl-mute', false);
-  const last = {};
+  let ctx = null, master = null, noise = null, voices = 0, muted = !!store.get('isl-mute', false), quiet = false, seed = 7;
+  const last = {}, dice = () => (seed = seed*16807 % 2147483647)/2147483647; // own dice for pitch and noise: whether a sound plays (wall-clock throttle) never moves the battle's Math.random stream
   function init(){
     if(ctx){ if(ctx.state === 'suspended') ctx.resume().catch(()=>{}); return; }
     try{
       const C = window.AudioContext || window.webkitAudioContext; if(!C) return;
       ctx = new C(); master = ctx.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ctx.destination);
       const len = (ctx.sampleRate*.8)|0; noise = ctx.createBuffer(1, len, ctx.sampleRate);
-      const d = noise.getChannelData(0); for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+      const d = noise.getChannelData(0); for(let i=0;i<len;i++) d[i] = dice()*2-1;
     }catch(e){ ctx = null; }
   }
   function env(g, t0, dur, peak){ g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0+.006); g.gain.exponentialRampToValueAtTime(.0001, t0+dur); }
@@ -379,9 +491,9 @@ const SFX = (() => {
   function nz(type, f0, q, dur, peak, f1){
     const t0 = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = type; f.frequency.setValueAtTime(f0, t0); if(f1) f.frequency.exponentialRampToValueAtTime(f1, t0+dur); f.Q.value = q;
-    env(g, t0, dur, peak); s.connect(f); f.connect(g); g.connect(master); s.start(t0, Math.random()*.3); s.stop(t0+dur+.05); voices++; s.onended = () => voices--;
+    env(g, t0, dur, peak); s.connect(f); f.connect(g); g.connect(master); s.start(t0, dice()*.3); s.stop(t0+dur+.05); voices++; s.onended = () => voices--;
   }
-  const R = () => rand(.9, 1.12);
+  const R = () => .9 + dice()*.22;
   const LIB = {
     pop(){ tone('sine', 520*R(), 900, .08, .2); },
     erase(){ tone('sine', 640, 300, .09, .14); },
@@ -399,17 +511,22 @@ const SFX = (() => {
     whip(){ nz('bandpass', 700*R(), 4, .15, .2, 3600); },
     clank(){ tone('square', 1480*R(), 1320, .06, .05); tone('triangle', 2350*R(), 2100, .16, .06, .012); nz('highpass', 2600, 1, .05, .12); },
     horn(){ tone('sawtooth', 196, 196, .6, .07); tone('sawtooth', 294, 294, .6, .05, .06); },
+    smash(){ tone('sine', 105*R(), 36, .34, .5); nz('lowpass', 900, .8, .2, .3, 180); tone('triangle', 640*R(), 560, .14, .05, .01); }, // the hammer lands
+    crack(){ nz('highpass', 1700*R(), 1.4, .1, .2); tone('square', 520*R(), 170, .13, .05); }, // a shield knocked out of its stance
+    gallop(){ [0, .08, .17].forEach(d => tone('sine', 150*R(), 65, .06, .15, d)); }, // a rider reaches full charge: three hoofbeats
+    lance(){ tone('sine', 130*R(), 45, .3, .45); nz('bandpass', 1100*R(), 1.6, .14, .3, 260); },
     win(){ [523,659,784,1047].forEach((f,i) => tone('triangle', f, f, .24, .13, i*.11)); },
     lose(){ [392,330,262].forEach((f,i) => tone('triangle', f, f*.97, .32, .12, i*.17)); }
   };
   return {
     init,
     play(name){
-      if(!ctx || muted || ctx.state !== 'running') return;
+      if(quiet || !ctx || muted || ctx.state !== 'running') return;
       const now = performance.now(); if(now - (last[name]||0) < 45 || voices > 26) return; last[name] = now;
       try{ LIB[name](); }catch(e){}
     },
     get muted(){ return muted; },
+    set quiet(v){ quiet = !!v; }, // simulate(): a headless battle is silent
     toggle(){ muted = !muted; store.set('isl-mute', muted); if(master) master.gain.value = muted ? 0 : .5; return muted; }
   };
 })();
@@ -549,6 +666,7 @@ function buildWorld(themeKey, mapKey){
     part(g, GEO.cyl, T.cliff, .27, 1.2, .27, .35, .27, .95).rotation.set(.2, 0, Math.PI/2);
     for(let k=0;k<3;k++) part(g, GEO.dode, T.rock, rand(.18,.32), rand(.14,.22), rand(.18,.32), rand(-1.4,1.4), .1, rand(-.9,-.6)).rotation.y = rand(0,3);
   }
+  if(MAP.build) MAP.build(deco, land); // a map's own extra structures (stilts and seam trim on «Три моста»)
   const zb = MAP.zones; const fx0 = Math.min(zb[0].x0, zb[1].x0)-1.5, fx1 = Math.max(zb[0].x1, zb[1].x1)+1.5;
   const fz0 = Math.min(zb[0].z0, zb[1].z0)-1.5, fz1 = Math.max(zb[0].z1, zb[1].z1)+1.5;
   const free = (x, z, pad) => {
@@ -566,11 +684,13 @@ function buildWorld(themeKey, mapKey){
     const area = (c.r*c.r)/(25.5*25.5);
     for(let i=0;i<110*area;i++){ const a = rand(0,Math.PI*2), r = Math.sqrt(Math.random())*(c.r-1.5);
       part(flat, GEO.cyl, T.grass2, rand(.3,.9), .05, rand(.3,.9), c.x+Math.cos(a)*r, .02, c.z+Math.sin(a)*r).rotation.y = rand(0,3); }
+    if(T.ground) T.ground(flat, c); // a theme's own ground cover («Цветущий сад»)
     let n = 0, guard = 0;
     while(n < Math.max(8, 28*area) && guard++ < 900){
       const a = rand(0,Math.PI*2), r = rand(c.r*.35, c.r-1); const x = c.x+Math.cos(a)*r, z = c.z+Math.sin(a)*r;
       if(!free(x, z, 1)) continue; n++;
       const s = rand(.8,1.4), t = pivot(deco, x, 0, z), leaf = () => T.leaves[(Math.random()*T.leaves.length)|0];
+      if(T.tree){ T.tree(t, s); continue; } // a theme's own tree («Цветущий сад»)
       if(T.deco === 'cactus'){
         t.rotation.y = rand(0,3);
         if(Math.random() < .35){ for(let k=0;k<3;k++) part(t, GEO.ico, leaf(), rand(.5,.8)*s, rand(.35,.55)*s, rand(.5,.8)*s, rand(-.5,.5)*s, .25*s, rand(-.5,.5)*s).rotation.y = rand(0,3); continue; } // dry shrub
@@ -605,16 +725,23 @@ function buildWorld(themeKey, mapKey){
 
 /* ================= Unit models ================= */
 const SKIN=0xf1c39b, WOOD=0x9b6a43, METAL=0xc9d0d8, DARKW=0x6b4630, BONE=0xf3ead6, ROPE=0xcfae74, IRON=0x59606b;
-const PIVOTS = { human:['body','legL','legR','armL','armR','hook'], catapult:['body','arm','stone','flag'], beast:['body','leg0','leg1','leg2','leg3','headP'] };
+const PIVOTS = { human:['body','legL','legR','armL','armR','hook','maul'], catapult:['body','arm','stone','flag'], beast:['body','leg0','leg1','leg2','leg3','headP'],
+  rider:['body','leg0','leg1','leg2','leg3','headP','tail','rider','lance'] };
 function anchor(par, y){ // iron grapnel hanging below y, rope eye on top
   part(par,GEO.box,IRON,.05,.24,.05,0,y-.12,0); part(par,GEO.ico,IRON,.045,.045,.045,0,y,0);
   part(par,GEO.hook,IRON,1,1,1.3,0,y-.12,0).rotation.z = Math.PI;
   for(const s of [-1,1]) part(par,GEO.cone,IRON,.035,.09,.035,.17*s,y-.08,0);
 }
-const rigOf = t => t === 'catapult' ? 'catapult' : t === 'beast' ? 'beast' : 'human';
+const rigOf = t => t === 'catapult' || t === 'beast' || t === 'rider' ? t : 'human';
+// hammer rig angles about x: arms at rest, maul slung over the shoulder (tilted sideways by tilt), top of the wind-up and impact (arms and maul together)
+const HAMMER_POSE = {arm:-.75, sling:-3.73, tilt:.47, up:-3.55, hit:-.95, reach:.42};
+function hammerPose(p, aA, aM, tilt){ // both arms at aA; the maul's grip rides in the hands (reach: hand distance from the shoulder line)
+  p.armL.rotation.x = p.armR.rotation.x = aA;
+  p.maul.position.set(0, p.armR.position.y - HAMMER_POSE.reach*Math.cos(aA), -HAMMER_POSE.reach*Math.sin(aA)); p.maul.rotation.set(aM, 0, tilt);
+}
 function buildHumanoid(type, team){
   const C = TEAM_COL[team], root = new THREE.Group(), body = pivot(root,0,0,0,'body');
-  const big = type === 'shield' ? 1.12 : 1, lean = type === 'hooker' ? .8 : 1;
+  const big = type === 'shield' ? 1.12 : type === 'hammer' ? 1.14 : 1, lean = type === 'hooker' ? .8 : type === 'hammer' ? 1.12 : 1;
   const legL = pivot(body,-.14,.72,0,'legL'); part(legL,GEO.box,C.dark,.18,.72,.2,0,-.36,0);
   const legR = pivot(body, .14,.72,0,'legR'); part(legR,GEO.box,C.dark,.18,.72,.2,0,-.36,0);
   if(type === 'healer'){ part(body,GEO.cone,0x6fae4f,.42,1.0,.42,0,1.0,0); part(body,GEO.box,C.main,.44,.18,.3,0,1.2,0); }
@@ -662,6 +789,16 @@ function buildHumanoid(type, team){
     part(body,GEO.box,ROPE,.07,.8,.04,0,1.06,.14).rotation.z = .75; // rope strap across the chest
     part(body,GEO.coil,ROPE,.13,.13,.13,-.1,.86,.17); part(body,GEO.coil,ROPE,.12,.12,.12,-.07,.8,.19); // coil on the belt
     const hk = pivot(hand,0,0,0,'hook'), an = pivot(hk,0,-.3,0); part(hk,GEO.box,ROPE,.035,.3,.035,0,-.15,0); an.scale.setScalar(1.25); anchor(an,0);
+  } else if(type === 'hammer'){ // bald smith: team headband, bushy beard, leather apron; both hands on one long maul
+    part(head,GEO.cyl10,C.light,1.06,.26,1.06,0,.28,0); part(head,GEO.ico,0x8a5a3b,.86,.62,.62,0,-.62,.5); // headband + beard
+    part(body,GEO.box,0x7a5236,.5,.5,.06,0,.98,.2*big); part(body,GEO.box,0x5f4436,.1,.1,.07,0,1.28,.2*big); // apron + buckle
+    for(const a of [armL, armR]){ part(a,GEO.box,C.light,.22,.16,.22,0,-.02,0); part(a,GEO.box,DARKW,.16,.08,.16,0,-.46,0); } // shoulder pads, cuffs
+    armL.rotation.z = .7; armR.rotation.z = -.7; // arms tilt in so both hands meet on the haft
+    const ml = pivot(body,0,0,0,'maul'); // grip at the pivot, haft toward -y, head at the far end
+    part(ml,GEO.box,WOOD,.08,1.25,.08,0,-.5,0); part(ml,GEO.box,C.main,.1,.22,.1,0,-.02,0); // haft, team grip wrap
+    part(ml,GEO.box,IRON,.36,.36,.66,0,-1.12,0); part(ml,GEO.box,METAL,.4,.4,.08,0,-1.12,.33); part(ml,GEO.box,METAL,.4,.4,.08,0,-1.12,-.33); // head with bright striking faces
+    part(ml,GEO.box,C.dark,.38,.1,.42,0,-1.12,0); // team band round the head
+    hammerPose({armL, armR, maul:ml}, HAMMER_POSE.arm, HAMMER_POSE.sling, HAMMER_POSE.tilt);
   }
   return root;
 }
@@ -699,10 +836,46 @@ function buildBeast(team){
   const tail = pivot(body,0,2.1,-1.3); tail.rotation.x = -.8; part(tail,GEO.box,FUR2,.15,.8,.15,0,-.35,0);
   return root;
 }
+/* «Всадник»: a stocky dun mount (dark legs, mane and tail) under a team-coloured blanket; the rider wears a crested helmet,
+   carries a round shield on the left and a pennoned lance that is raised at rest and levelled when the charge is ready. */
+function buildRider(team){
+  const C = TEAM_COL[team], root = new THREE.Group(), body = pivot(root,0,0,0,'body');
+  const COAT = 0xc8a277, POINT = 0x4a3428, HOOF = 0x2a211c, MUZ = 0x8a6a52;
+  part(body,GEO.box,COAT,.6,.58,1.4,0,1.13,-.02);                                   // barrel
+  part(body,GEO.box,COAT,.64,.64,.5,0,1.2,.5); part(body,GEO.box,COAT,.62,.6,.46,0,1.18,-.56); // chest, rump
+  part(body,GEO.box,C.main,.68,.44,.86,0,1.2,-.06); part(body,GEO.box,C.light,.7,.08,.88,0,.99,-.06); // blanket and its hem
+  part(body,GEO.box,DARKW,.42,.1,.48,0,1.46,-.06); part(body,GEO.box,DARKW,.36,.14,.07,0,1.53,.17); // saddle, pommel
+  [[-.19,.5],[.19,.5],[-.19,-.58],[.19,-.58]].forEach(([x,z],i) => { const l = pivot(body,x,1.0,z,'leg'+i);
+    part(l,GEO.box,COAT,.17,.52,.2,0,-.24,0); part(l,GEO.box,POINT,.13,.42,.15,0,-.68,0); part(l,GEO.box,HOOF,.17,.1,.21,0,-.94,.02); });
+  const hp = pivot(body,0,1.36,.66,'headP');                                          // neck and head lean forward from the chest
+  part(hp,GEO.box,COAT,.3,.8,.36,0,.3,.13).rotation.x = .5;
+  part(hp,GEO.box,POINT,.09,.78,.14,0,.36,-.04).rotation.x = .5;                      // mane
+  const hd = pivot(hp,0,.66,.36); hd.rotation.x = .55;
+  part(hd,GEO.box,COAT,.27,.29,.56,0,0,.14); part(hd,GEO.box,MUZ,.22,.22,.16,0,-.03,.46); // head, muzzle
+  part(hd,GEO.box,0x111111,.05,.07,.07,-.14,.06,.08); part(hd,GEO.box,0x111111,.05,.07,.07,.14,.06,.08); // eyes
+  for(const s of [-1,1]) part(hd,GEO.cone,COAT,.05,.17,.05,.08*s,.21,-.08).rotation.x = -.35; // ears
+  part(hd,GEO.box,C.dark,.29,.05,.05,0,-.02,.3);                                      // bridle
+  const tail = pivot(body,0,1.3,-.79,'tail'); tail.rotation.x = .35; part(tail,GEO.cone,POINT,.12,.74,.15,0,-.36,0); // tassel: thin at the dock
+  const rd = pivot(body,0,1.5,-.08,'rider');                                          // the rider, seated on the saddle
+  for(const s of [-1,1]){ part(rd,GEO.box,C.dark,.15,.5,.19,.31*s,-.1,.08).rotation.x = -.35; part(rd,GEO.box,DARKW,.16,.14,.25,.33*s,-.36,.2); }
+  part(rd,GEO.box,C.main,.44,.52,.3,0,.33,0); part(rd,GEO.box,C.dark,.46,.08,.32,0,.1,0);
+  const head = part(rd,GEO.ico,SKIN,.2,.22,.2,0,.8,0);
+  part(head,GEO.box,0x222222,.12,.12,.08,-.35,.05,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.05,.92);
+  part(head,GEO.ico,METAL,1.12,.62,1.12,0,.42,-.03); part(head,GEO.box,C.main,.3,.75,1.15,0,1.05,-.15); // helmet, crest
+  part(rd,GEO.box,C.main,.12,.4,.12,-.27,.42,.12).rotation.x = -.9;                    // left arm on the reins
+  const sh = pivot(rd,-.34,.36,.1); sh.rotation.z = Math.PI/2;
+  part(sh,GEO.cyl10,C.main,.26,.06,.26,0,0,0); part(sh,GEO.cyl10,C.light,.28,.04,.28,0,.005,0); part(sh,GEO.ico,0xf2b632,.07,.04,.07,0,.04,0); // round shield
+  part(rd,GEO.box,C.main,.12,.38,.12,.27,.4,.08).rotation.x = -.7;                     // lance arm
+  const ln = pivot(rd,.3,.3,.22,'lance'); ln.rotation.set(-1, .12, 0);               // levels to ~0 when charged; tip turned a little outward, clear of the mount's head
+  part(ln,GEO.box,WOOD,.06,.06,2.5,0,0,.6); part(ln,GEO.cone,METAL,.07,.3,.07,0,0,1.98).rotation.x = Math.PI/2;
+  part(ln,GEO.cone,METAL,.12,.2,.12,0,0,.12).rotation.x = Math.PI/2;                  // hand guard
+  part(ln,GEO.box,C.main,.02,.22,.36,0,.13,1.5); part(ln,GEO.box,C.light,.022,.06,.36,0,.03,1.5); // pennant
+  return root;
+}
 const TPL = {};
 function template(type, team){
   const k = type + team; if(TPL[k]) return TPL[k];
-  const root = type === 'catapult' ? buildCatapult(team) : type === 'beast' ? buildBeast(team) : buildHumanoid(type, team);
+  const root = type === 'catapult' ? buildCatapult(team) : type === 'beast' ? buildBeast(team) : type === 'rider' ? buildRider(team) : buildHumanoid(type, team);
   bake(root, PIVOTS[rigOf(type)], VC_MAT); return TPL[k] = root;
 }
 
@@ -825,7 +998,9 @@ class Unit{
     this.face = team === 0 ? Math.PI : 0;
     this.cd = rand(.2, d.cd); this.target = null; this.retarget = 0; this.dead = false; this.removed = false; this.deadT = 0; this.fall = 0;
     this.phase = rand(0,6); this.atk = 0; this.spd = d.speed*rand(.92,1.08); this.wake = rand(0,.4); this.haste = false; this.slow = 0; this.near = null; this.squash = 0; this.hitT = 0;
-    this.dealt = 0; this.kills = 0; this.rings = 0; this.lastBy = null; this.fell = false; this.beat = rand(0,1); this.hookOut = false;
+    this.dealt = 0; this.kills = 0; this.rings = 0; this.healed = 0; this.lastBy = null; this.fell = false; this.beat = rand(0,1); this.hookOut = false;
+    this.swT = -1; this.unbrace = 0; // swT: seconds into a hammer swing (-1: none); unbrace: seconds left with the brace knocked out
+    this.run = 0; this.peel = 0; this.rc = 0; this.rear = 0; this.lanceA = -1; this.flank = 0; this.flankT = 0; this.boxed = 0; // rider: run-up metres, wheel-away timers
     this.mesh = offDice(() => template(type, team).clone()); this.p = {};
     for(const n of PIVOTS[rigOf(type)]) this.p[n] = this.mesh.getObjectByName(n);
     if(this.p.armR) this.armRz = this.p.armR.position.z;
@@ -837,7 +1012,7 @@ class Unit{
     if(this.dead) return 0;
     const d = this.def;
     if(ranged && d.armor) amount *= d.armor;
-    if(d.brace){ knock *= .35; lift *= .35; if(src && src.type === 'beast') amount *= .75; }
+    if(braced(this)){ knock *= .35; lift *= .35; if(src && src.type === 'beast') amount *= .75; }
     amount = Math.min(amount, this.hp); this.hp -= amount;
     const L = Math.hypot(dx,dz) || 1; dx /= L; dz /= L;
     this.kx += dx*knock/this.mass; this.kz += dz*knock/this.mass; this.vy += (lift||0)/this.mass;
@@ -852,6 +1027,7 @@ class Unit{
     this.fallAxis = new V(dz, 0, -dx); if(this.fallAxis.lengthSq() < 1e-6) this.fallAxis.set(1,0,0); this.fallAxis.normalize();
     this.yaw = new THREE.Quaternion().setFromAxisAngle(UP, this.face);
     this.mesh.traverse(o => { if(o.isMesh) o.material = CORPSE_MAT; });
+    if(this.p.lance){ this.p.lance.rotation.x = -.06; this.p.lance.position.z = .22; } // poses stop at death: lower the lance, or it stands up out of the corpse
     lastKill = {x:this.x, z:this.z};
     puff(this.x, this.y+.8, this.z, 0xffffff, .5);
     SFX.play('boink');
@@ -859,6 +1035,8 @@ class Unit{
   remove(){ if(this.removed) return; scene.remove(this.mesh); this.removed = true; this.dead = true; }
   update(dt){
     const d = this.def;
+    // a mount keeps its footing at a shore or bridge rail: a push under 3.2 m/s (crowding, blows, arrows, boulders, stomps) never steps a living rider into the sea; a close bomb or a charge still can
+    if(this.type === 'rider' && !this.dead && this.y > -.05 && this.kx*this.kx + this.kz*this.kz < 10.24 && onGround(this.x, this.z) && !onGround(this.x + this.kx*dt, this.z + this.kz*dt)) this.kx = this.kz = 0;
     this.x += this.kx*dt; this.z += this.kz*dt;
     // once below the rim a unit (or corpse) never stands on land again: drifting under an island or bridge it keeps falling to the sea
     const g = this.y > -1 && onGround(this.x, this.z), sinking = this.dead && this.deadT > 6;
@@ -876,7 +1054,7 @@ class Unit{
         _q.setFromAxisAngle(this.fallAxis, this.fall); this.mesh.quaternion.copy(_q).multiply(this.yaw);
       }
       if(sinking) this.y -= dt*.3;
-      this.mesh.position.set(this.x, this.y + (this.type === 'beast' ? .4 : .1)*Math.sin(this.fall), this.z);
+      this.mesh.position.set(this.x, this.y + (this.type === 'beast' ? .4 : this.type === 'rider' ? .3 : .1)*Math.sin(this.fall), this.z);
       if(this.deadT > 9) this.remove();
       return;
     }
@@ -884,11 +1062,17 @@ class Unit{
     if(this.squash > 0) this.squash = Math.max(0, this.squash - dt);
     if(this.hitT > 0) this.hitT -= dt;
     if(this.slow > 0) this.slow -= dt;
+    if(this.unbrace > 0){ this.unbrace -= dt; if((this.dazeT = (this.dazeT || 0) - dt) <= 0){ this.dazeT = .5; puff(this.x + rand(-.2,.2), 2.25, this.z + rand(-.2,.2), 0xffd84a, .24, true); } } // knocked out of the stance: little sparks over the head
     this.atk = Math.max(0, this.atk - dt*3);
     this.mvx = this.mvz = 0;
     let moving = false;
     const battle = state.mode === 'battle';
     if(battle) this.cd -= dt*(this.haste ? 1.3 : 1);
+    if(this.swT >= 0){ // hammer swing: lands once the wind-up is over, then the hammer is lifted back
+      const w = d.windup, t0 = this.swT; this.swT += dt*(this.haste ? 1.3 : 1);
+      if(t0 < w && this.swT >= w && battle) smash(this);
+      if(this.swT > w + .55) this.swT = -1;
+    }
     if(battle && grounded && (this.wake -= dt) <= 0 && Math.hypot(this.kx, this.kz) < 2.5){
       this.retarget -= dt;
       if(this.retarget <= 0 || !this.target || this.target.dead){ this.pickTarget(); this.retarget = rand(.35,.6); }
@@ -900,33 +1084,49 @@ class Unit{
           if(t.team !== this.team){ want = dist < 7; away = true; canAct = false; }
           else if(this.type === 'drummer' || t.hp >= t.maxHp*.97){ reach = this.type === 'drummer' ? 2.5 : 3; want = dist > reach; canAct = false; }
         }
+        const rider = this.type === 'rider';
+        if(rider){ // hit and run: after rc s of melee it wheels away (peel) for a new run-up, unless two foes box it in or it faces a braced shield
+          this.rc -= dt; this.boxed = 0;
+          for(const f of alive[1-this.team]) if((f.x-this.x)**2 + (f.z-this.z)**2 < (this.r + f.r + .35)**2) this.boxed++;
+          if(this.run >= d.run) this.cd = Math.min(this.cd, 0); // a ready charge strikes on arrival
+          if(this.peel > 0){ this.peel -= dt; if(this.boxed >= 2 || dist > reach + d.run*.6) this.peel = 0; else want = true; if(this.peel <= 0) this.rc = d.rc; } // out far enough: the ride back completes the run-up; then a full rc of melee before the next wheel-away (a peel stuck at the shore no longer chains)
+          else if(!want && this.rc <= 0 && this.boxed < 2 && !braced(t) && this.run < d.run){ this.peel = d.peel; this.rc = d.rc; this.peelS = this.flank || (Math.random() < .5 ? -1 : 1); want = true; }
+        }
         let fx = dx, fz = dz, fd = dist;
         if(this.type === 'archer'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } }
         else if(this.type === 'hooker' && dist < 2.5){ want = true; away = true; }
+        if(this.swT >= 0 && this.swT < d.windup + .2) want = false; // planted while the hammer goes up and comes down
         let mx, mz;
         if(away){ mx = -fx/fd; mz = -fz/fd; }
         else { let gx = t.x, gz = t.z; if(MAP.bridges){ const w = bridgeWaypoint(this, t); gx = w[0]; gz = w[1]; }
-          mx = gx - this.x; mz = gz - this.z; const ml = Math.hypot(mx,mz) || .001; mx /= ml; mz /= ml; }
+          mx = gx - this.x; mz = gz - this.z; const ml = Math.hypot(mx,mz) || .001; mx /= ml; mz /= ml;
+          if(rider){ riderSteer(this, t, dx, dz, dist, gx === t.x && gz === t.z, mx, mz, dt); mx = _st[0]; mz = _st[1]; } }
         if(blockers.length){ // chasing but held against a ruin for a second: sidestep along it for a moment (else the fight can freeze there)
           this.chk = (this.chk || 0) - dt;
-          if(this.chk <= 0){ this.chk = 1;
-            if(this.cx0 != null && want && !away && Math.hypot(this.x - this.cx0, this.z - this.cz0) < .25 && blockers.some(([bx, bz]) => (this.x-bx)**2 + (this.z-bz)**2 < (this.r + 1.2)**2)){ this.side = .9; this.sideS = -(this.sideS || 1); }
+          if(this.chk <= 0){ this.chk = rider ? 2 : 1; // a mount turns slowly: it gets longer, and keeps its side, or it rocks in place
+            if(this.cx0 != null && want && !away && Math.hypot(this.x - this.cx0, this.z - this.cz0) < .25 && blockers.some(([bx, bz]) => (this.x-bx)**2 + (this.z-bz)**2 < (this.r + 1.2)**2)){ this.side = rider ? 1.6 : .9; this.sideS = rider ? (this.sideS || 1) : -(this.sideS || 1); }
             this.cx0 = this.x; this.cz0 = this.z; }
           if(this.side > 0 && want && !away){ this.side -= dt; const ox = mx; mx = -mz*this.sideS; mz = ox*this.sideS; }
         }
         const goalFace = (want && !away) ? Math.atan2(mx, mz) : Math.atan2(dx, dz);
         let df = goalFace - this.face; while(df > Math.PI) df -= Math.PI*2; while(df < -Math.PI) df += Math.PI*2;
-        const turn = this.type === 'catapult' || this.type === 'beast' ? 3 : 9;
+        const turn = this.type === 'catapult' || this.type === 'beast' ? 3 : rider ? 5 : 9;
         this.face += clamp(df, -turn*dt, turn*dt);
         if(want){
-          const s = this.spd*(this.haste ? 1.15 : 1)*(away ? .35 : 1)*(this.slow > 0 ? .65 : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
-          if(onGround(nx, nz)){ this.x = nx; this.z = nz; } else if(onGround(nx, this.z)) this.x = nx; else if(onGround(this.x, nz)) this.z = nz;
+          let k = 1;
+          if(rider){ k = clamp(Math.cos(df - clamp(df, -turn*dt, turn*dt)), .3, 1); mx = Math.sin(this.face); mz = Math.cos(this.face); } // a mount rides where it faces: wide arcs, slower while still turning
+          const s = this.spd*k*(this.haste ? 1.15 : 1)*(away ? .35 : 1)*(this.slow > 0 ? .65 : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
+          const ox = this.x, oz = this.z;
+          if(onGround(nx, nz)){ this.x = nx; this.z = nz; } else if(MAP.lanes) laneSlide(this, mx*s*dt, mz*s*dt); // lanes maps: slide along the edge, round notches
+          else if(onGround(nx, this.z)) this.x = nx; else if(onGround(this.x, nz)) this.z = nz;
           this.mvx = mx*s; this.mvz = mz*s; moving = true;
+          if(rider){ const r0 = this.run; if(this.rpx != null) this.run += Math.hypot(ox - this.rpx, oz - this.rpz); this.rpx = ox; this.rpz = oz; if(r0 < d.run && this.run >= d.run) SFX.play('gallop'); } // run-up: the ground really covered since the last step (after crowding pushed it back), so pressing into a crowd builds no charge
         } else if(canAct && this.cd <= 0 && Math.abs(df) < .6){
           this.cd = d.cd*rand(.9,1.1); this.attack(t, dx/dist, dz/dist, dist);
         }
       }
     }
+    if(!moving && this.rpx != null) this.rpx = null; // a rider that stops starts its run-up count afresh
     this.animate(dt, moving);
     this.sync();
   }
@@ -935,7 +1135,7 @@ class Unit{
     let best = null, bd = 1e9;
     if(this.type === 'healer' || this.type === 'drummer'){
       for(const u of friends){ if(u === this || u.type === 'healer' || u.type === 'drummer') continue;
-        const dd = Math.hypot(u.x-this.x, u.z-this.z), need = 1 - u.hp/u.maxHp;
+        const dd = MAP.lanes ? laneDist(this, u) : Math.hypot(u.x-this.x, u.z-this.z), need = 1 - u.hp/u.maxHp; // lanes: walking length
         let score = this.type === 'healer' && need > .03 ? dd - need*20 : dd + 40;
         if(this.type === 'drummer'){ let c = 0; const A2 = this.def.aura*this.def.aura; for(const o of friends) if(o !== this && (o.x-u.x)**2 + (o.z-u.z)**2 < A2) c++; score = dd*.5 - c*3; }
         if(score < bd){ bd = score; best = u; } }
@@ -943,21 +1143,34 @@ class Unit{
     }
     if(this.type === 'bomber'){
       for(const f of foes){ let c = 0; for(const o of foes) if((o.x-f.x)**2 + (o.z-f.z)**2 < 6.25) c++;
-        const score = Math.hypot(f.x-this.x, f.z-this.z)*.15 - c*3 - (f.type === 'beast' || f.type === 'catapult' ? 2 : 0);
+        const score = (MAP.lanes ? laneDist(this, f) : Math.hypot(f.x-this.x, f.z-this.z))*.15 - c*3 - (f.type === 'beast' || f.type === 'catapult' ? 2 : 0);
+        if(score < bd){ bd = score; best = f; } }
+    } else if(this.type === 'catapult'){ // boulders: the densest group in range, armoured foes count less; else the nearest foe
+      const R = this.def.range + this.r, A2 = this.def.aoe*this.def.aoe;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
+        let score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) + 100;
+        if(dd < R + f.r){ score = dd*.02; for(const o of foes) if((o.x-f.x)**2 + (o.z-f.z)**2 < A2) score -= 3*(o.def.armor || 1); }
         if(score < bd){ bd = score; best = f; } }
     } else if(this.type === 'archer'){ // volley: the densest group in range (shields count less), else walk to the nearest foe
       const R = this.def.range + this.r, A2 = (this.def.aoe + .5)**2; let nd = 1e9;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
-        let score = dd + rand(0,.8) + 100;
+        let score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) + 100;
         if(dd < R + f.r){ score = dd*.05 - (f.def.armor ? 0 : 1); for(const o of foes) if((o.x-f.x)**2 + (o.z-f.z)**2 < A2) score -= 3*(o.def.armor || 1); }
         if(score < bd){ bd = score; best = f; } }
+    } else if(this.type === 'rider'){ // back-liners anywhere first, braced shields and beasts last; boxed in by two foes, it fights the nearest
+      let near = null, nd = 1e9;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
+        if(dd < nd){ nd = dd; near = f; }
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (RIDER_PREY[f.type] || 0) + (braced(f) ? 6 : f.type === 'beast' ? 4 : 0); // lanes: walking length
+        if(score < bd){ bd = score; best = f; } }
+      if(this.boxed >= 2) best = near;
     } else if(this.type === 'hooker'){ // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
       const R = this.def.range + 2;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
-        const score = dd + rand(0,.8) - (HOOK_PREY[f.type] && dd < R + f.r ? HOOK_PREY[f.type] : 0) + (f.type === 'beast' ? 6 : f.def.brace ? 4 : 0) + (hookOn(f) ? 100 : 0);
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (HOOK_PREY[f.type] && dd < R + f.r ? HOOK_PREY[f.type] : 0) + (f.type === 'beast' ? 6 : braced(f) ? 4 : 0) + (hookOn(f) ? 100 : 0);
         if(score < bd){ bd = score; best = f; } }
     } else {
-      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z) + rand(0,.8); if(dd < bd){ bd = dd; best = f; } }
+      for(const f of foes){ const dd = (MAP.lanes ? laneDist(this, f) : Math.hypot(f.x-this.x, f.z-this.z)) + rand(0,.8); if(dd < bd){ bd = dd; best = f; } }
     }
     this.target = best;
   }
@@ -968,7 +1181,7 @@ class Unit{
     else if(k === 'boulder'){ this.atk = 1; shoot('boulder', this, t); SFX.play('whoosh'); }
     else if(k === 'heal'){
       let n = 0;
-      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ u.hp = Math.min(u.maxHp, u.hp + d.heal); n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
+      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ const h0 = u.hp; u.hp = Math.min(u.maxHp, u.hp + d.heal); this.healed += u.hp - h0; n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
       if(n){ this.atk = 1; puff(t.x, .2, t.z, 0x6ee07a, 3.5, false, 'ring'); SFX.play('chime'); } else this.cd = .3;
     }
     else if(k === 'stomp'){
@@ -982,7 +1195,9 @@ class Unit{
       puff(this.x+Math.sin(this.face)*2, .4, this.z+Math.cos(this.face)*2, 0xe8dcc8, .9);
       shake = Math.max(shake, .25); if(hit >= 3) hitStop = Math.max(hitStop, .07); SFX.play('stomp');
     }
+    else if(k === 'charge') riderStrike(this, t, nx, nz);
     else if(k === 'bomb') explode(this);
+    else if(k === 'smash') this.swT = 0; // the wind-up starts; update() lands it with smash()
     else if(k === 'hook'){ if(hookOn(t)){ this.cd = .3; this.retarget = 0; } else { this.atk = 1; throwHook(this, t); SFX.play('whip'); } } // another hook got there first: pick someone else
   }
   animate(dt, moving){
@@ -994,6 +1209,21 @@ class Unit{
       for(let i=0;i<4;i++) p['leg'+i].rotation.x = moving ? Math.sin(this.phase + (i%2 ? 0 : Math.PI) + (i > 1 ? Math.PI/2 : 0))*.5 : 0;
       p.body.position.y = moving ? Math.abs(s)*.12 : Math.sin(this.phase*.8)*.03;
       p.headP.rotation.x = this.atk > 0 ? -Math.sin(this.atk*Math.PI)*.9 : Math.sin(this.phase*.5)*.06;
+      return;
+    }
+    if(k === 'rider'){ // gallop: hind pair then fore pair; the lance levels when the charge is ready, thrusts on a hit; rears when a shield stops it
+      const g = this.phase*.75, d = this.def, rear = this.rear > 0 ? Math.sin(Math.min(1, this.rear/d.stun)*Math.PI) : 0;
+      if(this.rear > 0) this.rear -= dt;
+      for(let i=0;i<4;i++) p['leg'+i].rotation.x = moving ? Math.sin(g + GALLOP[i])*.8 : i < 2 ? -rear*1.1 : rear*.4;
+      p.body.position.y = moving ? Math.abs(Math.sin(g))*.14 : rear*.32 + Math.sin(this.phase*.8)*.015;
+      p.body.rotation.x = moving ? Math.sin(g + 1.2)*.07 : -rear*.55;
+      p.headP.rotation.x = moving ? Math.sin(g + 2)*.18 - .1 : -rear*.5 + Math.sin(this.phase*.5)*.05;
+      p.tail.rotation.x = .35 + (moving ? .7 + Math.sin(g*2)*.15 : Math.sin(this.phase*.7)*.08);
+      p.rider.rotation.x = (moving ? .18 : 0) + rear*.5 - (moving ? Math.sin(g + 1.2)*.07 : 0);
+      const want = state.mode === 'battle' && this.run >= d.run ? -.06 : -1;
+      this.lanceA += (want - this.lanceA)*Math.min(1, dt*7);
+      p.lance.rotation.x = this.lanceA + (this.atk > 0 ? Math.sin(this.atk*Math.PI)*.15 : 0);
+      p.lance.position.z = .22 + (this.atk > 0 ? Math.sin(this.atk*Math.PI)*.4 : 0);
       return;
     }
     if(k === 'catapult'){
@@ -1026,8 +1256,19 @@ class Unit{
       p.armL.rotation.x = -sw*.6;
       p.armR.rotation.x = this.atk > 0 ? -1.3 - 1.4*this.atk : this.hookOut ? -1.3 : twirl ? -2.7 : (moving ? sw*.5 - .2 : -.2);
       p.hook.visible = !this.hookOut; p.hook.rotation.set(0, twirl ? this.phase*9 : 0, twirl ? 1.1 : 0);
+    } else if(k === 'hammer'){ // two-handed overhead swing: lift the maul off the shoulder over the wind-up, slam it down in front, sling it back
+      const P = HAMMER_POSE, w = this.def.windup, t = this.swT; let aA, aM, tilt = 0, lean = moving ? .12 : 0;
+      if(t >= 0 && t < w){ const e = t/w, f = e*e*(3 - 2*e); aA = P.arm + (P.up - P.arm)*f; aM = P.sling + (P.up - P.sling)*f; tilt = P.tilt*(1 - f); lean = -.14*f; }
+      else if(t >= w && t < w + .08){ const e = (t - w)/.08; aA = aM = P.up + (P.hit - P.up)*e*e; lean = -.14 + .5*e; }
+      else if(t >= w){ const e = clamp((t - w - .2)/.35, 0, 1), f = e*e*(3 - 2*e); aA = P.hit + (P.arm - P.hit)*f; aM = P.hit + (P.sling - P.hit)*f; tilt = P.tilt*f; lean = .36*(1 - f); }
+      else { aA = P.arm + (moving ? sw*.1 : Math.sin(this.phase*.9)*.03); aM = P.sling + (moving ? sw*.06 : 0); tilt = P.tilt; }
+      hammerPose(p, aA, aM, tilt); p.body.rotation.x = lean;
     } else {
       if(k !== 'shield') p.armL.rotation.x = -sw*.6;
+      else { // the shield arm drops while its brace is knocked out, and swings back up after
+        const g = this.unbrace > 0 ? -.15 + Math.sin(this.phase*5)*.12 : -1.1;
+        p.armL.rotation.x += (g - p.armL.rotation.x)*Math.min(1, dt*(this.unbrace > 0 ? 18 : 6)); p.armL.rotation.z = this.unbrace > 0 ? .35 : 0;
+      }
       p.armR.rotation.x = this.atk > 0 ? (-2.6*Math.sin(this.atk*Math.PI) + .4) : (moving ? sw*.5 - .3 : -.4);
     }
   }
@@ -1039,6 +1280,7 @@ function ringOut(u){
   if(!u.dead) u.die(u.kx || .01, u.kz || .01);
 }
 function bridgeWaypoint(u, t){ // bridges run along z: on a bridge, walk off its far end; else head for the nearest bridge between us and the target
+  if(MAP.lanes) return laneWaypoint(u, t); // parallel bridges: route choice (block below); every other map goes on as before
   let best = null, bd = 1e9;
   for(const b of MAP.bridges){
     const bz = (b.z0+b.z1)/2, hl = (b.z1-b.z0)/2;
@@ -1050,6 +1292,130 @@ function bridgeWaypoint(u, t){ // bridges run along z: on a bridge, walk off its
   const bz = (best.z0+best.z1)/2;
   return [clamp(u.x, best.x0+.9, best.x1-.9), bz + Math.sign(u.z-bz)*((best.z1-best.z0)/2-.6)];
 }
+const braced = u => !!u.def.brace && !(u.unbrace > 0); // a hammer hit knocks the brace out for a while (unbrace)
+function smash(u){ // the hammer lands: the nearest foes (up to cleave) in a short arc in front take the blow, armour ignored, brace broken
+  const d = u.def, fx = Math.sin(u.face), fz = Math.cos(u.face), hits = [];
+  for(const v of alive[1-u.team]){
+    if(v.dead) continue;
+    const dx = v.x-u.x, dz = v.z-u.z, dd = Math.hypot(dx,dz) || .01;
+    if(dd > d.range + u.r + v.r + .4 || (dx*fx + dz*fz)/dd < .4) continue;
+    hits.push([dd, v, dx, dz]);
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  let cracked = false;
+  for(let i=0;i<Math.min(hits.length, d.cleave);i++){ const [, v, dx, dz] = hits[i];
+    if(v.def.brace){ if(braced(v)){ cracked = true; puff(v.x + dx*.15, 1.1, v.z + dz*.15, 0xc9d0d8, .45); } v.unbrace = d.breakT; v.dazeT = .2; }
+    v.hurt(d.dmg*(i ? .75 : 1)*rand(.85,1.15), dx, dz, d.knock, 1.5, false, u); // melee: armour never applies
+  }
+  const hx = u.x + fx*(u.r + .75), hz = u.z + fz*(u.r + .75);
+  puff(hx, .25, hz, 0xe8dcc8, .7); puff(hx, .1, hz, 0xffffff, 1.5, false, 'ring');
+  shake = Math.max(shake, .12); if(hits.length >= 2) hitStop = Math.max(hitStop, .04);
+  SFX.play('smash'); if(cracked) SFX.play('crack');
+}
+/* Rider helpers. riderSteer: wheel away at an angle while peeling; else, heading straight for its target, swing wide past the foes
+   standing in between, keeping to one side for a while and switching sides when that side runs out of land. Both keep well clear
+   of shores and bridge rails (a rider pressed to an edge is tipped into the sea by any push); never a swing on or by a bridge. Result in _st. */
+const _st = [0, 0], GALLOP = [Math.PI*.8, Math.PI, 0, Math.PI*.2]; // leg phase: fore pair (0, 1) half a stride after the hind pair (2, 3)
+const roomy = (x, z, m) => onGround(x, z) && onGround(x + m, z) && onGround(x - m, z) && onGround(x, z + m) && onGround(x, z - m);
+const byBridge = (x, z) => !!MAP.bridges && MAP.bridges.some(b => x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2.5 && z < b.z1 + 2.5);
+function riderSteer(u, t, dx, dz, dist, direct, mx, mz, dt){
+  _st[0] = mx; _st[1] = mz; u.flankT -= dt;
+  if(u.peel > 0){ // away from the target, turned .7 rad to one side, else the other side, else straight back
+    const ax = -dx/dist, az = -dz/dist;
+    for(const a of [.7*u.peelS, -.7*u.peelS, 0]){ const c = Math.cos(a), s = Math.sin(a);
+      _st[0] = ax*c - az*s; _st[1] = ax*s + az*c;
+      if(a === 0 || (!byBridge(u.x, u.z) && roomy(u.x + _st[0]*2.5, u.z + _st[1]*2.5, 1.3))){ if(a) u.peelS = Math.sign(a); break; } }
+    return;
+  }
+  if(!direct || dist < 3.5 || byBridge(u.x, u.z)){ if(u.flankT <= 0) u.flank = 0; return; }
+  const px = -mz, pz = mx; let lat = 0, n = 0;
+  for(const f of alive[1-u.team]){ if(f === t) continue;
+    const ox = f.x - u.x, oz = f.z - u.z, a = ox*mx + oz*mz; if(a < -.5 || a > Math.min(dist - 1, 9)) continue;
+    const sd = ox*px + oz*pz; if(Math.abs(sd) > 2.2 + f.r + u.r) continue;
+    lat += sd; n++; }
+  if(!n){ if(u.flankT <= 0) u.flank = 0; return; }
+  if(!u.flank || u.flankT <= 0){ u.flank = Math.abs(lat/n) > .6 ? (lat > 0 ? -1 : 1) : u.flank || (Math.random() < .5 ? -1 : 1); u.flankT = 1.2; }
+  for(let k=0;k<2;k++){
+    let sx = mx + px*u.flank*1.3, sz = mz + pz*u.flank*1.3; const L = Math.hypot(sx, sz); sx /= L; sz /= L;
+    const qx = u.x + sx*2.5, qz = u.z + sz*2.5;
+    if(roomy(qx, qz, 1.6) && !byBridge(qx, qz)){ _st[0] = sx; _st[1] = sz; return; }
+    u.flank = -u.flank; u.flankT = 1.2; // no room that way: try the other side, else ride straight
+  }
+}
+function riderStrike(u, t, nx, nz){ // after a run of def.run metres the next hit is a charge, unless a braced shield takes it
+  const d = u.def, charged = u.run >= d.run; u.atk = 1; u.run = 0;
+  if(charged && braced(t)){ // a braced shield (not one a hammer knocked out of its stance) stops it cold: plain damage, no push; the rider is thrown back and dazed
+    t.hurt(d.dmg*rand(.85,1.15), nx, nz, 0, 0, false, u);
+    u.kx -= nx*2; u.kz -= nz*2; u.wake = d.stun; u.rear = d.stun; u.peel = 0; u.rc = d.rc;
+    puff(t.x - nx*.6, 1.3, t.z - nz*.6, 0xffffff, .5); SFX.play('clank'); SFX.play('thud');
+  } else if(charged){
+    t.hurt(d.charge*rand(.9,1.1), nx, nz, d.cknock, d.clift, false, u); u.rc = d.rc;
+    puff(t.x, 1.1, t.z, 0xfff1c4, .45); puff(t.x, .3, t.z, 0xe8dcc8, .9); shake = Math.max(shake, .12); SFX.play('lance');
+  } else { t.hurt(d.dmg*rand(.85,1.15), nx, nz, d.knock, .8, false, u); puff(t.x, 1.1, t.z, 0xfff1c4, .25); SFX.play('clack'); }
+}
+/* ================= Route choice on maps with lanes:true («Три моста») =================
+   Only such maps reach this block (bridgeWaypoint and pickTarget check MAP.lanes first), so the other maps keep their pathing.
+   Land is a group of touching circles; each bridge end is a portal on one land. A unit walks the shortest portal path to its
+   target, and picks targets by that walking length too (a foe across the water is far away unless it is in shooting range).
+   Entering a bridge from land also costs a little per teammate on it or queueing at its mouth, so a crowd spills over to the
+   next bridge. A unit keeps its choice unless another gets clearly better, and once on a bridge it keeps going unless turning
+   back is much shorter. No dice are drawn here. */
+const NAV = {map:null, land:null, P:null, D:null, cu:null, ct:-1, crowd:null};
+const NAV_CROWD = .35, NAV_CROWD_MAX = 4.5, NAV_STICK = 1.5, NAV_TURN = 7;
+function navInit(){ // per map: land groups, portals (two per bridge, so portal i^1 is the other end), all portal-to-portal walks
+  if(NAV.map === MAP) return; NAV.map = MAP;
+  const cs = MAP.circles, up = cs.map((c, i) => i), top = i => up[i] === i ? i : (up[i] = top(up[i]));
+  for(let i=0;i<cs.length;i++) for(let j=i+1;j<cs.length;j++) if(Math.hypot(cs[i].x-cs[j].x, cs[i].z-cs[j].z) < cs[i].r + cs[j].r) up[top(j)] = top(i);
+  NAV.land = cs.map((c, i) => top(i));
+  const P = NAV.P = [];
+  MAP.bridges.forEach((b, i) => { const x = (b.x0+b.x1)/2; P.push({x, z:b.z0, b:i, land:navLand(x, b.z0 + .3)}, {x, z:b.z1, b:i, land:navLand(x, b.z1 - .3)}); });
+  const D = NAV.D = P.map((p, i) => P.map((q, j) => i === j ? 0 : p.b === q.b ? Math.abs(p.z - q.z) : p.land === q.land ? Math.hypot(p.x - q.x, p.z - q.z) : 1e9));
+  for(let k=0;k<P.length;k++) for(let i=0;i<P.length;i++) for(let j=0;j<P.length;j++) if(D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j];
+}
+function navLand(x, z){ let best = 0, bd = 1e9; MAP.circles.forEach((c, i) => { const d = Math.hypot(x - c.x, z - c.z) - c.r; if(d < bd){ bd = d; best = i; } }); return NAV.land[best]; } // the land under (x, z), else the nearest
+function navRegion(x, z){ const bs = MAP.bridges; for(let i=0;i<bs.length;i++){ const b = bs[i]; if(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return -1 - i; } return navLand(x, z); } // bridge i → -1-i, land → its group
+const navTo = (r, p, x, z) => r < 0 ? (p.b === -1 - r ? Math.abs(z - p.z) : -1) : p.land === r ? Math.hypot(x - p.x, z - p.z) : -1; // walk from (x, z) in region r to portal p; -1: p is not there
+function navCrowd(team, b){ // teammates on bridge b or at its mouths, counted once per step, as extra walking length
+  if(NAV.cu !== units || NAV.ct !== state.time){ NAV.cu = units; NAV.ct = state.time;
+    const bs = MAP.bridges; NAV.crowd = [bs.map(() => 0), bs.map(() => 0)];
+    for(const v of units){ if(v.dead || v.removed) continue;
+      bs.forEach((q, i) => { if(v.x > q.x0 - .5 && v.x < q.x1 + .5 && v.z > q.z0 - 2.5 && v.z < q.z1 + 2.5) NAV.crowd[v.team][i]++; }); } }
+  return Math.min(NAV_CROWD_MAX, NAV.crowd[team][b]*NAV_CROWD);
+}
+function navNode(v){ // a unit's (or point's) place in the graph, kept while it stands still: region, walk to each portal of that region,
+  navInit();       // and the rest of the way from each portal to it, entering that bridge from land (rl) or leaving a bridge by that end (rb)
+  if(v._nm === MAP && v._nx === v.x && v._nz === v.z) return v;
+  const P = NAV.P, D = NAV.D, k = P.length, r = navRegion(v.x, v.z);
+  const to = v._nto || (v._nto = new Float64Array(k)), rl = v._nrl || (v._nrl = new Float64Array(k)), rb = v._nrb || (v._nrb = new Float64Array(k));
+  for(let i=0;i<k;i++) to[i] = navTo(r, P[i], v.x, v.z);
+  for(let i=0;i<k;i++){ const o = i ^ 1, cross = Math.abs(P[i].z - P[o].z); let a = to[i] >= 0 ? to[i] : 1e9, b = 1e9;
+    for(let j=0;j<k;j++) if(to[j] >= 0){ if(cross + D[o][j] + to[j] < a) a = cross + D[o][j] + to[j]; if(D[i][j] + to[j] < b) b = D[i][j] + to[j]; }
+    rl[i] = a; rb[i] = b; }
+  v._nm = MAP; v._nx = v.x; v._nz = v.z; v._nr = r; return v;
+}
+function navWalk(u, v, pick){ // shortest walk from u to v; NAV.first: the first portal (-1: straight there), NAV.ra: u's region. pick adds the choice costs
+  const a = navNode(u), b = navNode(v), ra = NAV.ra = a._nr;
+  if(ra === b._nr){ NAV.first = -1; return Math.hypot(v.x - u.x, v.z - u.z); }
+  const P = NAV.P, to = a._nto, rest = ra < 0 ? b._nrb : b._nrl; // from a bridge: off by end i, then on; from land: into the bridge by end i and across it
+  const ahead = pick && ra < 0 && u.navIn >= 0 && P[u.navIn].b === -1 - ra ? u.navIn ^ 1 : -1; // on the bridge it chose: the far end
+  let best = 1e9, first = -1;
+  for(let i=0;i<P.length;i++){ let c = to[i]; if(c < 0) continue;
+    if(pick){ if(ra >= 0) c += navCrowd(u.team, P[i].b) - (i === u.navIn ? NAV_STICK : 0); else if(ahead >= 0 && i !== ahead) c += NAV_TURN; }
+    if(c + rest[i] < best){ best = c + rest[i]; first = i; } }
+  NAV.first = first; return best;
+}
+function laneWaypoint(u, t){ // same waypoints as bridgeWaypoint: into a bridge 0.6 past its mouth, or off its end 1.5 beyond
+  navWalk(u, t, true); const first = NAV.first;
+  if(first < 0) return [t.x, t.z];
+  const p = NAV.P[first], b = MAP.bridges[p.b], out = Math.sign(p.z - (b.z0 + b.z1)/2);
+  if(NAV.ra < 0) return [clamp(u.x, b.x0+.7, b.x1-.7), p.z + out*1.5];
+  u.navIn = first; return [clamp(u.x, b.x0+.9, b.x1-.9), p.z - out*.6];
+}
+function laneSlide(u, dx, dz){ // blocked by the water: turn up to 90° either way, smaller turns first (axis-only sliding can stall in the notch where two circles meet)
+  for(const a of [.5, -.5, 1, -1, 1.5, -1.5]){ const c = Math.cos(a), s = Math.sin(a), x = u.x + dx*c - dz*s, z = u.z + dx*s + dz*c;
+    if(onGround(x, z)){ u.x = x; u.z = z; return; } }
+}
+function laneDist(u, f){ const e = Math.hypot(f.x - u.x, f.z - u.z); return e <= u.def.range + u.r + f.r ? e : navWalk(u, f, false); } // in reach: straight; else walking length
 function explode(u){
   const d = u.def; let hits = 0;
   for(const v of units){
@@ -1102,7 +1468,7 @@ function hookLatch(s, t){
   puff(t.x, 1.1, t.z, 0xfff1c4, .3); SFX.play('clank');
   if(t.dead || t.type === 'beast') return false; // the bite killed it, or far too heavy: the hook only bites
   // land the victim just in front of the hooker; air time from the lift, ground slide (friction 6) included
-  const D = Math.max(0, dist - s.r - t.r - 1.4)*(t.def.brace ? .5 : 1), vy = clamp(3.5 + D*.4, 4, 8), a = Math.exp(-.3*2*vy/24), air = (1-a)/.3, k = D/(air + a/6);
+  const D = Math.max(0, dist - s.r - t.r - 1.4)*(braced(t) ? .5 : 1), vy = clamp(3.5 + D*.4, 4, 8), a = Math.exp(-.3*2*vy/24), air = (1-a)/.3, k = D/(air + a/6);
   for(let f = D, f0 = Math.max(0, k*air - .6); f >= f0; f -= .3) if(!onGround(t.x + dx*f, t.z + dz*f)) return false; // it may fly over a gap but must touch down and slide on land, never in the sea
   t.kx = dx*k; t.kz = dz*k; t.vy = vy; t.wake = 1; SFX.play('whoosh'); // wake: dazed for a second after landing
   return true;
@@ -1147,7 +1513,7 @@ function updateProjectiles(dt){
       if(hit){ // volley: full damage to the one it lands on, 60% to everyone around; all but braced shields get pinned
         for(const u of alive[1-p.team]){ const side = u !== hit; if(u.dead || (side && Math.hypot(u.x-p.tx, u.z-p.tz) > p.aoe + u.r)) continue;
           u.hurt(p.dmg*(side ? .4 : 1)*rand(.85,1.15), side ? u.x-p.tx : p.tx-p.sx, side ? u.z-p.tz : p.tz-p.sz, side ? .6 : 1.2, side ? .1 : .3, true, p.src);
-          if(!u.def.brace) u.slow = Math.max(u.slow, p.pin); } // pinned: half speed, no healing
+          if(!braced(u)) u.slow = Math.max(u.slow, p.pin); } // pinned: half speed, no healing
         puff(p.tx, 1, p.tz, 0xfff1c4, .2); puff(p.tx, .12, p.tz, 0xffffff, p.aoe + .3, false, 'ring'); releaseProj(p); }
       else if(land){ p.mesh.position.y = .25; stuck.push({p, t:3}); } else releaseProj(p);
     } else {
@@ -1422,9 +1788,10 @@ const starsHTML = n => { n = clamp(n|0, 0, 3); return '★'.repeat(n) + `<span c
 function levelOpen(i){ return LEVELS[i].sandbox || progress.all || i === 0 || (progress.stars[i-1]||0) >= 1; }
 function buildMenu(){
   const box = $('levels'); box.innerHTML = '';
+  const hot = LEVELS.findIndex((L, i) => !L.sandbox && levelOpen(i) && !((progress.stars[i]||0) >= 1)); // the first open level not won yet (level 1 for a new player)
   LEVELS.forEach((L, i) => {
     const open = levelOpen(i), st = progress.stars[i]||0;
-    const b = document.createElement('button'); b.className = 'lvl' + (open ? '' : ' locked') + (i === 0 && !hasStars() ? ' hot' : '');
+    const b = document.createElement('button'); b.className = 'lvl' + (open ? '' : ' locked') + (i === hot ? ' hot' : '');
     const sub = L.sandbox ? 'Свободная расстановка' : open ? `Бюджет ${L.budget} 💰 · ${L.hint}` : 'Пройди предыдущий уровень';
     b.innerHTML = `<span class="n" style="background:${L.color}">${L.sandbox ? '∞' : open ? i+1 : '🔒'}</span><span class="t"><b>${L.name}</b><small>${sub}</small></span>${!L.sandbox && open ? `<span class="s">${starsHTML(st)}</span>` : ''}`;
     b.onclick = () => { if(!open){ toast('Сначала пройди предыдущий уровень'); return; } startLevel(i); };
@@ -1434,10 +1801,15 @@ function buildMenu(){
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
 }
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
+function menuToHot(){ // when the menu opens, a level waiting below the fold (new levels for a returning player) scrolls into view
+  const m = $('menu'), h = m.querySelector('.lvl.hot'); if(!h || m.hidden) return;
+  const r = h.getBoundingClientRect(), mr = m.getBoundingClientRect();
+  if(r.bottom > mr.bottom - 8) m.scrollTop += r.bottom - mr.bottom + mr.height*.3;
+}
 function buildCards(){
   if(!state.level) return;
   const box = $('cards'); box.innerHTML = '';
-  const list = unlockedFor(state.levelIdx), L = state.level;
+  const L = state.level, list = unlockedFor(state.levelIdx).filter(k => !(L.ban || []).includes(k));
   if(!list.includes(state.sel)) state.sel = list[0];
   list.forEach(k => {
     const d = DEFS[k], b = document.createElement('button'); b.className = 'card'; b.dataset.k = k; b.setAttribute('aria-label', d.name + ', ' + d.cost);
@@ -1448,10 +1820,20 @@ function buildCards(){
   });
   railCols();
   cardsMask();
+  if($('tray').hidden) railNew = true; else showNewCard(); // the rail has its real size only once the tray is shown (enterPlace)
+}
+let railNew = false;
+function showNewCard(){ // the newest unlocked card starts in view: portrait shows six cards, and the new ones come last
+  railNew = false; const box = $('cards'), nws = box.querySelectorAll('.card .new'), nw = nws[nws.length - 1]; if(!nw) return;
+  const c = nw.parentElement.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if(landscapeShort){ if(c.bottom > b.bottom - 6) box.scrollTop += c.bottom - b.bottom + 8; }
+  else if(c.right > b.right - 16) box.scrollLeft += c.right - b.right + 16;
+  cardsMask();
 }
 function railCols(){ // landscape rail: a third column when two columns of cards do not fit its height (nine cards, or seven or eight on a short screen)
-  const box = $('cards'); box.classList.remove('c3');
+  const box = $('cards'); box.classList.remove('c3', 'tight');
   if(box.children.length > 8 || (landscapeShort && box.scrollHeight > box.clientHeight + 1)) box.classList.add('c3');
+  if(landscapeShort && box.scrollHeight > box.clientHeight + 1) box.classList.add('tight'); // still too tall: smaller portraits, so four rows fit
 }
 function cardsMask(){ const c = $('cards'); c.classList.toggle('more', !landscapeShort && c.scrollLeft + c.clientWidth < c.scrollWidth - 4); }
 $('cards').addEventListener('scroll', cardsMask, {passive:true});
@@ -1461,8 +1843,10 @@ function statLine(d){
   else if(d.kind === 'aura') parts.push('ускоряет союзников');
   else if(d.kind === 'bomb') parts.push(`💥 ${d.dmg} по площади`);
   else if(d.kind === 'hook') parts.push(`🪝 рывок раз в ${String(d.cd).replace('.', ',')} с`);
+  else if(d.kind === 'smash') parts.push(`🔨 ${d.dmg} за удар, до ${d.cleave} врагов`);
   else parts.push(`⚔ ${Math.round(d.dmg/d.cd)}/с${d.aoe ? ' по площади' : ''}`);
-  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook') parts.push(`🎯 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp') parts.push('ближний бой');
+  if(d.kind === 'charge') parts.push(`💥 ${d.charge} с разгона`);
+  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook') parts.push(`🎯 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
   return parts.join(' · ');
 }
 function enemySummary(){
@@ -1485,7 +1869,7 @@ function refreshHUD(){
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
-    const goal = L.sandbox ? '' : ` · <span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}`;
+    const goal = L.sandbox ? '' : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
@@ -1519,7 +1903,7 @@ function startLevel(i){
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox;
   buildCards();
   enterPlace();
-  if(!Tut.level(i)) toast(L.sandbox ? 'Кнопка слева переключает команду' : 'Веди пальцем по синей зоне, чтобы расставить армию');
+  if(!Tut.level(i)) toast(L.sandbox ? 'Кнопка слева переключает команду' : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
 }
 function enterPlace(){
   lockUI();
@@ -1527,6 +1911,7 @@ function enterPlace(){
   world.userData.zones.forEach(z => z.visible = true);
   $('hud').hidden = false; $('tray').hidden = false; $('placeUI').hidden = false; $('battleTools').hidden = true; $('result').hidden = true; $('info').hidden = false;
   railCols(); // the rail has its real height only now that the tray is shown
+  if(railNew) showNewCard();
   $('lvlname').textContent = state.level.name;
   $('pauseBtn').textContent = 'Пауза'; $('speedBtn').textContent = '×1';
   refreshHUD();
@@ -1548,6 +1933,31 @@ function startBattle(){
   SFX.play('horn');
   cam.manual = false; followT = .6;
 }
+const fmtN = v => Math.round(v).toLocaleString('ru-RU');
+function summaryHTML(){ // v7: per unit type for both teams — how many went in, damage dealt (healing for herbalists), foes beaten, own losses
+  const rows = team => { const m = {};
+    for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {n:0, lost:0, dealt:0, kills:0, healed:0}); e.n++; if(u.dead) e.lost++; e.dealt += u.dealt; e.kills += u.kills; e.healed += u.healed; }
+    return ORDER.filter(k => m[k]).map(k => [k, m[k]]).sort((a,b) => (b[1].dealt + b[1].healed) - (a[1].dealt + a[1].healed)); };
+  const R = [rows(0), rows(1)], tot = R.map(rs => rs.reduce((s,[,e]) => s + e.dealt, 0));
+  const top = Math.max(1, ...R.flat().map(([,e]) => Math.max(e.dealt, e.healed)));
+  const names = state.level && state.level.sandbox ? ['Синие','Красные'] : ['Твоя армия','Враги'];
+  const col = (rs, i) => `<div class="scol ${i ? 'r' : 'b'}"><div class="sh"><span class="tn" style="grid-column:1/3">${names[i]}</span><span>побед</span><span>потери</span></div>` +
+    rs.map(([k,e]) => { const heal = e.healed > e.dealt, v = heal ? e.healed : e.dealt;
+      const img = THUMB[i ? 'r:' + k : k] || THUMB[k];
+      return `<div class="sr"><span class="si">${img ? `<img src="${img}" alt="">` : DEFS[k].emoji}<em>${e.n}</em></span>` +
+        `<span class="sbar${heal ? ' heal' : ''}"><i style="width:${(v/top*100).toFixed(1)}%"></i><b>${v >= .5 ? (heal ? '+' : '') + fmtN(v) : '—'}</b><small>${DEFS[k].name}</small></span>` +
+        `<span class="${e.kills ? '' : 'z'}">${e.kills}</span><span class="${e.lost === 0 ? 'z' : e.lost === e.n ? 'all' : ''}">${e.lost}</span></div>`; }).join('') + `</div>`;
+  const share = tot[0] + tot[1] > 0 ? tot[0] / (tot[0] + tot[1]) * 100 : 50;
+  const healer = R.flat().some(([,e]) => e.healed > e.dealt);
+  return `<div class="stot"><span class="b">урон ${fmtN(tot[0])}</span><span class="tg"><i style="width:${share.toFixed(1)}%"></i></span><span class="r">${fmtN(tot[1])}</span></div>` +
+    `<div class="scols">${col(R[0], 0)}${col(R[1], 1)}</div>` +
+    `<div class="snote">Полоса — урон по врагам${healer ? ', зелёная — лечение своих' : ''}. Число на значке — сколько вышло в бой.</div>`;
+}
+function setSummary(open){
+  $('result').classList.toggle('sumopen', open); $('resSum').hidden = !open;
+  $('sumBtn').textContent = open ? '← Коротко' : '📊 Итоги по бойцам'; $('sumBtn').setAttribute('aria-expanded', open);
+  if(open) $('resSum').scrollTop = 0;
+}
 function endBattle(winner){
   state.mode = 'over'; slowmo = 1;
   const L = state.level, win = winner === 0;
@@ -1567,7 +1977,7 @@ function endBattle(winner){
     lines.push(`<div>Потрачено ${state.spent} из ${L.budget}. ★★ за ≤ ${L.stars[0]}, ★★★ за ≤ ${L.stars[1]}</div>`);
     if(!win){ // the enemy type that hurt most; in the daily and on level 1 only a tip whose advice uses cards the player has right now
       const ranked = Object.entries(theirs).filter(e => e[1].dealt > 0).sort((a,b) => b[1].dealt - a[1].dealt).map(e => e[0]);
-      const have = unlockedFor(state.levelIdx), strict = L.daily || state.levelIdx === 0;
+      const have = unlockedFor(state.levelIdx).filter(k => !(L.ban || []).includes(k)), strict = L.daily || state.levelIdx === 0;
       const worst = strict ? ranked.find(k => TIP_USES[k].every(c => have.includes(c))) : ranked[0];
       if(worst) lines.push(`<div class="tip">💡 ${TIPS[worst]}</div>`); }
     if(win && !L.daily){
@@ -1579,6 +1989,7 @@ function endBattle(winner){
   }
   if(L.daily) Daily.result(win, stars, lines);
   $('resText').innerHTML = lines.join('');
+  $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = win && !L.sandbox && !L.daily && state.levelIdx < LEVELS.length-2;
   $('nextBtn').hidden = !hasNext;
   $('result').hidden = false; $('tray').hidden = true;
@@ -1607,6 +2018,7 @@ $('speedBtn').onclick = () => { const s = [1,2,.4]; state.speed = s[(s.indexOf(s
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('nextBtn').onclick = () => startLevel(state.levelIdx+1);
+$('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
 $('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; };
 $('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
 function toMenu(){
@@ -1615,12 +2027,14 @@ function toMenu(){
   cam.auto = true; cam.manual = false; cam.goal = null; cam.home = null; cam.r = 60; cam.phi = .75; cam.tx = 0; cam.tz = 0; ghost.visible = false;
   buildMenu();
   $('menu').hidden = false; $('hud').hidden = true; $('tray').hidden = true; $('result').hidden = true;
+  menuToHot();
   buildWorld('meadow', 'island'); menuDemo();
 }
 $('menuBtn').onclick = toMenu; $('backBtn').onclick = toMenu;
 function menuDemo(){
-  const s = [...F('shield',0,6,6,6), ...F('archer',0,9,6,6,1.4), ...F('drummer',0,7.5,1,1)].map(([t,x,z]) => [t,0,x,z])
-    .concat([...F('brawler',0,-6,8,8), ...F('bomber',0,-7.5,3,3,2), ...F('beast',0,-10.5,1,1)].map(([t,x,z]) => [t,1,x,z]));
+  const dz = MAP.demo || 0; // a map may move the two armies into its own zones («Три моста»)
+  const s = [...F('shield',0,6,6,6), ...F('archer',0,9,6,6,1.4), ...F('drummer',0,7.5,1,1)].map(([t,x,z]) => [t,0,x,z+dz])
+    .concat([...F('brawler',0,-6,8,8), ...F('bomber',0,-7.5,3,3,2), ...F('beast',0,-10.5,1,1)].map(([t,x,z]) => [t,1,x,z-dz]));
   spawnSetup(s); world.userData.zones.forEach(z => z.visible = false);
 }
 
@@ -1648,10 +2062,23 @@ const Daily = (() => {
   ];
   const MODS = [{name:'Без катапульт', ban:['catapult']}, {name:'Без Рогача', ban:['beast']}, {name:'Без лучников', ban:['archer']},
                 {name:'Без травниц', ban:['healer']}, {name:'Только 5 типов бойцов', keep:5}];
+  const NO_RIDER = {name:'Без всадников', ban:['rider']}; // from NEW_FROM on «Три моста» (see gen)
   const SPICE = ['brawler','shield','archer','healer','bomber','drummer','hooker']; // a few extras some days
-  const FRONT = {beast:0, shield:1, brawler:2, bomber:3, hooker:4, drummer:5, healer:6, archer:7, catapult:8}; // row order, front first
-  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2}; // spacing in a row
-  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6};
+  // hammers and riders in the enemy army: drawn from their own stream and only from NEW_FROM on, so every earlier day (and the day this
+  // shipped) keeps the challenge it had. About 1 day in 9 is the new army; on others, old armies often bring a few of the new units
+  // (and some bombers or brawlers, which punish a single-type spam).
+  const NEW_FROM = '2026-11-21';
+  const RAID = {id:'raid', name:'Конный набег', hint:'Всадники обходят строй, молотобойцы ломают щиты.', bf:1.15,
+    parts:[['rider',.22,3,6],['hammer',.18,2,5],['shield',.12,3,6],['brawler',.16,8,14],['bomber',.14,3,5],['archer',.16,3,7],['healer',.06,1,2]], counters:['archer','shield','catapult']};
+  const EXTRA_NEW = {wall:[['hammer',2,4],['bomber',2,3]], rear:[['hammer',2,4]], arty:[['hammer',2,3],['bomber',2,3],['brawler',8,12]], swarm:[['hammer',2,3]], zoo:[]}; // [type, min, max], each with chance EXTRA_P; none for the zoo, a crowd already (more rows overflow the narrow zones)
+  // From NEW_FROM on the budget's margin over the enemy is also cut (LATE_CUT per army plus LATE_MAP per map: most on the open island,
+  // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
+  // single-type spam won too many days.
+  const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
+  const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
+  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8}; // row order, front first
+  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2}; // spacing in a row
+  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6};
   const MAX_UNITS = 50;
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local calendar day
@@ -1686,25 +2113,38 @@ const Daily = (() => {
   }
   function gen(day){
     const R = prng('isl-daily/' + day), pick = a => a[Math.floor(R()*a.length)], span = (a, b) => a + R()*(b - a);
-    const theme = pick(Object.keys(THEMES)), map = pick(['island', 'island', 'bridge', 'archipelago']), arch = pick(ARCH);
+    const late = day >= NEW_FROM; // before NEW_FROM: the v4 theme and map lists and the v4 roster, so those days (and the ship day) keep the challenge v4 gave them
+    const theme = pick(Object.keys(THEMES).filter(k => late || k !== 'bloom')), map = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
+    const R3 = prng('isl-daily/v6/' + day), arch = late && R3() < 1/5 && map !== 'island' ? RAID : arch0; // the raid only on the narrow maps: on the open island any big crowd beat it
     const V = span(700, 1400), n = {};
     for(const [type, share, lo, hi] of arch.parts) n[type] = clamp(Math.round(V*share*span(.75, 1.25)/DEFS[type].cost), lo, hi);
     if(R() < .35){ const extra = SPICE.filter(t => !n[t]); if(extra.length) n[pick(extra)] = 1 + Math.floor(R()*3); }
+    if(late && arch !== RAID) for(const [t, lo, hi] of EXTRA_NEW[arch.id]) // at most EXTRA_TYPES kinds of unit, so the rows still fit the zone
+      if(R3() < EXTRA_P && (n[t] || Object.keys(n).length < EXTRA_TYPES)) n[t] = Math.max(n[t] || 0, lo + Math.floor(R3()*(hi - lo + 1)));
     let total = 0; for(const t in n) total += n[t];
     while(total > MAX_UNITS){ const t = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; n[t]--; total--; } // thin the biggest crowd
     const army = layout(ORDER.filter(t => n[t] > 0).map(t => [t, n[t]]), map, 1);
     const value = army.reduce((s, a) => s + DEFS[a[0]].cost, 0);
-    let mod = R() < .5 ? pick(MODS) : null, cards = ORDER.slice();
+    let mod = R() < .5 ? pick(MODS) : null, cards = (late ? ORDER : POOL).slice();
     if(mod && mod.keep){ // two answers to this army, a front line, then random others
       const shuf = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(R()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       const keep = shuf(arch.counters).slice(0, 2), line = pick(['brawler', 'shield']);
       if(!keep.includes('brawler') && !keep.includes('shield')) keep.push(line);
-      for(const t of shuf(ORDER)) if(keep.length < mod.keep && !keep.includes(t)) keep.push(t);
+      const fixed = keep.length;
+      for(const t of shuf(POOL)) if(keep.length < mod.keep && !keep.includes(t)) keep.push(t);
+      // units added after that draw from their own stream for a fair share of the random slots: the main stream, so every day's budget, stays as it was
+      const R2 = prng('isl-daily/new/' + day);
+      if(late) for(const t of ORDER) if(!POOL.includes(t) && !keep.includes(t) && R2() < (mod.keep - fixed)/(ORDER.length - fixed)){
+        const slots = keep.map((k, i) => i).filter(i => i >= fixed && POOL.includes(keep[i])); if(slots.length) keep[slots[Math.floor(R2()*slots.length)]] = t; }
       cards = ORDER.filter(t => keep.includes(t));
     } else if(mod){
-      if(arch.counters.filter(t => !mod.ban.includes(t)).length < 2) mod = null; else cards = ORDER.filter(t => !mod.ban.includes(t));
+      if(arch.counters.filter(t => !mod.ban.includes(t)).length < 2) mod = null; else cards = (late ? ORDER : POOL).filter(t => !mod.ban.includes(t));
     }
-    const budget = r10(value*clamp(arch.bf + (map === 'bridge' ? .06 : 0) + R()*.08, 1.1, 1.3)); // the narrow bridge favours the defender
+    if(late && map === 'lanes' && cards.includes('rider')){ // «Три моста»: riders flank over the long side bridges and charge foes off them, so a rider-only army won almost every such day
+      if(mod && mod.keep){ const alt = POOL.filter(t => !cards.includes(t)), sub = alt[Math.floor(R3()*alt.length)]; cards = ORDER.filter(t => t !== 'rider' && (cards.includes(t) || t === sub)); } // five types still, no rider
+      else { mod = mod ? {name:mod.name + ' и всадников', ban:mod.ban.concat('rider')} : NO_RIDER; cards = cards.filter(t => t !== 'rider'); }
+    }
+    const budget = r10(value*clamp(arch.bf + (map === 'bridge' ? .06 : 0) + R()*.08 - (late ? LATE_CUT[arch.id] + LATE_MAP[map] : 0), late ? LATE_FLOOR : 1.1, 1.3)); // the narrow bridge favours the defender
     return {day, theme, map, arch:arch.id, title:arch.name, hint:arch.hint, mod:mod ? mod.name : '', cards, army, value, budget, stars:[r10(value), r10(value*.85)]}; // ★★★: 85% of the enemy's gold, so a plain shield-and-archer army rarely gets it
   }
   let cache = null;
@@ -1759,7 +2199,7 @@ const Daily = (() => {
       lines.push(`<div class="dly"><div>${better ? 'Новый рекорд дня' : 'Лучшее сегодня'}: <b>${best}</b></div><div>${ser}</div></div>`);
     }catch(e){}
   }
-  return {gen, level, layout, cards, menu, start, result, data, dayKey, shiftDay, ARCH, MODS};
+  return {gen, level, layout, cards, menu, start, result, data, dayKey, shiftDay, ARCH, MODS, RAID, EXTRA_NEW, NEW_FROM};
 })();
 
 /* Card portraits rendered from the actual 3D models */
@@ -1772,12 +2212,13 @@ function makeThumbs(){
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x667788, .5));
     const dl = new THREE.DirectionalLight(0xffffff, .75); dl.position.set(3,6,5); sc.add(dl);
     const cm = new THREE.PerspectiveCamera(30, 1, .1, 100), box = new THREE.Box3(), sph = new THREE.Sphere();
-    for(const k of ORDER){
-      const m = template(k, 0).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
-      box.setFromObject(m); box.getBoundingSphere(sph);
+    for(const team of [0, 1]) for(const k of ORDER){ // red copies ('r:' keys) are for the enemy rows of the battle summary
+      const m = template(k, team).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
+      const ln = m.getObjectByName('lance'), lp = ln && ln.parent; if(ln) lp.remove(ln); // frame the rider on its mount; the lance may run off the card
+      box.setFromObject(m); box.getBoundingSphere(sph); if(ln){ ln.rotation.x = -.35; lp.add(ln); m.updateMatrixWorld(true); } // lowered on the card, so the tip and pennant stay in frame
       const dist = sph.radius/Math.sin(THREE.MathUtils.degToRad(15))*.92;
       cm.position.copy(sph.center).add(_v.set(.35,.45,1).normalize().multiplyScalar(dist)); cm.lookAt(sph.center);
-      r.clear(); r.render(sc, cm); out[k] = c.toDataURL('image/png'); sc.remove(m);
+      r.clear(); r.render(sc, cm); out[team ? 'r:' + k : k] = c.toDataURL('image/png'); sc.remove(m);
     }
     r.dispose(); r.forceContextLoss();
   }catch(e){}
@@ -1831,9 +2272,9 @@ function drawOverlay(raw){
   for(const u of units){
     if(u.dead || u.removed || u.hitT <= 0) continue;
     u.shownHp += (u.hp - u.shownHp)*Math.min(1, raw*4);
-    const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' ? 2.8 : u.type === 'bomber' ? 2.8 : 2.25;
+    const h = u.type === 'beast' ? 4.2 : u.type === 'catapult' ? 2.8 : u.type === 'bomber' ? 2.8 : u.type === 'hammer' ? 3 : u.type === 'rider' ? 3.1 : 2.25;
     _v.set(u.x, u.y + h, u.z).project(camera); if(_v.z > 1) continue;
-    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H, w = u.type === 'beast' ? 36 : u.type === 'catapult' ? 26 : 18;
+    const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H, w = u.type === 'beast' ? 36 : u.type === 'catapult' ? 26 : u.type === 'hammer' ? 22 : u.type === 'rider' ? 24 : 18;
     octx.globalAlpha = Math.min(1, u.hitT/.5); octx.fillStyle = 'rgba(20,28,40,.6)'; octx.fillRect(sx-w/2-1, sy-1, w+2, 5);
     octx.fillStyle = '#fff'; octx.fillRect(sx-w/2, sy, w*clamp(u.shownHp/u.maxHp,0,1), 3);
     octx.fillStyle = TEAM_COL[u.team].css; octx.fillRect(sx-w/2, sy, w*clamp(u.hp/u.maxHp,0,1), 3);
@@ -1853,9 +2294,9 @@ function frame(){
     if(n === 8) acc = 0;
   }
   if(state.mode === 'battle' && !state.finale){
-    const b = alive[0].length, r = alive[1].length;
-    if(!b || !r || state.time > 150){
-      let w; if(!b && !r) w = -1; else if(!r) w = 0; else if(!b) w = 1; else { const c = updateCounts(true); w = c[2] > c[3]*1.05 ? 0 : c[3] > c[2]*1.05 ? 1 : -1; }
+    const b = alive[0].length, r = alive[1].length, ab = armed(0), ar = armed(1);
+    if(!b || !r || !ab || !ar || state.time > 150){ // also over when a side has only drummers and healers left: they cannot hurt anyone
+      let w; if(!b && !r) w = -1; else if(!r) w = 0; else if(!b) w = 1; else if(ab && !ar) w = 0; else if(ar && !ab) w = 1; else { const c = updateCounts(true); w = c[2] > c[3]*1.05 ? 0 : c[3] > c[2]*1.05 ? 1 : -1; }
       state.finale = {t:0, winner:w}; slowmo = .3;
     }
   }
@@ -1873,15 +2314,17 @@ function frame(){
     if(perfT > 2){ if(perfAcc/perfN > .026){ DPR = 1; renderer.setPixelRatio(1); resize(); } perfAcc = perfN = perfT = 0; } }
 }
 
+const armed = team => alive[team].some(u => u.def.kind !== 'heal' && u.def.kind !== 'aura'); // drummers and healers alone cannot hurt anyone
 /* Headless helper for balance testing: runs a battle with the real rules, no rendering. */
 function simulate(setup, maxT){
   const prevMode = state.mode, prevFlip = flip; flip = false; // same seed, same run: the update order does not depend on what ran before
   spawnSetup(setup); roster = units.slice(); stats.rings = [0,0];
   state.mode = 'battle'; state.time = 0;
-  let t = 0; step(STEP);
-  while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length) break; }
-  const val = team => roster.filter(u => u.team === team && !u.dead).reduce((s,u) => s + u.def.cost*u.hp/u.maxHp, 0);
-  const res = {winner: !alive[1].length && alive[0].length ? 0 : !alive[0].length && alive[1].length ? 1 : -1, time:+t.toFixed(1), blueLeft:alive[0].length, redLeft:alive[1].length, blueValue:Math.round(val(0)), redValue:Math.round(val(1)), rings:stats.rings.slice()};
+  let t = 0; SFX.quiet = true; step(STEP);
+  while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length || !armed(0) || !armed(1)) break; }
+  SFX.quiet = false;
+  const val = team => roster.filter(u => u.team === team && !u.dead).reduce((s,u) => s + u.def.cost*u.hp/u.maxHp, 0), a0 = armed(0), a1 = armed(1);
+  const res = {winner: !alive[1].length && alive[0].length ? 0 : !alive[0].length && alive[1].length ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1, time:+t.toFixed(1), blueLeft:alive[0].length, redLeft:alive[1].length, blueValue:Math.round(val(0)), redValue:Math.round(val(1)), rings:stats.rings.slice()};
   clearUnits(); state.mode = prevMode; flip = prevFlip;
   return res;
 }
@@ -2042,7 +2485,7 @@ const Tut = (() => {
   return {level};
 })();
 
-resize(); THUMB = makeThumbs(); buildMenu(); buildWorld('meadow', 'island'); menuDemo(); warmFX();
+resize(); THUMB = makeThumbs(); buildMenu(); menuToHot(); buildWorld('meadow', 'island'); menuDemo(); warmFX();
 renderer.compile(scene, camera); // every shader program up front (r128 also visits hidden objects): fx batches, the puff shader, and the ghost ring,
                                  // whose persistent material keeps the zone overlays' program alive across level changes
 frame();
@@ -2051,6 +2494,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
 window.__game.daily = Daily; // headless access: gen(day), level(), layout(groups, map, team), data(); startLevel(-1) opens today's challenge
+window.__game.nav = {path:(x, z, tx, tz) => MAP.lanes ? [navWalk({x, z}, {x:tx, z:tz}, false), NAV.first] : null, region:(x, z) => { if(!MAP.lanes) return null; navInit(); return navRegion(x, z); }, menuDemo}; // «Три моста» route lengths and the menu armies, for tests
 })();
 </script>
 
