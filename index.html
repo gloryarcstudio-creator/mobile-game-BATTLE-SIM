@@ -796,6 +796,51 @@ THEMES.volcano = {name:'Огненный остров', skyTop:'#6a5480', skyBot
     part(g, GEO.cyl, 0xff7a2a, 3.2, .6, 3.2, 0, 29.6, 0); part(g, GEO.ico, 0xffb347, 2.2, .8, 2.2, 0, 30, 0);
     for(let k = 0; k < 6; k++) part(g, GEO.ico1, k < 2 ? 0x8a7a80 : 0xb8acb0, 3 + k*.7, 2.2 + k*.4, 3 + k*.7, k*1.6 + rand(-1, 1), 33 + k*3.6, rand(-1, 1));
   }};
+/* v100 theme «Туманный погост»: a grey-violet evening over pale ashen grass; dead crooked trees, small plots of leaning headstones,
+   crooked crosses, a crypt and a bare bell tower far off; pale wisps drift low (Ambient), no gulls. Not in the daily (noDaily: the
+   daily's theme pick leaves it out, so every day keeps its look); the undead trial opens in it and the sandbox reaches it with 🎨. */
+THEMES.gloom = {name:'Туманный погост', skyTop:'#5a5878', skyBot:'#d4cde0', grass:0x97ab70, grass2:0x819460, cliff:0x6e6879, water:0x44707e,
+  leaves:[0x5a5664, 0x6e6878, 0x4d4a58], trunk:0x40383a, rock:0x8d899a, sun:0xe2ddf5, sky:0xe8e4f5, gnd:0x4f4a5a, cloud:0x8e8aa8, noBirds:true, noDaily:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random(), STONE = [T.rock, 0xa6a2b2, 0x7c7889];
+    if(k < .4){ // a dead tree: a crooked bare trunk, three twisted branches with twigs, moss at the foot
+      const h = rand(2, 2.8)*s; part(t, GEO.cyl, T.trunk, .18*s, h, .18*s, 0, h/2, 0).rotation.z = rand(-.1, .1);
+      for(let i = 0; i < 3; i++){ const a = i*2.1 + rand(-.3, .3), y = h*rand(.6, .9), b = pivot(t, Math.cos(a)*.1*s, y, Math.sin(a)*.1*s); b.rotation.set(Math.sin(a)*.85, 0, -Math.cos(a)*.85);
+        part(b, GEO.cyl, T.trunk, .07*s, 1.1*s, .07*s, 0, .5*s, 0); part(b, GEO.cyl, T.trunk, .04*s, .5*s, .04*s, .12*s, 1.1*s, 0).rotation.z = -.7; }
+      part(t, GEO.ico, 0x6f7a5a, .5*s, .15*s, .5*s, .1*s, .05, .15*s);
+      return;
+    }
+    if(k < .8){ // a small plot: two or three leaning headstones with rounded tops, a low mound before each
+      const n = 2 + ((Math.random()*2)|0);
+      for(let i = 0; i < n; i++){ const x = (i - (n-1)/2)*1.0*s, c = STONE[i % 3], H = rand(.55, .85)*s, g = pivot(t, x, 0, 0); g.rotation.set(rand(-.18, .12), rand(-.25, .25), rand(-.18, .18));
+        part(g, GEO.box, c, .56*s, H, .16*s, 0, H/2, 0); part(g, GEO.cyl10, c, .28*s, .16*s, .28*s, 0, H, 0).rotation.x = Math.PI/2;
+        part(g, GEO.box, 0x5d596a, .3*s, .05*s, .02, 0, H*.7, .085*s); // a worn line of letters
+        part(t, GEO.box, T.grass2, .5*s, .14, .85*s, x, .05, .6*s); }
+      return;
+    }
+    if(k < .92){ // a crooked wooden cross with a rag tied on, a stone at its foot
+      const g = pivot(t, 0, 0, 0); g.rotation.set(rand(-.15, .15), 0, rand(-.25, .25));
+      part(g, GEO.box, 0x5a4a3e, .14*s, 1.5*s, .14*s, 0, .75*s, 0); part(g, GEO.box, 0x5a4a3e, .8*s, .13*s, .13*s, 0, 1.12*s, 0);
+      part(g, GEO.box, 0xb8b0c4, .14*s, .4*s, .03*s, .3*s, .92*s, .08*s).rotation.z = .2;
+      part(t, GEO.dode, T.rock, .3*s, .2*s, .3*s, .25*s, .08, .2*s).rotation.y = rand(0, 3);
+      return;
+    }
+    // a bush of grey thorns
+    for(let i = 0; i < 4; i++){ const c = part(t, GEO.cone, T.leaves[i % 3], .2*s, rand(.7, 1.1)*s, .2*s, rand(-.35, .35)*s, .35*s, rand(-.35, .35)*s); c.rotation.set(rand(-.5, .5), 0, rand(-.5, .5)); }
+  },
+  ground(flat, c){ // pale little flowers and grey pebbles in the ashen grass (they stay under the zone tint)
+    const n = 36*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 2) for(let k = 0; k < 3; k++) part(flat, GEO.ico, k ? 0xe8e2f2 : 0xc9b8e6, .1, .04, .1, x + rand(-.35, .35), .01, z + rand(-.35, .35));
+      else part(flat, GEO.dode, 0x8d899a, rand(.12, .22), .06, rand(.12, .22), x, .02, z).rotation.y = rand(0, 3); }
+  },
+  extra(deco){ // far off behind the red side: a stone crypt with a pointed roof and a bare bell tower beside it
+    const g = pivot(deco, 34, WATER_Y, -80);
+    part(g, GEO.box, 0x6a6478, 16, 10, 12, 0, 5, 0); part(g, GEO.cone, 0x4c4858, 12, 8, 9, 0, 14, 0).rotation.y = Math.PI/4;
+    part(g, GEO.box, 0x2e2b36, 4, 6, .6, 0, 3, 6.1); part(g, GEO.cyl10, 0x2e2b36, 2, .6, 2, 0, 6, 6.1).rotation.x = Math.PI/2;
+    part(g, GEO.box, 0x77718a, 5, 26, 5, -16, 13, 2); part(g, GEO.cone, 0x4c4858, 4.6, 7, 4.6, -16, 29.5, 2).rotation.y = Math.PI/4;
+    part(g, GEO.box, 0x2e2b36, 2, 3, .4, -16, 22, 4.6); part(g, GEO.ico, 0x9dffcf, .6, .6, .6, -16, 21.8, 4.9);
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -959,6 +1004,12 @@ const LEVELS = [
    // v95: sweeps (lvl2, 4 seeds, 181 armies) at value 1780 (2 treants held in the side gates, 10 dancers, 14 rangers held behind): brawler swarms, shields alone or with
    // archers (3★ half the time), spitters+shields, brawlers+healers and houndsmen win; hammers and riders with archers lose; random mixes 11%
    enemy:()=>[...H(F('treant',0,-3.2,2,2,14)), ...F('dancer',0,-6,10,10,1.2), ...H(F('ranger',0,-10,14,7,1.5))]},
+  {name:'Погост', theme:'gloom', map:'island', budget:1600, stars:[1450,1300], unlock:['skeleton','necro','ghost'], color:'#7d6b91', bonus:true,
+   hint:'Испытание: на старом погосте встаёт нежить. Скелеты поднимаются снова, некроманты за их спинами превращают павших в костяков, а сквозь призраков пролетают стрелы. Молотобойцы и Рогач дробят кости насовсем, Вождь своим рёвом раскидывает толпу, а призраков встречай клинками или огнём. С этого испытания нежить служит и тебе.',
+   // v100: sweeps (lvl2, 4 seeds, 156 armies) at value 2890 (56 skeletons, 20 ghosts, 7 necromancers who follow the fight; held back they raise nothing):
+   // beasts with archers (3★ at 1300), all-beast, all-hammer and all-chief win; arrows alone and brawler swarms lose; random mixes 38%. Undead count for less
+   // than their price in a big fight (blasts, stomps and hammers keep skeletons down), so this army is far dearer than the other trials'
+   enemy:()=>[...F('skeleton',0,-5,56,14,.95), ...F('ghost',0,-9,20,10,1.1), ...F('necro',0,-12,7,7,2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -2870,7 +2921,8 @@ const Ambient = (() => {
     frost: {n:170, size:.26, fall:1.6, sway:.55, tumble:1.2, cols:[0xffffff, 0xeef5ff], lo:0, hi:18},
     dusk:  {n:46,  size:.26, fall:0, sway:.9, tumble:0, cols:[0xfffbe6, 0xfff3b8], lo:.4, hi:5, bob:.6, glow:true},
     bloom: {n:90,  size:.38, fall:.85, sway:1.6, tumble:2.2, cols:[0xf6b6cc, 0xfbd3e0, 0xffffff, 0xf4a9c4], lo:0, hi:16},
-    volcano:{n:60, size:.17, fall:-.8, sway:.6, tumble:1.6, cols:[0xffb347, 0xff7a2a, 0xffd36b], lo:0, hi:12, glow:true} // v66: embers rising
+    volcano:{n:60, size:.17, fall:-.8, sway:.6, tumble:1.6, cols:[0xffb347, 0xff7a2a, 0xffd36b], lo:0, hi:12, glow:true}, // v66: embers rising
+    gloom: {n:38,  size:.18, fall:0, sway:.8, tumble:0, cols:[0x9dffcf, 0xd9ecf7, 0xc9b8ff], lo:.3, hi:4, bob:.5, glow:true} // v100: pale wisps drifting low
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -3361,7 +3413,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Псари и рубаки', parts:[['houndsman',.35],['brawler',.3],['shield',.15],['archer',.2]]}, // v79
   {name:'Орочья орда', parts:[['brute',.45],['axer',.4],['shaman',.15]]}, // v87
   {name:'Врата пекла', parts:[['imp',.35],['spitter',.35],['devourer',.3]]}, // v91
-  {name:'Священная роща', parts:[['ranger',.4],['dancer',.35],['treant',.25]]} // v95
+  {name:'Священная роща', parts:[['ranger',.4],['dancer',.35],['treant',.25]]}, // v95
+  {name:'Погост', parts:[['skeleton',.4],['ghost',.35],['necro',.25]]} // v100
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -3540,7 +3593,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
@@ -3968,7 +4021,7 @@ const Daily = (() => {
   function gen(day){
     const R = prng('isl-daily/' + day), pick = a => a[Math.floor(R()*a.length)], span = (a, b) => a + R()*(b - a);
     const late = day >= NEW_FROM; // before NEW_FROM: the v4 theme and map lists and the v4 roster, so those days (and the ship day) keep the challenge v4 gave them
-    const theme0 = pick(Object.keys(THEMES).filter(k => (late || k !== 'bloom') && k !== 'volcano')), // v66: the volcano theme stays out of this pick, so every day keeps its look
+    const theme0 = pick(Object.keys(THEMES).filter(k => (late || k !== 'bloom') && k !== 'volcano' && !THEMES[k].noDaily)), // v100: noDaily (the gloom) stays out too // v66: the volcano theme stays out of this pick, so every day keeps its look
        map0 = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
     const theme1 = day >= VOLC_FROM && prng('isl-daily/volc/' + day)() < .18 ? 'volcano' : theme0; // v71: about one later day in five burns (a look only: no fight reads the theme). 22 of the 97 days from 2026-11-24 to 2027-02-28
     const map1 = day >= FORD_FROM && map0 !== 'island' && prng('isl-daily/ford/' + day)() < .3 ? 'ford' : map0; // v63: about one day in six (the island days stay)
