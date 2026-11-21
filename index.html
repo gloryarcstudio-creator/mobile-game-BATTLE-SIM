@@ -178,6 +178,19 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 #resText .unl.rush{background:#2f8fd8;color:#fff}
 .lvl.rw{border-color:#c0392b}.lvl.rw .n{background:#fdebe7;font-size:19px}
 #resText .unl.rw{background:#c0392b;color:#fff}
+#vsCard{position:absolute;left:0;right:0;top:30%;display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:30;opacity:0}
+#vsCard.show{animation:vsIn 2.3s ease both}
+#vsCard .vr{position:relative;display:flex;filter:drop-shadow(0 6px 0 rgba(20,32,52,.28))}
+#vsCard .vs{width:min(140px,38vw);display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 6px 11px;background:var(--c);color:#fff;font-family:var(--f-display);font-weight:900;font-size:17px;text-shadow:0 2px 0 rgba(0,0,0,.28);white-space:nowrap}
+#vsCard .vs .i{font-size:46px;line-height:1.15;text-shadow:none}#vsCard .vs small{font-family:var(--f-body);font-size:11px;font-weight:800;opacity:.9;text-shadow:none}
+#vsCard .vs.l{border-radius:20px 0 0 20px}#vsCard .vs.r{border-radius:0 20px 20px 0}
+#vsCard.show .vs.l{animation:vsL .4s cubic-bezier(.2,1.4,.5,1) both}#vsCard.show .vs.r{animation:vsR .4s cubic-bezier(.2,1.4,.5,1) both}
+#vsCard .vx{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--panel-solid);display:grid;place-items:center;font-size:27px;box-shadow:0 3px 0 var(--line)}
+#vsCard.show .vx{animation:vsX .5s .25s cubic-bezier(.2,1.6,.5,1) both}
+#vsCard .vsub{margin-top:10px;background:var(--ink);color:var(--panel-solid);padding:6px 12px;border-radius:12px;font-weight:800;font-size:13px;max-width:calc(100% - 32px);text-align:center}
+@keyframes vsIn{0%{opacity:0}8%{opacity:1}82%{opacity:1}100%{opacity:0}}
+@keyframes vsL{from{transform:translateX(-70px);opacity:0}}@keyframes vsR{from{transform:translateX(70px);opacity:0}}@keyframes vsX{from{transform:scale(0) rotate(-90deg)}}
+@media (orientation:landscape) and (max-height:560px){#vsCard{top:22%}}
 /* v130 «Битва рас»: the picker of the two races */
 .rwh{font-family:var(--f-display);font-weight:900;font-size:15px;color:var(--ink-soft);margin:2px 0 -2px}
 .rwg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -534,6 +547,7 @@ body.photo #callout{visibility:hidden}
 
   <div id="banner">В БОЙ!</div>
   <div id="toast"></div>
+  <div id="vsCard" hidden aria-hidden="true"></div>
   <div id="callout" aria-live="polite"></div>
 </div>
 
@@ -4808,7 +4822,8 @@ function startLevel(i){
   Hold.hint();
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
-  else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.race ? `⚔️ Враг: ${L.hint}. Расставь армию на ${L.budget} 💰` : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию', L.race ? 3200 : 0);
+  else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.race ? `Расставь армию на ${L.budget} 💰` : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
+  if(L.race) RaceWar.splash(L); // v133
 }
 function enterPlace(){
   setFollow(null);
@@ -5532,6 +5547,13 @@ const RaceWar = (() => {
     $('rwInfo').innerHTML = `<div class="rwp">${ts.slice(0, N).map(iconHTML).join('')}${ts.length > N ? `<em>+${ts.length - N}</em>` : ''}</div>` +
       `<div>${nameOf(d.me)} против ${d.foe === 'any' ? 'случайной расы' : manyOf(d.foe)}</div><div class="rwv">У тебя ${BUDGET} 💰${d.foe === 'any' ? '' : `, у врага около ${valueOf(d.me, d.foe, d.diff)} 💰`}</div>`
   }
+  let vsT = 0;
+  function splash(L){ // v133: the «VS» card over the field for about two seconds (it lets taps through)
+    const el = $('vsCard'), side = (r, c, sub) => `<div class="vs ${c}" style="--c:${colOf(r)}"><span class="i">${RACE_ICON[r]}</span>${chipOf(r)}<small>${sub}</small></div>`;
+    el.innerHTML = `<div class="vr">${side(L.me, 'l', 'твоя армия')}${side(L.foe, 'r', `${L.value} 💰`)}<span class="vx">⚔️</span></div><div class="vsub">«${L.arch}» · ${DIFF[L.diff].icon} ${DIFF[L.diff].name}</div>`;
+    el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); SFX.play('horn');
+    clearTimeout(vsT); vsT = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 2300);
+  }
   function open(){ draw(); $('raceBox').hidden = false; $('raceBox').scrollTop = 0; SFX.play('pop'); }
   function choose(side, r){
     const d = data();
@@ -5557,7 +5579,7 @@ const RaceWar = (() => {
       else lines.push(`<div>⚔️ Армия ${manyOf(L.foe)} оказалась сильнее. Переставь бойцов или начни новую битву.</div>`);
     }catch(e){}
   }
-  return {level, menu, cards, result, data, army, valueOf, open, choose, go, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER, DIFF};
+  return {level, menu, cards, result, data, army, valueOf, open, choose, go, splash, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER, DIFF};
 })();
 $('raceBox').addEventListener('click', e => { const b = e.target.closest('.rwc'); if(b) RaceWar.choose(b.dataset.side, b.dataset.r); const g = e.target.closest('.rwdb'); if(g) RaceWar.choose('diff', g.dataset.d); });
 $('rwGo').onclick = () => RaceWar.go();
