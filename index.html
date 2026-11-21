@@ -3247,13 +3247,14 @@ const Daily = (() => {
   // shipped) keeps the challenge it had. About 1 day in 9 is the new army; on others, old armies often bring a few of the new units
   // (and some bombers or brawlers, which punish a single-type spam).
   const NEW_FROM = '2026-11-21';
+  const FORD_FROM = '2026-11-23'; // v63: from this day on some narrow-map days move to «Брод», by their own stream: every earlier day keeps its challenge
   const RAID = {id:'raid', name:'Конный набег', hint:'Всадники обходят строй, молотобойцы ломают щиты.', bf:1.15,
     parts:[['rider',.22,3,6],['hammer',.18,2,5],['shield',.12,3,6],['brawler',.16,8,14],['bomber',.14,3,5],['archer',.16,3,7],['healer',.06,1,2]], counters:['archer','shield','catapult']};
   const EXTRA_NEW = {wall:[['hammer',2,4],['bomber',2,3]], rear:[['hammer',2,4]], arty:[['hammer',2,3],['bomber',2,3],['brawler',8,12]], swarm:[['hammer',2,3]], zoo:[]}; // [type, min, max], each with chance EXTRA_P; none for the zoo, a crowd already (more rows overflow the narrow zones)
   // From NEW_FROM on the budget's margin over the enemy is also cut (LATE_CUT per army plus LATE_MAP per map: most on the open island,
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
-  const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0};
+  const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0, ford:0};
   const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
   const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
@@ -3294,7 +3295,8 @@ const Daily = (() => {
   function gen(day){
     const R = prng('isl-daily/' + day), pick = a => a[Math.floor(R()*a.length)], span = (a, b) => a + R()*(b - a);
     const late = day >= NEW_FROM; // before NEW_FROM: the v4 theme and map lists and the v4 roster, so those days (and the ship day) keep the challenge v4 gave them
-    const theme = pick(Object.keys(THEMES).filter(k => late || k !== 'bloom')), map = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
+    const theme = pick(Object.keys(THEMES).filter(k => late || k !== 'bloom')), map0 = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
+    const map = day >= FORD_FROM && map0 !== 'island' && prng('isl-daily/ford/' + day)() < .3 ? 'ford' : map0; // v63: about one day in six (the island days stay)
     const R3 = prng('isl-daily/v6/' + day), arch = late && R3() < 1/5 && map !== 'island' ? RAID : arch0; // the raid only on the narrow maps: on the open island any big crowd beat it
     const V = span(700, 1400), n = {};
     for(const [type, share, lo, hi] of arch.parts) n[type] = clamp(Math.round(V*share*span(.75, 1.25)/DEFS[type].cost), lo, hi);
