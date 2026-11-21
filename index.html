@@ -3400,6 +3400,7 @@ const Daily = (() => {
   // shipped) keeps the challenge it had. About 1 day in 9 is the new army; on others, old armies often bring a few of the new units
   // (and some bombers or brawlers, which punish a single-type spam).
   const NEW_FROM = '2026-11-21';
+  const VOLC_FROM = '2026-11-24'; // v71: from this day on some days take the volcano theme, by their own stream: every earlier day keeps its look
   const FORD_FROM = '2026-11-23'; // v63: from this day on some narrow-map days move to «Брод», by their own stream: every earlier day keeps its challenge
   const RAID = {id:'raid', name:'Конный набег', hint:'Всадники обходят строй, молотобойцы ломают щиты.', bf:1.15,
     parts:[['rider',.22,3,6],['hammer',.18,2,5],['shield',.12,3,6],['brawler',.16,8,14],['bomber',.14,3,5],['archer',.16,3,7],['healer',.06,1,2]], counters:['archer','shield','catapult']};
@@ -3448,8 +3449,9 @@ const Daily = (() => {
   function gen(day){
     const R = prng('isl-daily/' + day), pick = a => a[Math.floor(R()*a.length)], span = (a, b) => a + R()*(b - a);
     const late = day >= NEW_FROM; // before NEW_FROM: the v4 theme and map lists and the v4 roster, so those days (and the ship day) keep the challenge v4 gave them
-    const theme = pick(Object.keys(THEMES).filter(k => (late || k !== 'bloom') && k !== 'volcano')), // v66: the volcano theme stays out of the daily, so every day keeps its look
+    const theme0 = pick(Object.keys(THEMES).filter(k => (late || k !== 'bloom') && k !== 'volcano')), // v66: the volcano theme stays out of this pick, so every day keeps its look
        map0 = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
+    const theme = day >= VOLC_FROM && prng('isl-daily/volc/' + day)() < .18 ? 'volcano' : theme0; // v71: about one later day in five burns (a look only: no fight reads the theme). 22 of the 97 days from 2026-11-24 to 2027-02-28
     const map = day >= FORD_FROM && map0 !== 'island' && prng('isl-daily/ford/' + day)() < .3 ? 'ford' : map0; // v63: about one day in six (the island days stay)
     const R3 = prng('isl-daily/v6/' + day), arch = late && R3() < 1/5 && map !== 'island' ? RAID : arch0; // the raid only on the narrow maps: on the open island any big crowd beat it
     const V = span(700, 1400), n = {};
