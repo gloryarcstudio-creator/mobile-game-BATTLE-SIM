@@ -4887,6 +4887,10 @@ const MEDALS = [
   {id:'hawk',   icon:'🦅', name:'Соколиный глаз',     how:'Соколы сбили врагов с толку 100 раз за один бой.', test:c => c.blind >= 100}, // v69: 5-6 falcons in «Соколиная охота» reach about 50, ten of them 90-180
   {id:'pond',   icon:'🐸', name:'Круги на воде',      how:'Сбрось трёх врагов в глубину озера за один бой.', test:c => c.lake >= 3}, // v74: «Озёрный рубеж»; Rogach shoves get 2-4, shields and archers alone 0-1
   {id:'pack',   icon:'🐕', name:'Свора на воле',     how:'Твои псы побеждают 10 врагов за один бой.',       test:c => c.hounds >= 10}, // v79
+  {id:'rwin',   icon:'⚔️', name:'Стенка на стенку',   how:'Победи в битве рас.',                             test:c => c.win && c.rw}, // v132
+  {id:'rwhard', icon:'🔥', name:'Против течения',     how:'Победи в битве рас на уровне «Трудно».',          test:c => c.win && c.rw && c.rwDiff === 2},
+  {id:'rwmany', icon:'🎭', name:'Многоликий',         how:'Победи в битве рас за каждую из двенадцати рас.', test:c => c.rwRaces >= 12},
+  {id:'rwall',  icon:'🌍', name:'Покоритель рас',     how:'Одной расой победи в битве рас все двенадцать рас.', test:c => c.rwBest >= 12}
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -4900,6 +4904,7 @@ function checkMedals(win){ // returns the medals this battle earned
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
     held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind, lake:stats.lake,
     hounds:roster.filter(u => u.team === 0 && u.type === 'hound').reduce((s, u) => s + (u.kills || 0), 0)}; // v79
+  if(L.race){ const w = RaceWar.data().won, ns = Object.values(w).map(o => Object.keys(o).length); c.rw = true; c.rwDiff = L.diff; c.rwRaces = ns.filter(n => n > 0).length; c.rwBest = Math.max(0, ...ns); } // v132
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -4939,7 +4944,7 @@ const Chron = {
 function buildMedals(){
   const got = medalsGot(), n = MEDALS.filter(m => got[m.id]).length;
   $('chron').innerHTML = Chron.html();
-  $('medalSub').textContent = `Получено ${n} из ${MEDALS.length}. Награды дают за победы в походе и испытании дня.`;
+  $('medalSub').textContent = `Получено ${n} из ${MEDALS.length}. Награды дают за победы в походе, испытаниях, натиске и битве рас.`;
   $('medalList').innerHTML = MEDALS.map(m => `<div class="md${got[m.id] ? '' : ' off'}"><span class="i">${m.icon}</span><b>${m.name}</b><span>${m.how}</span>${got[m.id] ? `<small>получена ${got[m.id].split('-').reverse().join('.')}</small>` : '<small>ещё нет</small>'}</div>`).join('');
 }
 function medalLabel(){ const n = MEDALS.filter(m => medalsGot()[m.id]).length; $('medalBtn').innerHTML = `🏅<span class="lng"> Награды</span> ${n}/${MEDALS.length}`; }
