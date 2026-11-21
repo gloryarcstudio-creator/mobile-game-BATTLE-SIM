@@ -69,7 +69,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #info .en .es{background:none;padding:2px 4px;margin:-2px 0;border-radius:8px;font:inherit;color:inherit;min-height:26px}
 #info .en .es.on{box-shadow:inset 0 0 0 2px var(--red)}
 #info .scouthint{margin-top:3px;color:var(--ink);font-weight:700}
-#info .sbx{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px}#info .sbx .linkbtn{padding:4px 0;min-height:30px;font-size:13px}
+#info .sbx{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:2px}#info .sbx .linkbtn{padding:4px 0;min-height:30px;font-size:13px}
 @media (orientation:portrait), (min-height:561px){#tools.sb #mapBtn,#tools.sb #codeBtn,#tools.sb #holdBtn{display:none}} /* v28: the portrait row has no room for six tools in the sandbox; the info card links to them */
 #info #scoutX{padding:0 6px;min-height:0;font-size:13px;text-decoration:none}
 #placeUI{display:flex;flex-direction:column;gap:8px}
@@ -333,7 +333,7 @@ body.photo #callout{visibility:hidden}
   <div id="hud" hidden>
     <button class="iconbtn" id="backBtn" aria-label="В меню">‹</button>
     <div class="chip" id="lvlname">Уровень</div>
-    <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button><button class="chip sbb" id="buildBtn" hidden aria-label="Руины">🧱<span class="w"> Руины</span></button>
+    <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button><button class="chip sbb" id="buildBtn" hidden aria-label="Руины">🧱<span class="w"> Руины</span></button><button class="chip sbb" id="themeBtn" hidden aria-label="Сменить оформление">🎨<span class="w"></span></button>
     <div class="chip" id="budget">💰 <span class="v">0</span></div>
     <div class="chip" id="counts"><span class="b" id="cB">0</span><span class="tug"><i id="tugB"></i></span><span class="r" id="cR">0</span></div>
     <button class="iconbtn" id="muteBtn" aria-label="Звук">🔊</button>
@@ -2711,7 +2711,7 @@ $('info').addEventListener('click', e => {
   const b = e.target.closest('[data-scout]'); if(b){ scout(b.dataset.scout); return; }
   if(e.target.closest('#scoutX')){ state.scout = null; refreshHUD(); }
   const a = e.target.closest('[data-act]'); if(!a) return;
-  const act = a.dataset.act; if(act === 'hold') toggleHold(); else if(act === 'map') $('mapBtn').onclick(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else if(act === 'build') toggleBuild(); else openCode();
+  const act = a.dataset.act; if(act === 'hold') toggleHold(); else if(act === 'map') $('mapBtn').onclick(); else if(act === 'theme') sbTheme(); else if(act === 'mirror') mirrorArmy(); else if(act === 'rival') rivalArmy(); else if(act === 'build') toggleBuild(); else openCode();
 });
 /* v32 sandbox helpers. Mirror: the side being edited is copied to the other side, reflected across the middle of the field.
    Rival: the other side gets a random army of a daily archetype, worth about as much gold as the edited side (at least 600).
@@ -2725,7 +2725,7 @@ function sbFill(team, list){
   return added.length;
 }
 const sideName = t => t ? 'Красные' : 'Синие';
-$('mirrorBtn').onclick = () => mirrorArmy(); $('rivalBtn').onclick = () => rivalArmy(); $('buildBtn').onclick = () => toggleBuild();
+$('mirrorBtn').onclick = () => mirrorArmy(); $('rivalBtn').onclick = () => rivalArmy(); $('buildBtn').onclick = () => toggleBuild(); $('themeBtn').onclick = () => sbTheme();
 function mirrorArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
   const from = state.editTeam, src = units.filter(u => u.team === from && !u.removed);
@@ -2775,7 +2775,8 @@ function refreshHUD(){
   $('budget').classList.toggle('low', !L.sandbox && left < 20);
   $('budget').hidden = state.mode !== 'place' || L.sandbox; // no budget in the sandbox: leaves room for the title and both counts
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
-  $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort); $('buildBtn').classList.toggle('on', !!state.build);
+  $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = $('themeBtn').hidden = !(L.sandbox && state.mode === 'place' && landscapeShort); $('buildBtn').classList.toggle('on', !!state.build);
+  if(L.sandbox) $('themeBtn').querySelector('.w').textContent = ' ' + ((THEME_NAMES[L.theme] || [])[0] || ''); // v65
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
     const gifts = L.rush ? Rush.boonLine(L.boons || {}) : '';
@@ -2787,7 +2788,7 @@ function refreshHUD(){
       : sc ? `🔍 <b style="color:var(--red)">${sc.name}</b> <span class="st">${statLine(sc)}</span> <button class="linkbtn" id="scoutX">✕</button><br>💡 ${TIPS[state.scout] || sc.desc}` +
         (L.sandbox ? '' : `<div class="en">Враг: ${enemySummary()}</div>`)
       : `<b>${d.name}</b> <span class="st">${statLine(d)}</span><br>${d.desc}` +
-        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="hold">${Hold.has(state.editTeam, state.sel) ? '🚩 Приказ: стоять' : '⚔️ Приказ: в атаку'}</button><button class="linkbtn" data-act="map">🗺 Карта: ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button><button class="linkbtn" data-act="build">🧱 Руины${ownRuins.length ? `: ${ownRuins.length}` : ''}</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
+        (L.sandbox ? `<div class="sbx"><button class="linkbtn" data-act="hold">${Hold.has(state.editTeam, state.sel) ? '🚩 Приказ: стоять' : '⚔️ Приказ: в атаку'}</button><button class="linkbtn" data-act="map" aria-label="Сменить карту: ${MAP_NAMES[L.map] || ''}">🗺 ${MAP_NAMES[L.map] || ''}</button><button class="linkbtn" data-act="theme" aria-label="Сменить оформление">🎨 ${(THEME_NAMES[L.theme] || [])[0] || ''}</button><button class="linkbtn" data-act="code">📋 Код армий</button><button class="linkbtn" data-act="mirror">🪞 Зеркало</button><button class="linkbtn" data-act="rival">🎲 Соперник</button><button class="linkbtn" data-act="build">🧱 Руины${ownRuins.length ? `: ${ownRuins.length}` : ''}</button></div>` : `<div class="en">Враг: ${enemySummary()}${L.boost > 1 ? ` · <b style="white-space:nowrap">закалка ❤×${L.boost}</b>` : ''}${L.rush ? vetNote() : ''}${goal}</div>` +
           (store.get('isl-scout', 0) || state.levelIdx === 0 ? '' : '<div class="scouthint">🔍 Нажми на врага, чтобы узнать, как его победить</div>'));
   }
   updateCounts(true);
@@ -2913,17 +2914,25 @@ const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'blo
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
-  L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m);
+  L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
   MAP = MAPS[m]; buildWorld(L.theme, m); world.userData.zones.forEach(z => z.visible = true); fitPlacement();
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад']}; // v65: [link, toast]
+function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
+  const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
+  const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
+  L.theme = t; store.set('isl-sbtheme', t);
+  buildWorld(t, L.map); world.userData.zones.forEach(z => z.visible = true); keep.forEach(([x, z]) => addRuin(x, z));
+  SFX.play('pop'); refreshHUD(); toast(`🎨 ${(THEME_NAMES[t] || [])[1] || THEMES[t].name || t}`);
+}
 function startLevel(i){
   lockUI();
   state.levelIdx = i; const L = state.level = i === DAILY_IDX ? Daily.level() : i === RUSH_IDX ? Rush.level() : LEVELS[i];
   if(!L.sandbox) state.editTeam = 0;
   state.erase = false; state.build = false; state.scout = null; Hold.load();
-  if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } } // v28: the sandbox keeps the map it was left on
+  if(L.maps){ const m = store.get('isl-sbmap', 'island'); if(SB_MAPS[m]){ L.map = m; L.theme = SB_MAPS[m]; } const th = store.get('isl-sbtheme', null); if(typeof th === 'string' && THEMES[th]) L.theme = th; } // v28: the sandbox keeps the map it was left on (v65: and its theme)
   buildWorld(L.theme, L.map);
   spawnSetup(L.enemy().map(([t,x,z,m,h]) => h ? [t,1,x,z,m||1,1] : m ? [t,1,x,z,m] : [t,1,x,z]).concat(L.rush ? L.mine.map(([t,x,z,v]) => v > 0 ? [t,0,x,z,Rush.vetBoost(v)] : [t,0,x,z]) : [])); // the rush: last wave's survivors stand where they started
   $('menu').hidden = true; $('teamBtn').hidden = !L.sandbox; $('codeBtn').hidden = !!L.rush; $('codeBox').hidden = true; $('mapBtn').hidden = !L.maps; $('tools').classList.toggle('sb', !!L.sandbox); // v25: a rush army is its survivors, no code for it
@@ -2977,7 +2986,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
   roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = stats.fall = 0; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; Confetti.clear(); Callout.clear(); state.blood = false; state.last = [false, false]; ghost.visible = false; paint = null; state.erase = false; state.build = false;
-  SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = true;
+  SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = $('themeBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
   $('placeUI').hidden = true; $('battleTools').hidden = false; $('resetBtn').hidden = !!state.level.rush; $('info').hidden = true; $('budget').hidden = true; $('counts').hidden = false; // the rush: a wave cannot be restarted halfway
   const bn = $('banner'); bn.textContent = state.replay ? 'ПОВТОР' : 'В БОЙ!'; bn.classList.add('show');
