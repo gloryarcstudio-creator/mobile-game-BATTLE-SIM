@@ -902,6 +902,12 @@ const LEVELS = [
    // v87: sweeps (lvl2, 4 seeds, 147 armies) on an all-orc horde: value 1565 with brawlers was easy (random mixes 68%); at 1860: brawler swarms (3★, the brute's
    // weakness), shields+archers, hammers with brawlers or shields, healers+brawlers and beasts+archers win; random mixes 8%
    enemy:()=>[...F('brute',0,-6,12,12,1.4), ...F('shaman',0,-7.6,4,4,3), ...F('axer',0,-9,16,16,1.1)]},
+  {name:'Врата пекла', theme:'dusk', map:'island', budget:1600, stars:[1450,1300], unlock:['imp','spitter','devourer'], color:'#c0392b', bonus:true, ban:['devourer'], banNote:'Здесь без Пожирателя: бесы ему только корм.',
+   hint:'Испытание: из врат пекла лезут демоны. Бесы, погибая, взрываются, огнеплюи поджигают плотный строй, а Пожиратель растёт с каждым, кого добьёт. Армия из одних рубак или одних лучников тут сгорит: смешай бойцов. Рогач с лучниками разносит эту орду, справятся и степняки со щитами. С этого испытания демоны служат и тебе.',
+   // v91: sweeps (lvl2, 4 seeds, 177 armies) on a demon horde on the open island: two devourers (value 1820+) beat nearly every two-type army (devourers feed on imps
+   // and on clumps), the isthmus made fire even stronger; at one devourer, 32 imps, 12 spitters (value 1780): mono armies lose (but chiefs, horse archers), at 1600 shields+archers,
+   // hammers+archers, horse archers+shields, brawlers+healers, banners win; 2★ shields+healers, beasts+archers; 3★ only beasts+archers; random mixes 72%. The devourer is banned: imps fed him
+   enemy:()=>[...F('imp',0,-7.5,32,8,1.1), ...F('devourer',0,-11,1,1,3.4), ...F('spitter',0,-13,12,6,1.8)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -3199,7 +3205,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Под знамёнами', parts:[['banner',.12],['shield',.3],['brawler',.25],['archer',.33]]}, // v56
   {name:'Соколы и молоты', parts:[['falcon',.2],['hammer',.35],['archer',.3],['brawler',.15]]}, // v69
   {name:'Псари и рубаки', parts:[['houndsman',.35],['brawler',.3],['shield',.15],['archer',.2]]}, // v79
-  {name:'Орочья орда', parts:[['brute',.45],['axer',.4],['shaman',.15]]} // v87
+  {name:'Орочья орда', parts:[['brute',.45],['axer',.4],['shaman',.15]]}, // v87
+  {name:'Врата пекла', parts:[['imp',.35],['spitter',.35],['devourer',.3]]} // v91
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
