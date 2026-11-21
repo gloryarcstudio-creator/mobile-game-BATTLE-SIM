@@ -3436,13 +3436,14 @@ const Daily = (() => {
   const NEW_FROM = '2026-11-21';
   const VOLC_FROM = '2026-11-24'; // v71: from this day on some days take the volcano theme, by their own stream: every earlier day keeps its look
   const FORD_FROM = '2026-11-23'; // v63: from this day on some narrow-map days move to «Брод», by their own stream: every earlier day keeps its challenge
+  const LAKE_FROM = '2026-11-25'; // v75: from this day on some island days move to «Озеро», by their own stream: every earlier day keeps its challenge
   const RAID = {id:'raid', name:'Конный набег', hint:'Всадники обходят строй, молотобойцы ломают щиты.', bf:1.15,
     parts:[['rider',.22,3,6],['hammer',.18,2,5],['shield',.12,3,6],['brawler',.16,8,14],['bomber',.14,3,5],['archer',.16,3,7],['healer',.06,1,2]], counters:['archer','shield','catapult']};
   const EXTRA_NEW = {wall:[['hammer',2,4],['bomber',2,3]], rear:[['hammer',2,4]], arty:[['hammer',2,3],['bomber',2,3],['brawler',8,12]], swarm:[['hammer',2,3]], zoo:[]}; // [type, min, max], each with chance EXTRA_P; none for the zoo, a crowd already (more rows overflow the narrow zones)
   // From NEW_FROM on the budget's margin over the enemy is also cut (LATE_CUT per army plus LATE_MAP per map: most on the open island,
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
-  const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0, ford:0};
+  const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0, ford:0, lake:.06};
   const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner' && t !== 'falcon'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
   const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, falcon:6.6, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
@@ -3486,13 +3487,15 @@ const Daily = (() => {
     const theme0 = pick(Object.keys(THEMES).filter(k => (late || k !== 'bloom') && k !== 'volcano')), // v66: the volcano theme stays out of this pick, so every day keeps its look
        map0 = pick(late ? ['island', 'island', 'bridge', 'archipelago', 'lanes'] : ['island', 'island', 'bridge', 'archipelago']), arch0 = pick(ARCH);
     const theme = day >= VOLC_FROM && prng('isl-daily/volc/' + day)() < .18 ? 'volcano' : theme0; // v71: about one later day in five burns (a look only: no fight reads the theme). 22 of the 97 days from 2026-11-24 to 2027-02-28
-    const map = day >= FORD_FROM && map0 !== 'island' && prng('isl-daily/ford/' + day)() < .3 ? 'ford' : map0; // v63: about one day in six (the island days stay)
-    const R3 = prng('isl-daily/v6/' + day), arch = late && R3() < 1/5 && map !== 'island' ? RAID : arch0; // the raid only on the narrow maps: on the open island any big crowd beat it
+    const map1 = day >= FORD_FROM && map0 !== 'island' && prng('isl-daily/ford/' + day)() < .3 ? 'ford' : map0; // v63: about one day in six (the island days stay)
+    const map = day >= LAKE_FROM && map1 === 'island' && prng('isl-daily/lake/' + day)() < .4 ? 'lake' : map1; // v75: about one day in eight, only island days (the same open island with water in the middle)
+    const R3 = prng('isl-daily/v6/' + day), arch = late && R3() < 1/5 && map0 !== 'island' ? RAID : arch0; // the raid only on the narrow maps: on the open island any big crowd beat it (v75: map0, so the lake days, island days before, stay without it)
     const V = span(700, 1400), n = {};
     for(const [type, share, lo, hi] of arch.parts) n[type] = clamp(Math.round(V*share*span(.75, 1.25)/DEFS[type].cost), lo, hi);
     if(R() < .35){ const extra = SPICE.filter(t => !n[t]); if(extra.length) n[pick(extra)] = 1 + Math.floor(R()*3); }
     if(late && arch !== RAID) for(const [t, lo, hi] of EXTRA_NEW[arch.id]) // at most EXTRA_TYPES kinds of unit, so the rows still fit the zone
       if(R3() < EXTRA_P && (n[t] || Object.keys(n).length < EXTRA_TYPES)) n[t] = Math.max(n[t] || 0, lo + Math.floor(R3()*(hi - lo + 1)));
+    if(map === 'lake'){ const RL = prng('isl-daily/lake-riders/' + day); if(n.rider || Object.keys(n).length < EXTRA_TYPES) n.rider = Math.max(n.rider || 0, 2 + Math.floor(RL()*3)); } // v75: the long walk round the water gave ranged spam free shots; riders run round fast and reach them
     let total = 0; for(const t in n) total += n[t];
     while(total > MAX_UNITS){ const t = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; n[t]--; total--; } // thin the biggest crowd
     const army = layout(D_ORDER.filter(t => n[t] > 0).map(t => [t, n[t]]), map, 1);
