@@ -2127,7 +2127,7 @@ function updateFalcon(p, dt){ // true when done
 function falconHit(s, t){
   t.hurt(s.def.dmg*rand(.85,1.15), (t.x - s.x) || .01, t.z - s.z, 0, 0, true, s); // claws count as a shot: armour turns most of it
   const B2 = (s.def.baoe || 0)**2; // the dive scatters the mark and everyone close by: each one's next shot, heal or blow waits blind s longer (birds on one mark add up only so far); armour stands firm
-  for(const u of alive[t.team]) if(!u.dead && !u.def.armor && (u === t || (u.x-t.x)**2 + (u.z-t.z)**2 < B2)) u.cd = Math.min(Math.max(u.cd, 0) + s.def.blind, s.def.blind*1.5 + u.def.cd);
+  for(const u of alive[t.team]) if(!u.dead && !u.def.armor && (u === t || (u.x-t.x)**2 + (u.z-t.z)**2 < B2)){ u.cd = Math.min(Math.max(u.cd, 0) + s.def.blind, s.def.blind*1.5 + u.def.cd); if(s.team === 0) stats.blind++; } // v69: blue falcons' tally, for the result line and a medal
   puff(t.x, t.y + 1.6, t.z, 0xd9c3a0, .35, true); SFX.play('whip');
 }
 function shoot(kind, from, t){
@@ -2681,7 +2681,7 @@ function endPaint(){
 
 /* ================= Game state & UI ================= */
 const state = {mode:'menu', level:null, levelIdx:0, sel:'brawler', erase:false, build:false, editTeam:0, undo:[], setup:null, speed:1, paused:false, time:0, finale:null, spent:0};
-const stats = {rings:[0,0], pierce:0, net:0, sting:0, saved:0, fall:0}; // net, sting: v44 the most foes one blue net caught / one blue swarm stung; saved: v55 damage blue banners spared their side
+const stats = {rings:[0,0], pierce:0, net:0, sting:0, saved:0, fall:0, blind:0}; // net, sting: v44 the most foes one blue net caught / one blue swarm stung; saved: v55 damage blue banners spared their side
 let THUMB = {};
 let toastT = 0;
 const Callout = (() => { // v58: one line at a time; a stronger moment replaces a weaker one, and a weaker one waits its turn out. Silent in simulate() (SFX.quiet)
@@ -2845,7 +2845,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Баллисты за копьями', parts:[['ballista',.35],['shield',.3],['spear',.35]]},
   {name:'Вождь и дружина', parts:[['chief',.35],['brawler',.35],['hooker',.15],['drummer',.15]]},
   {name:'Копейный лес', parts:[['spear',.5],['archer',.3],['healer',.2]]},
-  {name:'Под знамёнами', parts:[['banner',.12],['shield',.3],['brawler',.25],['archer',.33]]} // v56
+  {name:'Под знамёнами', parts:[['banner',.12],['shield',.3],['brawler',.25],['archer',.33]]}, // v56
+  {name:'Соколы и молоты', parts:[['falcon',.2],['hammer',.35],['archer',.3],['brawler',.15]]} // v69
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -3089,7 +3090,7 @@ function beginBattle(){ // from state.setup and state.seed: the first run and ev
   spawnSetup(state.setup);
   if(state.level.rush) Rush.applyBoons(state.level.boons); // v33: the run's gifts, from the level's own copy
   for(const u of units){ u.cd = rand(.2, u.def.cd); u.wake = rand(0,.4); u.dealt = u.kills = u.rings = u.healed = 0; }
-  roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = stats.fall = 0; lastKill = null;
+  roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = stats.fall = stats.blind = 0; lastKill = null;
   state.mode = 'battle'; state.time = 0; state.finale = null; Confetti.clear(); Callout.clear(); state.blood = false; state.last = [false, false]; ghost.visible = false; paint = null; state.erase = false; state.build = false;
   SFX.music('battle'); $('mirrorBtn').hidden = $('rivalBtn').hidden = $('buildBtn').hidden = $('themeBtn').hidden = true;
   world.userData.zones.forEach(z => z.visible = false);
@@ -3123,7 +3124,8 @@ const MEDALS = [
   {id:'catch',  icon:'🪢', name:'Богатый улов',      how:'Одна сеть ловчего поймала четырёх врагов.',       test:c => c.net >= 4}, // v44
   {id:'swarm',  icon:'🐝', name:'Пчелиный переполох', how:'Один рой пасечника ужалил восьмерых врагов.',    test:c => c.sting >= 8},
   {id:'flag',   icon:'🎌', name:'Под знаменем',       how:'Знамёна сберегли своим 400 здоровья за бой.',      test:c => c.saved >= 400}, // v55
-  {id:'falls',  icon:'💦', name:'Водопад',            how:'Сбрось трёх врагов с края брода в водопад за один бой.', test:c => c.fall >= 3} // v62: the ford's open sides (trial «Переправа»)
+  {id:'falls',  icon:'💦', name:'Водопад',            how:'Сбрось трёх врагов с края брода в водопад за один бой.', test:c => c.fall >= 3}, // v62: the ford's open sides (trial «Переправа»)
+  {id:'hawk',   icon:'🦅', name:'Соколиный глаз',     how:'Соколы сбили врагов с толку 100 раз за один бой.', test:c => c.blind >= 100} // v69: 5-6 falcons in «Соколиная охота» reach about 50, ten of them 90-180
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -3135,7 +3137,7 @@ function checkMedals(win){ // returns the medals this battle earned
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
-    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall};
+    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -3249,6 +3251,7 @@ function endBattle(winner){
   if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в море` : ''}</div>`);
   if(stats.rings[1] || stats.rings[0]) lines.push(`<div>Упали в море: красных ${stats.rings[1]}${stats.fall ? ` (в водопад ${stats.fall})` : ''}, синих ${stats.rings[0]}</div>`); // v62: red ones down the ford's falls
   if(stats.saved >= 1) lines.push(`<div>🎌 Знамёна сберегли синим ${Math.round(stats.saved)} здоровья</div>`); // v57
+  if(stats.blind) lines.push(`<div>🦅 Соколы сбили врагов с толку: ${stats.blind} раз${[2,3,4].includes(stats.blind % 10) && !(stats.blind % 100 >= 12 && stats.blind % 100 <= 14) ? 'а' : ''}</div>`); // v69
   if(!L.sandbox){
     if(!L.rush) lines.push(`<div>Потрачено ${state.spent} из ${L.budget}. ★★ за ≤ ${L.stars[0]}, ★★★ за ≤ ${L.stars[1]}</div>`);
     if(!win){ // the enemy type that hurt most; in the daily and on level 1 only a tip whose advice uses cards the player has right now
@@ -3871,7 +3874,7 @@ const armed = team => alive[team].some(u => u.def.kind !== 'heal' && u.def.kind 
 /* Headless helper for balance testing: runs a battle with the real rules, no rendering. */
 function simulate(setup, maxT){
   const prevMode = state.mode, prevFlip = flip; flip = false; // same seed, same run: the update order does not depend on what ran before
-  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = stats.fall = 0;
+  spawnSetup(setup); roster = units.slice(); stats.rings = [0,0]; stats.pierce = 0; stats.net = stats.sting = stats.saved = stats.fall = stats.blind = 0;
   state.mode = 'battle'; state.time = 0;
   let t = 0; SFX.quiet = true; step(STEP);
   while(t < (maxT||150)){ step(STEP); t += STEP; if(!alive[0].length || !alive[1].length || !armed(0) || !armed(1)) break; }
