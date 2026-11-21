@@ -185,6 +185,11 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 .rwc .i{font-size:21px;line-height:1.1}.rwc .w{font-size:10.5px;letter-spacing:-.01em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rwc.on{border-color:var(--rc);background:color-mix(in srgb,var(--rc) 20%,var(--panel-solid));box-shadow:0 2px 0 var(--rc)}
 .rwc:active{transform:translateY(2px);box-shadow:none}
+.rwc{position:relative}.rwc .bd{position:absolute;top:2px;right:3px;font-style:normal;font-size:9.5px;font-weight:800;line-height:1;color:var(--ink-soft)}
+#raceBox .mbox{gap:8px}
+.rwd{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rwdb{min-height:40px;border-radius:12px;background:var(--panel);border:2px solid var(--line);box-shadow:0 2px 0 var(--line);font-family:var(--f-body);font-weight:800;font-size:13.5px;color:var(--ink);cursor:pointer}
+.rwdb.on{border-color:var(--gold);background:#fff3cf;box-shadow:0 2px 0 var(--gold)}.rwdb small{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft)}
 #rwInfo{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13.5px;font-weight:700;color:var(--ink);text-align:center}
 .rwv{font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-top:-3px}
 .rwp{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:34px;align-items:center}.rwp img{width:34px;height:34px}.rwp .em{font-size:24px}.rwp em{font-style:normal;font-size:12.5px;font-weight:800;color:var(--ink-soft);padding-left:3px}
@@ -498,6 +503,7 @@ body.photo #callout{visibility:hidden}
       <div class="rwh">Враг</div>
       <div class="rwg" id="rwFoe"></div>
       <div id="rwInfo"></div>
+      <div class="rwd" id="rwDiff" role="group" aria-label="Сложность"></div>
       <button class="big" id="rwGo">В бой!</button>
     </div>
   </div>
@@ -4968,7 +4974,7 @@ function shareText(L, win, winner, stars, b, r, mvp){ // v22: a short card for a
   let head;
   if(L.sandbox) head = `Песочница: ${winner === 0 ? 'синие победили' : winner === 1 ? 'красные победили' : 'ничья'}`;
   else if(L.rush){ const best = Rush.data().best; head = win ? `Натиск: волна ${L.wave} отбита` : `Натиск: пройдено волн ${L.wave - 1}${best ? ` · рекорд ${best}` : ''}`; }
-  else if(L.race) head = `Битва рас · ${L.name}: ${how}`;
+  else if(L.race) head = `Битва рас · ${L.name} · ${L.diffName.toLowerCase()}: ${how}`;
   else if(L.daily){ const [, m, d] = String(L.day).split('-'), D = Daily.data(), s = win && D.lastWin === L.day ? D.streak : 0;
     head = `Испытание дня ${d}.${m}: ${how}${s > 1 ? ` · серия ${s} 📅` : ''}`; }
   else head = `«${L.name}»: ${how}`;
@@ -5456,12 +5462,13 @@ const Rush = (() => {
    «Переставить армию» meets the same army, and «Новая битва» opens the picker again. Shown with the rush (after level 3). */
 const RACE_IDX = -3;
 const RaceWar = (() => {
-  const KEY = 'isl-race', BUDGET = 1200, HAND = .9, MAX_UNITS = 56;
+  const KEY = 'isl-race', BUDGET = 1200, MAX_UNITS = 56;
+  const DIFF = [{name:'Легко', icon:'🙂', k:.75, note:'враг слабее'}, {name:'Обычно', icon:'⚔️', k:.9, note:'почти на равных'}, {name:'Трудно', icon:'🔥', k:1.1, note:'враг сильнее'}]; // v131: the foe's gold share (v130 fought at .9, now «Обычно»)
   // how strong an army of each race is for its gold (from sweeps of every pair: random and plain armies of one race against the foe's army);
-  // the foe brings BUDGET*HAND*POWER[me]/POWER[foe], so a weak race meets a smaller army and a strong one a bigger
+  // the foe brings BUDGET*DIFF.k*POWER[me]/POWER[foe], so a weak race meets a smaller army and a strong one a bigger
   const POWER = {people:1.15, orc:.85, demon:1.1, elf:1.12, undead:.91, dwarf:1.11, lizard:.9, sea:1.09, sky:1.04, goblin:.89, giant:1.08, insect:.85};
   const PAIR = {giant:{insect:.75, sky:.8}, goblin:{demon:.8, sea:.85}}; // hard counters, where even the best of 25 armies won 2 to 4 fights in ten: the foe brings less
-  const valueOf = (me, foe) => clamp(Math.round(BUDGET*HAND*(POWER[me] || 1)/(POWER[foe] || 1)*((PAIR[me] || {})[foe] || 1)/10)*10, 400, 3000);
+  const valueOf = (me, foe, k = 1) => clamp(Math.round(BUDGET*(DIFF[k] || DIFF[1]).k*(POWER[me] || 1)/(POWER[foe] || 1)*((PAIR[me] || {})[foe] || 1)/10)*10, 400, 3000);
   const LIST = ['people', ...Object.keys(RACES)];
   const HOME = {people:'meadow', orc:'volcano', demon:'dusk', elf:'bloom', undead:'gloom', dwarf:'frost', lizard:'bog', sea:'reef', sky:'peaks', goblin:'junk', giant:'giants', insect:'insects'};
   const MAP_POOL = ['island', 'island', 'island', 'isthmus', 'ford', 'lake', 'ruins'];
@@ -5474,9 +5481,18 @@ const RaceWar = (() => {
   function data(){
     const d = store.get(KEY, null), ok = d && typeof d === 'object' && !Array.isArray(d), f = ok && d.fight;
     return {me:ok && LIST.includes(d.me) ? d.me : 'people', foe:ok && (d.foe === 'any' || LIST.includes(d.foe)) ? d.foe : 'any',
-      fight:f && typeof f === 'object' && LIST.includes(f.me) && LIST.includes(f.foe) && isFinite(f.seed) ? {me:f.me, foe:f.foe, seed:f.seed >>> 0} : null,
-      wins:ok && +d.wins || 0, won:ok && d.won && typeof d.won === 'object' && !Array.isArray(d.won) ? d.won : {}};
+      fight:f && typeof f === 'object' && LIST.includes(f.me) && LIST.includes(f.foe) && isFinite(f.seed) ? {me:f.me, foe:f.foe, seed:f.seed >>> 0, diff:[0, 1, 2].includes(f.diff) ? f.diff : 1} : null,
+      diff:ok && [0, 1, 2].includes(d.diff) ? d.diff : 1, wins:ok && +d.wins || 0, won:wonOf(ok && d.won)};
   }
+  function wonOf(w){ // v131: {race:{foe:hardest difficulty beaten, 1 to 3}}; v130 kept a list of the foes beaten (at «Обычно»)
+    const out = {}; if(!w || typeof w !== 'object' || Array.isArray(w)) return out;
+    for(const me of LIST){ const v = w[me], o = {};
+      if(Array.isArray(v)) v.forEach(f => { if(LIST.includes(f)) o[f] = 2; });
+      else if(v && typeof v === 'object') for(const f of LIST) if([1, 2, 3].includes(v[f])) o[f] = v[f];
+      if(Object.keys(o).length) out[me] = o; }
+    return out;
+  }
+  const beaten = (d, me) => Object.keys(d.won[me] || {}).length;
   const save = d => store.set(KEY, d);
   const cards = () => { const L = state.level; return L && L.race ? typesOf(L.me) : ORDER.slice(); };
   function army(foe, seed, map, VALUE){ // the foe's army: one of its race's battle plans (the people: the daily's and the sandbox rivals'), its shares shaken, worth about VALUE
@@ -5493,26 +5509,28 @@ const RaceWar = (() => {
     const foes = Daily.layout(ORDER.filter(t => c[t] > 0).map(t => [t, c[t]]), map, 1);
     return {foes, value:foes.reduce((s, a) => s + DEFS[a[0]].cost, 0), name:arch.name};
   }
-  function fresh(d){ const others = LIST.filter(r => r !== d.me); return {me:d.me, foe:d.foe === 'any' ? others[Math.floor(NATIVE_RANDOM()*others.length)] : d.foe, seed:(NATIVE_RANDOM()*4294967296) >>> 0}; }
+  function fresh(d){ const others = LIST.filter(r => r !== d.me); return {me:d.me, foe:d.foe === 'any' ? others[Math.floor(NATIVE_RANDOM()*others.length)] : d.foe, seed:(NATIVE_RANDOM()*4294967296) >>> 0, diff:d.diff}; }
   function level(){
     const d = data(); if(!d.fight){ d.fight = fresh(d); save(d); }
-    const f = d.fight, map = MAP_POOL[(f.seed >>> 3) % MAP_POOL.length], w = army(f.foe, f.seed, map, valueOf(f.me, f.foe));
-    return {name:`${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}`, race:true, me:f.me, foe:f.foe, seed:f.seed, arch:w.name, value:w.value, theme:THEMES[HOME[f.foe]] ? HOME[f.foe] : 'meadow', map,
-      budget:BUDGET, stars:[r10(BUDGET*.85), r10(BUDGET*.7)], color:colOf(f.foe), hint:`${nameOf(f.foe)}, «${w.name}»`, enemy:() => w.foes.map(a => a.slice())};
+    const f = d.fight, map = MAP_POOL[(f.seed >>> 3) % MAP_POOL.length], w = army(f.foe, f.seed, map, valueOf(f.me, f.foe, f.diff));
+    return {name:`${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}`, race:true, me:f.me, foe:f.foe, seed:f.seed, diff:f.diff, diffName:DIFF[f.diff].name, arch:w.name, value:w.value, theme:THEMES[HOME[f.foe]] ? HOME[f.foe] : 'meadow', map,
+      budget:BUDGET, stars:[r10(BUDGET*.85), r10(BUDGET*.7)], color:colOf(f.foe), hint:`${nameOf(f.foe)}, «${w.name}». ${DIFF[f.diff].icon} ${DIFF[f.diff].name}`, enemy:() => w.foes.map(a => a.slice())};
   }
-  function chip(r, on, side){ const any = r === 'any';
-    return `<button class="rwc${on ? ' on' : ''}" data-side="${side}" data-r="${r}" aria-pressed="${on}" style="--rc:${any ? '#8a7a5a' : colOf(r)}"><span class="i">${any ? '🎲' : RACE_ICON[r]}</span><span class="w">${any ? 'Любая' : chipOf(r)}</span></button>`; }
+  function chip(r, on, side, mark){ const any = r === 'any';
+    return `<button class="rwc${on ? ' on' : ''}" data-side="${side}" data-r="${r}" aria-pressed="${on}" style="--rc:${any ? '#8a7a5a' : colOf(r)}"><span class="i">${any ? '🎲' : RACE_ICON[r]}</span><span class="w">${any ? 'Любая' : chipOf(r)}</span>${mark ? `<em class="bd"${side === 'foe' ? ' title="Самая трудная победа над этой расой"' : ' title="Сколько рас побеждено"'}>${mark}</em>` : ''}</button>`; }
   function draw(){
     const d = data(), ts = typesOf(d.me), N = 8;
-    $('rwMe').innerHTML = LIST.map(r => chip(r, r === d.me, 'me')).join('');
-    $('rwFoe').innerHTML = ['any', ...LIST].map(r => chip(r, r === d.foe, 'foe')).join('');
+    const mine = d.won[d.me] || {};
+    $('rwMe').innerHTML = LIST.map(r => { const n = beaten(d, r); return chip(r, r === d.me, 'me', n ? `${n}/${LIST.length}` : ''); }).join('');
+    $('rwFoe').innerHTML = ['any', ...LIST].map(r => chip(r, r === d.foe, 'foe', mine[r] ? DIFF[mine[r] - 1].icon : '')).join('');
+    $('rwDiff').innerHTML = DIFF.map((x, i) => `<button class="rwdb${i === d.diff ? ' on' : ''}" data-d="${i}" aria-pressed="${i === d.diff}">${x.icon} ${x.name}<small>${x.note}</small></button>`).join('');
     $('rwInfo').innerHTML = `<div class="rwp">${ts.slice(0, N).map(iconHTML).join('')}${ts.length > N ? `<em>+${ts.length - N}</em>` : ''}</div>` +
-      `<div>${nameOf(d.me)} против ${d.foe === 'any' ? 'случайной расы' : manyOf(d.foe)}</div><div class="rwv">У тебя ${BUDGET} 💰${d.foe === 'any' ? '' : `, у врага около ${valueOf(d.me, d.foe)} 💰`}</div>`;
+      `<div>${nameOf(d.me)} против ${d.foe === 'any' ? 'случайной расы' : manyOf(d.foe)}</div><div class="rwv">У тебя ${BUDGET} 💰${d.foe === 'any' ? '' : `, у врага около ${valueOf(d.me, d.foe, d.diff)} 💰`}</div>`
   }
   function open(){ draw(); $('raceBox').hidden = false; $('raceBox').scrollTop = 0; SFX.play('pop'); }
   function choose(side, r){
     const d = data();
-    if(side === 'me' && LIST.includes(r)) d.me = r; else if(side === 'foe' && (r === 'any' || LIST.includes(r))) d.foe = r; else return;
+    if(side === 'me' && LIST.includes(r)) d.me = r; else if(side === 'foe' && (r === 'any' || LIST.includes(r))) d.foe = r; else if(side === 'diff' && [0, 1, 2].includes(+r)) d.diff = +r; else return;
     save(d); draw(); SFX.play('pop');
   }
   function go(){ const d = data(); d.fight = fresh(d); save(d); $('raceBox').hidden = true; startLevel(RACE_IDX); }
@@ -5528,14 +5546,15 @@ const RaceWar = (() => {
   function result(win, lines){ // called by endBattle
     try{
       const L = state.level, d = data();
-      if(win){ d.wins++; const a = Array.isArray(d.won[L.me]) ? d.won[L.me] : (d.won[L.me] = []); if(!a.includes(L.foe)) a.push(L.foe); save(d);
-        lines.push(`<div class="unl rw">⚔️ Армия ${manyOf(L.foe)} разбита! Побед в битве рас: ${d.wins}</div>`); }
+      if(win){ d.wins++; const o = d.won[L.me] || (d.won[L.me] = {}), was = o[L.foe] || 0; o[L.foe] = Math.max(was, L.diff + 1); save(d);
+        lines.push(`<div class="unl rw">⚔️ Армия ${manyOf(L.foe)} разбита! ${chipOf(L.me)}: побеждено рас ${beaten(d, L.me)} из ${LIST.length}</div>`);
+        if(was && L.diff + 1 > was) lines.push(`<div>${DIFF[L.diff].icon} Теперь твоя лучшая победа над этой расой на уровне «${DIFF[L.diff].name}»</div>`); }
       else lines.push(`<div>⚔️ Армия ${manyOf(L.foe)} оказалась сильнее. Переставь бойцов или начни новую битву.</div>`);
     }catch(e){}
   }
-  return {level, menu, cards, result, data, army, valueOf, open, choose, go, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER};
+  return {level, menu, cards, result, data, army, valueOf, open, choose, go, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER, DIFF};
 })();
-$('raceBox').addEventListener('click', e => { const b = e.target.closest('.rwc'); if(b) RaceWar.choose(b.dataset.side, b.dataset.r); });
+$('raceBox').addEventListener('click', e => { const b = e.target.closest('.rwc'); if(b) RaceWar.choose(b.dataset.side, b.dataset.r); const g = e.target.closest('.rwdb'); if(g) RaceWar.choose('diff', g.dataset.d); });
 $('rwGo').onclick = () => RaceWar.go();
 $('raceClose').onclick = () => { $('raceBox').hidden = true; };
 
