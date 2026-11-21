@@ -1027,6 +1027,11 @@ const LEVELS = [
    // beasts with archers (3★ at 1300), all-beast, all-hammer and all-chief win; arrows alone and brawler swarms lose; random mixes 38%. Undead count for less
    // than their price in a big fight (blasts, stomps and hammers keep skeletons down), so this army is far dearer than the other trials'
    enemy:()=>[...F('skeleton',0,-5,56,14,.95), ...F('ghost',0,-9,20,10,1.1), ...F('necro',0,-12,7,7,2)]},
+  {name:'Подгорная застава', theme:'frost', map:'isthmus', budget:1600, stars:[1450,1300], unlock:['thunder','miner','iron'], color:'#c27c2c', bonus:true,
+   hint:'Испытание: гномы держат горный перешеек. Железные стражи стоят стеной, громобои бьют из-за них, а рудокопы уже роют к твоему тылу. Прикрой стрелков рубаками, стражей бери молотобойцами или Рогачом, а к громобоям пошли всадников. С этого испытания гномы служат и тебе.',
+   // v104: sweeps (lvl2, 4 seeds, 159 armies) at value 1255 (2 iron guards and 8 thunderers held on the waist, 5 miners who dig at once): shields alone or with
+   // healers or archers, brawlers with healers, hammers with brawlers win (3★ for 11 of them); random mixes 3%. Held here the dwarves are strong: at 1440 only 27 armies won
+   enemy:()=>[...H(F('iron',0,-11,2,2,6)), ...H(F('thunder',0,-13.5,8,8,1.4)), ...F('miner',0,-16,5,5,1.8)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -3531,7 +3536,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Орочья орда', parts:[['brute',.45],['axer',.4],['shaman',.15]]}, // v87
   {name:'Врата пекла', parts:[['imp',.35],['spitter',.35],['devourer',.3]]}, // v91
   {name:'Священная роща', parts:[['ranger',.4],['dancer',.35],['treant',.25]]}, // v95
-  {name:'Погост', parts:[['skeleton',.4],['ghost',.35],['necro',.25]]} // v100
+  {name:'Погост', parts:[['skeleton',.4],['ghost',.35],['necro',.25]]}, // v100
+  {name:'Подгорная застава', parts:[['thunder',.4],['miner',.3],['iron',.3]]} // v104
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
