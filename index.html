@@ -1280,7 +1280,8 @@ function buildHumanoid(type, team){
   } else if(type === 'houndsman'){ // v77 houndsman: a round fur hat with a team tassel, a leather jerkin, a horn on a strap, a short boar spear
     part(head,GEO.cyl10,0x7a5a3e,1.15,.55,1.15,0,.6,0); part(head,GEO.cyl10,0x9a7552,1.26,.22,1.26,0,.36,0); part(head,GEO.ico,C.light,.3,.3,.3,0,.98,0); // hat, its rolled brim, a tassel
     part(body,GEO.box,0x8a5a3b,.5,.56,.06,0,1.0,.17); part(body,GEO.box,0x6e4a35,.08,.62,.05,-.12,1.08,.2).rotation.z = -.65; // jerkin and the horn's strap
-    const hn = pivot(body,.24,.84,.1); hn.rotation.z = 1.25; part(hn,GEO.cone,BONE,.07,.32,.07,0,0,0); part(hn,GEO.cyl,0x6e4a35,.075,.05,.075,0,-.13,0); // the horn at the hip
+    const hn = pivot(body,.24,.84,.1,'maul'); hn.rotation.z = 1.25; part(hn,GEO.cone,BONE,.07,.32,.07,0,0,0); part(hn,GEO.cyl,0x6e4a35,.075,.05,.075,0,-.13,0); // the horn at the hip
+    const hh = pivot(armL,0,-.55,0,'hook'); hh.visible = false; hh.rotation.x = .9; part(hh,GEO.cyl,0x6e4a35,.06,.05,.06,0,-.04,0); part(hh,GEO.cone,BONE,.12,.44,.12,0,-.28,0).rotation.x = Math.PI; // v80: the same horn in his fist, blown as the pack is slipped
     const sp = pivot(hand,0,0,0); sp.rotation.x = Math.PI/2 - .3;
     part(sp,GEO.box,WOOD,.06,1.5,.06,0,.35,0); part(sp,GEO.cone,METAL,.1,.3,.1,0,1.22,0); part(sp,GEO.box,METAL,.24,.04,.04,0,1.0,0); // a short boar spear with its crossbar
     armR.rotation.x = -.5;
@@ -1983,6 +1984,11 @@ class Unit{
         p.armL.rotation.x += (g - p.armL.rotation.x)*Math.min(1, dt*(this.unbrace > 0 ? 18 : 6)); p.armL.rotation.z = this.unbrace > 0 ? .35 : 0;
       }
       p.armR.rotation.x = this.atk > 0 ? (-2.6*Math.sin(this.atk*Math.PI) + .4) : (moving ? sw*.5 - .3 : -.4);
+      if(k === 'houndsman'){ // v80: the horn goes up to his lips as the pack is slipped, then back to the hip
+        if(this.hornT > 0) this.hornT = Math.max(0, this.hornT - dt);
+        const e = this.hornT > 0 ? Math.min(1, Math.sin(this.hornT/HORN_T*Math.PI)*1.8) : 0;
+        p.hook.visible = e > .3; p.maul.visible = !p.hook.visible; p.armL.rotation.x = -sw*.6*(1 - e) - 2.6*e; p.armL.rotation.z = .6*e; // the fist at his mouth, the bell up and out
+      }
       if(this.roarA > 0){ const e = Math.sin(Math.min(1, this.roarA/.7)*Math.PI); p.armL.rotation.x = p.armR.rotation.x = -2.7*e; p.armL.rotation.z = -.5*e; p.body.rotation.x = -.25*e; } // the war cry: both arms up, leaning back
       else if(k === 'chief') p.armL.rotation.z = 0;
     }
@@ -3855,8 +3861,9 @@ function separate(){
     for(const [bx, bz] of blockers){ const dx = u.x-bx, dz = u.z-bz, rr = u.r + .7, d2 = dx*dx + dz*dz;
       if(d2 < rr*rr && d2 > 1e-8){ const d = Math.sqrt(d2), o = Math.min(rr-d, .2)/d; moveIfGround(u, dx*o, dz*o); } } }
 }
+const HORN_T = 1.2; // v80: how long the houndsman holds the horn up
 function releasePack(u){ // v77: at the first moment of the fight the hounds stand a step ahead of their master and are off (they join the roster, after the setup)
-  u.slipped = true; const dir = u.team ? 1 : -1, n = u.def.pack;
+  u.slipped = true; u.hornT = HORN_T; const dir = u.team ? 1 : -1, n = u.def.pack;
   for(let i = 0; i < n; i++){ let x = u.x + (i - (n - 1)/2)*.6, z = u.z + dir*.7; if(!onGround(x, z)){ x = u.x; z = u.z; }
     const h = new Unit('hound', u.team, x, z); h.master = u; units.push(h); roster.push(h); }
   puff(u.x, .15, u.z, 0xd8c79a, 1.6, false, 'ring'); SFX.play('bark');
