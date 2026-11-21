@@ -4656,7 +4656,7 @@ function refreshHUD(){
   if(state.mode === 'place'){
     const d = DEFS[state.sel];
     const gifts = L.rush ? Rush.boonLine(L.boons || {}) : '';
-    const goal = L.sandbox ? '' : L.rush ? (gifts ? ` · дары: ${gifts}` : '') + (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>`;
+    const goal = L.sandbox ? '' : L.rush ? (gifts ? ` · дары: ${gifts}` : '') + (L.wave > 1 ? ` · <button class="linkbtn" id="rushNew">${state.rushAsk ? 'Точно? Нажми ещё раз' : 'Начать с волны 1'}</button>` : '') : ` · <span style="white-space:nowrap"><span class="st">★★★</span> если потратишь ≤ ${L.stars[1]}</span>` + (L.cup ? ` · <span style="white-space:nowrap">🏆 этап ${L.cup.i + 1} из ${L.cup.n}</span>` : ''); // v134
     const sc = state.scout && DEFS[state.scout];
     $('info').innerHTML = state.erase
       ? '<b>Ластик.</b> Проведи пальцем по своим юнитам, чтобы убрать их.'
@@ -4822,7 +4822,7 @@ function startLevel(i){
   Hold.hint();
   const back = Army.restore();
   if(back){ refreshHUD(); toast(L.sandbox ? 'Прошлая расстановка на месте. ↶ уберёт её' : 'Твоя прошлая армия на месте. ↶ уберёт её'); }
-  else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.race ? `Расставь армию на ${L.budget} 💰` : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
+  else toast(L.sandbox ? 'Кнопка слева переключает команду' : L.race ? `${L.cup ? `🏆 Этап ${L.cup.i + 1} из ${L.cup.n}. ` : ''}Расставь армию на ${L.budget} 💰` : L.banNote || 'Веди пальцем по синей зоне, чтобы расставить армию');
   if(L.race) RaceWar.splash(L); // v133
 }
 function enterPlace(){
@@ -4905,7 +4905,8 @@ const MEDALS = [
   {id:'rwin',   icon:'⚔️', name:'Стенка на стенку',   how:'Победи в битве рас.',                             test:c => c.win && c.rw}, // v132
   {id:'rwhard', icon:'🔥', name:'Против течения',     how:'Победи в битве рас на уровне «Трудно».',          test:c => c.win && c.rw && c.rwDiff === 2},
   {id:'rwmany', icon:'🎭', name:'Многоликий',         how:'Победи в битве рас за каждую из двенадцати рас.', test:c => c.rwRaces >= 12},
-  {id:'rwall',  icon:'🌍', name:'Покоритель рас',     how:'Одной расой победи в битве рас все двенадцать рас.', test:c => c.rwBest >= 12}
+  {id:'rwall',  icon:'🌍', name:'Покоритель рас',     how:'Одной расой победи в битве рас все двенадцать рас.', test:c => c.rwBest >= 12},
+  {id:'rwcup',  icon:'🏆', name:'Чемпион рас',        how:'Выиграй турнир битвы рас: одной расой победи все одиннадцать других подряд.', test:c => c.rwCup} // v134
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -4919,7 +4920,7 @@ function checkMedals(win){ // returns the medals this battle earned
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
     held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind, lake:stats.lake,
     hounds:roster.filter(u => u.team === 0 && u.type === 'hound').reduce((s, u) => s + (u.kills || 0), 0)}; // v79
-  if(L.race){ const w = RaceWar.data().won, ns = Object.values(w).map(o => Object.keys(o).length); c.rw = true; c.rwDiff = L.diff; c.rwRaces = ns.filter(n => n > 0).length; c.rwBest = Math.max(0, ...ns); } // v132
+  if(L.race){ const w = RaceWar.data().won, ns = Object.values(w).map(o => Object.keys(o).length); c.rw = true; c.rwDiff = L.diff; c.rwCup = !!L.cupDone; c.rwRaces = ns.filter(n => n > 0).length; c.rwBest = Math.max(0, ...ns); } // v132
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -4994,7 +4995,7 @@ function shareText(L, win, winner, stars, b, r, mvp){ // v22: a short card for a
   let head;
   if(L.sandbox) head = `Песочница: ${winner === 0 ? 'синие победили' : winner === 1 ? 'красные победили' : 'ничья'}`;
   else if(L.rush){ const best = Rush.data().best; head = win ? `Натиск: волна ${L.wave} отбита` : `Натиск: пройдено волн ${L.wave - 1}${best ? ` · рекорд ${best}` : ''}`; }
-  else if(L.race) head = `Битва рас · ${L.name} · ${L.diffName.toLowerCase()}: ${how}`;
+  else if(L.race) head = `Битва рас · ${L.cup ? `турнир, этап ${L.cup.i + 1}/${L.cup.n} · ` : ''}${L.name} · ${L.diffName.toLowerCase()}: ${how}`;
   else if(L.daily){ const [, m, d] = String(L.day).split('-'), D = Daily.data(), s = win && D.lastWin === L.day ? D.streak : 0;
     head = `Испытание дня ${d}.${m}: ${how}${s > 1 ? ` · серия ${s} 📅` : ''}`; }
   else head = `«${L.name}»: ${how}`;
@@ -5059,7 +5060,7 @@ function endBattle(winner){
   state.share = shareText(L, win, winner, stars, b, r, mvp);
   $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = L.race || (win && !L.sandbox && !L.daily && (L.rush || state.levelIdx < LEVELS.length-2)); // v130: a race war always offers a new fight
-  $('nextBtn').hidden = !hasNext; $('nextBtn').textContent = L.rush ? `Волна ${L.wave + 1} ▶` : L.race ? 'Новая битва' : 'Дальше';
+  $('nextBtn').hidden = !hasNext; $('nextBtn').textContent = L.rush ? `Волна ${L.wave + 1} ▶` : L.race ? L.nextLabel || 'Новая битва' : 'Дальше';
   $('retryBtn').hidden = !!L.rush && win; $('retryBtn').textContent = L.rush ? 'Новый натиск' : 'Переставить армию'; // a lost wave ends the run: no second try at it
   $('result').hidden = false; $('tray').hidden = true;
   SFX.play(win || (L.sandbox && winner !== -1) ? 'win' : 'lose'); SFX.buzz(win ? [30, 60, 30] : 90);
@@ -5096,7 +5097,7 @@ $('photoBtn').onclick = () => { setPhoto(true); SFX.play('pop'); toast('📷 К�
 $('speedBtn').onclick = () => { const s = [1,2,3,.4]; state.speed = s[(s.indexOf(state.speed)+1)%s.length]; $('speedBtn').textContent = state.speed === .4 ? 'Медленно' : '×' + state.speed; };
 $('resetBtn').onclick = () => { spawnSetup(state.setup); enterPlace(); };
 $('retryBtn').onclick = () => { if(state.level.rush){ startLevel(RUSH_IDX); return; } spawnSetup(state.setup); enterPlace(); }; // the rush: its run already ended, so this opens wave 1
-$('nextBtn').onclick = () => { if(state.level.race){ RaceWar.open(); return; } startLevel(state.level.rush ? RUSH_IDX : state.levelIdx+1); }; // v130: the race picker over the result
+$('nextBtn').onclick = () => { if(state.level.race){ if(state.level.nextLabel) RaceWar.cupNext(); else RaceWar.open(); return; } startLevel(state.level.rush ? RUSH_IDX : state.levelIdx+1); }; // v130: the race picker over the result
 $('info').addEventListener('click', e => { // the rush's «Начать с волны 1» asks once more before it drops the run
   if(!e.target || e.target.id !== 'rushNew' || !state.level || !state.level.rush) return;
   if(!state.rushAsk){ state.rushAsk = true; refreshHUD(); clearTimeout(state.rushAskT); state.rushAskT = setTimeout(() => { state.rushAsk = false; if(state.mode === 'place') refreshHUD(); }, 3000); return; }
@@ -5483,7 +5484,7 @@ const Rush = (() => {
 const RACE_IDX = -3;
 const RaceWar = (() => {
   const KEY = 'isl-race', BUDGET = 1200, MAX_UNITS = 56;
-  const DIFF = [{name:'Легко', icon:'🙂', k:.75, note:'враг слабее'}, {name:'Обычно', icon:'⚔️', k:.9, note:'почти на равных'}, {name:'Трудно', icon:'🔥', k:1.1, note:'враг сильнее'}]; // v131: the foe's gold share (v130 fought at .9, now «Обычно»)
+  const DIFF = [{name:'Легко', icon:'🙂', k:.75, note:'враг слабее'}, {name:'Обычно', icon:'⚔️', k:.9, note:'на равных'}, {name:'Трудно', icon:'🔥', k:1.1, note:'враг сильнее'}]; // v131: the foe's gold share (v130 fought at .9, now «Обычно»)
   // how strong an army of each race is for its gold (from sweeps of every pair: random and plain armies of one race against the foe's army);
   // the foe brings BUDGET*DIFF.k*POWER[me]/POWER[foe], so a weak race meets a smaller army and a strong one a bigger
   const POWER = {people:1.15, orc:.85, demon:1.1, elf:1.12, undead:.91, dwarf:1.11, lizard:.9, sea:1.09, sky:1.04, goblin:.89, giant:1.08, insect:.85};
@@ -5500,10 +5501,22 @@ const RaceWar = (() => {
   const shown = () => !!progress.all || ((progress.stars || {})[2] || 0) >= 1; // as the rush: after level 3 is won
   function data(){
     const d = store.get(KEY, null), ok = d && typeof d === 'object' && !Array.isArray(d), f = ok && d.fight;
-    return {me:ok && LIST.includes(d.me) ? d.me : 'people', foe:ok && (d.foe === 'any' || LIST.includes(d.foe)) ? d.foe : 'any',
-      fight:f && typeof f === 'object' && LIST.includes(f.me) && LIST.includes(f.foe) && isFinite(f.seed) ? {me:f.me, foe:f.foe, seed:f.seed >>> 0, diff:[0, 1, 2].includes(f.diff) ? f.diff : 1} : null,
-      diff:ok && [0, 1, 2].includes(d.diff) ? d.diff : 1, wins:ok && +d.wins || 0, won:wonOf(ok && d.won)};
+    return {me:ok && LIST.includes(d.me) ? d.me : 'people', foe:ok && (d.foe === 'any' || d.foe === 'cup' || LIST.includes(d.foe)) ? d.foe : 'any',
+      fight:f && typeof f === 'object' && LIST.includes(f.me) && LIST.includes(f.foe) && isFinite(f.seed) ? {me:f.me, foe:f.foe, seed:f.seed >>> 0, diff:[0, 1, 2].includes(f.diff) ? f.diff : 1, cup:!!f.cup} : null,
+      diff:ok && [0, 1, 2].includes(d.diff) ? d.diff : 1, wins:ok && +d.wins || 0, won:wonOf(ok && d.won), cup:cupOf(ok && d.cup), cups:cupsOf(ok && d.cups)};
   }
+  function cupOf(c){ // v134: a tournament in progress, or null
+    if(!c || typeof c !== 'object' || !LIST.includes(c.me) || ![0, 1, 2].includes(c.diff) || !isFinite(c.seed) || !Array.isArray(c.order)) return null;
+    const order = c.order.filter(r => LIST.includes(r) && r !== c.me); if(order.length !== LIST.length - 1 || new Set(order).size !== order.length) return null;
+    const i = Math.floor(+c.i); if(!(i >= 0 && i < order.length)) return null;
+    return {me:c.me, diff:c.diff, order, i, seed:c.seed >>> 0, lost:+c.lost || 0};
+  }
+  function cupsOf(o){ const out = {}; if(o && typeof o === 'object' && !Array.isArray(o)) for(const r of LIST) if([1, 2, 3].includes(o[r])) out[r] = o[r]; return out; }
+  const cupFight = c => ({me:c.me, foe:c.order[c.i], seed:(c.seed + c.i*7919) >>> 0, diff:c.diff, cup:true});
+  const cupFits = d => d.cup && d.cup.me === d.me && d.cup.diff === d.diff; // the picker's race and difficulty continue the tournament in progress
+  function newCup(d){ const order = LIST.filter(r => r !== d.me);
+    for(let i = order.length - 1; i > 0; i--){ const j = Math.floor(NATIVE_RANDOM()*(i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    return {me:d.me, diff:d.diff, order, i:0, seed:(NATIVE_RANDOM()*4294967296) >>> 0, lost:0}; }
   function wonOf(w){ // v131: {race:{foe:hardest difficulty beaten, 1 to 3}}; v130 kept a list of the foes beaten (at «Обычно»)
     const out = {}; if(!w || typeof w !== 'object' || Array.isArray(w)) return out;
     for(const me of LIST){ const v = w[me], o = {};
@@ -5533,39 +5546,47 @@ const RaceWar = (() => {
   function level(){
     const d = data(); if(!d.fight){ d.fight = fresh(d); save(d); }
     const f = d.fight, map = MAP_POOL[(f.seed >>> 3) % MAP_POOL.length], w = army(f.foe, f.seed, map, valueOf(f.me, f.foe, f.diff));
-    return {name:`${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}`, race:true, me:f.me, foe:f.foe, seed:f.seed, diff:f.diff, diffName:DIFF[f.diff].name, arch:w.name, value:w.value, theme:THEMES[HOME[f.foe]] ? HOME[f.foe] : 'meadow', map,
+    const cup = f.cup && d.cup && d.cup.me === f.me && d.cup.order[d.cup.i] === f.foe ? {i:d.cup.i, n:d.cup.order.length} : null;
+    return {name:`${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}`, race:true, me:f.me, foe:f.foe, seed:f.seed, diff:f.diff, cup, diffName:DIFF[f.diff].name, arch:w.name, value:w.value, theme:THEMES[HOME[f.foe]] ? HOME[f.foe] : 'meadow', map,
       budget:BUDGET, stars:[r10(BUDGET*.85), r10(BUDGET*.7)], color:colOf(f.foe), hint:`${nameOf(f.foe)}, «${w.name}». ${DIFF[f.diff].icon} ${DIFF[f.diff].name}`, enemy:() => w.foes.map(a => a.slice())};
   }
-  function chip(r, on, side, mark){ const any = r === 'any';
-    return `<button class="rwc${on ? ' on' : ''}" data-side="${side}" data-r="${r}" aria-pressed="${on}" style="--rc:${any ? '#8a7a5a' : colOf(r)}"><span class="i">${any ? '🎲' : RACE_ICON[r]}</span><span class="w">${any ? 'Любая' : chipOf(r)}</span>${mark ? `<em class="bd"${side === 'foe' ? ' title="Самая трудная победа над этой расой"' : ' title="Сколько рас побеждено"'}>${mark}</em>` : ''}</button>`; }
+  function chip(r, on, side, mark){ const any = r === 'any', cup = r === 'cup';
+    return `<button class="rwc${on ? ' on' : ''}" data-side="${side}" data-r="${r}" aria-pressed="${on}" style="--rc:${any ? '#8a7a5a' : cup ? '#d9a000' : colOf(r)}"><span class="i">${any ? '🎲' : cup ? '🏆' : RACE_ICON[r]}</span><span class="w">${any ? 'Любая' : cup ? 'Турнир' : chipOf(r)}</span>${mark ? `<em class="bd"${side === 'foe' ? ' title="Самая трудная победа над этой расой"' : ' title="Сколько рас побеждено"'}>${mark}</em>` : ''}</button>`; }
   function draw(){
     const d = data(), ts = typesOf(d.me), N = 8;
     const mine = d.won[d.me] || {};
     $('rwMe').innerHTML = LIST.map(r => { const n = beaten(d, r); return chip(r, r === d.me, 'me', n ? `${n}/${LIST.length}` : ''); }).join('');
-    $('rwFoe').innerHTML = ['any', ...LIST].map(r => chip(r, r === d.foe, 'foe', mine[r] ? DIFF[mine[r] - 1].icon : '')).join('');
+    $('rwFoe').innerHTML = ['any', ...LIST].map(r => chip(r, r === d.foe, 'foe', mine[r] ? DIFF[mine[r] - 1].icon : '')).join('') + chip('cup', d.foe === 'cup', 'foe', d.cups[d.me] ? DIFF[d.cups[d.me] - 1].icon : '');
+    const cont = cupFits(d), n = LIST.length - 1;
+    $('rwGo').textContent = d.foe !== 'cup' ? 'В бой!' : cont ? `▶ Турнир: этап ${d.cup.i + 1} из ${n}` : '🏆 Начать турнир';
     $('rwDiff').innerHTML = DIFF.map((x, i) => `<button class="rwdb${i === d.diff ? ' on' : ''}" data-d="${i}" aria-pressed="${i === d.diff}">${x.icon} ${x.name}<small>${x.note}</small></button>`).join('');
     $('rwInfo').innerHTML = `<div class="rwp">${ts.slice(0, N).map(iconHTML).join('')}${ts.length > N ? `<em>+${ts.length - N}</em>` : ''}</div>` +
-      `<div>${nameOf(d.me)} против ${d.foe === 'any' ? 'случайной расы' : manyOf(d.foe)}</div><div class="rwv">У тебя ${BUDGET} 💰${d.foe === 'any' ? '' : `, у врага около ${valueOf(d.me, d.foe, d.diff)} 💰`}</div>`
+      (d.foe === 'cup' ? `<div>🏆 ${nameOf(d.me)} против всех ${LIST.length - 1} рас подряд</div><div class="rwv">${cont ? `Пройдено ${d.cup.i} из ${n} · дальше ${nameOf(d.cup.order[d.cup.i])}` :
+        d.cup ? `Турнир ${manyOf(d.cup.me)} (этап ${d.cup.i + 1}) начнётся заново` : 'Проигранный этап можно переиграть'}</div>` :
+      `<div>${nameOf(d.me)} против ${d.foe === 'any' ? 'случайной расы' : manyOf(d.foe)}</div><div class="rwv">У тебя ${BUDGET} 💰${d.foe === 'any' ? '' : `, у врага около ${valueOf(d.me, d.foe, d.diff)} 💰`}</div>`)
   }
   let vsT = 0;
   function splash(L){ // v133: the «VS» card over the field for about two seconds (it lets taps through)
     const el = $('vsCard'), side = (r, c, sub) => `<div class="vs ${c}" style="--c:${colOf(r)}"><span class="i">${RACE_ICON[r]}</span>${chipOf(r)}<small>${sub}</small></div>`;
-    el.innerHTML = `<div class="vr">${side(L.me, 'l', 'твоя армия')}${side(L.foe, 'r', `${L.value} 💰`)}<span class="vx">⚔️</span></div><div class="vsub">«${L.arch}» · ${DIFF[L.diff].icon} ${DIFF[L.diff].name}</div>`;
+    el.innerHTML = `<div class="vr">${side(L.me, 'l', 'твоя армия')}${side(L.foe, 'r', `${L.value} 💰`)}<span class="vx">⚔️</span></div><div class="vsub">${L.cup ? `🏆 Этап ${L.cup.i + 1} из ${L.cup.n} · ` : ''}«${L.arch}» · ${DIFF[L.diff].icon} ${DIFF[L.diff].name}</div>`;
     el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); SFX.play('horn');
     clearTimeout(vsT); vsT = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 2300);
   }
   function open(){ draw(); $('raceBox').hidden = false; $('raceBox').scrollTop = 0; SFX.play('pop'); }
   function choose(side, r){
     const d = data();
-    if(side === 'me' && LIST.includes(r)) d.me = r; else if(side === 'foe' && (r === 'any' || LIST.includes(r))) d.foe = r; else if(side === 'diff' && [0, 1, 2].includes(+r)) d.diff = +r; else return;
+    if(side === 'me' && LIST.includes(r)) d.me = r; else if(side === 'foe' && (r === 'any' || r === 'cup' || LIST.includes(r))) d.foe = r; else if(side === 'diff' && [0, 1, 2].includes(+r)) d.diff = +r; else return;
     save(d); draw(); SFX.play('pop');
   }
-  function go(){ const d = data(); d.fight = fresh(d); save(d); $('raceBox').hidden = true; startLevel(RACE_IDX); }
+  function go(){ const d = data();
+    if(d.foe === 'cup'){ if(!cupFits(d)) d.cup = newCup(d); d.fight = cupFight(d.cup); } else d.fight = fresh(d);
+    save(d); $('raceBox').hidden = true; startLevel(RACE_IDX); }
+  function cupNext(){ const d = data(); if(!d.cup){ open(); return; } d.fight = cupFight(d.cup); save(d); $('raceBox').hidden = true; startLevel(RACE_IDX); } // v134: the result's «Этап N ▶»
   function menu(box){
     if(!shown()) return;
     const d = data(), f = d.fight;
     const b = document.createElement('button'); b.className = 'lvl rw'; b.id = 'raceBtn';
-    const sub = [f ? `Последняя: ${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}` : 'Твоя раса против армии другой', d.wins ? `побед ${d.wins}` : ''].filter(Boolean).map(p => `<span style="white-space:nowrap">${p}</span>`).join(' · ');
+    const sub = [d.cup ? `🏆 Турнир: ${chipOf(d.cup.me)}, этап ${d.cup.i + 1}/${d.cup.order.length}` : f ? `Последняя: ${chipOf(f.me)} ⚔️ ${chipOf(f.foe)}` : 'Твоя раса против армии другой', d.wins ? `побед ${d.wins}` : ''].filter(Boolean).map(p => `<span style="white-space:nowrap">${p}</span>`).join(' · ');
     b.innerHTML = `<span class="n">⚔️</span><span class="t"><b>Битва рас</b><small>${sub}</small></span>`;
     b.onclick = open;
     const at = box.querySelector('.rushwrap') || box.querySelector('#dailyBtn'); if(at) at.after(b); else box.prepend(b);
@@ -5573,13 +5594,22 @@ const RaceWar = (() => {
   function result(win, lines){ // called by endBattle
     try{
       const L = state.level, d = data();
-      if(win){ d.wins++; const o = d.won[L.me] || (d.won[L.me] = {}), was = o[L.foe] || 0; o[L.foe] = Math.max(was, L.diff + 1); save(d);
+      if(win){ d.wins++; const o = d.won[L.me] || (d.won[L.me] = {}), was = o[L.foe] || 0; o[L.foe] = Math.max(was, L.diff + 1);
         lines.push(`<div class="unl rw">⚔️ Армия ${manyOf(L.foe)} разбита! ${chipOf(L.me)}: побеждено рас ${beaten(d, L.me)} из ${LIST.length}</div>`);
         if(was && L.diff + 1 > was) lines.push(`<div>${DIFF[L.diff].icon} Теперь твоя лучшая победа над этой расой на уровне «${DIFF[L.diff].name}»</div>`); }
-      else lines.push(`<div>⚔️ Армия ${manyOf(L.foe)} оказалась сильнее. Переставь бойцов или начни новую битву.</div>`);
+      else if(!L.cup) lines.push(`<div>⚔️ Армия ${manyOf(L.foe)} оказалась сильнее. Переставь бойцов или начни новую битву.</div>`);
+      const c = d.cup;
+      if(L.cup && c && c.me === L.me && c.order[c.i] === L.foe){ // v134: a tournament stage
+        if(win){ c.i++;
+          if(c.i >= c.order.length){ d.cups[L.me] = Math.max(d.cups[L.me] || 0, c.diff + 1); d.cup = null; L.cupDone = true;
+            lines.push(`<div class="unl rw">🏆 Турнир выигран! ${nameOf(L.me)}: все ${c.order.length} рас побеждены подряд${c.lost ? `, переигровок ${c.lost}` : ' без единой переигровки'}</div>`); }
+          else { L.nextLabel = `Этап ${c.i + 1} ▶`; lines.push(`<div>🏆 Этап ${c.i} из ${c.order.length} пройден. Дальше: ${nameOf(c.order[c.i])}</div>`); } }
+        else { c.lost++; lines.push(`<div>🏆 Турнир не окончен: переставь армию и пройди этот этап снова.</div>`); }
+      }
+      save(d);
     }catch(e){}
   }
-  return {level, menu, cards, result, data, army, valueOf, open, choose, go, splash, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER, DIFF};
+  return {level, menu, cards, result, data, army, valueOf, open, choose, go, cupNext, splash, typesOf, LIST, HOME, MAP_POOL, BUDGET, POWER, DIFF};
 })();
 $('raceBox').addEventListener('click', e => { const b = e.target.closest('.rwc'); if(b) RaceWar.choose(b.dataset.side, b.dataset.r); const g = e.target.closest('.rwdb'); if(g) RaceWar.choose('diff', g.dataset.d); });
 $('rwGo').onclick = () => RaceWar.go();
