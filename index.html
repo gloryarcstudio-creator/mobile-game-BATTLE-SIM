@@ -823,7 +823,7 @@ const LEVELS = [
    // 3★ at 1450 needs a tuned mix (hammers+archers 100%, with a few falcons 75%); one-type armies at most 25% (ballistas); random mixes 15%
    enemy:()=>[...F('shield',0,-6,6,6,1.3), ...F('spear',0,-7.3,6,6,1.4), ...F('healer',0,-8.7,4,4,2.6), ...F('archer',0,-10,8,8,1.3), ...F('drummer',0,-11.3,2,2,4), ...F('catapult',0,-12.8,2,2,6)]},
   {name:'Озёрный рубеж', theme:'autumn', map:'lake', budget:1600, stars:[1450,1300], color:'#3f8fb0', bonus:true,
-   hint:'Испытание: враг обходит озеро двумя крыльями, а всадники бегут следом. Перекрой щитами оба берега и поставь за ними лучников, а по толпе рубак хорошо бьют пчёлы и бочки. Кого отбросят к середине, тот может утонуть.',
+   hint:'Испытание: враг обходит озеро двумя крыльями, а всадники бегут следом. Перекрой щитами оба берега и поставь за ними лучников, а по толпе рубак хорошо бьют пчёлы и бочки. Кого отбросят к середине, тот может утонуть, а дальше всех отбрасывает Рогач.',
    enemy:()=>[...F('shield',-7.5,-9.5,3,3), ...F('shield',7.5,-9.5,3,3), ...F('brawler',-7.5,-11,8,4,1.1), ...F('brawler',7.5,-11,8,4,1.1), ...F('spear',-7.5,-13,2,2), ...F('spear',7.5,-13,2,2), ...F('rider',0,-13.5,5,5,1.8), ...F('archer',0,-15.5,10,5,1.3), ...F('healer',0,-17.3,1,1), ...F('catapult',0,-18.6,1,1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
@@ -3159,7 +3159,8 @@ const MEDALS = [
   {id:'swarm',  icon:'🐝', name:'Пчелиный переполох', how:'Один рой пасечника ужалил восьмерых врагов.',    test:c => c.sting >= 8},
   {id:'flag',   icon:'🎌', name:'Под знаменем',       how:'Знамёна сберегли своим 400 здоровья за бой.',      test:c => c.saved >= 400}, // v55
   {id:'falls',  icon:'💦', name:'Водопад',            how:'Сбрось трёх врагов с края брода в водопад за один бой.', test:c => c.fall >= 3}, // v62: the ford's open sides (trial «Переправа»)
-  {id:'hawk',   icon:'🦅', name:'Соколиный глаз',     how:'Соколы сбили врагов с толку 100 раз за один бой.', test:c => c.blind >= 100} // v69: 5-6 falcons in «Соколиная охота» reach about 50, ten of them 90-180
+  {id:'hawk',   icon:'🦅', name:'Соколиный глаз',     how:'Соколы сбили врагов с толку 100 раз за один бой.', test:c => c.blind >= 100}, // v69: 5-6 falcons in «Соколиная охота» reach about 50, ten of them 90-180
+  {id:'pond',   icon:'🐸', name:'Круги на воде',      how:'Сбрось трёх врагов в глубину озера за один бой.', test:c => c.lake >= 3} // v74: «Озёрный рубеж»; Rogach shoves get 2-4, shields and archers alone 0-1
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -3171,7 +3172,7 @@ function checkMedals(win){ // returns the medals this battle earned
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
-    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind};
+    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind, lake:stats.lake};
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -3282,7 +3283,7 @@ function endBattle(winner){
   const mine = by(0), theirs = by(1);
   const mvp = Object.entries(mine).sort((a,b) => b[1].dealt - a[1].dealt)[0];
   const lines = [`<div>Выжило: <b style="color:var(--blue)">синих ${b}</b>, <b style="color:var(--red)">красных ${r}</b> · ${Math.round(state.time)} с</div>`];
-  if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в море` : ''}</div>`);
+  if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в ${MAP.lakes ? 'воду' : 'море'}` : ''}</div>`);
   if(stats.rings[1] || stats.rings[0]) lines.push(`<div>Упали в ${MAP.lakes ? 'воду' : 'море'}: красных ${stats.rings[1]}${stats.fall ? ` (в водопад ${stats.fall})` : ''}${stats.lake ? ` (в озеро ${stats.lake})` : ''}, синих ${stats.rings[0]}</div>`); // v62: red ones down the ford's falls
   if(stats.saved >= 1) lines.push(`<div>🎌 Знамёна сберегли синим ${Math.round(stats.saved)} здоровья</div>`); // v57
   if(stats.blind) lines.push(`<div>🦅 Соколы сбили врагов с толку: ${stats.blind} раз${[2,3,4].includes(stats.blind % 10) && !(stats.blind % 100 >= 12 && stats.blind % 100 <= 14) ? 'а' : ''}</div>`); // v69
