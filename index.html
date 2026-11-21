@@ -496,6 +496,10 @@ const DEFS = {
   netter:   {name:'Ловчий',      emoji:'🪢', cost:70,  hp:100,  dmg:10, aoe:1.8, dur:3, range:9, cd:4.5, speed:3, r:.4, mass:1, kind:'net', desc:'Бросает сеть. Пойманные враги стоят на месте и бьют вдвое реже, а всадник теряет разгон.'},
   // v53 «Знаменосец»: allies within aura m take `guard` less damage and are pushed and lifted 40% less; he does not fight (a drummer's kind of AI)
   banner:   {name:'Знаменосец',  emoji:'🎌', cost:55,  hp:120,  range:0, cd:1, speed:2.8, r:.42, mass:1.3, kind:'aura', aura:4.5, guard:.25, desc:'Союзники рядом получают на четверть меньше урона, и их труднее сбить с ног. Сам не бьёт.'},
+  // v67 «Сокольник»: sends his falcon across the field at the enemy's back line; it never misses, wounds (armour turns most of it), and the
+  // mark and everyone within baoe are put off their stroke: each one's next shot, heal or blow waits blind s longer. Shields shrug it off.
+  // v67 sweeps (fduel.js, 4 falconers on a core army): best of the back-line add-ons against archers, healers and drummers; on par elsewhere
+  falcon:   {name:'Сокольник',   emoji:'🦅', cost:65,  hp:80,   dmg:16, range:14, cd:3.4, speed:3.0, r:.4,  mass:1,   kind:'falcon', blind:2.2, baoe:1.8, desc:'Пускает сокола через всё поле на стрелков, лекарей и машины врага. Сокол ранит и сбивает с толку: цель долго не может ударить.'},
   beast:    {name:'Рогач',       emoji:'🐗', cost:350, hp:1250, dmg:30, range:1.6, cd:1.6, speed:2.3, r:1.4, mass:10, kind:'stomp', knock:9, lift:7, desc:'Раскидывает толпу рогами. Боится стрел и щитоносцев.'},
   drummer:  {name:'Барабанщица', emoji:'🥁', cost:45,  hp:80,   range:0, cd:1, speed:2.9, r:.4, mass:1, kind:'aura', aura:4, fem:true, desc:'Союзники рядом бегают на 15% и бьют на 30% быстрее.'},
   hooker:   {name:'Крюкарь',     emoji:'🪝', cost:50,  hp:75,   dmg:30, range:9,  cd:4, speed:3.1, r:.4,  mass:1,   kind:'hook', desc:'Цепляет крюком катапульты, травниц и стрелков и тащит к своим. Хрупкий, Рогача не сдвинет.'},
@@ -515,11 +519,13 @@ const DEFS = {
   chief:    {name:'Вождь',       emoji:'👑', cost:300, hp:1300, dmg:46, range:.8, cd:1.25, speed:2.4, r:.7, mass:6, kind:'melee', knock:6, roar:6, roarR:3.4, roarDmg:12, roarKnock:11, roarLift:4,
              desc:'Огромный воин с топором. Рубит пехоту и всадников, а когда его окружают, рёвом раскидывает всех вокруг. Боится лучников и крюкарей.'},
 };
-const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear','steppe','chief','ballista','bee','netter','banner'];
+const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear','steppe','chief','ballista','bee','netter','banner','falcon'];
 const NET_PREY = {rider:8, beast:8, bomber:8, chief:6, hammer:6, steppe:5, spear:3, brawler:2}; // v42: whom the net goes for first
-const HOOK_PREY = {catapult:14, ballista:14, healer:12, drummer:12, banner:12, archer:10, bee:10, netter:10}; // whom the hook goes for first
-const RIDER_PREY = {catapult:16, ballista:16, archer:14, healer:14, drummer:14, banner:14, bee:14, netter:12, hooker:8, steppe:10}; // whom the rider rides at first (metres of detour it accepts)
+const HOOK_PREY = {catapult:14, ballista:14, healer:12, drummer:12, banner:12, archer:10, bee:10, netter:10, falcon:10}; // whom the hook goes for first
+const RIDER_PREY = {catapult:16, ballista:16, archer:14, healer:14, drummer:14, banner:14, bee:14, netter:12, hooker:8, steppe:10, falcon:12};
+const FALCON_PREY = {catapult:9, ballista:9, archer:8, healer:8, bee:7, netter:7, falcon:7, hooker:6, steppe:6, drummer:4, banner:4}; // v67: whom the falcon goes for first // whom the rider rides at first (metres of detour it accepts)
 const TIPS = {
+  falcon:'Сокольник пускает сокола в тыл, и стрелки с травницами под ним то и дело сбиваются. Сокол почти не ранит щитоносцев. Самого сокольника достань всадниками или лучниками.',
   brawler:'Толпу рубак бей своей толпой побольше. Позже её раскидают бочкари, катапульта и Рогач.',
   shield:'Щитоносцы медленные и плохо бьют. Их задавит толпа рубак.',
   archer:'Лучники бьют залпом по толпе. Не сбивай армию в кучу и ставь вперёд щитоносцев: им стрелы почти не страшны.',
@@ -539,7 +545,7 @@ const TIPS = {
   chief:'Вождь рёвом раскидывает тех, кто его окружил, и рубит пехоту. Не лезь к нему толпой: расстреляй его лучниками или утащи крюкарями.',
   rider:'Всадники скачут в обход к тылу. Прикрой тыл щитоносцами: щит остановит удар с разгона. Толпа рубак окружит всадника.'
 };
-const TIP_USES = {brawler:['bomber','catapult','beast'], shield:['brawler','bee'], archer:['shield'], healer:['catapult','bomber','bee'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], banner:['hooker','rider','catapult'], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler'], steppe:['rider','shield','brawler'], chief:['archer','hooker'], ballista:['rider','brawler'], bee:['archer','rider'], netter:['archer','rider']}; // the cards each tip tells the player to use
+const TIP_USES = {falcon:['rider','archer','shield'], brawler:['bomber','catapult','beast'], shield:['brawler','bee'], archer:['shield'], healer:['catapult','bomber','bee'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], banner:['hooker','rider','catapult'], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler'], steppe:['rider','shield','brawler'], chief:['archer','hooker'], ballista:['rider','brawler'], bee:['archer','rider'], netter:['archer','rider']}; // the cards each tip tells the player to use
 
 const THEMES = {
   meadow:{skyTop:'#8fd3ec', skyBot:'#e9f7fb', grass:0x9fcd4c, grass2:0x8cbd3f, cliff:0xa9abba, water:0x46b6bd, leaves:[0x8fbf3a,0xa6cf4c,0x7aa833,0x98c844], trunk:0x8a5a3b, rock:0x9c9eac},
@@ -1223,6 +1229,15 @@ function buildHumanoid(type, team){
     const fl = pivot(st,0,2.66,0,'hook'); // the humanoid's free animated pivot carries the cloth
     part(fl,GEO.box,C.main,.045,.62,.9,0,-.33,-.47); part(fl,GEO.box,0xf2c94c,.05,.09,.9,0,-.6,-.47); part(fl,GEO.box,C.light,.05,.2,.2,0,-.3,-.5); // cloth, gold hem, an emblem
     armR.rotation.x = -.5; armR.rotation.z = -.15; armL.rotation.x = -.8; armL.rotation.z = .55; // both hands on the pole
+  } else if(type === 'falcon'){ // v67 falconer: a hunter's cap with a long feather, a leather jerkin, a thick glove held up with the falcon on it
+    part(head,GEO.ico,0x5d6b3a,1.12,.56,1.12,0,.46,0); part(head,GEO.cyl10,C.light,1.16,.16,1.16,0,.3,0); part(head,GEO.box,0xefe6d2,.09,.95,.14,-.5,.95,-.15).rotation.z = .55; // cap, team band, feather
+    part(body,GEO.box,0x8a5a3b,.5,.56,.06,0,1.0,.17); part(body,GEO.ico,0x6e4a35,.15,.13,.1,.22,.76,.18); // jerkin and the lure pouch
+    part(hand,GEO.box,0xc9a26a,.2,.26,.2,0,-.04,0); // the glove
+    const fv = pivot(hand,0,0,0,'hook'); fv.rotation.x = 1.4; // the bird sits upright while the fist is held up (arm at -1.4)
+    part(fv,GEO.ico,0x7a5a3e,.15,.2,.14,0,.26,0); part(fv,GEO.ico,0xe8dcc4,.1,.14,.06,0,.25,.09); part(fv,GEO.ico,0x6b4e36,.1,.1,.1,0,.44,.03); // body, pale chest, head
+    part(fv,GEO.cone,0xf2c94c,.035,.08,.035,0,.43,.13).rotation.x = Math.PI/2; part(fv,GEO.box,0x5e4632,.1,.2,.04,0,.1,-.12).rotation.x = -.4; // beak, tail
+    for(const sd of [-1, 1]) part(fv,GEO.box,0x5e4632,.05,.24,.16,sd*.13,.25,-.02); // folded wings
+    armR.rotation.x = -1.4;
   } else if(type === 'drummer'){
     part(head,GEO.cyl10,C.dark,1.3,.35,1.3,0,.55,0); part(head,GEO.box,0xf2b632,.15,1.1,.15,.3,1.1,0).rotation.z = -.4; // hat + feather
     const dr = pivot(body,0,1.0,.33); dr.rotation.x = Math.PI/2;
@@ -1634,7 +1649,7 @@ class Unit{
           else if(!want && this.rc <= 0 && this.boxed < 2 && !braced(t) && this.run < d.run){ this.peel = d.peel; this.rc = d.rc; this.peelS = this.flank || (Math.random() < .5 ? -1 : 1); want = true; }
         }
         let fx = dx, fz = dz, fd = dist;
-        if(this.type === 'archer'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } }
+        if(this.type === 'archer' || this.type === 'falcon'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } } // v67: the falconer steps back from melee like an archer
         else if(d.kite){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } // v19 horse archer: rides off from melee while the horse has wind
           if(this.kiteT == null) this.kiteT = d.kite;
           if(n && !n.dead && fd < 3.4 && n.def.range < 3 && this.kiteT > 0){ want = true; away = true; this.kiteT -= dt; } else this.kiteT = Math.min(d.kite, this.kiteT + dt*.5); }
@@ -1741,6 +1756,11 @@ class Unit{
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
         const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (dd < R + f.r ? 6 : 0) - (RIDER_PREY[f.type] ? 3 : 0) + (f.def.armor ? 5 : 0);
         if(score < bd){ bd = score; best = f; } }
+    } else if(this.type === 'falcon'){ // v67: back-liners first (it walks up to reach them), not one already put off its stroke, armour last; notes the nearest foe to step back from
+      const R = this.def.range + this.r; let nd = 1e9;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - 1.5*(FALCON_PREY[f.type] || 0) + (f.def.armor ? 12 : 0) + (f.cd > 1 ? 4 : 0) - (dd < R + f.r ? 3 : 0); // it walks up to a back line it can reach, past a shield wall in reach
+        if(score < bd){ bd = score; best = f; } }
     } else if(this.type === 'hooker'){ // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
       const R = this.def.range + 2;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
@@ -1759,6 +1779,7 @@ class Unit{
     else if(k === 'bolt'){ this.atk = 1; shootBolt(this, t); SFX.play('bolt'); }
     else if(k === 'hive'){ this.atk = 1; shoot('hive', this, t); SFX.play('whoosh'); }
     else if(k === 'net'){ this.atk = 1; shoot('net', this, t); SFX.play('whoosh'); }
+    else if(k === 'falcon'){ this.atk = 1; sendFalcon(this, t); SFX.play('whoosh'); } // v67
     else if(k === 'heal'){
       let n = 0;
       for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ const h0 = u.hp; u.hp = Math.min(u.maxHp, u.hp + d.heal); this.healed += u.hp - h0; n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
@@ -1837,6 +1858,10 @@ class Unit{
     } else if(k === 'banner'){ // v53: hands stay on the pole; the cloth streams back and flutters, harder on the run
       p.armR.rotation.x = -.5 + (moving ? sw*.06 : 0); p.armL.rotation.x = -.8;
       p.hook.rotation.y = (moving ? Math.sin(this.phase*1.7)*.18 : Math.sin(this.phase*2.3)*.35);
+    } else if(k === 'falcon'){ // v67: the fist held up with the bird on it; a throw is a quick forward cast, the glove empty till the next bird is near
+      p.armL.rotation.x = -sw*.6;
+      p.armR.rotation.x = this.atk > 0 ? -1.4 - 1.1*Math.sin(this.atk*Math.PI) : (moving ? -1.3 + sw*.08 : -1.4);
+      p.hook.visible = state.mode !== 'battle' || this.cd < this.def.cd*.5;
     } else if(k === 'drummer'){
       const b = this.atk > 0 ? Math.sin(this.atk*Math.PI*2) : 0;
       p.armL.rotation.x = -.9 - b*.7; p.armR.rotation.x = -.9 + b*.7;
@@ -2058,6 +2083,7 @@ const HOOK_GEO = (() => { const g = new THREE.Group(), h = pivot(g, 0, 0, 0); h.
 const projPool = [];
 function getProj(kind){
   let p = projPool.find(q => !q.busy && q.kind === kind);
+  if(!p && kind === 'falcon'){ const mesh = offDice(() => falconMesh()); if(!INSTFX) scene.add(mesh); p = {kind, mesh}; projPool.push(p); } // v67
   if(!p){ const mesh = offDice(() => new THREE.Mesh(kind === 'arrow' || kind === 'bolt' ? ARROW_GEO : kind === 'hook' ? HOOK_GEO : kind === 'net' ? GEO.ico1 : GEO.dode, kind === 'boulder' ? M(0x6f6b72) : kind === 'hive' ? M(0xd9a441) : kind === 'net' ? M(0xd8c79a) : VC_MAT));
     if(kind === 'boulder') mesh.scale.setScalar(.45);
     if(kind === 'hive') mesh.scale.set(.32, .38, .32); // v39: a straw hive
@@ -2068,6 +2094,37 @@ function getProj(kind){
   p.busy = true; p.mesh.visible = true; return p;
 }
 function releaseProj(p){ p.busy = false; p.mesh.visible = false; }
+/* v67 the falcon: flies out on a curve, homing on its mark (it never misses), dives, strikes and is gone; the falconer has the next bird on the glove. */
+const FALCON_GEO = {body:new THREE.IcosahedronGeometry(1, 0).scale(.13, .11, .3), wl:new THREE.BoxGeometry(.5, .03, .2).translate(.27, 0, 0), wr:new THREE.BoxGeometry(.5, .03, .2).translate(-.27, 0, 0),
+  head:new THREE.IcosahedronGeometry(.09, 0), tail:new THREE.BoxGeometry(.16, .03, .18)};
+function falconMesh(){
+  const m = new THREE.Mesh(FALCON_GEO.body, M(0x7a5a3e)), wl = new THREE.Mesh(FALCON_GEO.wl, M(0x5e4632)), wr = new THREE.Mesh(FALCON_GEO.wr, M(0x5e4632));
+  const h = new THREE.Mesh(FALCON_GEO.head, M(0xe8dcc4)), t = new THREE.Mesh(FALCON_GEO.tail, M(0x6b4e36)); h.position.set(0, .04, .28); t.position.z = -.32;
+  m.add(wl, wr, h, t); m.scale.setScalar(1.4); return m; // a touch larger than life, so it reads from the camera
+}
+function sendFalcon(from, t){
+  const p = getProj('falcon'), y = from.y + 1.7;
+  Object.assign(p, {team:from.team, src:from, tgt:t, t:0, T:Math.max(.35, Math.hypot(t.x-from.x, t.z-from.z)/15), x0:from.x, y0:y, z0:from.z, side:rand(0,1) < .5 ? -1 : 1});
+  p.mesh.position.set(from.x, y, from.z); projectiles.push(p);
+}
+function falconAt(p, k, out){ // a curve out to one side and a dive onto the mark where it stands now
+  const t = p.tgt, dx = t.x - p.x0, dz = t.z - p.z0, L = Math.hypot(dx, dz) || 1, arc = Math.sin(k*Math.PI)*Math.min(3, L*.25)*p.side;
+  out.set(p.x0 + dx*k - dz/L*arc, p.y0 + (t.y + 1.1 - p.y0)*k + Math.sin(k*Math.PI)*(1.5 + L*.12), p.z0 + dz*k + dx/L*arc); return out;
+}
+function updateFalcon(p, dt){ // true when done
+  const t = p.tgt; p.t += dt; const k = Math.min(1, p.t/p.T);
+  if(t.dead || t.removed){ puff(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, 0xd9c3a0, .3, true); return true; } // its mark is gone: it wheels off
+  if(k >= 1){ falconHit(p.src, t); return true; }
+  falconAt(p, k, p.mesh.position); p.mesh.lookAt(falconAt(p, Math.min(1, k + .03), _v));
+  const f = Math.sin(p.t*24)*.6; p.mesh.children[0].rotation.z = f; p.mesh.children[1].rotation.z = -f;
+  return false;
+}
+function falconHit(s, t){
+  t.hurt(s.def.dmg*rand(.85,1.15), (t.x - s.x) || .01, t.z - s.z, 0, 0, true, s); // claws count as a shot: armour turns most of it
+  const B2 = (s.def.baoe || 0)**2; // the dive scatters the mark and everyone close by: each one's next shot, heal or blow waits blind s longer (birds on one mark add up only so far); armour stands firm
+  for(const u of alive[t.team]) if(!u.dead && !u.def.armor && (u === t || (u.x-t.x)**2 + (u.z-t.z)**2 < B2)) u.cd = Math.min(Math.max(u.cd, 0) + s.def.blind, s.def.blind*1.5 + u.def.cd);
+  puff(t.x, t.y + 1.6, t.z, 0xd9c3a0, .35, true); SFX.play('whip');
+}
 function shoot(kind, from, t){
   const speed = kind === 'arrow' ? 20 : 13;
   const dist = Math.hypot(t.x-from.x, t.z-from.z), T = Math.max(.25, dist/speed);
@@ -2138,6 +2195,7 @@ function updateProjectiles(dt){
   for(let i=projectiles.length-1;i>=0;i--){
     const p = projectiles[i];
     if(p.kind === 'hook'){ if(updateHook(p, dt)){ p.src.hookOut = false; projectiles.splice(i,1); releaseProj(p); } continue; }
+    if(p.kind === 'falcon'){ if(updateFalcon(p, dt)){ projectiles.splice(i,1); releaseProj(p); } continue; } // v67
     if(p.kind === 'bolt'){ if(updateBolt(p, dt)){ projectiles.splice(i,1); if(onGround(p.x, p.z) && p.n < p.max){ p.mesh.position.y = .3; stuck.push({p, t:2.5}); } else releaseProj(p); } continue; }
     p.t += dt; const s = Math.min(1, p.t/p.T);
     const px = p.sx + (p.tx-p.sx)*s, pz = p.sz + (p.tz-p.sz)*s, py = p.sy*(1-s) + p.peak*4*s*(1-s);
@@ -2238,7 +2296,7 @@ function fxPut(o){
 }
 function warmFX(){ // create every projectile batch now (hidden) so the renderer.compile() at start-up builds their programs, not the first shot
   if(!INSTFX) return;
-  for(const kind of ['arrow', 'hook', 'boulder', 'bolt', 'hive', 'net']){ const p = getProj(kind); p.mesh.updateMatrixWorld(true); p.mesh.traverse(o => { if(o.isMesh) fxPut(o); }); releaseProj(p); }
+  for(const kind of ['arrow', 'hook', 'boulder', 'bolt', 'hive', 'net', 'falcon']){ const p = getProj(kind); p.mesh.updateMatrixWorld(true); p.mesh.traverse(o => { if(o.isMesh) fxPut(o); }); releaseProj(p); }
   for(const b of fxBatches.values()){ b.n = 0; b.mesh.count = 0; b.mesh.visible = false; }
 }
 function drawFX(){
@@ -2728,10 +2786,11 @@ function statLine(d){
   else if(d.kind === 'bolt') parts.push(`🎯 ${d.dmg} навылет до ${d.pierce} врагов, ×2 по щитам`);
   else if(d.kind === 'net') parts.push(`🪢 сеть на ${String(d.dur).replace('.', ',')} с`);
   else if(d.kind === 'hive') parts.push(`🐝 ${d.dmg}/с каждому в рое, ${String(d.dur).replace('.', ',')} с`);
+  else if(d.kind === 'falcon') parts.push(`🦅 ${d.dmg} и сбивает с толку на ${String(d.blind).replace('.', ',')} с`); // v67
   else parts.push(`⚔ ${Math.round(d.dmg/d.cd)}/с${d.aoe ? ' по площади' : ''}`);
   if(d.kind === 'charge') parts.push(`💥 ${d.charge} с разгона`);
   if(d.vs) parts.push('×3 всадникам и Рогачу');
-  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook' || d.kind === 'bolt' || d.kind === 'hive' || d.kind === 'net') parts.push(`📏 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
+  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook' || d.kind === 'bolt' || d.kind === 'hive' || d.kind === 'net' || d.kind === 'falcon') parts.push(`📏 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
   return parts.join(' · ');
 }
 function vetNote(){ // v18: veterans standing in the rush's zone
@@ -2877,7 +2936,7 @@ const Army = { // v8: the army last sent into battle on each level comes back wh
   }
 };
 const MANY = {brawler:'Рубаки', shield:'Щитоносцы', archer:'Лучники', healer:'Травницы', catapult:'Катапульты', bomber:'Бочкари', beast:'Рогачи', drummer:'Барабанщицы',
-  hooker:'Крюкари', hammer:'Молотобойцы', rider:'Всадники', spear:'Копейщики', steppe:'Степняки', chief:'Вожди', ballista:'Баллисты', bee:'Пасечники', netter:'Ловчие', banner:'Знаменосцы'};
+  hooker:'Крюкари', hammer:'Молотобойцы', rider:'Всадники', spear:'Копейщики', steppe:'Степняки', chief:'Вожди', ballista:'Баллисты', bee:'Пасечники', netter:'Ловчие', banner:'Знаменосцы', falcon:'Сокольники'};
 const Hold = { // v35: the order «стоять»: every fighter of a chosen type waits where it was put until a foe comes close or hits it; kept per level in 'isl-hold'
   MAX: 30, // s into the battle when every order ends, so two waiting armies still meet
   sets: [new Set(), new Set()],
@@ -3340,11 +3399,11 @@ const Daily = (() => {
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0, ford:0};
-  const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
+  const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner' && t !== 'falcon'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
-  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
-  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4, spear:1.3, netter:2, bee:2.2, banner:3, steppe:2.2, ballista:4.4}; // spacing in a row
-  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3, spear:10, netter:6, bee:6, banner:3, steppe:6, ballista:3};
+  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, falcon:6.6, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
+  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4, spear:1.3, netter:2, bee:2.2, banner:3, falcon:2.2, steppe:2.2, ballista:4.4}; // spacing in a row
+  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3, spear:10, netter:6, bee:6, banner:3, falcon:6, steppe:6, ballista:3};
   const MAX_UNITS = 50;
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local calendar day
