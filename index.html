@@ -1125,6 +1125,7 @@ function buildWorld(themeKey, mapKey){
   if(MAP.build) MAP.build(deco, land); // a map's own extra structures (stilts and seam trim on «Три моста»)
   if(T.extra) T.extra(deco); // v66: a theme's own far scenery (the smoking peak of «Огненный остров»)
   FordFx.set(); // v64: flowing water on «Брод» (nothing on other maps)
+  WaterFx.set(); // v76: rings round waders, and on the lake
   const zb = MAP.zones; const fx0 = Math.min(zb[0].x0, zb[1].x0)-1.5, fx1 = Math.max(zb[0].x1, zb[1].x1)+1.5;
   const fz0 = Math.min(zb[0].z0, zb[1].z0)-1.5, fz1 = Math.max(zb[0].z1, zb[1].z1)+1.5;
   const free = (x, z, pad) => {
@@ -2419,6 +2420,38 @@ const FordFx = (() => {
       o.position.set(q.sd > 0 ? f.x1 - .05 : f.x0 + .05, -.08 + .1*q.t, q.z); o.rotation.set(q.t*3, q.t*2, 0); o.scale.set(sc, sc*.7, sc); o.updateMatrix(); foam.setMatrixAt(i, o.matrix);
     });
     rip.instanceMatrix.needsUpdate = true; foam.instanceMatrix.needsUpdate = true;
+  }
+  return {set, tick};
+})();
+/* v76: rings on the water. Fighters wading through a ford or the lake's shallows leave spreading rings behind them, and the still
+   water of «Озеро» rings now and then. Visual only (fxRand), off under reduced motion like the ford's flow; built into the world. */
+const WaterFx = (() => {
+  let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  const N = 64, o = new THREE.Object3D(), r = (lo, hi) => lo + fxRand()*(hi - lo), c0 = new THREE.Color(0xf6fdff), cl = new THREE.Color(), cf = new THREE.Color(0x3cb6cc), col = new THREE.Color();
+  let mesh = null, Q = [], next = 0, amb = 0; const last = new WeakMap();
+  function set(){
+    mesh = null; Q = []; next = 0; if(quiet || !world || !(MAP.fords || MAP.lakes)) return;
+    cl.set(T.water).lerp(new THREE.Color(0xffffff), .12); // the lake's own colour, so a ring fades into it
+    mesh = new THREE.InstancedMesh(new THREE.RingGeometry(.8, 1, 28).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({transparent:true, opacity:.75, depthWrite:false}), N);
+    mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh);
+    for(let i = 0; i < N; i++){ Q.push({t:1, life:1, x:0, y:-9, z:0, s:1, lake:true}); mesh.setColorAt(i, c0); }
+    tick(0);
+  }
+  function ring(x, y, z, s, life, lake){ const q = Q[next]; next = (next + 1) % N; Object.assign(q, {x, y, z, s, life, lake, t:0}); }
+  function tick(dt){
+    if(!mesh) return;
+    if(dt > 0){
+      for(const u of units){ if(u.dead || u.fell || u.y > .05) continue;
+        const lk = !!(MAP.lakes && inShallow(u.x, u.z)), fd = !lk && !!(MAP.fords && inFord(u.x, u.z)); if(!lk && !fd) continue;
+        let p = last.get(u); if(!p){ p = {x:u.x, z:u.z, d:r(0, .6)}; last.set(u, p); }
+        p.d += Math.hypot(u.x - p.x, u.z - p.z); p.x = u.x; p.z = u.z;
+        if(p.d > 1.1){ p.d = 0; ring(u.x, lk ? .108 : -.08, u.z, u.r*2 + .35, r(1, 1.4), lk); } } // a ring each step or so, round the legs
+      if(MAP.lakes){ amb -= dt; if(amb <= 0){ amb = r(.45, 1); const l = MAP.lakes[0], a = r(0, 6.283), d = Math.sqrt(fxRand())*(l.r - .7);
+        ring(l.x + Math.cos(a)*d, .108, l.z + Math.sin(a)*d, r(.45, .85), r(1.6, 2.4), true); } } // a fish, a drop, a breath of wind
+    }
+    Q.forEach((q, i) => { q.t = Math.min(1, q.t + dt/q.life); const k = q.t, sc = k >= 1 ? 1e-4 : q.s*(.25 + .75*Math.sqrt(k));
+      o.position.set(q.x, q.y, q.z); o.scale.set(sc, 1, sc); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, col.copy(c0).lerp(q.lake ? cl : cf, k)); });
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   }
   return {set, tick};
 })();
@@ -3918,7 +3951,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
