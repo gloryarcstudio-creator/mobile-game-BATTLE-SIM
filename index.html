@@ -83,7 +83,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .rf.on{background:var(--ink);color:#fff}
 #raceBar.ic .rf:not(.on) .w{display:none} /* v105: many races: icons, and the name only on the chosen chip */
 #raceBar.ic .rf:not(.on){padding:3px 7px;font-size:14px}
-.rf[data-r=orc]{box-shadow:0 2px 0 #6f9a3e}.rf[data-r=demon]{box-shadow:0 2px 0 #c0392b}.rf[data-r=elf]{box-shadow:0 2px 0 #2a9d8f}.rf[data-r=undead]{box-shadow:0 2px 0 #7d6b91}.rf[data-r=dwarf]{box-shadow:0 2px 0 #c27c2c}
+.rf[data-r=orc]{box-shadow:0 2px 0 #6f9a3e}.rf[data-r=demon]{box-shadow:0 2px 0 #c0392b}.rf[data-r=elf]{box-shadow:0 2px 0 #2a9d8f}.rf[data-r=undead]{box-shadow:0 2px 0 #7d6b91}.rf[data-r=dwarf]{box-shadow:0 2px 0 #c27c2c}.rf[data-r=lizard]{box-shadow:0 2px 0 #8cb21a}
 .card{flex:0 0 calc((100% - 30px)/6);min-width:52px;max-width:84px;background:var(--panel);border-radius:14px;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:0;box-shadow:0 3px 0 var(--line);border:2px solid transparent;transition:transform .12s;position:relative}
 .card img{width:100%;max-width:54px;aspect-ratio:1;object-fit:contain;pointer-events:none;display:block}
 .card .em{font-size:26px;line-height:54px;height:54px}
@@ -95,6 +95,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card.elf{box-shadow:0 3px 0 #2a9d8f} /* v92: an elf */
 .card.undead{box-shadow:0 3px 0 #7d6b91} /* v97: the undead */
 .card.dwarf{box-shadow:0 3px 0 #c27c2c} /* v101: a dwarf */
+.card.lizard{box-shadow:0 3px 0 #8cb21a} /* v106: a lizardman */
 .card .nb{position:absolute;right:2px;bottom:19px;min-width:18px;background:var(--ink);color:#fff;font-size:10.5px;font-weight:900;line-height:15px;padding:0 4px;border-radius:8px;font-variant-numeric:tabular-nums;pointer-events:none} /* v41: count on the field */
 .card .hd{position:absolute;top:-4px;left:1px;font-size:13px;line-height:1;filter:drop-shadow(0 1px 0 rgba(20,28,40,.35))} /* v35: this type holds its spot */
 .card .new{position:absolute;top:-5px;right:2px;background:var(--red);color:#fff;font-size:9.5px;font-weight:900;padding:2px 4px;border-radius:8px;letter-spacing:0}
@@ -226,6 +227,7 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 .cx.elf{border-color:rgba(42,157,143,.55)}
 .cx.undead{border-color:rgba(125,107,145,.55)}
 .cx.dwarf{border-color:rgba(194,124,44,.55)}
+.cx.lizard{border-color:rgba(140,178,26,.55)}
 .cx .pic{grid-row:1/span 3;width:64px;height:64px;display:grid;place-items:center;font-size:34px}
 .cx .pic img{width:72px;height:72px;margin:-4px}
 .cx .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -589,6 +591,11 @@ const DEFS = {
   // when two or more foes crowd him the boiler vents (vent()): a blast of steam round him scalds and throws them back, then it builds up again for ventCd s
   iron:     {name:'Железный страж', emoji:'⚙️', cost:230, hp:1050, dmg:34, range:1.1, cd:1.5, speed:1.9, r:.85, mass:8, kind:'melee', knock:4, armor:.4, race:'dwarf', vent:2.8, ventCd:3.6, ventDmg:18, ventKnock:5,
              desc:'Гном в клёпаной паровой броне. Стрелы, пули и камни почти не берут его стальные листы. Когда враги обступают его, котёл выпускает пар: всех вокруг обдаёт кипятком и отбрасывает. Медленный.'},
+  // v106 «Ядострел», the first of the lizardfolk (race: 'lizard'): a blowpipe. A light dart (a shot: armour turns it, a ghost lets it through, a dancer may slip it)
+  // and venom: the foe it lands on is poisoned for vdur s, venom a second for each dose, up to vmax doses (armour does not help), and cannot be healed while it lasts.
+  // He sends his darts where the venom is thinnest, so it spreads through the enemy's ranks; the undead have no blood to poison
+  darter:   {name:'Ядострел',    emoji:'🦎', cost:45,  hp:70,   dmg:5,  range:8,   cd:1.3, speed:3.1, r:.4,  mass:1,   kind:'dart', venom:4, vdur:5, vmax:3, race:'lizard',
+             desc:'Ящер с духовой трубкой. Отравленный дротик: яд жжёт врага пять секунд, дозы от новых дротиков складываются, а пока действует яд, врага не лечат. От яда не спасёт и щит, только нежить его не боится.'},
   bones:    {name:'Костяк',      emoji:'🦴', cost:0,   hp:40,   dmg:12, range:.5,  cd:.9,  speed:2.8, r:.38, mass:.8,  kind:'melee', knock:1, race:'undead', pet:true,
              desc:'Поднявшиеся кости: слабее скелета и второй раз уже не встанут.'},
   beast:    {name:'Рогач',       emoji:'🐗', cost:350, hp:1250, dmg:30, range:1.6, cd:1.6, speed:2.3, r:1.4, mass:10, kind:'stomp', knock:9, lift:7, desc:'Раскидывает толпу рогами. Боится стрел и щитоносцев.'},
@@ -610,9 +617,9 @@ const DEFS = {
   chief:    {name:'Вождь',       emoji:'👑', cost:300, hp:1300, dmg:46, range:.8, cd:1.25, speed:2.4, r:.7, mass:6, kind:'melee', knock:6, roar:6, roarR:3.4, roarDmg:12, roarKnock:11, roarLift:4,
              desc:'Огромный воин с топором. Рубит пехоту и всадников, а когда его окружают, рёвом раскидывает всех вокруг. Боится лучников и крюкарей.'},
 };
-const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear','steppe','chief','ballista','bee','netter','banner','falcon','houndsman','brute','shaman','axer','imp','spitter','devourer','ranger','dancer','treant','skeleton','necro','ghost','thunder','miner','iron'];
-const RACE_ICON = {people:'🛡️', orc:'👹', demon:'😈', elf:'🍃', undead:'💀', dwarf:'⛏️'}; // v96: the race filter's chips
-const RACES = {orc:{name:'Орки', many:'орков', col:'#6f9a3e'}, demon:{name:'Демоны', many:'демонов', col:'#c0392b'}, elf:{name:'Эльфы', many:'эльфов', col:'#2a9d8f'}, undead:{name:'Нежить', many:'нежити', col:'#7d6b91'}, dwarf:{name:'Гномы', many:'гномов', col:'#c27c2c'}}; // v84: the other races; a unit without race is one of the people
+const ORDER = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker','hammer','rider','spear','steppe','chief','ballista','bee','netter','banner','falcon','houndsman','brute','shaman','axer','imp','spitter','devourer','ranger','dancer','treant','skeleton','necro','ghost','thunder','miner','iron','darter'];
+const RACE_ICON = {people:'🛡️', orc:'👹', demon:'😈', elf:'🍃', undead:'💀', dwarf:'⛏️', lizard:'🦎'}; // v96: the race filter's chips
+const RACES = {orc:{name:'Орки', many:'орков', col:'#6f9a3e'}, demon:{name:'Демоны', many:'демонов', col:'#c0392b'}, elf:{name:'Эльфы', many:'эльфов', col:'#2a9d8f'}, undead:{name:'Нежить', many:'нежити', col:'#7d6b91'}, dwarf:{name:'Гномы', many:'гномов', col:'#c27c2c'}, lizard:{name:'Ящеры', many:'ящеров', col:'#8cb21a'}}; // v84: the other races; a unit without race is one of the people
 const NET_PREY = {rider:8, beast:8, bomber:8, chief:6, hammer:6, steppe:5, spear:3, brawler:2}; // v42: whom the net goes for first
 const HOOK_PREY = {catapult:14, ballista:14, healer:12, drummer:12, banner:12, archer:10, bee:10, netter:10, falcon:10}; // whom the hook goes for first
 const RIDER_PREY = {catapult:16, ballista:16, archer:14, healer:14, drummer:14, banner:14, bee:14, netter:12, hooker:8, steppe:10, falcon:12};
@@ -642,6 +649,7 @@ const TIPS = {
   axer:'Метатели бросают топоры, и каждый топор отскакивает во второго бойца рядом. Не толпись перед ними: пусти вперёд щитоносцев или пошли к ним всадников.',
   imp:'Бесы быстрые и хрупкие, а погибая, вспыхивают и обжигают всех вокруг, так что толпа рубак против них сгорает. Встречай их молотобойцами, Рогачом или катапультой: те бьют по многим сразу.',
   spitter:'Огнеплюй поджигает, и огонь перекидывается по плотному строю, даже по щитоносцам. Разреди армию и пошли к огнеплюям быстрых: всадников, псарей или бочкарей.',
+  darter:'Ядострел травит издалека, и пока действует яд, твоих не лечат. Он хрупкий и стреляет недалеко: догони его всадниками или псами. Нежить яд не берёт.',
   iron:'Железного стража не взять стрелами, а толпу вокруг себя он сдувает паром. Бей его молотобойцами и Рогачом, расстреливай степняками на скаку или пробивай болтами баллисты.',
   miner:'Рудокоп роет под землёй к твоим стрелкам и лекарям и вылезает прямо среди них. Оставь в тылу пару рубак или щитоносцев, а лучше прикажи стрелкам стоять вместе с ними.',
   thunder:'Громобой стреляет редко, но тяжело, и его пуля пробивает щит. Не жди, пока он перезарядит: пошли к нему всадников, псарей или призраков, пули им не страшны.',
@@ -654,7 +662,7 @@ const TIPS = {
   devourer:'Пожиратель растёт и лечится с каждым пожранным врагом, так что не корми его рубаками. Выдерни его крюком, расстреляй степняками на скаку или встреть молотобойцами и Вождём.',
   rider:'Всадники скачут в обход к тылу. Прикрой тыл щитоносцами: щит остановит удар с разгона. Толпа рубак окружит всадника.'
 };
-const TIP_USES = {iron:['hammer','beast','steppe'], miner:['brawler','shield','spear'], thunder:['rider','houndsman','ghost'], ghost:['brawler','hammer','spitter'], necro:['rider','houndsman','falcon'], skeleton:['hammer','beast','brawler'], treant:['brawler','hammer','steppe'], dancer:['bomber','catapult','hammer'], ranger:['shield','rider','houndsman'], devourer:['hooker','steppe','hammer'], spitter:['rider','houndsman','bomber'], imp:['hammer','catapult','beast'], axer:['shield','rider'], shaman:['archer','catapult','hooker'], brute:['brawler','hammer','steppe'], houndsman:['archer','brawler','shield'], falcon:['rider','archer','shield'], brawler:['bomber','catapult','beast'], shield:['brawler','bee'], archer:['shield'], healer:['catapult','bomber','bee'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], banner:['hooker','rider','catapult'], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler'], steppe:['rider','shield','brawler'], chief:['archer','hooker'], ballista:['rider','brawler'], bee:['archer','rider'], netter:['archer','rider']}; // the cards each tip tells the player to use
+const TIP_USES = {darter:['rider','houndsman','skeleton'], iron:['hammer','beast','steppe'], miner:['brawler','shield','spear'], thunder:['rider','houndsman','ghost'], ghost:['brawler','hammer','spitter'], necro:['rider','houndsman','falcon'], skeleton:['hammer','beast','brawler'], treant:['brawler','hammer','steppe'], dancer:['bomber','catapult','hammer'], ranger:['shield','rider','houndsman'], devourer:['hooker','steppe','hammer'], spitter:['rider','houndsman','bomber'], imp:['hammer','catapult','beast'], axer:['shield','rider'], shaman:['archer','catapult','hooker'], brute:['brawler','hammer','steppe'], houndsman:['archer','brawler','shield'], falcon:['rider','archer','shield'], brawler:['bomber','catapult','beast'], shield:['brawler','bee'], archer:['shield'], healer:['catapult','bomber','bee'], catapult:['brawler'], bomber:['archer'], beast:['archer','shield'], drummer:[], banner:['hooker','rider','catapult'], hooker:['brawler'], hammer:['archer','brawler'], spear:['brawler','archer'], rider:['shield','brawler'], steppe:['rider','shield','brawler'], chief:['archer','hooker'], ballista:['rider','brawler'], bee:['archer','rider'], netter:['archer','rider']}; // the cards each tip tells the player to use
 
 const THEMES = {
   meadow:{skyTop:'#8fd3ec', skyBot:'#e9f7fb', grass:0x9fcd4c, grass2:0x8cbd3f, cliff:0xa9abba, water:0x46b6bd, leaves:[0x8fbf3a,0xa6cf4c,0x7aa833,0x98c844], trunk:0x8a5a3b, rock:0x9c9eac},
@@ -1163,6 +1171,7 @@ const SFX = (() => {
     splash(){ nz('lowpass', 1400, .8, .55, .3, 260); },
     boom(){ tone('sine', 85, 28, .6, .65); nz('lowpass', 1000, .7, .6, .55, 120); },
     drum(){ tone('sine', 165*R(), 70, .12, .2); },
+    dart(){ nz('bandpass', 1500*R(), 2.5, .07, .16, 600); }, // v106: a puff through the blowpipe
     whip(){ nz('bandpass', 700*R(), 4, .15, .2, 3600); },
     net(){ nz('bandpass', 2600*R(), 3, .14, .07, 800); nz('lowpass', 700*R(), .8, .24, .22); tone('triangle', 170*R(), 85, .2, .1, .03); }, // v47: the net falls: a rope swish, then a soft thump
     clank(){ tone('square', 1480*R(), 1320, .06, .05); tone('triangle', 2350*R(), 2100, .16, .06, .012); nz('highpass', 2600, 1, .05, .12); },
@@ -1401,7 +1410,7 @@ function buildWorld(themeKey, mapKey){
 }
 
 /* ================= Unit models ================= */
-const DWARF_SKIN=0xeab38c, BARK=0x7a5a3a, ELF_SKIN=0xf6dcc4, DEMON_SKIN=0xc9473c, ORC_SKIN=0x82a85a, SKIN=0xf1c39b, WOOD=0x9b6a43, METAL=0xc9d0d8, DARKW=0x6b4630, BONE=0xf3ead6, ROPE=0xcfae74, IRON=0x59606b;
+const LIZ_SKIN=0x4e9c80, LIZ_CREST=0xe0703a, DWARF_SKIN=0xeab38c, BARK=0x7a5a3a, ELF_SKIN=0xf6dcc4, DEMON_SKIN=0xc9473c, ORC_SKIN=0x82a85a, SKIN=0xf1c39b, WOOD=0x9b6a43, METAL=0xc9d0d8, DARKW=0x6b4630, BONE=0xf3ead6, ROPE=0xcfae74, IRON=0x59606b;
 const PIVOTS = { human:['body','legL','legR','armL','armR','hook','maul'], catapult:['body','arm','stone','flag'], beast:['body','leg0','leg1','leg2','leg3','headP'],
   rider:['body','leg0','leg1','leg2','leg3','headP','tail','rider','lance'] };
 function anchor(par, y){ // iron grapnel hanging below y, rope eye on top
@@ -1419,7 +1428,7 @@ function hammerPose(p, aA, aM, tilt){ // both arms at aA; the maul's grip rides 
 function buildHumanoid(type, team){
   const C = TEAM_COL[team], root = new THREE.Group(), body = pivot(root,0,0,0,'body');
   const big = type === 'treant' ? 1.25 : type === 'dancer' ? .96 : type === 'shield' ? 1.12 : type === 'hammer' ? 1.14 : type === 'chief' ? 1.18 : type === 'brute' || type === 'devourer' ? 1.2 : type === 'iron' ? 1.2 : 1, lean = type === 'hooker' ? .8 : type === 'hammer' || type === 'chief' ? 1.14 : type === 'brute' || type === 'devourer' ? 1.22 : type === 'dancer' ? .86 : type === 'treant' ? 1.2 : type === 'iron' ? 1.18 : 1;
-  const race = DEFS[type] && DEFS[type].race, skin = type === 'treant' ? BARK : type === 'ghost' ? 0xd9ecf7 : type === 'bones' ? 0xd6ccb2 : race === 'undead' ? BONE : race === 'orc' ? ORC_SKIN : race === 'demon' ? DEMON_SKIN : race === 'elf' ? ELF_SKIN : race === 'dwarf' ? DWARF_SKIN : SKIN; // v101: dwarves ruddy // v84: orcs are green; v88: demons red
+  const race = DEFS[type] && DEFS[type].race, skin = type === 'treant' ? BARK : type === 'ghost' ? 0xd9ecf7 : type === 'bones' ? 0xd6ccb2 : race === 'undead' ? BONE : race === 'orc' ? ORC_SKIN : race === 'demon' ? DEMON_SKIN : race === 'elf' ? ELF_SKIN : race === 'dwarf' ? DWARF_SKIN : race === 'lizard' ? LIZ_SKIN : SKIN; // v106: lizardfolk scaly teal // v101: dwarves ruddy // v84: orcs are green; v88: demons red
   const legC = type === 'treant' ? 0x5e4630 : race === 'undead' ? skin : C.dark; // v97: bare bones // v94: a treant's legs are bark too
   const legS = type === 'ghost' ? .01 : 1; // v99: a ghost has no legs, only a trailing wisp
   const dwarf = race === 'dwarf', dy = dwarf ? -.26 : 0, dw = dwarf ? 1.25 : 1, legH = .72 + dy; // v101: a dwarf stands lower on short legs, broad in the chest
@@ -1432,6 +1441,12 @@ function buildHumanoid(type, team){
   const head = part(body,GEO.ico,skin,.21*(dwarf ? 1.1 : 1),.23*(dwarf ? 1.1 : 1),.21*(dwarf ? 1.1 : 1),0,1.58*big-.02 + dy,0);
   part(head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);
   if(race === 'elf' && type !== 'treant') for(const sd of [-1, 1]){ const e = part(head,GEO.cone,0xf0cdb0,.17,.95,.09,1.12*sd,.3,-.2); e.rotation.z = -.78*sd; e.rotation.x = -.55; } // v92: long pointed elf ears
+  if(race === 'lizard'){ // v106 lizardfolk: a long snout with a dark mouth line, round yellow eyes with slit pupils, a crest of orange spines, a heavy tail
+    part(head,GEO.box,skin,.7,.46,1.0,0,-.3,.88); part(head,GEO.box,0x24483a,.56,.06,.08,0,-.44,1.38); for(const sd of [-1, 1]) part(head,GEO.box,0x24483a,.06,.06,.04,.16*sd,-.1,1.38);
+    for(const sd of [-1, 1]){ part(head,GEO.ico,0xf2d43a,.19,.19,.19,.4*sd,.14,.8); part(head,GEO.box,0x141414,.05,.15,.04,.4*sd,.14,.98); }
+    for(const [y, z, h] of [[.98, .15, .5], [.82, -.38, .44], [.5, -.82, .36]]) part(head,GEO.cone,LIZ_CREST,.13,h,.32,0,y,z);
+    const tl = part(body,GEO.cone,skin,.15,1.05,.15,0,.5,-.6); tl.rotation.x = -1.98;
+  }
   const sleeve = type === 'necro' ? 0x2f2638 : (race && race !== 'elf' && race !== 'dwarf') || type === 'treant' ? skin : C.main; // v98: robe sleeves // v84: orcs (and v88 demons) go bare-armed
   const armL = pivot(body,-.33*big*lean*(dwarf ? 1.2 : 1),1.3*big + dy,0,'armL'); part(armL,GEO.box,sleeve,.14,.55,.14,0,-.25,0); part(armL,GEO.ico,skin,.08,.08,.08,0,-.55,0);
   const armR = pivot(body, .33*big*lean*(dwarf ? 1.2 : 1),1.3*big + dy,0,'armR'); part(armR,GEO.box,sleeve,.14,.55,.14,0,-.25,0); part(armR,GEO.ico,skin,.08,.08,.08,0,-.55,0);
@@ -1555,6 +1570,11 @@ function buildHumanoid(type, team){
     for(let i = 0; i < 4; i++) part(body,GEO.cone,0x2e2424,.08,.22,.08,0,1.38 - i*.17,-.2).rotation.x = -.8; // spines down the back
     part(body,GEO.box,C.light,.08,.74,.05,0,1.06,.24).rotation.z = .6; // a team sash
     armR.rotation.x = -.3;
+  } else if(type === 'darter'){ // v106 darter: a team headband with two feathers, a long reed blowpipe at the snout, a pouch of darts and a sash in the team colours
+    part(head,GEO.cyl10,C.main,1.03,.3,1.03,0,.02,-.05); for(const sd of [-1, 1]){ const f = part(head,GEO.cone,C.light,.12,.6,.06,.62*sd,.62,-.45); f.rotation.z = -.5*sd; f.rotation.x = -.35; }
+    const pp = part(head,GEO.cyl,0xa58f52,.15,4.4,.15,0,-.22,3.5); pp.rotation.x = Math.PI/2; part(head,GEO.cyl,0x6b5a2e,.22,.3,.22,0,-.22,1.45).rotation.x = Math.PI/2; part(head,GEO.cyl,0x6b5a2e,.2,.25,.2,0,-.22,5.6).rotation.x = Math.PI/2; // pipe, mouthpiece, end band
+    const sh = part(body,GEO.box,C.light,.1,.8,.04,0,1.05,.17); sh.rotation.z = -.7; part(body,GEO.box,0x6b4630,.16,.2,.1,-.24,.76,.14); for(const x of [-.28, -.24, -.2]) part(body,GEO.cone,0xc8f07a,.025,.1,.025,x,.92,.14); // sash, pouch, dart tufts
+    armL.rotation.x = -1.62; armR.rotation.x = -1.5; // the card portrait shows him at the pipe
   } else if(type === 'iron'){ // v103 iron guard: a riveted steel suit over the team tunic: a closed helm with a glowing slit and the beard below, pauldrons, gauntlets, boots, a copper boiler with two smoking stacks on the back
     const STEEL = 0x8f98a3, DARKS = 0x4d545e, COPPER = 0xc07a43, BEARD = 0x9a9a9a, top = 1.05 + dy + .31*big;
     part(head,GEO.box,STEEL,1.6,1.5,1.6,0,.12,0); part(head,GEO.box,DARKS,1.2,.2,.1,0,.18,.82); part(head,GEO.box,0xffb347,.8,.08,.06,0,.18,.86); part(head,GEO.box,DARKS,1.7,.14,1.7,0,.86,0); // closed helm, visor slit with a glow, crest band
@@ -1985,7 +2005,7 @@ class Unit{
     this.hitT = 2.5; this.squash = .14;
     if(this.hold > 0 && amount > 0 && state.mode === 'battle') Hold.release(this); // v35: a holder that is hit stops waiting
     if(src){ src.dealt += amount; if(src.team !== this.team) this.lastBy = src; }
-    if(src && src.lust && !ranged && src.team !== this.team && !src.dead && src.def.range < 2){ const h = Math.min(src.maxHp - src.hp, amount*src.lust.def.lust); if(h > 0){ src.hp += h; src.lust.healed += h; } } // v85: bloodlust by a shaman
+    if(src && src.lust && !ranged && src.team !== this.team && !src.dead && src.def.range < 2 && !(src.venomT > 0)){ const h = Math.min(src.maxHp - src.hp, amount*src.lust.def.lust); if(h > 0){ src.hp += h; src.lust.healed += h; } } // v85: bloodlust by a shaman
     if(this.hp <= 0){ if(src && src.team !== this.team){ src.kills++; if(src.def.devour && !src.dead) devour(src, this); } this.die(dx, dz); }
     return amount;
   }
@@ -2056,6 +2076,12 @@ class Unit{
       if(this.burnK >= .5){ this.burnK -= .5; const s = this.burnBy; this.hurt(this.burnRate*.5*(d.wood ? 2 : 1), .01, 0, 0, 0, false, s);
         if(!this.dead && !this.spread && this.burnGen < 1){ this.spread = true; for(const a of alive[this.team]) if(a !== this && !a.dead && (a.x-this.x)**2 + (a.z-this.z)**2 < 1.69) ignite(a, s, 1); } }
     }
+    if(this.venomT > 0 && battle){ // v106: poisoned: a tick of venom every half second for each dose (armour does not help); green bubbles rise
+      this.venomT -= dt; this.venomK += dt;
+      if((this.bubT = (this.bubT || 0) - dt) <= 0){ this.bubT = .32 - .06*this.venomN; puff(this.x + (fxRand() - .5)*.5, 1.2 + fxRand()*.8, this.z + (fxRand() - .5)*.5, fxRand() < .5 ? 0x8ee04a : 0xc8f07a, .2, true); }
+      if(this.venomK >= .5){ this.venomK -= .5; this.hurt(this.venomN*this.venomDps*.5, .01, 0, 0, 0, false, this.venomBy); }
+      if(this.venomT <= 0) this.venomN = 0;
+    }
     if(d.rage && battle && !this.raged && this.hp < this.maxHp*d.rage){ this.raged = true; this.steamT = 0; SFX.play('rage'); puff(this.x, 1.6, this.z, 0xd8432f, 1.4, false, 'ring'); } // v84: the orc flies into a rage
     if(this.raged && (this.steamT -= dt) <= 0){ this.steamT = .3; puff(this.x, 2.55, this.z, 0xd8432f, .26, true); } // red steam over a raging head
     if(battle) this.cd -= dt*(this.haste ? 1.3 : 1)*(this.netT > 0 ? .5 : 1)*(this.raged ? d.rageCd : 1);
@@ -2080,7 +2106,7 @@ class Unit{
       if(this.rootW <= 0){ const R = d.rootR, near = alive[1-this.team].filter(f => !f.dead && (f.x-this.x)**2 + (f.z-this.z)**2 < (R + f.r)**2);
         if(near.length >= 2){ roots(this, near); this.rootW = d.rootCd; } else this.rootW = .3; }
     }
-    if(d.regrow && battle && !this.dead && !(this.burnT > 0) && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + d.regrow*dt);
+    if(d.regrow && battle && !this.dead && !(this.burnT > 0) && !(this.venomT > 0) && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + d.regrow*dt);
     if(battle && this.hold > 0 && (this.holdChk = (this.holdChk || 0) - dt) <= 0){ this.holdChk = .2; Hold.check(this); } // v35
     if(battle && grounded && (this.wake -= dt) <= 0 && Math.hypot(this.kx, this.kz) < 2.5){
       this.retarget -= dt;
@@ -2102,7 +2128,7 @@ class Unit{
           else if(!want && this.rc <= 0 && this.boxed < 2 && !braced(t) && this.run < d.run){ this.peel = d.peel; this.rc = d.rc; this.peelS = this.flank || (Math.random() < .5 ? -1 : 1); want = true; }
         }
         let fx = dx, fz = dz, fd = dist;
-        if(this.type === 'archer' || this.type === 'falcon' || this.type === 'ranger'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } } // v67: the falconer steps back from melee like an archer
+        if(this.type === 'archer' || this.type === 'falcon' || this.type === 'ranger' || this.type === 'darter'){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } if(fd < 2.5){ want = true; away = true; } } // v67: the falconer steps back from melee like an archer
         else if(d.kite){ const n = this.near; if(n && !n.dead){ fx = n.x-this.x; fz = n.z-this.z; fd = Math.hypot(fx,fz) || .001; } // v19 horse archer: rides off from melee while the horse has wind
           if(this.kiteT == null) this.kiteT = d.kite;
           if(n && !n.dead && fd < 3.4 && n.def.range < 3 && this.kiteT > 0){ want = true; away = true; this.kiteT -= dt; } else this.kiteT = Math.min(d.kite, this.kiteT + dt*.5); }
@@ -2203,6 +2229,11 @@ class Unit{
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
         const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (dd < R + f.r ? 8 : 0) + (f.def.armor ? 4 : 0);
         if(score < bd){ bd = score; best = f; } }
+    } else if(this.type === 'darter'){ // v106: foes in reach first, the least poisoned first (the venom spreads), the undead last; notes the nearest foe to step back from
+      const R = this.def.range + this.r; let nd = 1e9;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
+        const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - (dd < R + f.r ? 8 : 0) + (f.venomT > .8 ? 2.5*f.venomN : 0) + (f.def.race === 'undead' ? 7 : 0);
+        if(score < bd){ bd = score; best = f; } }
     } else if(this.type === 'rider'){ // back-liners anywhere first, braced shields and beasts last; boxed in by two foes, it fights the nearest
       let near = null, nd = 1e9;
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z);
@@ -2247,10 +2278,11 @@ class Unit{
     else if(k === 'net'){ this.atk = 1; shoot('net', this, t); SFX.play('whoosh'); }
     else if(k === 'axe'){ this.atk = 1; shoot('axe', this, t); SFX.play('whoosh'); } // v86
     else if(k === 'fire'){ this.atk = 1; shoot('fire', this, t); SFX.play('burst'); } // v89
+    else if(k === 'dart'){ this.atk = 1; shoot('dart', this, t); SFX.play('dart'); } // v106
     else if(k === 'falcon'){ this.atk = 1; sendFalcon(this, t); SFX.play('whoosh'); } // v67
     else if(k === 'heal'){
       let n = 0;
-      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ const h0 = u.hp; u.hp = Math.min(u.maxHp, u.hp + d.heal); this.healed += u.hp - h0; n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
+      for(const u of alive[this.team]){ if(u.hp < u.maxHp && u.slow <= 0 && !(u.venomT > 0) && (u.x-t.x)**2 + (u.z-t.z)**2 < 12.25){ const h0 = u.hp; u.hp = Math.min(u.maxHp, u.hp + d.heal); this.healed += u.hp - h0; n++; puff(u.x, 1.5, u.z, 0x6ee07a, .3, true); } }
       if(n){ this.atk = 1; puff(t.x, .2, t.z, 0x6ee07a, 3.5, false, 'ring'); SFX.play('chime'); } else this.cd = .3;
     }
     else if(k === 'stomp'){
@@ -2326,6 +2358,10 @@ class Unit{
       p.armL.rotation.x = aiming ? -1.5 : -sw*.6;
       p.armR.rotation.x = aiming ? -1.45 + this.atk*.3 : sw*.6;
       p.armR.position.z = this.armRz + (aiming ? -.05 - (1-this.atk)*.12 : 0);
+    } else if(k === 'darter'){ // v106: both hands at the blowpipe while he shoots, a jerk back on each puff; on the move the hands swing low
+      const aiming = state.mode === 'battle' && this.target && !moving;
+      p.armL.rotation.x = aiming ? -1.62 : -1.0 - sw*.3; p.armR.rotation.x = aiming ? -1.5 + this.atk*.15 : -.9 + sw*.3;
+      if(aiming) p.body.rotation.x = -.1*this.atk;
     } else if(k === 'iron'){ // v103: heavy steps, the fists up; on a vent the arms fling wide; the stacks smoke now and then
       p.armL.rotation.x = this.atk > 0 ? -1.2 - .6*Math.sin(this.atk*Math.PI) : -.5 - sw*.2; p.armR.rotation.x = this.atk > 0 ? -2.2*Math.sin(this.atk*Math.PI) + .2 : -.5 + sw*.2;
       if(this.ventA > 0){ this.ventA = Math.max(0, this.ventA - dt); p.armL.rotation.z = -1.1*this.ventA; p.armR.rotation.z = 1.1*this.ventA; } else p.armL.rotation.z = p.armR.rotation.z = 0;
@@ -2583,6 +2619,10 @@ function devour(u, v){ // v90: the devourer swallows the foe he has finished: he
   u.hp = Math.min(u.maxHp, u.hp + u.maxHp*u.def.devour); if((u.feast || 0) < u.def.feasts){ u.feast = (u.feast || 0) + 1; u.mesh.scale.setScalar(u.scale0*(1 + .05*u.feast)); }
   puff(v.x, 1, v.z, 0xb36ae0, .5, true); puff(u.x, 2.6, u.z, 0xb36ae0, .45, true); puff(u.x, .15, u.z, 0x8e44ad, 1.6, false, 'ring'); SFX.play('rage');
 }
+function envenom(u, src){ // v106: one more dose of venom (up to vmax); a fresh dose renews the time; the undead have no blood to poison
+  if(u.def.race === 'undead') return;
+  const d = src.def; u.venomN = Math.min((u.venomT > 0 ? u.venomN : 0) + 1, d.vmax); u.venomT = d.vdur; u.venomBy = src; u.venomK = u.venomK || 0; u.venomDps = d.venom;
+}
 function ignite(u, src, gen){ // v89: set a unit alight; flames on a burning unit add up (to twice one flame); a direct hit may leap to the neighbours again
   const T = src.def.dur*(gen ? .6 : 1), add = src.def.dot*(gen ? .6 : 1), on = u.burnT > 0;
   u.burnRate = Math.min((on ? u.burnRate : 0) + add, src.def.dot*2); u.burnT = Math.max(on ? u.burnT : 0, T); u.burnBy = src; u.burnK = u.burnK || 0;
@@ -2622,13 +2662,14 @@ const projPool = [];
 function getProj(kind){
   let p = projPool.find(q => !q.busy && q.kind === kind);
   if(!p && kind === 'falcon'){ const mesh = offDice(() => falconMesh()); if(!INSTFX) scene.add(mesh); p = {kind, mesh}; projPool.push(p); } // v67
-  if(!p){ const mesh = offDice(() => new THREE.Mesh(kind === 'arrow' || kind === 'bolt' ? ARROW_GEO : kind === 'axe' ? AXE_GEO : kind === 'hook' ? HOOK_GEO : kind === 'net' ? GEO.ico1 : kind === 'shot' ? GEO.ico : GEO.dode, kind === 'boulder' ? M(0x6f6b72) : kind === 'shot' ? M(0x34353c) : kind === 'fire' ? new THREE.MeshBasicMaterial({color:0xff8a2a}) : kind === 'hive' ? M(0xd9a441) : kind === 'net' ? M(0xd8c79a) : VC_MAT));
+  if(!p){ const mesh = offDice(() => new THREE.Mesh(kind === 'arrow' || kind === 'bolt' || kind === 'dart' ? ARROW_GEO : kind === 'axe' ? AXE_GEO : kind === 'hook' ? HOOK_GEO : kind === 'net' ? GEO.ico1 : kind === 'shot' ? GEO.ico : GEO.dode, kind === 'boulder' ? M(0x6f6b72) : kind === 'shot' ? M(0x34353c) : kind === 'fire' ? new THREE.MeshBasicMaterial({color:0xff8a2a}) : kind === 'hive' ? M(0xd9a441) : kind === 'net' ? M(0xd8c79a) : VC_MAT));
     if(kind === 'boulder') mesh.scale.setScalar(.45);
     if(kind === 'shot') mesh.scale.setScalar(.13); // v101: an iron ball
     if(kind === 'fire') mesh.scale.setScalar(.26); // v89: a ball of fire
     if(kind === 'hive') mesh.scale.set(.32, .38, .32); // v39: a straw hive
     if(kind === 'net') mesh.scale.set(.6, .16, .6); // v42: the net, spread flat as it flies
-    if(kind === 'bolt') mesh.scale.set(2.2, 2.2, 2.4); // v34: a heavy bolt, the arrow scaled up
+    if(kind === 'bolt') mesh.scale.set(2.2, 2.2, 2.4);
+    if(kind === 'dart') mesh.scale.set(.7, .7, .55); // v106: a short dart // v34: a heavy bolt, the arrow scaled up
     if(kind === 'hook'){ const rope = offDice(() => new THREE.Mesh(GEO.box, M(0x7a5a36))); rope.scale.set(.06, .06, 1); mesh.add(rope); } // rope runs along +z back to the thrower's hand
     if(!INSTFX) scene.add(mesh); p = {kind, mesh}; projPool.push(p); }
   p.busy = true; p.mesh.visible = true; return p;
@@ -2676,11 +2717,11 @@ function twinShots(u, t){ // v92: the ranger's other arrows, each at the next ne
     if(!best) break; used.push(best); shoot('arrow', u, best); }
 }
 function shoot(kind, from, t){
-  const speed = kind === 'arrow' ? 20 : kind === 'axe' || kind === 'fire' ? 15 : 13;
+  const speed = kind === 'arrow' ? 20 : kind === 'dart' ? 22 : kind === 'axe' || kind === 'fire' ? 15 : 13;
   const dist = Math.hypot(t.x-from.x, t.z-from.z), T = Math.max(.25, dist/speed);
-  const err = kind === 'arrow' ? (.5 + dist*.03)*(from.def.aim || 1) : kind === 'axe' ? .25 + dist*.02 : kind === 'fire' ? .35 + dist*.03 : .8 + dist*.04;
+  const err = kind === 'arrow' ? (.5 + dist*.03)*(from.def.aim || 1) : kind === 'dart' ? .2 + dist*.02 : kind === 'axe' ? .25 + dist*.02 : kind === 'fire' ? .35 + dist*.03 : .8 + dist*.04;
   const p = getProj(kind);
-  Object.assign(p, {team:from.team, src:from, sx:from.x, sz:from.z, sy:kind === 'arrow' ? (from.def.mount ? 2.1 : 1.35) : kind === 'axe' ? 1.7 : kind === 'fire' ? 1.6 : 2.0, tx:t.x + t.mvx*T + rand(-err,err), tz:t.z + t.mvz*T + rand(-err,err), t:0, T, peak:kind === 'axe' || kind === 'fire' ? dist*.18 + .6 : dist*(kind === 'arrow' ? .24 : .35) + 1, dmg:from.def.dmg, aoe:from.def.aoe||0, pin:from.def.pin||0, dur:from.def.dur||0, bounce:from.def.bounce||0, skip:null});
+  Object.assign(p, {team:from.team, src:from, sx:from.x, sz:from.z, sy:kind === 'arrow' ? (from.def.mount ? 2.1 : 1.35) : kind === 'dart' ? 1.5 : kind === 'axe' ? 1.7 : kind === 'fire' ? 1.6 : 2.0, tx:t.x + t.mvx*T + rand(-err,err), tz:t.z + t.mvz*T + rand(-err,err), t:0, T, peak:kind === 'dart' ? dist*.06 + .15 : kind === 'axe' || kind === 'fire' ? dist*.18 + .6 : dist*(kind === 'arrow' ? .24 : .35) + 1, dmg:from.def.dmg, aoe:from.def.aoe||0, pin:from.def.pin||0, dur:from.def.dur||0, bounce:from.def.bounce||0, skip:null});
   projectiles.push(p);
 }
 /* Hook: flies out homing on the victim (phase 0), drags it through the air (1), reels back in (2). */
@@ -2798,7 +2839,7 @@ function updateProjectiles(dt){
     p.t += dt; const s = Math.min(1, p.t/p.T);
     const px = p.sx + (p.tx-p.sx)*s, pz = p.sz + (p.tz-p.sz)*s, py = p.sy*(1-s) + p.peak*4*s*(1-s);
     p.mesh.position.set(px, py, pz);
-    if(p.kind === 'arrow'){ _v.set(px + (p.tx-p.sx), py - p.sy + p.peak*4*(1-2*s), pz + (p.tz-p.sz)); p.mesh.lookAt(_v); }
+    if(p.kind === 'arrow' || p.kind === 'dart'){ _v.set(px + (p.tx-p.sx), py - p.sy + p.peak*4*(1-2*s), pz + (p.tz-p.sz)); p.mesh.lookAt(_v); }
     else if(p.kind === 'fire'){ if((p.trail = (p.trail || 0) - dt) <= 0){ p.trail = .05; puff(px, py, pz, 0xffb02e, .16, true); } } // v89: a trail of sparks
     else if(p.kind === 'axe'){ p.mesh.rotation.set(p.t*-16, Math.atan2(p.tx-p.sx, p.tz-p.sz), 0, 'YXZ'); } // v86: end over end along its line
     else { p.mesh.rotation.x += dt*5; p.mesh.rotation.z += dt*3; }
@@ -2815,6 +2856,11 @@ function updateProjectiles(dt){
           if(!braced(u) && !u.def.ethereal) u.slow = Math.max(u.slow, p.pin); } // pinned: half speed, no healing
         puff(p.tx, 1, p.tz, 0xfff1c4, .2); puff(p.tx, .12, p.tz, 0xffffff, p.aoe + .3, false, 'ring'); releaseProj(p); }
       else if(land){ p.mesh.position.y = .25; stuck.push({p, t:3}); } else releaseProj(p);
+    } else if(p.kind === 'dart'){ // v106: the dart pricks the foe it lands on (a shot) and poisons it; a ghost lets it through, a dancer may slip it
+      let hit = null, hd = 1e9;
+      for(const u of alive[1-p.team]){ if(u.dead || u.def.ethereal) continue; const dd = Math.hypot(u.x-p.tx, u.z-p.tz); if(dd < u.r + .4 && dd < hd){ hd = dd; hit = u; } }
+      if(hit && !dodged(hit)){ hit.hurt(p.dmg*rand(.85,1.15), (p.tx-p.sx) || .01, p.tz-p.sz, .2, 0, true, p.src); if(!hit.dead) envenom(hit, p.src); puff(hit.x, 1.2, hit.z, 0x9be04a, .22); }
+      releaseProj(p);
     } else if(p.kind === 'fire'){ // v89: the fire lands on a foe and sets it alight; on the ground it just flares
       let hit = null, hd = 1e9;
       for(const u of alive[1-p.team]){ if(u.dead) continue; const dd = Math.hypot(u.x-p.tx, u.z-p.tz); if(dd < u.r + .5 && dd < hd){ hd = dd; hit = u; } }
@@ -2866,7 +2912,7 @@ function updateSwarms(dt){ // v39: twice a second a swarm stings each foe inside
 }
 const PUFF_GEO = {ico:GEO.ico, ring:new THREE.RingGeometry(.86, 1, 28).rotateX(-Math.PI/2)};
 const puffPool = [];
-const THRU_KIND = {arrow:1, axe:1, net:1, boulder:1, falcon:1, shot:1}; // v101: and the thunderer's ball // v99: the attacks a ghost ignores (they call hurt() with ranged = true)
+const THRU_KIND = {arrow:1, axe:1, net:1, boulder:1, falcon:1, shot:1, dart:1}; // v101: and the thunderer's ball // v99: the attacks a ghost ignores (they call hurt() with ranged = true)
 function puff(x, y, z, color, size, up, shape){
   shape = shape || 'ico';
   let p = puffPool.find(q => !q.on && q.shape === shape);
@@ -2914,7 +2960,7 @@ function fxPut(o){
 }
 function warmFX(){ // create every projectile batch now (hidden) so the renderer.compile() at start-up builds their programs, not the first shot
   if(!INSTFX) return;
-  for(const kind of ['arrow', 'hook', 'boulder', 'bolt', 'hive', 'net', 'falcon', 'axe', 'fire', 'shot']){ const p = getProj(kind); p.mesh.updateMatrixWorld(true); p.mesh.traverse(o => { if(o.isMesh) fxPut(o); }); releaseProj(p); }
+  for(const kind of ['arrow', 'hook', 'boulder', 'bolt', 'hive', 'net', 'falcon', 'axe', 'fire', 'shot', 'dart']){ const p = getProj(kind); p.mesh.updateMatrixWorld(true); p.mesh.traverse(o => { if(o.isMesh) fxPut(o); }); releaseProj(p); }
   for(const b of fxBatches.values()){ b.n = 0; b.mesh.count = 0; b.mesh.visible = false; }
 }
 function drawFX(){
@@ -3375,7 +3421,7 @@ function buildMenu(){
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
   const beats0 = k => ORDER.filter(o => (TIP_USES[o] || []).includes(k)), fears0 = k => (TIP_USES[k] || []).filter(o => DEFS[o]);
-  const EXTRA = {spear:['rider','beast'], steppe:['hammer','beast','catapult'], chief:['brawler','shield','spear','rider'], ballista:['shield','hammer','spear'], netter:['rider','beast','bomber'], houndsman:['archer','healer','catapult'], brute:['shield','spear','rider','archer'], axer:['brawler','healer','archer'], imp:['shield','archer','rider','houndsman'], spitter:['shield','brawler','spear'], devourer:['brawler','shield','spear','rider'], ranger:['hammer','healer','catapult','beast'], dancer:['archer','spear','brawler','healer'], treant:['rider','spear','archer','hooker'], skeleton:['archer','healer','spear','rider'], necro:['brawler','shield','spear'], ghost:['archer','catapult','steppe','axer'], thunder:['hammer','beast','spear','steppe'], miner:['archer','catapult','ballista','healer'], iron:['archer','spear','houndsman','catapult']}; // a unit the loss tips never name as a counter yet
+  const EXTRA = {spear:['rider','beast'], steppe:['hammer','beast','catapult'], chief:['brawler','shield','spear','rider'], ballista:['shield','hammer','spear'], netter:['rider','beast','bomber'], houndsman:['archer','healer','catapult'], brute:['shield','spear','rider','archer'], axer:['brawler','healer','archer'], imp:['shield','archer','rider','houndsman'], spitter:['shield','brawler','spear'], devourer:['brawler','shield','spear','rider'], ranger:['hammer','healer','catapult','beast'], dancer:['archer','spear','brawler','healer'], treant:['rider','spear','archer','hooker'], skeleton:['archer','healer','spear','rider'], necro:['brawler','shield','spear'], ghost:['archer','catapult','steppe','axer'], thunder:['hammer','beast','spear','steppe'], miner:['archer','catapult','ballista','healer'], iron:['archer','spear','houndsman','catapult'], darter:['healer','hammer','hooker']}; // a unit the loss tips never name as a counter yet
   const beats = k => [...new Set([...beats0(k), ...(EXTRA[k] || [])])].filter(o => !fears0(k).includes(o)), fears = k => fears0(k).filter(o => !beats0(k).includes(o)); // a pair that counters both ways (brawlers and catapults) would read as a contradiction
   let reach = 0; LEVELS.forEach((L, i) => { if(!L.sandbox && levelOpen(i)) reach = i; });
   const have = new Set(unlockedFor(reach));
@@ -3467,6 +3513,7 @@ function statLine(d){
   else if(d.kind === 'shot') parts.push(`💥 ${d.dmg} раз в ${String(d.cd).replace('.', ',')} с, валит с ног, пробивает щит`); // v101
   else if(d.kind === 'bolt') parts.push(`🎯 ${d.dmg} навылет до ${d.pierce} врагов, ×2 по щитам`);
   else if(d.kind === 'axe') parts.push(`🪓 ${d.dmg}, отскок во второго врага (${Math.round(d.bounceF*100)}%)`); // v86
+  else if(d.kind === 'dart') parts.push(`🧪 яд ${d.venom}/с на ${d.vdur} с, до ${d.vmax} доз, не дают лечить`); // v106
   else if(d.kind === 'fire') parts.push(`🔥 ${d.dot}/с огнём ${d.dur} с, перекидывается на соседей`); // v89
   else if(d.kind === 'net') parts.push(`🪢 сеть на ${String(d.dur).replace('.', ',')} с`);
   else if(d.kind === 'hive') parts.push(`🐝 ${d.dmg}/с каждому в рое, ${String(d.dur).replace('.', ',')} с`);
@@ -3485,7 +3532,7 @@ function statLine(d){
   if(d.rage) parts.push(`😡 ярость, когда ❤ меньше ${Math.round(d.rage*100)}%`); // v84
   if(d.kind === 'charge') parts.push(`💥 ${d.charge} с разгона`);
   if(d.vs) parts.push('×3 всадникам и Рогачу');
-  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook' || d.kind === 'bolt' || d.kind === 'hive' || d.kind === 'net' || d.kind === 'falcon' || d.kind === 'axe' || d.kind === 'fire') parts.push(`📏 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
+  if(d.kind === 'arrow' || d.kind === 'boulder' || d.kind === 'hook' || d.kind === 'bolt' || d.kind === 'hive' || d.kind === 'net' || d.kind === 'falcon' || d.kind === 'axe' || d.kind === 'fire' || d.kind === 'dart') parts.push(`📏 ${d.range}`); else if(d.kind === 'melee' || d.kind === 'stomp' || d.kind === 'smash' || d.kind === 'charge') parts.push('ближний бой');
   return parts.join(' · ');
 }
 function vetNote(){ // v18: veterans standing in the rush's zone
@@ -3638,7 +3685,7 @@ const Army = { // v8: the army last sent into battle on each level comes back wh
   }
 };
 const MANY = {brawler:'Рубаки', shield:'Щитоносцы', archer:'Лучники', healer:'Травницы', catapult:'Катапульты', bomber:'Бочкари', beast:'Рогачи', drummer:'Барабанщицы',
-  hooker:'Крюкари', hammer:'Молотобойцы', rider:'Всадники', spear:'Копейщики', steppe:'Степняки', chief:'Вожди', ballista:'Баллисты', bee:'Пасечники', netter:'Ловчие', banner:'Знаменосцы', falcon:'Сокольники', houndsman:'Псари', hound:'Псы', brute:'Громилы', shaman:'Шаманы', axer:'Метатели', imp:'Бесы', spitter:'Огнеплюи', devourer:'Пожиратели', ranger:'Следопыты', dancer:'Танцовщицы', treant:'Древни', skeleton:'Скелеты', necro:'Некроманты', ghost:'Призраки', thunder:'Громобои', miner:'Рудокопы', iron:'Железные стражи', bones:'Костяки'};
+  hooker:'Крюкари', hammer:'Молотобойцы', rider:'Всадники', spear:'Копейщики', steppe:'Степняки', chief:'Вожди', ballista:'Баллисты', bee:'Пасечники', netter:'Ловчие', banner:'Знаменосцы', falcon:'Сокольники', houndsman:'Псари', hound:'Псы', brute:'Громилы', shaman:'Шаманы', axer:'Метатели', imp:'Бесы', spitter:'Огнеплюи', devourer:'Пожиратели', ranger:'Следопыты', dancer:'Танцовщицы', treant:'Древни', skeleton:'Скелеты', necro:'Некроманты', ghost:'Призраки', thunder:'Громобои', miner:'Рудокопы', iron:'Железные стражи', darter:'Ядострелы', bones:'Костяки'};
 const Hold = { // v35: the order «стоять»: every fighter of a chosen type waits where it was put until a foe comes close or hits it; kept per level in 'isl-hold'
   MAX: 30, // s into the battle when every order ends, so two waiting armies still meet
   sets: [new Set(), new Set()],
@@ -4112,11 +4159,11 @@ const Daily = (() => {
   // little or none on the bridge), never below LATE_FLOOR times the enemy's value (★★ stays below the budget): with 11 unit types a
   // single-type spam won too many days.
   const EXTRA_P = .8, EXTRA_TYPES = 7, LATE_FLOOR = 1.03, LATE_CUT = {wall:.12, swarm:.08, arty:.14, zoo:.03, rear:.1, raid:.2}, LATE_MAP = {island:.06, bridge:-.1, archipelago:0, lanes:0, ford:0, lake:.06, swamp:.06};
-  const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner' && t !== 'falcon' && t !== 'houndsman' && t !== 'brute' && t !== 'shaman' && t !== 'axer' && t !== 'imp' && t !== 'spitter' && t !== 'devourer' && t !== 'ranger' && t !== 'dancer' && t !== 'treant' && t !== 'skeleton' && t !== 'necro' && t !== 'ghost' && t !== 'thunder' && t !== 'miner' && t !== 'iron'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
+  const D_ORDER = ORDER.filter(t => t !== 'spear' && t !== 'steppe' && t !== 'chief' && t !== 'ballista' && t !== 'bee' && t !== 'netter' && t !== 'banner' && t !== 'falcon' && t !== 'houndsman' && t !== 'brute' && t !== 'shaman' && t !== 'axer' && t !== 'imp' && t !== 'spitter' && t !== 'devourer' && t !== 'ranger' && t !== 'dancer' && t !== 'treant' && t !== 'skeleton' && t !== 'necro' && t !== 'ghost' && t !== 'thunder' && t !== 'miner' && t !== 'iron' && t !== 'darter'); // v13: the daily keeps the eleven types it was tuned on, so every day's challenge stays as it was
   const POOL = ['brawler','shield','archer','healer','catapult','bomber','beast','drummer','hooker']; // the roster the generator was tuned on (see the 5-type modifier)
-  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, falcon:6.6, houndsman:3.2, brute:1.8, shaman:4.6, axer:6.2, imp:2.6, spitter:6.8, devourer:.6, ranger:7.3, dancer:2.2, treant:.8, skeleton:1.9, necro:4.8, ghost:2.4, thunder:6.6, miner:3.2, iron:.6, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
-  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4, spear:1.3, netter:2, bee:2.2, banner:3, falcon:2.2, houndsman:1.8, brute:1.5, shaman:3, axer:1.5, imp:1, spitter:1.8, devourer:3.4, ranger:1.5, dancer:1.2, treant:3.4, skeleton:1.15, necro:3, ghost:1.3, thunder:1.5, miner:1.4, iron:3.2, steppe:2.2, ballista:4.4}; // spacing in a row
-  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3, spear:10, netter:6, bee:6, banner:3, falcon:6, houndsman:6, brute:8, shaman:3, axer:8, imp:12, spitter:6, devourer:3, ranger:10, dancer:10, treant:3, skeleton:12, necro:3, ghost:8, thunder:8, miner:8, iron:3, steppe:6, ballista:3};
+  const FRONT = {beast:0, shield:1, hammer:1.5, brawler:2, bomber:3, rider:3.5, hooker:4, drummer:5, healer:6, archer:7, catapult:8, chief:.5, spear:1.2, netter:6.5, bee:6.8, banner:5.2, falcon:6.6, houndsman:3.2, brute:1.8, shaman:4.6, axer:6.2, imp:2.6, spitter:6.8, devourer:.6, ranger:7.3, dancer:2.2, treant:.8, skeleton:1.9, necro:4.8, ghost:2.4, thunder:6.6, miner:3.2, iron:.6, darter:6.9, steppe:7.5, ballista:8.5}; // row order, front first (chief: v24 rush boss waves; spear..ballista: v45 the sandbox rival)
+  const SP = {brawler:1.15, shield:1.35, archer:1.4, healer:2.6, catapult:4.2, bomber:1.8, beast:4.4, drummer:4.5, hooker:2.2, hammer:1.6, rider:2.2, chief:3.4, spear:1.3, netter:2, bee:2.2, banner:3, falcon:2.2, houndsman:1.8, brute:1.5, shaman:3, axer:1.5, imp:1, spitter:1.8, devourer:3.4, ranger:1.5, dancer:1.2, treant:3.4, skeleton:1.15, necro:3, ghost:1.3, thunder:1.5, miner:1.4, iron:3.2, darter:1.4, steppe:2.2, ballista:4.4}; // spacing in a row
+  const COLS = {brawler:12, shield:12, archer:10, healer:6, catapult:4, bomber:6, beast:3, drummer:3, hooker:6, hammer:8, rider:6, chief:3, spear:10, netter:6, bee:6, banner:3, falcon:6, houndsman:6, brute:8, shaman:3, axer:8, imp:12, spitter:6, devourer:3, ranger:10, dancer:10, treant:3, skeleton:12, necro:3, ghost:8, thunder:8, miner:8, iron:3, darter:10, steppe:6, ballista:3};
   const MAX_UNITS = 50;
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // local calendar day
