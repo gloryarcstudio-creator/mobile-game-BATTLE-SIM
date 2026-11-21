@@ -1616,6 +1616,7 @@ class Unit{
     if(this.hitT > 0) this.hitT -= dt;
     if(this.slow > 0) this.slow -= dt;
     if(this.netT > 0) this.netT -= dt; // v42: tangled in a net
+    if(this.blindT > 0) this.blindT -= dt; // v70: shown as feathers, read by nothing in the fight
     if(this.unbrace > 0){ this.unbrace -= dt; if((this.dazeT = (this.dazeT || 0) - dt) <= 0){ this.dazeT = .5; puff(this.x + rand(-.2,.2), 2.25, this.z + rand(-.2,.2), 0xffd84a, .24, true); } } // knocked out of the stance: little sparks over the head
     this.atk = Math.max(0, this.atk - dt*3);
     this.mvx = this.mvz = 0;
@@ -2127,7 +2128,7 @@ function updateFalcon(p, dt){ // true when done
 function falconHit(s, t){
   t.hurt(s.def.dmg*rand(.85,1.15), (t.x - s.x) || .01, t.z - s.z, 0, 0, true, s); // claws count as a shot: armour turns most of it
   const B2 = (s.def.baoe || 0)**2; // the dive scatters the mark and everyone close by: each one's next shot, heal or blow waits blind s longer (birds on one mark add up only so far); armour stands firm
-  for(const u of alive[t.team]) if(!u.dead && !u.def.armor && (u === t || (u.x-t.x)**2 + (u.z-t.z)**2 < B2)){ u.cd = Math.min(Math.max(u.cd, 0) + s.def.blind, s.def.blind*1.5 + u.def.cd); if(s.team === 0) stats.blind++; } // v69: blue falcons' tally, for the result line and a medal
+  for(const u of alive[t.team]) if(!u.dead && !u.def.armor && (u === t || (u.x-t.x)**2 + (u.z-t.z)**2 < B2)){ u.cd = Math.min(Math.max(u.cd, 0) + s.def.blind, s.def.blind*1.5 + u.def.cd); u.blindT = Math.max(u.blindT || 0, s.def.blind); if(s.team === 0) stats.blind++; } // v70: blindT only drives the feathers over its head // v69: blue falcons' tally, for the result line and a medal
   puff(t.x, t.y + 1.6, t.z, 0xd9c3a0, .35, true); SFX.play('whip');
 }
 function shoot(kind, from, t){
@@ -3756,7 +3757,7 @@ function drawOverlay(raw){
   if(state.mode === 'place' && state.level){ drawAuras(W, H); if(state.level.rush) drawVets(W, H); drawHolds(W, H); return; }
   if(state.mode !== 'battle' && state.mode !== 'over') return;
   if(state.mode === 'battle' && !photo) drawHolds(W, H);
-  drawSwarms(W, H); drawNets(W, H);
+  drawSwarms(W, H); drawNets(W, H); drawBlinds(W, H);
   for(const u of units){
     if(photo || u.dead || u.removed || u.hitT <= 0) continue;
     u.shownHp += (u.hp - u.shownHp)*Math.min(1, raw*4);
@@ -3799,6 +3800,21 @@ function drawNets(W, H){ // v42: a rope lattice over each tangled unit, fading a
     for(let o = -rx - ry; o <= rx + ry; o += gap){ octx.moveTo(sx + o - ry, sy - ry); octx.lineTo(sx + o + ry, sy + ry); octx.moveTo(sx + o + ry, sy - ry); octx.lineTo(sx + o - ry, sy + ry); }
     octx.strokeStyle = 'rgba(60,44,24,.55)'; octx.lineWidth = 3; octx.stroke(); octx.strokeStyle = '#f1e4bc'; octx.lineWidth = 1.5; octx.stroke(); octx.restore();
     octx.beginPath(); octx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI*2); octx.strokeStyle = '#f1e4bc'; octx.lineWidth = 2; octx.stroke(); }
+  if(any){ octx.restore(); octx.globalAlpha = 1; }
+}
+function drawBlinds(W, H){ // v70: three feathers circle over each fighter a falcon has just sent reeling, fading as its wait runs out
+  const k = H/2/Math.tan(camera.fov*Math.PI/360), T = FOLLOW_STILL ? 0 : performance.now()/1000; let any = false;
+  for(let j = 0; j < units.length; j++){ const u = units[j]; if(!(u.blindT > 0) || u.dead || u.removed) continue;
+    const y = u.y + headH(u) + .35; _v.set(u.x, y, u.z); const dist = _v.distanceTo(camera.position); _v.project(camera); if(_v.z > 1) continue;
+    const L = Math.max(7, .5*k/dist), cx = (_v.x+1)/2*W, cy = (1-_v.y)/2*H; if(!any){ octx.save(); any = true; }
+    octx.globalAlpha = Math.min(1, u.blindT/.4);
+    octx.beginPath(); octx.ellipse(cx, cy, .55*k/dist, .2*k/dist, 0, 0, Math.PI*2); octx.lineWidth = 1.5; octx.strokeStyle = 'rgba(255,248,225,.55)'; octx.stroke(); octx.lineWidth = 1.3;
+    for(let i = 0; i < 3; i++){ const a = T*3.2 + i*Math.PI*2/3 + j*.7;
+      _v.set(u.x + Math.cos(a)*.55, y + Math.sin(T*5 + i*2)*.06, u.z + Math.sin(a)*.55).project(camera);
+      const sx = (_v.x+1)/2*W, sy = (1-_v.y)/2*H;
+      octx.save(); octx.translate(sx, sy); octx.rotate(a*.8 + i);
+      octx.beginPath(); octx.ellipse(0, 0, L*.5, L*.2, 0, 0, Math.PI*2); octx.fillStyle = '#fffaf0'; octx.fill(); octx.strokeStyle = 'rgba(70,48,28,.9)'; octx.stroke();
+      octx.beginPath(); octx.moveTo(-L*.55, 0); octx.lineTo(L*.45, 0); octx.stroke(); octx.restore(); } }
   if(any){ octx.restore(); octx.globalAlpha = 1; }
 }
 function drawSwarms(W, H){ // v39: bees as little striped dots circling over each swarm, placed from the clock (no dice)
