@@ -1044,6 +1044,7 @@ function buildWorld(themeKey, mapKey){
     for(let k=0;k<3;k++) part(g, GEO.dode, T.rock, rand(.18,.32), rand(.14,.22), rand(.18,.32), rand(-1.4,1.4), .1, rand(-.9,-.6)).rotation.y = rand(0,3);
   }
   if(MAP.build) MAP.build(deco, land); // a map's own extra structures (stilts and seam trim on «Три моста»)
+  FordFx.set(); // v64: flowing water on «Брод» (nothing on other maps)
   const zb = MAP.zones; const fx0 = Math.min(zb[0].x0, zb[1].x0)-1.5, fx1 = Math.max(zb[0].x1, zb[1].x1)+1.5;
   const fz0 = Math.min(zb[0].z0, zb[1].z0)-1.5, fz1 = Math.max(zb[0].z1, zb[1].z1)+1.5;
   const free = (x, z, pad) => {
@@ -2247,6 +2248,40 @@ const Birds = (() => {
       for(const k of [0, 1]){ w.rotation.set(0, 0, k ? Math.PI - flap : flap); w.updateMatrixWorld(true); meshes[1].setMatrixAt(2*i + k, w.matrixWorld); meshes[2].setMatrixAt(2*i + k, w.matrixWorld); }
     });
     meshes.forEach(m => m.instanceMatrix.needsUpdate = true);
+  }
+  return {set, tick};
+})();
+/* v64 «Брод»: the shallow water flows. Ripple streaks drift from the middle out to both falls, growing and then shrinking away,
+   and foam boils at both lips. Visual only (fxRand), still under reduced motion; built into the world, so it goes with it. */
+const FordFx = (() => {
+  let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  const N = 18, NF = 14, o = new THREE.Object3D(), r = (lo, hi) => lo + fxRand()*(hi - lo);
+  let rip = null, foam = null, f = null, R = [], Fo = [];
+  const zOpen = x => Math.max(.6, Math.min(...MAP.circles.map(c => Math.abs(c.z) - Math.sqrt(Math.max(0, c.r*c.r - (x - c.x)**2)))) - .5); // water between the island rims at this x
+  const spawn = (q, mid) => { q.s = fxRand() < .5 ? -1 : 1; q.x = mid ? r(f.x0 + 1, f.x1 - 1) : q.s*r(0, 1.5); q.x0 = q.x; q.v = r(1.1, 2); q.len = r(.8, 2); q.z = r(-1, 1)*zOpen(q.x)*.8; q.y = r(-.088, -.082); };
+  function set(){
+    rip = foam = null; R = []; Fo = []; f = MAP.fords && MAP.fords[0]; if(!f || quiet || !world) return;
+    const mat = new THREE.MeshBasicMaterial({color:0xeefcff, transparent:true, opacity:.7, depthWrite:false});
+    rip = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, .08).rotateX(-Math.PI/2), mat, N); rip.renderOrder = 3; rip.frustumCulled = false; world.add(rip);
+    foam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.85, depthWrite:false}), NF); foam.renderOrder = 3; foam.frustumCulled = false; world.add(foam);
+    for(let i = 0; i < N; i++){ const q = {}; spawn(q, true); R.push(q); }
+    for(let i = 0; i < NF; i++) Fo.push({sd:i % 2 ? 1 : -1, z:0, t:r(0, 1), p:r(.7, 1.3)});
+    tick(0);
+  }
+  function tick(dt){
+    if(!rip) return;
+    R.forEach((q, i) => {
+      q.x += q.s*q.v*dt; const end = q.s > 0 ? f.x1 - .2 : f.x0 + .2, k = (q.x - q.x0)/(end - q.x0);
+      if(k >= 1){ spawn(q, false); }
+      const e = Math.sin(Math.PI*Math.min(1, Math.max(0, (q.x - q.x0)/(end - q.x0)))); // grows from nothing and shrinks away at the lip
+      o.position.set(q.x, q.y, q.z); o.rotation.set(0, 0, 0); o.scale.set(Math.max(.01, q.len*e), 1, 1); o.updateMatrix(); rip.setMatrixAt(i, o.matrix);
+    });
+    Fo.forEach((q, i) => {
+      q.t += dt*q.p; if(q.t >= 1){ q.t -= 1; q.z = r(-1, 1)*zOpen(q.sd > 0 ? f.x1 : f.x0)*.9; q.p = r(.7, 1.3); }
+      const sc = .1 + .22*Math.sin(Math.PI*q.t);
+      o.position.set(q.sd > 0 ? f.x1 - .05 : f.x0 + .05, -.08 + .1*q.t, q.z); o.rotation.set(q.t*3, q.t*2, 0); o.scale.set(sc, sc*.7, sc); o.updateMatrix(); foam.setMatrixAt(i, o.matrix);
+    });
+    rip.instanceMatrix.needsUpdate = true; foam.instanceMatrix.needsUpdate = true;
   }
   return {set, tick};
 })();
@@ -3710,7 +3745,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
