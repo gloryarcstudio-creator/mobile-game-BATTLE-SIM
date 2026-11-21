@@ -1129,6 +1129,47 @@ THEMES.junk = {name:'Ржавая свалка', skyTop:'#d08a4e', skyBot:'#f8e6
     part(g, GEO.cyl10, 0xdfe4e8, 2.6, .3, 2.6, 6.5, 9, 4).rotation.x = Math.PI/2; part(g, GEO.cyl10, 0x8fb02a, 1.2, .35, 1.2, 6.5, 9, 4).rotation.x = Math.PI/2; // a saw blade
     for(const x of [-2.5, 3]){ part(g, GEO.cyl, 0x5d646c, .7, 9, .7, x, 21, -3); part(g, GEO.cyl, 0x2b2b30, .9, .6, .9, x, 25.8, -3); }
   }};
+/* v125 theme «Земля великанов»: a cool bright highland under a pale blue sky: grey trilithons and cairns, the bleached ribs of some old giant, dark pines in pairs, heather and mossy
+   boulders; heather sprigs, pebbles and huge bare footprints in the grass; far off, a giant's stone throne carved into a mountain. Thistle down drifts. Sandbox and the giants' trial only (noDaily). */
+THEMES.giants = {name:'Земля великанов', skyTop:'#7f9ccf', skyBot:'#eef1f7', grass:0x92b96a, grass2:0x82a95e, cliff:0x8a8a96, water:0x5f9fb8,
+  leaves:[0x3f6a48, 0x4f7a50, 0x2f5a40], trunk:0x6a4a34, rock:0xa3a5ae, sun:0xfff2dc, sky:0xf0f2f8, gnd:0x7a7a86, cloud:0xffffff, noDaily:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random();
+    if(k < .28){ // a trilithon: two tall grey slabs and a lintel across them, a little askew
+      for(const sd of [-1, 1]) part(t, GEO.box, T.rock, .5*s, 2.4*s, .45*s, .55*sd*s, 1.2*s, 0).rotation.z = rand(-.04, .04);
+      part(t, GEO.box, 0x9a9ca6, 1.8*s, .4*s, .55*s, 0, 2.55*s, 0).rotation.z = rand(-.06, .06);
+      return;
+    }
+    if(k < .46){ // the bleached ribs of an old giant: a spine half sunk in the grass, curved ribs arching over it
+      part(t, GEO.box, 0xeee6d2, .25*s, .2*s, 2.4*s, 0, .12*s, 0);
+      for(let i = 0; i < 4; i++){ const z = (-.8 + i*.55)*s, h = (1.2 - Math.abs(i - 1.5)*.2)*s; for(const sd of [-1, 1]){ const r = part(t, GEO.box, 0xf2ead8, .14*s, h, .14*s, .38*sd*s, h*.45, z); r.rotation.z = -.45*sd; } }
+      return;
+    }
+    if(k < .62){ // a cairn: flat stones piled smaller and smaller
+      for(let i = 0; i < 5; i++) part(t, GEO.dode, i % 2 ? T.rock : 0x8f919a, (.75 - i*.12)*s, .22*s, (.7 - i*.11)*s, rand(-.05, .05)*s, (.12 + i*.3)*s, rand(-.05, .05)*s).rotation.y = rand(0, 3);
+      return;
+    }
+    if(k < .84){ // two dark pines
+      for(const [x, z, h] of [[-.4, 0, 1], [.45, .2, .75]]){ part(t, GEO.cyl, T.trunk, .1*s, 1.2*h*s, .1*s, x*s, .6*h*s, z*s); for(let i = 0; i < 3; i++) part(t, GEO.cone, T.leaves[i], (.85 - i*.2)*h*s, (.9 - i*.12)*h*s, (.85 - i*.2)*h*s, x*s, (1.0 + i*.55)*h*s, z*s); }
+      return;
+    }
+    part(t, GEO.dode, 0x8f919a, .8*s, .6*s, .75*s, 0, .3*s, 0).rotation.y = rand(0, 3); part(t, GEO.ico, 0x5f8a4a, .55*s, .2*s, .5*s, .05*s, .62*s, 0); // a mossy boulder
+    for(let i = 0; i < 4; i++){ const a = i*1.6; part(t, GEO.ico, i % 2 ? 0x9a6ab8 : 0xb27ac8, .3*s, .25*s, .3*s, Math.cos(a)*.75*s, .18*s, Math.sin(a)*.75*s); } // heather round it
+  },
+  ground(flat, c){ // heather sprigs, grey pebbles and now and then a huge bare footprint (they stay under the zone tint)
+    const n = 36*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 9 === 4){ const y0 = rand(0, 3), cs = Math.cos(y0), sn = Math.sin(y0); const fp = part(flat, GEO.ico, 0x6f9650, .55, .02, .95, x, .02, z); fp.rotation.y = y0; // a footprint and its five toes
+        for(let k = 0; k < 5; k++){ const ox = (-.36 + k*.18), oz = 1.05 - Math.abs(k - 1.5)*.06; part(flat, GEO.ico, 0x6f9650, .1 + (k === 0 ? .05 : 0), .02, .12, x + ox*cs + oz*sn, .02, z - ox*sn + oz*cs); } continue; }
+      if(i % 3 === 0) for(let k = 0; k < 4; k++) part(flat, GEO.box, k % 2 ? 0xa070c0 : 0xc08ad8, .05, .14, .05, x + rand(-.2, .2), .07, z + rand(-.2, .2));
+      else for(let k = 0; k < 3; k++) part(flat, GEO.ico, 0x9a9ca6, .1, .05, .08, x + rand(-.3, .3), .02, z + rand(-.3, .3)); }
+  },
+  extra(deco){ // far off behind the red side: a giant's throne carved into a mountain: a broad seat, a tall back, armrests, a round stone on each, banners of moss
+    const g = pivot(deco, -28, WATER_Y, -86);
+    part(g, GEO.cone, 0x8a8a96, 22, 26, 18, 0, 12, -6); part(g, GEO.cone, 0x9a9aa6, 12, 20, 10, 14, 9, -2); part(g, GEO.cone, 0xf6f8fc, 5.5, 5, 4.5, 0, 26.5, -6); // the mountain and its snowcap
+    part(g, GEO.box, 0xa3a5ae, 14, 3, 9, 0, 10, 6); part(g, GEO.box, 0x9a9ca6, 14, 13, 2.5, 0, 17, 2); // the seat and the back
+    for(const sd of [-1, 1]){ part(g, GEO.box, 0x8f919a, 2.5, 3, 9, 7*sd, 13, 6); part(g, GEO.ico, 0xa3a5ae, 1.6, 1.6, 1.6, 7*sd, 15.6, 9); part(g, GEO.box, 0x5f8a4a, 1.6, 6, .3, 4*sd, 19, 3.3); }
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -1324,6 +1365,11 @@ const LEVELS = [
    // v121: sweeps (lvl2, 4 seeds, 171 armies) at value 3190 (20 walkers in front, 30 goblins, 12 trappers behind): random mixes 37%; four Horned beasts, the beast with archers (2★),
    // devourers, hammers with archers and big mixed armies win. Goblins are weak per gold in a big fight: at 2140 random mixes won 93%, at 2710 73%, at 2970 58%, at 3410 21%
    enemy:()=>[...F('walker',0,-10,20,10,1.95), ...F('goblin',0,-13.6,30,15,.8), ...F('trapper',0,-16.8,12,6,1.6)]},
+  {name:'Земля великанов', theme:'giants', map:'isthmus', budget:1600, stars:[1450,1300], unlock:['troll','hurler','bouncer'], color:'#7d8fa6', bonus:true,
+   hint:'Испытание: великаны спустились с гор. Тролли, тяжело раненные, каменеют и залечивают раны, камнемёты катят валуны сквозь строй, а вышибала швыряет твоих лёгких бойцов в гущу твоей же армии. Летунов и призраков валуны не задевают, а вышибала их не поднимет. С этого испытания великаны служат и тебе.',
+   // v125: sweeps (lvl2, 4 seeds, 174 armies) at value 1960 (8 trolls in front, a bouncer, 5 hurlers behind): random mixes 31%; stormcallers, harpies, griffins and ghosts alone win,
+   // devourers and treants too. Giants are strong per gold: at 1400 random mixes won 96%, at 1680 73%, at 1780 56%, at 2060 19%, at 2320 5%
+   enemy:()=>[...F('troll',0,-10.6,8,4,2.3), ...F('bouncer',0,-14,1,1,3.5), ...F('hurler',0,-17.5,5,5,2.6)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -3839,7 +3885,8 @@ const Ambient = (() => {
     bog:   {n:34,  size:.12, fall:0, sway:1.1, tumble:0, cols:[0xeaff7a, 0xc8ff5a, 0xfff2a0], lo:.4, hi:3.2, bob:.7, glow:true}, // v109: fireflies over the bog
     reef:  {n:36,  size:.12, fall:-.35, sway:.9, tumble:0, cols:[0xffffff, 0xd8f6ff, 0xbdeeff], lo:.2, hi:6, bob:.3, glow:true}, // v113: sea spray glints drifting up
     peaks: {n:44,  size:.2, fall:.45, sway:1.4, tumble:1.6, cols:[0xffffff, 0xf2f4fa, 0xdfe6ff], lo:0, hi:14}, // v117: feathers and flakes drifting down
-    junk:  {n:40,  size:.1, fall:.25, sway:.9, tumble:1.3, cols:[0x4a4440, 0x6a625a, 0xffa04a, 0x3a3634], lo:0, hi:10} // v121: soot and sparks over the scrapyard
+    junk:  {n:40,  size:.1, fall:.25, sway:.9, tumble:1.3, cols:[0x4a4440, 0x6a625a, 0xffa04a, 0x3a3634], lo:0, hi:10}, // v121: soot and sparks over the scrapyard
+    giants:{n:34,  size:.13, fall:.12, sway:1.3, tumble:.8, cols:[0xffffff, 0xf4eefa, 0xe8dcf4], lo:.3, hi:8} // v125: thistle down drifting over the highland
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -4354,7 +4401,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Змеиная топь', parts:[['darter',.4],['chameleon',.3],['basilisk',.3]]}, // v109
   {name:'Коралловая лагуна', parts:[['triton',.4],['siren',.25],['kraken',.35]]}, // v113
   {name:'Облачные вершины', parts:[['harpy',.35],['storm',.3],['griffin',.35]]}, // v117
-  {name:'Ржавая свалка', parts:[['goblin',.35],['trapper',.3],['walker',.35]]} // v121
+  {name:'Ржавая свалка', parts:[['goblin',.35],['trapper',.3],['walker',.35]]}, // v121
+  {name:'Земля великанов', parts:[['troll',.4],['hurler',.35],['bouncer',.25]]} // v125
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -4536,7 +4584,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
