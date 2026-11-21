@@ -574,7 +574,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -616,6 +616,27 @@ MAPS.lake = {circles:[{x:0,z:0,r:25.5}], lakes:[{x:0,z:0,r:6.5,deep:4.6}], zones
   }};
 function inLake(x, z){ for(const l of MAP.lakes || []) if((x-l.x)**2 + (z-l.z)**2 < l.deep*l.deep) return true; return false; } // v72: in the deep middle
 function inShallow(x, z){ for(const l of MAP.lakes || []){ const q = (x-l.x)**2 + (z-l.z)**2; if(q < l.r*l.r && q >= l.deep*l.deep) return true; } return false; } // v72: wading at the rim
+/* v81 «Болото»: the big island with murky pools: three across the middle with narrow dry ways between them, and one on each flank and
+   behind each line. Wading through a pool is slow (FORD_SLOW), as in a ford; the pools are shallow, so nobody drowns. Sandbox only. */
+const MARSH_C = 0x4f8a70;
+MAPS.swamp = {circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}],
+  marsh:[{x:-8.5,z:0,r:3},{x:0,z:0,r:2.6},{x:8,z:0,r:2.9},{x:-15.6,z:-7,r:3.3},{x:15.6,z:7,r:3.3},{x:-5,z:-18.6,r:2.4},{x:5.5,z:18.6,r:2.4}],
+  build(deco, land){
+    const wm = new THREE.MeshLambertMaterial({color:MARSH_C}), dm = new THREE.MeshLambertMaterial({color:new THREE.Color(MARSH_C).multiplyScalar(.82)}), mud = M(0x5e4e34);
+    for(const p of this.marsh){
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(p.r + .55, p.r + .75, .05, 26), mud); rim.position.set(p.x, .02, p.z); world.add(rim); // a muddy edge
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, .08, 28), wm); w.position.set(p.x, .05, p.z); world.add(w); // still green water
+      const dk = new THREE.Mesh(new THREE.CylinderGeometry(p.r*.55, p.r*.55, .085, 22), dm); dk.position.set(p.x + p.r*.08, .052, p.z - p.r*.06); world.add(dk); // darker in the middle
+      for(let k = 0; k < Math.round(p.r*3); k++){ const a = rand(0, 6.28), rr = rand(.3, p.r - .35); // duckweed and lily pads
+        part(deco, k % 3 ? GEO.box : GEO.cyl10, k % 3 ? 0x8fb34a : 0x5f9a3c, k % 3 ? rand(.12, .3) : rand(.3, .5), .02, k % 3 ? rand(.12, .3) : rand(.3, .5), p.x + Math.cos(a)*rr, .1, p.z + Math.sin(a)*rr).rotation.y = rand(0, 3); }
+      for(let k = 0; k < Math.round(p.r*4); k++){ const a = rand(0, 6.28), rr = p.r + rand(-.15, .6), x = p.x + Math.cos(a)*rr, z = p.z + Math.sin(a)*rr;
+        if(k % 3 !== 2){ const h = rand(.55, 1.15); part(deco, GEO.cone, k % 2 ? 0x6f9d3a : 0x7f9a3e, .07, h, .07, x, h/2, z); if(k % 2) part(deco, GEO.box, 0x6e4a2e, .09, .24, .09, x, h + .02, z); } // reeds and bulrushes
+        else part(deco, GEO.dode, 0x8f9a7a, rand(.22, .42), rand(.12, .2), rand(.22, .42), x, .06, z).rotation.y = rand(0, 3); } // mossy stones
+      if(p.r > 2.8){ const a = rand(0, 6.28), x = p.x + Math.cos(a)*(p.r*.45), z = p.z + Math.sin(a)*(p.r*.45); // a rotten stump standing in the water
+        part(deco, GEO.cyl, 0x5a4632, .3, .5, .3, x, .25, z); part(deco, GEO.cyl, 0x7a6a4a, .26, .03, .26, x, .51, z); }
+    }
+  }};
+function inMarsh(x, z){ for(const p of MAP.marsh || []) if((x-p.x)**2 + (z-p.z)**2 < p.r*p.r) return true; return false; } // v81: wading in a pool of «Болото»
 function lakeWaypoint(u, gx, gz){ // v72: null when the straight way stays dry; else a point on the shore: the tangent from afar, a step round it near
   const l = MAP.lakes[0], R = l.r + u.r + .8, ux = u.x - l.x, uz = u.z - l.z, dx = gx - u.x, dz = gz - u.z, len2 = dx*dx + dz*dz || 1e-6;
   const t = clamp(-(ux*dx + uz*dz)/len2, 0, 1), px = ux + dx*t, pz = uz + dz*t; if(px*px + pz*pz >= R*R) return null;
@@ -1613,7 +1634,7 @@ class Unit{
     if(INST) this.own = rigOwners(this.mesh); else scene.add(this.mesh);
     this.sync();
   }
-  sync(){ const wd = this.y < .05 && ((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z))) ? .24 : 0; this.mesh.position.set(this.x, this.y - wd, this.z); // v60: knee-deep in a ford
+  sync(){ const wd = this.y < .05 && ((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z)) || (MAP.marsh && inMarsh(this.x, this.z))) ? .24 : 0; this.mesh.position.set(this.x, this.y - wd, this.z); // v60: knee-deep in a ford
     if(wd && !this.dead && !SFX.quiet && state.mode === 'battle' && Math.hypot(this.x - (this.spx ?? this.x), this.z - (this.spz ?? this.z)) > 1.1){ puff(this.x, -.08, this.z, 0xffffff, .7, false, 'ring'); this.spx = this.x; this.spz = this.z; } // a splash every metre or so
     if(!wd) this.spx = this.spz = null; if(!this.dead){ const w = this.netT > 0 ? Math.min(1, this.netT*2) : 0; this.mesh.rotation.set(0, this.face + (w ? Math.sin(this.netT*29)*.13*w : 0), w ? Math.sin(this.netT*21)*.06*w : 0); } } // v47: a tangled unit twists and rocks in the net
   hurt(amount, dx, dz, knock, lift, ranged, src){
@@ -1751,7 +1772,7 @@ class Unit{
         if(want){
           let k = 1;
           if(rider){ k = clamp(Math.cos(df - clamp(df, -turn*dt, turn*dt)), .3, 1); mx = Math.sin(this.face); mz = Math.cos(this.face); } // a mount rides where it faces: wide arcs, slower while still turning
-          const s = this.spd*k*(this.haste ? 1.15 : 1)*(away ? (d.kite ? .9 : .35) : 1)*(this.slow > 0 ? .65 : 1)*((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z)) ? FORD_SLOW : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
+          const s = this.spd*k*(this.haste ? 1.15 : 1)*(away ? (d.kite ? .9 : .35) : 1)*(this.slow > 0 ? .65 : 1)*((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z)) || (MAP.marsh && inMarsh(this.x, this.z)) ? FORD_SLOW : 1), nx = this.x + mx*s*dt, nz = this.z + mz*s*dt;
           const ox = this.x, oz = this.z;
           if(onGround(nx, nz)){ this.x = nx; this.z = nz; } else if(MAP.lanes || MAP.lakes) laneSlide(this, mx*s*dt, mz*s*dt); // lanes maps: slide along the edge, round notches
           else if(onGround(nx, this.z)) this.x = nx; else if(onGround(this.x, nz)) this.z = nz;
@@ -2483,8 +2504,8 @@ const WaterFx = (() => {
   const N = 64, o = new THREE.Object3D(), r = (lo, hi) => lo + fxRand()*(hi - lo), c0 = new THREE.Color(0xf6fdff), cl = new THREE.Color(), cf = new THREE.Color(0x3cb6cc), col = new THREE.Color();
   let mesh = null, Q = [], next = 0, amb = 0; const last = new WeakMap();
   function set(){
-    mesh = null; Q = []; next = 0; if(quiet || !world || !(MAP.fords || MAP.lakes)) return;
-    cl.set(T.water).lerp(new THREE.Color(0xffffff), .12); // the lake's own colour, so a ring fades into it
+    mesh = null; Q = []; next = 0; if(quiet || !world || !(MAP.fords || MAP.lakes || MAP.marsh)) return;
+    cl.set(MAP.marsh ? MARSH_C : T.water).lerp(new THREE.Color(0xffffff), .12); // the lake's own colour (or the pools', v81), so a ring fades into it
     mesh = new THREE.InstancedMesh(new THREE.RingGeometry(.8, 1, 28).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({transparent:true, opacity:.75, depthWrite:false}), N);
     mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh);
     for(let i = 0; i < N; i++){ Q.push({t:1, life:1, x:0, y:-9, z:0, s:1, lake:true}); mesh.setColorAt(i, c0); }
@@ -2495,12 +2516,14 @@ const WaterFx = (() => {
     if(!mesh) return;
     if(dt > 0){
       for(const u of units){ if(u.dead || u.fell || u.y > .05) continue;
-        const lk = !!(MAP.lakes && inShallow(u.x, u.z)), fd = !lk && !!(MAP.fords && inFord(u.x, u.z)); if(!lk && !fd) continue;
+        const lk = !!((MAP.lakes && inShallow(u.x, u.z)) || (MAP.marsh && inMarsh(u.x, u.z))), fd = !lk && !!(MAP.fords && inFord(u.x, u.z)); if(!lk && !fd) continue;
         let p = last.get(u); if(!p){ p = {x:u.x, z:u.z, d:r(0, .6)}; last.set(u, p); }
         p.d += Math.hypot(u.x - p.x, u.z - p.z); p.x = u.x; p.z = u.z;
         if(p.d > 1.1){ p.d = 0; ring(u.x, lk ? .108 : -.08, u.z, u.r*2 + .35, r(1, 1.4), lk); } } // a ring each step or so, round the legs
       if(MAP.lakes){ amb -= dt; if(amb <= 0){ amb = r(.45, 1); const l = MAP.lakes[0], a = r(0, 6.283), d = Math.sqrt(fxRand())*(l.r - .7);
         ring(l.x + Math.cos(a)*d, .108, l.z + Math.sin(a)*d, r(.45, .85), r(1.6, 2.4), true); } } // a fish, a drop, a breath of wind
+      if(MAP.marsh){ amb -= dt; if(amb <= 0){ amb = r(.3, .8); const l = MAP.marsh[Math.floor(fxRand()*MAP.marsh.length)], a = r(0, 6.283), d = Math.sqrt(fxRand())*(l.r - .5);
+        ring(l.x + Math.cos(a)*d, .108, l.z + Math.sin(a)*d, r(.2, .45), r(.9, 1.4), true); } } // v81: marsh gas comes up in small bubbles
     }
     Q.forEach((q, i) => { q.t = Math.min(1, q.t + dt/q.life); const k = q.t, sc = k >= 1 ? 1e-4 : q.s*(.25 + .75*Math.sqrt(k));
       o.position.set(q.x, q.y, q.z); o.scale.set(sc, 1, sc); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, col.copy(c0).lerp(q.lake ? cl : cf, k)); });
@@ -3138,7 +3161,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn'}; // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow'}; // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
