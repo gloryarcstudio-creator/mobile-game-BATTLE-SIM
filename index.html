@@ -742,6 +742,11 @@ const LEVELS = [
    // v54: sweeps (lvl2, 8 seeds) at 1700: shields with archers, catapults with shields and drummer mixes win; at 1400 (3★) banners+drummers+shields+archers 88%
    // (63% without the banners), banners+shields+archers 50% (25% without); one-type armies at most 25% (chiefs)
    enemy:()=>[...F('hammer',0,-10,3,3,2.4), ...F('spear',0,-11.2,4,4,1.6), ...F('bomber',0,-12.4,6,6,1.6), ...F('brawler',0,-13.6,8,8,1.1), ...F('netter',0,-14.8,2,2,6), ...F('archer',0,-15.8,6,6,1.6), ...F('ballista',0,-17.4,2,2,6), ...F('catapult',0,-19.2,3,3,4.5)]},
+  {name:'Переправа', theme:'meadow', map:'ford', budget:1700, stars:[1550,1450], color:'#2f8fa8', bonus:true,
+   hint:'Испытание: орда с двумя Рогачами идёт на тебя через брод. В воде все идут медленнее. Встреть их у своего берега стрелами, сетями и ульями (можно с приказом 🚩), пока они бредут по колено в воде.',
+   // v61: sweeps (lvl2, 6-8 seeds) at 1700: catapults, banners, nets, bees, beasts with archers all win; at 1550 bees, nets, drummers with shields and archers;
+   // 3★ at 1450 needs a tuned mix (banners+drummers+shields+archers 100%, drummers+shields+archers 88%); one-type armies at most 33% (horse archers); random mixes 17%
+   enemy:()=>[...F('beast',-3.5,-9.5,1,1), ...F('beast',3.5,-9.5,1,1), ...F('brawler',0,-11,12,6,1.1), ...F('hammer',0,-12.6,2,2,2.4), ...F('bomber',0,-13.6,3,3,2.4), ...F('archer',0,-14.6,8,8,1.3), ...F('catapult',0,-16.5,1,1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
