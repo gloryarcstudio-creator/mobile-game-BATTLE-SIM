@@ -81,6 +81,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #raceBar::-webkit-scrollbar{display:none}
 .rf{flex:none;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink);background:var(--panel);border:0;border-radius:13px;padding:3px 8px;min-height:28px;box-shadow:0 2px 0 var(--line);cursor:pointer;white-space:nowrap}
 .rf.on{background:var(--ink);color:#fff}
+#raceBar.ic .rf:not(.on) .w{display:none} /* v105: many races: icons, and the name only on the chosen chip */
+#raceBar.ic .rf:not(.on){padding:3px 7px;font-size:14px}
 .rf[data-r=orc]{box-shadow:0 2px 0 #6f9a3e}.rf[data-r=demon]{box-shadow:0 2px 0 #c0392b}.rf[data-r=elf]{box-shadow:0 2px 0 #2a9d8f}.rf[data-r=undead]{box-shadow:0 2px 0 #7d6b91}.rf[data-r=dwarf]{box-shadow:0 2px 0 #c27c2c}
 .card{flex:0 0 calc((100% - 30px)/6);min-width:52px;max-width:84px;background:var(--panel);border-radius:14px;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:0;box-shadow:0 3px 0 var(--line);border:2px solid transparent;transition:transform .12s;position:relative}
 .card img{width:100%;max-width:54px;aspect-ratio:1;object-fit:contain;pointer-events:none;display:block}
@@ -119,7 +121,10 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
   #raceBar{position:absolute;left:max(8px,env(safe-area-inset-left,0px));top:calc(56px + env(safe-area-inset-top,0px));width:174px;padding:0;margin:0;gap:4px;pointer-events:auto;overflow:visible} /* v96: chips over the rail, emoji only */
   #raceBar .w{display:none}
   .rf{padding:2px 6px;min-height:26px;font-size:11.5px}
+  #raceBar.ic .rf:not(.on){padding:2px 6px;font-size:11.5px}
+  #raceBar{flex-wrap:wrap}
   #placeUI.rb #cards{top:calc(88px + env(safe-area-inset-top,0px))}
+  #placeUI.rb.rb2 #cards{top:calc(118px + env(safe-area-inset-top,0px))} /* v105: two lines of race chips */
   #cards.tight .card{padding:2px 2px 3px} #cards.tight .card img{max-width:36px} #cards.tight .card .em{line-height:36px;height:36px} #cards.tight .card .cs{font-size:11px} /* 10-11 cards on a short landscape screen */
   .card{width:54px;min-width:0;max-width:none;flex:none}
   .card img{max-width:44px}
@@ -3401,7 +3406,7 @@ function buildCards(){
   if(!list.includes(state.sel)) state.sel = list[0];
   const raceOf = k => DEFS[k].race || 'people', rs = [...new Set(list.map(raceOf))]; // v96: a row of two races or more gets a filter by race
   if(!rs.includes(state.raceF)) state.raceF = null;
-  const rb = $('raceBar'); rb.hidden = rs.length < 2; $('placeUI').classList.toggle('rb', rs.length >= 2);
+  const rb = $('raceBar'); rb.hidden = rs.length < 2; $('placeUI').classList.toggle('rb', rs.length >= 2); rb.classList.toggle('ic', rs.length >= 4); $('placeUI').classList.toggle('rb2', rs.length >= 5); // v105: many races: icon chips, two lines on the landscape rail
   rb.innerHTML = rs.length < 2 ? '' : [null, ...rs].map(r => `<button class="rf${(state.raceF || null) === r ? ' on' : ''}" data-r="${r || ''}" aria-pressed="${(state.raceF || null) === r}"${r ? ` aria-label="${r === 'people' ? 'Люди' : RACES[r].name}"` : ''}>${r ? RACE_ICON[r] + `<span class="w"> ${r === 'people' ? 'Люди' : RACES[r].name}</span>` : 'Все'}</button>`).join('');
   const shown = state.raceF ? list.filter(k => raceOf(k) === state.raceF) : list;
   if(!shown.includes(state.sel)) state.sel = shown[0];
