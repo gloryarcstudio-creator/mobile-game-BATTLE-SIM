@@ -832,6 +832,11 @@ const LEVELS = [
   {name:'Озёрный рубеж', theme:'autumn', map:'lake', budget:1600, stars:[1450,1300], color:'#3f8fb0', bonus:true,
    hint:'Испытание: враг обходит озеро двумя крыльями, а всадники бегут следом. Перекрой щитами оба берега и поставь за ними лучников, а по толпе рубак хорошо бьют пчёлы и бочки. Кого отбросят к середине, тот может утонуть, а дальше всех отбрасывает Рогач.',
    enemy:()=>[...F('shield',-7.5,-9.5,3,3), ...F('shield',7.5,-9.5,3,3), ...F('brawler',-7.5,-11,8,4,1.1), ...F('brawler',7.5,-11,8,4,1.1), ...F('spear',-7.5,-13,2,2), ...F('spear',7.5,-13,2,2), ...F('rider',0,-13.5,5,5,1.8), ...F('archer',0,-15.5,10,5,1.3), ...F('healer',0,-17.3,1,1), ...F('catapult',0,-18.6,1,1)]},
+  {name:'Свора', theme:'frost', map:'island', budget:1600, stars:[1450,1300], unlock:['houndsman'], color:'#6f86a0', bonus:true,
+   hint:'Испытание: враг разбил лагерь и ждёт, пока ты подойдёшь. Впереди щиты и копья, за ними знамёна, травницы и четыре баллисты. Болт баллисты пробивает щиты, так что стена щитоносцев тут не спасёт. Новый боец Псарь спускает трёх псов: свора быстро проскочит строй и порвёт баллисты и травниц.',
+   // v78: sweeps (lvl2, 4 seeds): an archer-and-catapult camp shot the hounds down (pack + splash), so the camp is ballistas, healers, banners and drummers behind a held line (value 1620);
+   // houndsmen alone win at 1300 (3★) to 1600, also brawler swarms with healers, hooks with archers, hammers; shields with archers lose to the bolts; random mixes 8%
+   enemy:()=>[...H(F('shield',0,-6,4,4,1.6)), ...H(F('spear',0,-7.3,8,8,1.3)), ...H(F('banner',0,-8.6,2,2,6)), ...H(F('healer',0,-9.4,4,4,2.6)), ...H(F('archer',0,-10.6,2,2,6)), ...H(F('drummer',0,-11.4,2,2,8)), ...H(F('ballista',0,-12.6,4,4,4))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -1829,9 +1834,9 @@ class Unit{
       for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; this.near = f; }
         const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - 1.5*(FALCON_PREY[f.type] || 0) + (f.def.armor ? 12 : 0) + (f.cd > 1 ? 4 : 0) - (dd < R + f.r ? 3 : 0); // it walks up to a back line it can reach, past a shield wall in reach
         if(score < bd){ bd = score; best = f; } }
-    } else if(this.type === 'hound'){ // v77: the back line anywhere first (the rider's list, a shorter detour), armour and giants last; once two foes are at its throat it fights the nearest
+    } else if(this.type === 'hound'){ // v77: the back line anywhere first (the rider's list, a shorter detour), armour and giants last; once two foes are at its throat it fights the nearest (v78: only when they touch it, so a pack slips through a gappy line)
       let near = null, nd = 1e9, close = 0;
-      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; near = f; } if(dd < this.r + f.r + .6) close++;
+      for(const f of foes){ const dd = Math.hypot(f.x-this.x, f.z-this.z); if(dd < nd){ nd = dd; near = f; } if(dd < this.r + f.r + .2) close++;
         const score = (MAP.lanes ? laneDist(this, f) : dd) + rand(0,.8) - .7*(RIDER_PREY[f.type] || 0) + (f.def.armor ? 4 : 0) + (f.type === 'beast' || f.type === 'chief' ? 6 : 0);
         if(score < bd){ bd = score; best = f; } }
       if(close >= 2) best = near;
