@@ -2961,7 +2961,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Вождь и дружина', parts:[['chief',.35],['brawler',.35],['hooker',.15],['drummer',.15]]},
   {name:'Копейный лес', parts:[['spear',.5],['archer',.3],['healer',.2]]},
   {name:'Под знамёнами', parts:[['banner',.12],['shield',.3],['brawler',.25],['archer',.33]]}, // v56
-  {name:'Соколы и молоты', parts:[['falcon',.2],['hammer',.35],['archer',.3],['brawler',.15]]} // v69
+  {name:'Соколы и молоты', parts:[['falcon',.2],['hammer',.35],['archer',.3],['brawler',.15]]}, // v69
+  {name:'Псари и рубаки', parts:[['houndsman',.35],['brawler',.3],['shield',.15],['archer',.2]]} // v79
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -3241,7 +3242,8 @@ const MEDALS = [
   {id:'flag',   icon:'🎌', name:'Под знаменем',       how:'Знамёна сберегли своим 400 здоровья за бой.',      test:c => c.saved >= 400}, // v55
   {id:'falls',  icon:'💦', name:'Водопад',            how:'Сбрось трёх врагов с края брода в водопад за один бой.', test:c => c.fall >= 3}, // v62: the ford's open sides (trial «Переправа»)
   {id:'hawk',   icon:'🦅', name:'Соколиный глаз',     how:'Соколы сбили врагов с толку 100 раз за один бой.', test:c => c.blind >= 100}, // v69: 5-6 falcons in «Соколиная охота» reach about 50, ten of them 90-180
-  {id:'pond',   icon:'🐸', name:'Круги на воде',      how:'Сбрось трёх врагов в глубину озера за один бой.', test:c => c.lake >= 3} // v74: «Озёрный рубеж»; Rogach shoves get 2-4, shields and archers alone 0-1
+  {id:'pond',   icon:'🐸', name:'Круги на воде',      how:'Сбрось трёх врагов в глубину озера за один бой.', test:c => c.lake >= 3}, // v74: «Озёрный рубеж»; Rogach shoves get 2-4, shields and archers alone 0-1
+  {id:'pack',   icon:'🐕', name:'Свора на воле',     how:'Твои псы побеждают 10 врагов за один бой.',       test:c => c.hounds >= 10}, // v79
 ];
 const medalsGot = () => { const m = store.get('isl-medals', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; };
 function checkMedals(win){ // returns the medals this battle earned
@@ -3253,7 +3255,8 @@ function checkMedals(win){ // returns the medals this battle earned
     three:LEVELS.filter((l, i) => !l.sandbox && (progress.stars[i] || 0) >= 3).length, final:!L.daily && state.levelIdx === finalIdx,
     bonus:LEVELS.filter((l, i) => l.bonus && (progress.stars[i] || 0) >= 1).length, bonusAll:LEVELS.filter(l => l.bonus).length,
     streak:L.daily && win ? (+(store.get('isl-daily', {}) || {}).streak || 0) : 0, rush:!!L.rush, wave:L.rush && win ? L.wave : 0,
-    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind, lake:stats.lake};
+    held:mine.filter(u => u.held0).length, pierce:stats.pierce, net:stats.net, sting:stats.sting, saved:Math.round(stats.saved), fall:stats.fall, blind:stats.blind, lake:stats.lake,
+    hounds:roster.filter(u => u.team === 0 && u.type === 'hound').reduce((s, u) => s + (u.kills || 0), 0)}; // v79
   const got = medalsGot(), fresh = [];
   for(const m of MEDALS) if(!got[m.id] && m.test(c)){ got[m.id] = new Date().toISOString().slice(0, 10); fresh.push(m); }
   if(fresh.length) store.set('isl-medals', got);
@@ -3300,7 +3303,7 @@ function medalLabel(){ const n = MEDALS.filter(m => medalsGot()[m.id]).length; $
 function summaryHTML(){ // v7: per unit type for both teams — how many went in, damage dealt (healing for herbalists), foes beaten, own losses
   const rows = team => { const m = {};
     for(const u of roster) if(u.team === team){ const e = m[u.type] || (m[u.type] = {n:0, lost:0, dealt:0, kills:0, healed:0}); e.n++; if(u.dead) e.lost++; e.dealt += u.dealt; e.kills += u.kills; e.healed += u.healed; }
-    return ORDER.filter(k => m[k]).map(k => [k, m[k]]).sort((a,b) => (b[1].dealt + b[1].healed) - (a[1].dealt + a[1].healed)); };
+    return [...ORDER, 'hound'].filter(k => m[k]).map(k => [k, m[k]]).sort((a,b) => (b[1].dealt + b[1].healed) - (a[1].dealt + a[1].healed)); };
   const R = [rows(0), rows(1)], tot = R.map(rs => rs.reduce((s,[,e]) => s + e.dealt, 0));
   const top = Math.max(1, ...R.flat().map(([,e]) => Math.max(e.dealt, e.healed)));
   const names = state.level && state.level.sandbox ? ['Синие','Красные'] : ['Твоя армия','Враги'];
@@ -3815,7 +3818,7 @@ function makeThumbs(){
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x667788, .5));
     const dl = new THREE.DirectionalLight(0xffffff, .75); dl.position.set(3,6,5); sc.add(dl);
     const cm = new THREE.PerspectiveCamera(30, 1, .1, 100), box = new THREE.Box3(), sph = new THREE.Sphere();
-    for(const team of [0, 1]) for(const k of ORDER){ // red copies ('r:' keys) are for the enemy rows of the battle summary
+    for(const team of [0, 1]) for(const k of [...ORDER, 'hound']){ // red copies ('r:' keys) are for the enemy rows of the battle summary; v79: the hound has a row there too
       const m = template(k, team).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
       const ln = m.getObjectByName('lance'), lp = ln && ln.parent; if(ln) lp.remove(ln); // frame the rider on its mount; the lance may run off the card
       if(k === 'houndsman'){ const d = template('hound', team).clone(); d.position.set(.6, 0, .3); d.rotation.y = .5; m.add(d); m.updateMatrixWorld(true); } // v77: one of his hounds at his side
