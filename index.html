@@ -1435,6 +1435,69 @@ THEMES.glacier = {name:'Ледник', skyTop:'#3f5c9e', skyBot:'#d4f0f4', grass
     for(let i = 0; i < 34; i++){ const x = -68 + i*4.1, z = -96 + Math.sin(i*.33)*9, h = 7 + (i*7 % 5)*1.3, y = 42 + Math.sin(i*.45)*2.5; // the northern lights: thin rays along a wavy line, mint fading into violet
       part(deco, GEO.box, [0x8affc8, 0x74f2b6, 0x9effd6, 0xb9a2ff][(i*5 + (i >> 2)) % 4], 2.3, h, .25, x, y, z).rotation.y = Math.cos(i*.33)*.4; }
   }};
+/* v148 theme «Пустыня»: golden dunes under a hot sky around a green oasis: sand with wind ripples, dry tufts and pebbles, date palms, tall cacti, sandstone arches
+   and stacks, the bleached ribs of some great sand beast, the sand folk's striped tents; far off, dunes and flat-topped red mesas. Sand blows across in the wind.
+   No gulls over the desert. Sandbox and the sand folk's trial only (noDaily). */
+THEMES.desert = {name:'Пустыня', skyTop:'#3d8ed2', skyBot:'#ffe4b0', grass:0xf0d08e, grass2:0xe9c47e, cliff:0xd0925a, water:0x22a9b6,
+  leaves:[0x4f9a3a, 0x63ae44, 0x3f8834], trunk:0x9a7048, rock:0xd8a468, sun:0xfff0cc, sky:0xfff2dc, gnd:0xc8a06a, cloud:0xfffaf0, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random();
+    if(k < .3){ // a date palm: a ringed trunk that bends as it rises, a crown of drooping fronds, a bunch of dates
+      let seg = t;
+      for(let i = 0; i < 5; i++){ const g = pivot(seg, 0, i ? .5*s : 0, 0); g.rotation.z = i ? .1 : .05; part(g, GEO.cyl, i % 2 ? 0x8a6240 : T.trunk, (.17 - i*.015)*s, .52*s, (.17 - i*.015)*s, 0, .25*s, 0); seg = g; }
+      const top = pivot(seg, 0, .52*s, 0);
+      for(let i = 0; i < 7; i++){ const f = pivot(top, 0, 0, 0); f.rotation.set(0, i*Math.PI*2/7 + rand(-.2, .2), -.2 + rand(-.15, .15)); const c = T.leaves[i % 3];
+        part(f, GEO.box, c, 1.1*s, .05*s, .34*s, .55*s, 0, 0); const g = pivot(f, 1.1*s, 0, 0); g.rotation.z = -.7; part(g, GEO.box, c, .8*s, .05*s, .24*s, .4*s, 0, 0); }
+      for(let i = 0; i < 3; i++) part(top, GEO.ico, 0xa0522d, .12*s, .16*s, .12*s, Math.cos(i*2.1)*.18*s, -.15*s, Math.sin(i*2.1)*.18*s);
+      return;
+    }
+    if(k < .46){ // a tall cactus with two arms raised and a pink flower on top
+      const c = 0x5a9a48; part(t, GEO.cyl10, c, .3*s, 2.4*s, .3*s, 0, 1.2*s, 0); part(t, GEO.ico, c, .3*s, .22*s, .3*s, 0, 2.4*s, 0);
+      for(const [sd, y, h] of [[-1, .9, .9], [1, 1.35, .7]]){ part(t, GEO.cyl10, c, .17*s, .45*s, .17*s, .4*sd*s, y*s, 0).rotation.z = Math.PI/2; part(t, GEO.cyl10, c, .17*s, h*s, .17*s, .62*sd*s, (y + h/2)*s, 0); part(t, GEO.ico, c, .17*s, .12*s, .17*s, .62*sd*s, (y + h)*s, 0); }
+      for(const a of [0, 2.1, 4.2]) part(t, GEO.box, 0xff8fb8, .1*s, .06*s, .2*s, Math.cos(a)*.1*s, 2.6*s, Math.sin(a)*.1*s).rotation.y = a;
+      part(t, GEO.ico, 0xffe27a, .07*s, .07*s, .07*s, 0, 2.64*s, 0);
+      return;
+    }
+    if(k < .6){ // a sandstone arch: two banded legs and a lintel worn by the wind
+      for(const sd of [-1, 1]){ part(t, GEO.dode, 0xc98b4e, .55*s, .9*s, .5*s, .9*sd*s, .7*s, 0); part(t, GEO.dode, T.rock, .5*s, .7*s, .45*s, .85*sd*s, 1.6*s, 0); }
+      part(t, GEO.box, 0xe6b77a, 2.6*s, .5*s, .75*s, 0, 2.25*s, 0).rotation.z = .05; part(t, GEO.box, 0xc98b4e, 2.2*s, .18*s, .7*s, 0, 1.95*s, 0);
+      return;
+    }
+    if(k < .72){ // a stack of wind-worn sandstone in bands, a flat cap on top
+      let y = 0; for(const [w, h, c] of [[.9, .7, 0xc98b4e], [.6, .6, 0xe6b77a], [.75, .5, T.rock], [.45, .5, 0xc98b4e]]){ part(t, GEO.dode, c, w*s, h*.6*s, w*s, 0, (y + h*.5)*s, 0).rotation.y = rand(0, 3); y += h*.85; }
+      part(t, GEO.cyl, 0xd8a468, .75*s, .22*s, .7*s, .05*s, (y + .1)*s, 0);
+      return;
+    }
+    if(k < .85){ // the bleached ribs of a great sand beast, half under the sand: a spine, arched ribs and a horned skull
+      const B = 0xf0e8d6;
+      for(let i = 0; i < 5; i++){ const z = (-1.2 + i*.55)*s; part(t, GEO.box, B, .22*s, .18*s, .3*s, 0, .1*s, z);
+        for(const sd of [-1, 1]){ const r = pivot(t, .1*sd*s, .1*s, z); r.rotation.z = -1.0*sd; part(r, GEO.box, B, .09*s, .9*s, .09*s, 0, .45*s, 0); const r2 = pivot(r, 0, .9*s, 0); r2.rotation.z = 1.3*sd; part(r2, GEO.box, B, .08*s, .6*s, .08*s, 0, .3*s, 0); } }
+      part(t, GEO.box, B, .6*s, .45*s, .8*s, 0, .25*s, 1.6*s).rotation.x = -.2; part(t, GEO.box, 0x5a4a3a, .14*s, .12*s, .04*s, .15*s, .32*s, 2.0*s); part(t, GEO.box, 0x5a4a3a, .14*s, .12*s, .04*s, -.15*s, .32*s, 2.0*s);
+      for(const sd of [-1, 1]){ const h = pivot(t, .28*sd*s, .4*s, 1.45*s); h.rotation.set(-.5, 0, -.7*sd); part(h, GEO.cone, B, .09*s, .7*s, .09*s, 0, .35*s, 0); }
+      return;
+    }
+    // a sand folk tent: cream canvas with an orange crown, a dark doorway, a pole with a pennant, a red rug before the door
+    part(t, GEO.cone, 0xf3e2b8, 1.25*s, 1.5*s, 1.25*s, 0, .75*s, 0); part(t, GEO.cone, 0xe2763c, .55*s, .66*s, .55*s, 0, 1.17*s, 0);
+    part(t, GEO.cyl, 0xe2763c, 1.12*s, .12*s, 1.12*s, 0, .32*s, 0);
+    part(t, GEO.box, 0x4a3226, .45*s, .7*s, .1*s, 0, .35*s, 1.02*s); part(t, GEO.box, 0x6a4a34, .05*s, .5*s, .05*s, 0, 1.7*s, 0);
+    const pn = part(t, GEO.box, 0xe2763c, .32*s, .16*s, .02*s, .16*s, 1.86*s, 0); pn.rotation.z = -.1;
+    part(t, GEO.box, 0xc0503a, .9*s, .03*s, .7*s, 0, .02*s, 1.6*s); part(t, GEO.box, 0xf2c14e, .7*s, .035*s, .5*s, 0, .025*s, 1.6*s);
+  },
+  ground(flat, c){ // ripples left by the wind, all at about the same angle, dry tufts and pebbles (they stay under the zone tint)
+    const n = 34*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 5 === 2){ for(let k = 0; k < 3; k++) part(flat, GEO.cone, [0xc8b25a, 0xb8a04a, 0xd6c070][k], .06, rand(.25, .4), .06, x + rand(-.2, .2), .12, z + rand(-.2, .2)).rotation.z = rand(-.4, .4); continue; } // a dry tuft
+      if(i % 5 === 4){ part(flat, GEO.dode, i % 2 ? 0xc9a070 : 0xb8865a, rand(.12, .25), rand(.08, .14), rand(.12, .25), x, .04, z).rotation.y = rand(0, 3); continue; } // a pebble
+      const ang = .35 + rand(-.12, .12), L = rand(1.2, 2.4);
+      for(let k = 0; k < 3; k++) part(flat, GEO.box, k === 1 ? 0xe2b46c : 0xe8bf78, L*(1 - k*.15), .025, .07, x + Math.sin(ang)*k*.32, .02, z + Math.cos(ang)*k*.32).rotation.y = ang; } // a run of wind ripples
+  },
+  extra(deco){ // far off behind the red side: rolling dunes and flat-topped mesas in red bands
+    for(const [x, z, w, h, d, c] of [[-46, -70, 30, 7, 14, 0xf0cf8a], [-8, -82, 36, 9, 16, 0xe9c27c], [34, -74, 28, 6, 13, 0xf3d696], [62, -60, 22, 5, 12, 0xe9c27c], [-70, -52, 22, 5, 11, 0xf0cf8a]]){
+      part(deco, GEO.ico1, c, w, h, d, x, WATER_Y, z).rotation.y = rand(-.3, .3); }
+    for(const [x, z, k] of [[-28, -92, 1], [18, -98, 1.3], [52, -88, .8]]){ const g = pivot(deco, x, WATER_Y, z);
+      part(g, GEO.cyl, 0xc07a48, 10*k, 9*k, 10*k, 0, 4.5*k, 0); part(g, GEO.cyl, 0xd0925a, 9*k, 5*k, 9*k, 0, 11*k, 0); part(g, GEO.cyl, 0xe0a868, 8.4*k, 3*k, 8.4*k, 0, 15*k, 0);
+      part(g, GEO.cyl, 0xb86e40, 5*k, 6*k, 5*k, 9*k, 3*k, 5*k); }
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -1650,6 +1713,11 @@ const LEVELS = [
    // v143: sweeps (lvl2, 4 seeds, 183 armies) at value 1470 (2 mammoths in front, 3 ice golems, 9 frost witches behind): random mixes 31%; shields with
    // archers (and drums), archers alone, beasts or hammers with archers win cheaply (3★ at 1170). At 1280 random mixes won 81%, at 1420 51%, at 1520 14%, at 1760 1%
    enemy:()=>[...F('mammoth',0,-10.5,2,2,5), ...F('icegolem',0,-13.4,3,3,3), ...F('icewitch',0,-16.5,9,5,1.5)]},
+  {name:'Барханный оазис', theme:'desert', map:'lake', budget:1600, stars:[1450,1300], unlock:['weaver','whirl','sandworm'], color:'#e2763c', bonus:true,
+   hint:'Испытание: песчаный народ сторожит оазис. Барханные змеи бросаются на лёгких бойцов и глотают их целиком, Смерчи кружатся и рубят всех вокруг, а Миражницы прячут войско за миражами. Встречай змеев щитами и молотобойцами, их не проглотить, а против вихря бери ловчих: сеть путает Смерчу клинки.',
+   // v148: sweeps (lvl2, 4 seeds, 186 armies) at value 1500 (3 sandworms in front, 6 whirls, 4 weavers behind): random mixes win 66%; hammers with archers
+   // win at 1300 (3★), catapults with brawlers at 1170, shields with drums and archers at 1430. With 2 worms, 6 whirls and 6 weavers (1360) random mixes won 78%, with 2 worms, 8 whirls, 6 weavers (1520) 79%
+   enemy:()=>[...F('sandworm',0,-11,3,3,7), ...F('whirl',0,-13.5,6,6,1.6), ...F('weaver',0,-17,4,4,2.5)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -4454,7 +4522,8 @@ const Ambient = (() => {
     giants:{n:34,  size:.13, fall:.12, sway:1.3, tumble:.8, cols:[0xffffff, 0xf4eefa, 0xe8dcf4], lo:.3, hi:8}, // v125: thistle down drifting over the highland
     insects:{n:30,  size:.15, fall:.2, sway:1.4, tumble:1.4, cols:[0xffb8d0, 0xfff4f8, 0xffe27a], lo:.3, hi:9}, // v129: petals drifting over the grass jungle
     shrooms:{n:42,  size:.13, fall:-.18, sway:.9, tumble:0, cols:[0xd9ffb0, 0xc9b8ff, 0x9ae8ff], lo:.3, hi:6, bob:.5, glow:true}, // v138: glowing spores drifting up
-    glacier:{n:70,  size:.11, fall:.35, sway:.8, tumble:1.0, cols:[0xffffff, 0xd8f4ff, 0xbfe8ff], lo:0, hi:12, glow:true} // v143: glittering ice dust drifting down
+    glacier:{n:70,  size:.11, fall:.35, sway:.8, tumble:1.0, cols:[0xffffff, 0xd8f4ff, 0xbfe8ff], lo:0, hi:12, glow:true}, // v143: glittering ice dust drifting down
+    desert:{n:90,  size:.08, fall:.06, sway:.5, tumble:1.6, wind:3.2, cols:[0xf3dca0, 0xe8c27a, 0xfff0c8, 0xd8a468], lo:0, hi:4} // v148: sand blown across by the wind
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -4475,6 +4544,7 @@ const Ambient = (() => {
     if(!mesh.visible) return; t += dt;
     for(let i = 0; i < mesh.count; i++){ const p = P[i];
       p.y -= K.fall*p.sp*dt; if(K.bob) p.y += Math.sin(t*1.3*p.sp + p.ph)*K.bob*dt;
+      if(K.wind) p.x += K.wind*p.sp*dt; // v148: blown sand
       p.x += Math.sin(t*.9*p.sp + p.ph)*K.sway*dt; p.z += Math.cos(t*.7*p.sp + p.ph*1.3)*K.sway*.6*dt;
       if(p.y < K.lo - .2 || p.y > K.hi + 2.5) place(p, K.fall > 0);
       if(p.x < cam.tx - R) p.x += 2*R; else if(p.x > cam.tx + R) p.x -= 2*R;
@@ -4986,7 +5056,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Земля великанов', parts:[['troll',.4],['hurler',.35],['bouncer',.25]]}, // v125
   {name:'Муравейник', parts:[['beetle',.35],['wasp',.35],['queen',.3]]}, // v129
   {name:'Грибной лес', parts:[['amanita',.35],['puffball',.3],['bolete',.35]]}, // v138
-  {name:'Ледяной перевал', parts:[['icewitch',.35],['icegolem',.35],['mammoth',.3]]} // v143
+  {name:'Ледяной перевал', parts:[['icewitch',.35],['icegolem',.35],['mammoth',.3]]}, // v143
+  {name:'Барханный оазис', parts:[['weaver',.3],['whirl',.4],['sandworm',.3]]} // v148
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -5168,7 +5239,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
