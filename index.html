@@ -1519,6 +1519,81 @@ THEMES.desert = {name:'Пустыня', skyTop:'#3d8ed2', skyBot:'#ffe4b0', gras
       part(g, GEO.cyl, 0xc07a48, 10*k, 9*k, 10*k, 0, 4.5*k, 0); part(g, GEO.cyl, 0xd0925a, 9*k, 5*k, 9*k, 0, 11*k, 0); part(g, GEO.cyl, 0xe0a868, 8.4*k, 3*k, 8.4*k, 0, 15*k, 0);
       part(g, GEO.cyl, 0xb86e40, 5*k, 6*k, 5*k, 9*k, 3*k, 5*k); }
   }};
+/* v153 theme «Тайга»: a northern pine forest by a cold river, the beast folk's home: dark spruces and white birches, carved totem poles, earthen dens, elk skulls
+   with broad antlers on posts, campfires with hides on drying racks, mossy boulders; moss, ferns, red-capped mushrooms and pine cones underfoot; far off, wooded hills
+   and grey mountains with snow on their tops. Needles drift down. No gulls. Sandbox and the beast folk's trial only (noDaily). */
+THEMES.taiga = {name:'Тайга', skyTop:'#4f86b4', skyBot:'#e4eee8', grass:0x6f9a4e, grass2:0x648d45, cliff:0x7a6650, water:0x2f7f92,
+  leaves:[0x2f5e3a, 0x3b6e43, 0x285234], trunk:0x6a4a32, rock:0x8c908a, sun:0xfff2d8, sky:0xe4efe8, gnd:0x5a6e48, cloud:0xf6f8f6, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random();
+    if(k < .34){ // a spruce: a dark tall cone of four tiers on a short brown trunk
+      part(t, GEO.cyl, T.trunk, .17*s, 1.1*s, .17*s, 0, .55*s, 0);
+      for(let i = 0; i < 4; i++) part(t, GEO.cone, T.leaves[i % 3], (1.3 - i*.26)*s, (1.25 - i*.12)*s, (1.3 - i*.26)*s, 0, (1.15 + i*.72)*s, 0).rotation.y = i*.4;
+      return;
+    }
+    if(k < .46){ // a white birch with dark marks and a light, loose crown
+      part(t, GEO.cyl, 0xf2efe6, .13*s, 2.6*s, .13*s, 0, 1.3*s, 0);
+      for(let i = 0; i < 6; i++) part(t, GEO.box, 0x2e2a26, .14*s, .05*s, .07*s, (i % 2 ? .06 : -.06)*s, (.35 + i*.38)*s, .1*s).rotation.y = i*1.1;
+      for(const [x, y, z, r, c] of [[0, 3.0, 0, .9, 0x8cc65a], [.45, 2.55, .2, .62, 0x9fd468], [-.4, 2.6, -.25, .66, 0x7fb84e], [.1, 3.55, -.1, .55, 0x9fd468]]) part(t, GEO.ico, c, r*s, r*.85*s, r*s, x*s, y*s, z*s);
+      return;
+    }
+    if(k < .57){ // a carved totem pole: a wolf at the foot, a bear above it, an owl with spread wings on top; painted bands
+      const W = 0x8a6a48, P = [0xc0503a, 0x2f8f8a, 0xe0a838];
+      part(t, GEO.box, W, .62*s, .9*s, .62*s, 0, .45*s, 0); part(t, GEO.box, P[0], .66*s, .1*s, .66*s, 0, .9*s, 0); // the wolf
+      part(t, GEO.box, 0x6a5038, .34*s, .26*s, .3*s, 0, .4*s, .42*s); part(t, GEO.box, 0x1e1a16, .14*s, .1*s, .06*s, 0, .46*s, .58*s);
+      for(const sd of [-1, 1]){ part(t, GEO.box, P[2], .12*s, .1*s, .04*s, .17*sd*s, .66*s, .32*s); const e = part(t, GEO.cone, W, .1*s, .3*s, .08*s, .22*sd*s, 1.0*s, .1*s); e.rotation.z = -.3*sd; }
+      part(t, GEO.box, 0x7a5a3e, .62*s, .85*s, .62*s, 0, 1.35*s, 0); part(t, GEO.box, P[1], .66*s, .1*s, .66*s, 0, 1.78*s, 0); // the bear
+      part(t, GEO.box, P[0], .5*s, .14*s, .06*s, 0, 1.2*s, .32*s); for(const sd of [-1, 1]){ part(t, GEO.box, 0x1e1a16, .1*s, .1*s, .04*s, .15*sd*s, 1.5*s, .32*s); part(t, GEO.ico, 0x7a5a3e, .14*s, .14*s, .1*s, .3*sd*s, 1.72*s, 0); }
+      part(t, GEO.box, W, .58*s, .7*s, .58*s, 0, 2.2*s, 0); // the owl
+      for(const sd of [-1, 1]){ part(t, GEO.cyl10, 0xf2e6cc, .16*s, .05*s, .16*s, .14*sd*s, 2.3*s, .3*s).rotation.x = Math.PI/2; part(t, GEO.cyl10, P[2], .08*s, .06*s, .08*s, .14*sd*s, 2.3*s, .32*s).rotation.x = Math.PI/2;
+        const w = part(t, GEO.box, P[1], .9*s, .12*s, .3*s, .7*sd*s, 2.35*s, 0); w.rotation.z = .3*sd; part(t, GEO.cone, W, .08*s, .22*s, .06*s, .2*sd*s, 2.62*s, 0); }
+      const bk = part(t, GEO.cone, P[2], .07*s, .16*s, .06*s, 0, 2.14*s, .32*s); bk.rotation.x = Math.PI;
+      return;
+    }
+    if(k < .66){ // an earthen den under a mound of roots: a dark mouth, a fallen log beside it, old bones before it
+      part(t, GEO.ico1, 0x6a5238, 1.5*s, .8*s, 1.3*s, 0, .1*s, 0); part(t, GEO.ico1, 0x5c8a42, 1.2*s, .3*s, 1.0*s, 0, .72*s, -.15*s);
+      const m = part(t, GEO.cyl10, 0x1e1812, .48*s, .2*s, .42*s, 0, .4*s, 1.08*s); m.rotation.x = Math.PI/2 - .25;
+      part(t, GEO.cyl, 0x5e4430, .17*s, 1.5*s, .17*s, 1.25*s, .17*s, .4*s).rotation.set(Math.PI/2, .4, 0);
+      for(const [x, a] of [[-.3, .4], [.25, -.6]]) part(t, GEO.box, 0xf0e8d6, .5*s, .07*s, .07*s, x*s, .04*s, 1.65*s).rotation.y = a;
+      return;
+    }
+    if(k < .75){ // an elk skull on a post, with broad flat antlers of many tines
+      const B = 0xf0e8d6; part(t, GEO.cyl, 0x5e4430, .1*s, 1.7*s, .1*s, 0, .85*s, 0);
+      part(t, GEO.box, B, .32*s, .3*s, .62*s, 0, 1.75*s, .1*s); part(t, GEO.box, B, .22*s, .2*s, .3*s, 0, 1.68*s, .5*s);
+      for(const sd of [-1, 1]){ part(t, GEO.box, 0x3a3026, .08*s, .08*s, .04*s, .12*sd*s, 1.8*s, .38*s);
+        const a = pivot(t, .14*sd*s, 1.88*s, 0); a.rotation.z = -1.05*sd; part(a, GEO.box, B, .07*s, .55*s, .07*s, 0, .27*s, 0);
+        const pl = pivot(a, 0, .5*s, 0); pl.rotation.z = .55*sd; part(pl, GEO.box, B, .5*s, .62*s, .07*s, .14*sd*s, .3*s, 0); // the broad palm of the antler
+        for(let i = 0; i < 4; i++){ const tn = part(pl, GEO.cone, B, .05*s, .3*s, .05*s, (-.06 + i*.14)*sd*s, .72*s, 0); tn.rotation.z = -.25*sd*i/3; } }
+      return;
+    }
+    if(k < .86){ // a campfire in a ring of stones, crossed logs and flames; a hide stretched on a drying rack beside it
+      for(let i = 0; i < 7; i++){ const a = i*Math.PI*2/7; part(t, GEO.dode, i % 2 ? 0x8c908a : 0x7a7e78, .17*s, .12*s, .17*s, Math.cos(a)*.55*s, .06*s, Math.sin(a)*.55*s); }
+      for(const a of [0, 1.05, 2.1]){ const lg = pivot(t, 0, .14*s, 0); lg.rotation.y = a; part(lg, GEO.cyl, 0x5e4430, .08*s, 1.05*s, .08*s, 0, 0, 0).rotation.x = Math.PI/2 - .3; }
+      part(t, GEO.cone, 0xff6a20, .24*s, .5*s, .24*s, 0, .45*s, 0); part(t, GEO.cone, 0xffb030, .17*s, .62*s, .17*s, .03*s, .5*s, .06*s); part(t, GEO.cone, 0xffe45a, .09*s, .5*s, .09*s, -.02*s, .5*s, .12*s); // the flames
+      for(const sd of [-1, 1]) part(t, GEO.cyl, 0x6a4a32, .05*s, 1.4*s, .05*s, 1.3*s, .7*s, .7*sd*s);
+      part(t, GEO.cyl, 0x6a4a32, .04*s, 1.6*s, .04*s, 1.3*s, 1.35*s, 0).rotation.x = Math.PI/2;
+      const h = part(t, GEO.box, 0xc8a070, .06*s, .9*s, 1.1*s, 1.3*s, .85*s, 0); h.rotation.z = .08; part(t, GEO.box, 0x9a7048, .065*s, .5*s, .6*s, 1.3*s, .85*s, 0);
+      return;
+    }
+    // a mossy boulder with a fern at its foot
+    part(t, GEO.dode, T.rock, .9*s, .65*s, .8*s, 0, .45*s, 0).rotation.y = rand(0, 3); part(t, GEO.ico1, 0x4f7f3a, .75*s, .2*s, .65*s, .05*s, .98*s, 0);
+    for(let i = 0; i < 5; i++){ const f = part(t, GEO.cone, 0x5c9a3e, .1*s, .6*s, .05*s, .85*s, .25*s, .3*s); f.rotation.set(0, i*1.25, .7); }
+  },
+  ground(flat, c){ // moss, ferns, red-capped mushrooms and pine cones underfoot (they stay under the zone tint)
+    const n = 30*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 6 === 1){ for(let k = 0; k < 5; k++){ const f = part(flat, GEO.cone, k % 2 ? 0x4f8a36 : 0x5c9a3e, .07, .5, .035, x, .1, z); f.rotation.set(0, k*1.25, 1.0); } continue; } // a fern
+      if(i % 6 === 3){ part(flat, GEO.cyl10, 0xf2ead8, .05, .16, .05, x, .08, z); part(flat, GEO.ico, 0xd83a2a, .15, .08, .15, x, .17, z); part(flat, GEO.box, 0xffffff, .04, .02, .04, x + .05, .23, z); continue; } // a red cap
+      if(i % 6 === 5){ part(flat, GEO.dode, 0x7a5232, .08, .11, .08, x, .06, z); part(flat, GEO.dode, 0x6a4628, .07, .1, .07, x + .25, .05, z + .12); continue; } // pine cones
+      part(flat, GEO.cyl10, i % 2 ? 0x4f7f3a : 0x5a8a40, rand(.5, 1.0), .03, rand(.4, .8), x, .02, z); } // a patch of moss
+  },
+  extra(deco){ // far off behind the red side: wooded hills dark with spruce, and grey mountains with snow on their tops
+    for(const [x, z, w, h, d] of [[-50, -68, 26, 8, 14], [-12, -80, 32, 10, 16], [30, -72, 26, 8, 13], [60, -58, 20, 6, 12], [-72, -48, 20, 6, 11]]){
+      part(deco, GEO.ico1, 0x2f5e3a, w, h, d, x, WATER_Y, z).rotation.y = rand(-.3, .3);
+      for(let i = 0; i < 7; i++){ const px = x + rand(-.6, .6)*w, pz = z + rand(-.3, .6)*d; part(deco, GEO.cone, i % 2 ? 0x285234 : 0x3b6e43, 1.6, rand(4, 6), 1.6, px, WATER_Y + h*.75, pz); } }
+    for(const [x, z, k] of [[-30, -104, 1], [14, -112, 1.4], [50, -100, .9]]){ const g = pivot(deco, x, WATER_Y, z);
+      part(g, GEO.cone, 0x7d8590, 16*k, 26*k, 16*k, 0, 13*k, 0); part(g, GEO.cone, 0xf4f8fa, 6.2*k, 10*k, 6.2*k, 0, 21*k, 0); part(g, GEO.cone, 0x6c7480, 11*k, 17*k, 11*k, 12*k, 8.5*k, 4*k); }
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -1739,6 +1814,11 @@ const LEVELS = [
    // v148: sweeps (lvl2, 4 seeds, 186 armies) at value 1500 (3 sandworms in front, 6 whirls, 4 weavers behind): random mixes win 66%; hammers with archers
    // win at 1300 (3★), catapults with brawlers at 1170, shields with drums and archers at 1430. With 2 worms, 6 whirls and 6 weavers (1360) random mixes won 78%, with 2 worms, 8 whirls, 6 weavers (1520) 79%
    enemy:()=>[...F('sandworm',0,-11,3,3,7), ...F('whirl',0,-13.5,6,6,1.6), ...F('weaver',0,-17,4,4,2.5)]},
+  {name:'Волчий брод', theme:'taiga', map:'ford', budget:1600, stars:[1450,1300], unlock:['were','alpha','owl'], color:'#9a6a3a', bonus:true,
+   hint:'Испытание: звериный народ стережёт брод через лесную реку. Вожаки воют, и твои бойцы в ужасе бегут, Оборотни стреляют из луков, а вблизи становятся волками, Филины перелетают реку и глушат твоих лекарей и барабанщиц. Против воя бери тяжёлых, Рогача и Вождя, а филинов сбивай лучниками.',
+   // v153: sweeps (lvl2, 4 seeds, 189 armies) at value 1955 (6 alphas in front, 12 werewolves, 7 owls behind): random mixes win 79%; beasts with archers
+   // win at 1170 (3★), shields with archers at 1300; chiefs, iron golems, treants alone at 1380-1500. At 1390 (4/8/6) random mixes won 100%, at 1845 93%, at 2050 59%, at 2160 47%
+   enemy:()=>[...F('alpha',0,-10.5,6,6,2.4), ...F('were',0,-13.5,12,6,1.7), ...F('owl',0,-17.5,7,7,2.1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -4611,7 +4691,8 @@ const Ambient = (() => {
     insects:{n:30,  size:.15, fall:.2, sway:1.4, tumble:1.4, cols:[0xffb8d0, 0xfff4f8, 0xffe27a], lo:.3, hi:9}, // v129: petals drifting over the grass jungle
     shrooms:{n:42,  size:.13, fall:-.18, sway:.9, tumble:0, cols:[0xd9ffb0, 0xc9b8ff, 0x9ae8ff], lo:.3, hi:6, bob:.5, glow:true}, // v138: glowing spores drifting up
     glacier:{n:70,  size:.11, fall:.35, sway:.8, tumble:1.0, cols:[0xffffff, 0xd8f4ff, 0xbfe8ff], lo:0, hi:12, glow:true}, // v143: glittering ice dust drifting down
-    desert:{n:90,  size:.08, fall:.06, sway:.5, tumble:1.6, wind:3.2, cols:[0xf3dca0, 0xe8c27a, 0xfff0c8, 0xd8a468], lo:0, hi:4} // v148: sand blown across by the wind
+    desert:{n:90,  size:.08, fall:.06, sway:.5, tumble:1.6, wind:3.2, cols:[0xf3dca0, 0xe8c27a, 0xfff0c8, 0xd8a468], lo:0, hi:4}, // v148: sand blown across by the wind
+    taiga:{n:55,  size:.07, fall:.3, sway:.9, tumble:1.4, cols:[0xc9a45a, 0x9aa85a, 0xe0c878, 0x7a9a4a], lo:0, hi:10} // v153: pine needles drifting down
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -5148,7 +5229,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Муравейник', parts:[['beetle',.35],['wasp',.35],['queen',.3]]}, // v129
   {name:'Грибной лес', parts:[['amanita',.35],['puffball',.3],['bolete',.35]]}, // v138
   {name:'Ледяной перевал', parts:[['icewitch',.35],['icegolem',.35],['mammoth',.3]]}, // v143
-  {name:'Барханный оазис', parts:[['weaver',.3],['whirl',.4],['sandworm',.3]]} // v148
+  {name:'Барханный оазис', parts:[['weaver',.3],['whirl',.4],['sandworm',.3]]}, // v148
+  {name:'Волчий брод', parts:[['were',.4],['alpha',.3],['owl',.3]]} // v153
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -5330,7 +5412,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
