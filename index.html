@@ -1300,6 +1300,50 @@ THEMES.insects = {name:'Травяные джунгли', skyTop:'#78c2ec', skyB
       part(h, GEO.cyl10, 0x6a4022, 6*k, 1.6*k, 6*k, 0, 0, 0).rotation.x = Math.PI/2; part(h, GEO.cyl10, 0x8a5a2a, 4*k, 1.8*k, 4*k, 0, 0, .2*k).rotation.x = Math.PI/2;
       for(let i = 0; i < 14; i++){ const a = i/14*Math.PI*2, p = part(h, GEO.cone, i % 2 ? 0xffc81a : 0xffd84a, 1.6*k, 5*k, .5*k, Math.cos(a)*8.2*k, Math.sin(a)*8.2*k, -.2*k); p.rotation.z = a - Math.PI/2; } }
   }};
+/* v138 theme «Грибная чаща»: a mossy forest floor under a violet dusk: toadstools taller than a giant with red spotted caps, fat brown boletes, clusters of thin honey
+   mushrooms, glowing blue caps, mossy stumps with shelf fungus; fallen leaves, moss and fairy rings of little mushrooms in the grass; far off, giant toadstools over the
+   horizon. Glowing spores drift up. Sandbox and the mushroom folk's trial only (noDaily). */
+THEMES.shrooms = {name:'Грибная чаща', skyTop:'#6a6fb4', skyBot:'#f3e2ec', grass:0x7fb45a, grass2:0x6fa24e, cliff:0x7a6a5e, water:0x4f8fa8,
+  leaves:[0x3f7a48, 0x2f6a44, 0x4f8a52], trunk:0x6a4a34, rock:0x9a9aa8, sun:0xfff0e6, sky:0xf6eef6, gnd:0x6a5a4a, cloud:0xffffff, noDaily:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random();
+    if(k < .3){ // a toadstool taller than a giant: a pale stem with a frilled ring, a red cap spotted white, cream gills under it
+      part(t, GEO.cyl10, 0xf0e4c8, .32*s, 2.8*s, .32*s, 0, 1.4*s, 0); part(t, GEO.cyl10, 0xf6eedc, .5*s, .12*s, .5*s, 0, 2.1*s, 0);
+      part(t, GEO.ico1, 0xd8432f, 1.6*s, .8*s, 1.6*s, 0, 2.9*s, 0); part(t, GEO.ico1, 0xe2cfae, 1.5*s, .5*s, 1.5*s, 0, 2.62*s, 0);
+      for(const [th, ph] of [[0, 0], [.8, .5], [.8, 2.6], [.8, 4.7], [1.2, 1.6], [1.2, 3.7], [1.2, 5.8]]) part(t, GEO.ico, 0xfbf7ec, .22*s, .12*s, .22*s, 1.6*Math.sin(th)*Math.cos(ph)*s, (2.9 + .8*Math.cos(th))*s, 1.6*Math.sin(th)*Math.sin(ph)*s);
+      return;
+    }
+    if(k < .48){ // a fat bolete: a thick pale stem, a broad brown cap, a little one beside it
+      part(t, GEO.cyl10, 0xeadcc0, .55*s, 1.7*s, .55*s, 0, .85*s, 0); part(t, GEO.ico1, 0x8a5a32, 1.35*s, .7*s, 1.35*s, 0, 1.85*s, 0); part(t, GEO.ico1, 0xd8c08a, 1.25*s, .35*s, 1.25*s, 0, 1.6*s, 0);
+      part(t, GEO.cyl10, 0xeadcc0, .22*s, .7*s, .22*s, 1.1*s, .35*s, .4*s); part(t, GEO.ico1, 0x9a6a3a, .5*s, .28*s, .5*s, 1.1*s, .75*s, .4*s);
+      return;
+    }
+    if(k < .64){ // a cluster of thin honey mushrooms leaning every way
+      for(let i = 0; i < 6; i++){ const a = i*1.1, r = rand(.1, .5)*s, h = rand(1.2, 2.4)*s, g = pivot(t, Math.cos(a)*r, 0, Math.sin(a)*r); g.rotation.set(Math.sin(a)*.25, 0, -Math.cos(a)*.25);
+        part(g, GEO.cyl, 0xf0dcb0, .07*s, h, .07*s, 0, h/2, 0); part(g, GEO.ico1, i % 2 ? 0xd9a24a : 0xc98a3a, .38*s, .16*s, .38*s, 0, h, 0); }
+      return;
+    }
+    if(k < .8){ // glowing blue caps on thin stems among ferns
+      for(let i = 0; i < 4; i++){ const a = i*1.6, r = rand(.2, .7)*s, h = rand(.6, 1.6)*s; part(t, GEO.cyl, 0xe8f4f8, .06*s, h, .06*s, Math.cos(a)*r, h/2, Math.sin(a)*r); part(t, GEO.ico1, i % 2 ? 0x5ad8ff : 0x9a8aff, .34*s, .18*s, .34*s, Math.cos(a)*r, h, Math.sin(a)*r); }
+      for(let i = 0; i < 5; i++){ const a = i*1.25 + .3, f = part(t, GEO.cone, T.leaves[i % 3], .22*s, 1.5*s, .05*s, Math.cos(a)*.6*s, .5*s, Math.sin(a)*.6*s); f.rotation.set(Math.sin(a)*1.0, 0, -Math.cos(a)*1.0); }
+      return;
+    }
+    part(t, GEO.cyl, T.trunk, .7*s, 1.1*s, .7*s, 0, .55*s, 0); part(t, GEO.cyl10, 0x4f8a3a, .72*s, .12*s, .72*s, 0, 1.12*s, 0); // a mossy stump
+    for(const [y, a] of [[.45, 0], [.75, 2.2]]) part(t, GEO.ico1, 0xd9b26a, .45*s, .1*s, .35*s, Math.cos(a)*.7*s, y*s, Math.sin(a)*.7*s); // shelf fungus on its side
+  },
+  ground(flat, c){ // fallen leaves, moss and now and then a fairy ring of little mushrooms (they stay under the zone tint)
+    const n = 34*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 9 === 4){ const R = rand(.8, 1.3); for(let k = 0; k < 9; k++){ const b = k/9*Math.PI*2; part(flat, GEO.ico, 0xf2e8d8, .12, .07, .12, x + Math.cos(b)*R, .05, z + Math.sin(b)*R); } continue; } // a fairy ring
+      if(i % 3 === 0) part(flat, GEO.ico, 0x4f8a3a, rand(.4, .8), .03, rand(.3, .6), x, .02, z).rotation.y = rand(0, 3); // moss
+      else for(let k = 0; k < 3; k++) part(flat, GEO.ico, [0xc98a3a, 0xa85a2a, 0xd9b26a][(i + k) % 3], .15, .02, .1, x + rand(-.4, .4), .02, z + rand(-.4, .4)).rotation.y = rand(0, 3); }
+  },
+  extra(deco){ // far off behind the red side: giant toadstools over the horizon
+    for(const [x, z, k, col] of [[24, -84, 1, 0xd8432f], [-32, -76, .75, 0x9a6ad8]]){ const g = pivot(deco, x, WATER_Y, z);
+      part(g, GEO.cyl10, 0xf0e4c8, 2.2*k, 26*k, 2.2*k, 0, 13*k, 0); part(g, GEO.cyl10, 0xf6eedc, 3.4*k, .8*k, 3.4*k, 0, 20*k, 0);
+      part(g, GEO.ico1, col, 13*k, 6.5*k, 13*k, 0, 27*k, 0); part(g, GEO.ico1, 0xe2cfae, 12*k, 3.5*k, 12*k, 0, 24.5*k, 0);
+      for(const [th, ph] of [[0, 0], [.8, .5], [.8, 2.6], [.8, 4.7], [1.2, 1.6], [1.2, 3.7]]) part(g, GEO.ico, 0xfbf7ec, 1.8*k, 1*k, 1.8*k, 13*Math.sin(th)*Math.cos(ph)*k, (27 + 6.5*Math.cos(th))*k, 13*Math.sin(th)*Math.sin(ph)*k); }
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -1505,6 +1549,11 @@ const LEVELS = [
    // v129: sweeps (lvl2, 4 seeds, 177 armies) at value 2370 (8 beetles in front, 18 wasps, 4 queens behind): random mixes 32%; brawlers with healers or drummers, hammers
    // with brawlers win cheaply (3★ at 1170). At 1800 random mixes won 92%, at 2610 14%
    enemy:()=>[...F('beetle',0,-8.5,8,8,1.9), ...F('wasp',0,-11,18,9,1.1), ...F('queen',0,-15,4,4,2.8)]},
+  {name:'Грибной лес', theme:'shrooms', map:'lanes', budget:1600, stars:[1450,1300], unlock:['amanita','puffball','bolete'], color:'#d4508f', bonus:true,
+   hint:'Испытание: грибной народ стережёт три моста. Мухоморы стоят впереди: погибая, они усыпляют всех вокруг. За ними боровики, которые рассыпаются на грибочки, а дождевики сзади окутывают твоих бойцов облаком спор. Не лезь на мост плотной толпой: бей издалека и гони вперёд тех, кого споры не берут.',
+   // v138: sweeps (lvl2, 4 seeds, 180 armies) at value 1745 (12 amanitas in front, 3 boletes, 11 puffballs behind): random mixes 38%; shields with archers, catapults
+   // with shields, beasts with archers win cheaply (3★ at 1170). At 1490 random mixes won 83%, at 1780 21%, at 1980 8%
+   enemy:()=>[...F('amanita',0,-14,12,6,1.6), ...F('bolete',0,-16.8,3,3,3.4), ...F('puffball',0,-19,11,11,1.3)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -4168,7 +4217,8 @@ const Ambient = (() => {
     peaks: {n:44,  size:.2, fall:.45, sway:1.4, tumble:1.6, cols:[0xffffff, 0xf2f4fa, 0xdfe6ff], lo:0, hi:14}, // v117: feathers and flakes drifting down
     junk:  {n:40,  size:.1, fall:.25, sway:.9, tumble:1.3, cols:[0x4a4440, 0x6a625a, 0xffa04a, 0x3a3634], lo:0, hi:10}, // v121: soot and sparks over the scrapyard
     giants:{n:34,  size:.13, fall:.12, sway:1.3, tumble:.8, cols:[0xffffff, 0xf4eefa, 0xe8dcf4], lo:.3, hi:8}, // v125: thistle down drifting over the highland
-    insects:{n:30,  size:.15, fall:.2, sway:1.4, tumble:1.4, cols:[0xffb8d0, 0xfff4f8, 0xffe27a], lo:.3, hi:9} // v129: petals drifting over the grass jungle
+    insects:{n:30,  size:.15, fall:.2, sway:1.4, tumble:1.4, cols:[0xffb8d0, 0xfff4f8, 0xffe27a], lo:.3, hi:9}, // v129: petals drifting over the grass jungle
+    shrooms:{n:42,  size:.13, fall:-.18, sway:.9, tumble:0, cols:[0xd9ffb0, 0xc9b8ff, 0x9ae8ff], lo:.3, hi:6, bob:.5, glow:true} // v138: glowing spores drifting up
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -4692,7 +4742,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Облачные вершины', parts:[['harpy',.35],['storm',.3],['griffin',.35]]}, // v117
   {name:'Ржавая свалка', parts:[['goblin',.35],['trapper',.3],['walker',.35]]}, // v121
   {name:'Земля великанов', parts:[['troll',.4],['hurler',.35],['bouncer',.25]]}, // v125
-  {name:'Муравейник', parts:[['beetle',.35],['wasp',.35],['queen',.3]]} // v129
+  {name:'Муравейник', parts:[['beetle',.35],['wasp',.35],['queen',.3]]}, // v129
+  {name:'Грибной лес', parts:[['amanita',.35],['puffball',.3],['bolete',.35]]} // v138
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -4874,7 +4925,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
