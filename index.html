@@ -2278,6 +2278,61 @@ THEMES.paper = {name:'Бумажный сад', skyTop:'#8ccbf0', skyBot:'#fff4e
     for(const [x, y, z, r] of [[-30, 28, -80, 2.2], [10, 34, -96, 3], [44, 24, -72, 1.8]]){ part(deco, GEO.pyr, 0xfbf7ee, r, r*.8, r*.35, x, WATER_Y + y, z).rotation.z = Math.PI/2;
       for(const sd of [-1, 1]) part(deco, GEO.pyr, 0xfbf7ee, r*.8, r*1.6, r*.05, x, WATER_Y + y + .2*r, z + .9*r*sd).rotation.x = 1.3*sd; }
   }};
+/* v198 theme «Конфетная страна»: the land of the candy folk under a pink-and-blue sky by a sea of strawberry milk: giant lollipops with swirled discs, striped candy canes,
+   clusters of sugared gumdrops, cupcake houses with a cherry on top, great wrapped bonbons, chocolate bars half out of their wrappers, cotton-candy trees; sprinkles and little
+   sweets underfoot; far off, mountains of pink cream with icing caps and a cherry on the highest. Sprinkles drift down. No gulls. Sandbox and the candy folk's trial only (noDaily). */
+THEMES.candy = {name:'Конфетная страна', skyTop:'#78c4ff', skyBot:'#ffe6f4', grass:0xaee67a, grass2:0x9eda6a, cliff:0x9a6040, water:0xffa8cc,
+  leaves:[0xff8ec8, 0x8ee0ff, 0xffe070], trunk:0xf4f0e8, rock:0xf8d0e0, sun:0xfffaf0, sky:0xfff0f6, gnd:0x9ab47a, cloud:0xffeef8, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random(), PC = [0xff5f9e, 0xffb84a, 0x5ab8f0, 0x7ad06a, 0xb07ae8, 0xff6a4a], ci = Math.floor(Math.random()*6), c = PC[ci], c2 = PC[(ci + 2) % 6], W = 0xfffaf0, CH = 0x6a3a22;
+    if(k < .16){ // a giant lollipop: a white stick and a round disc swirled in rings of two colours and white
+      part(t, GEO.cyl10, W, .1*s, 3.0*s, .1*s, 0, 1.5*s, 0);
+      [[1.15, c], [.92, W], [.7, c2], [.48, W], [.26, c]].forEach(([r, col], i) => { part(t, GEO.cyl10, col, r*s, .26*s + i*.02*s, r*s, 0, 3.6*s, 0).rotation.x = Math.PI/2; });
+      return;
+    }
+    if(k < .3){ // a great candy cane stuck in the ground: red and white stripes up the shaft, a crook at the top
+      for(let i = 0; i < 9; i++) part(t, GEO.cyl10, i % 2 ? 0xe8304a : W, .2*s, .36*s, .2*s, 0, (.18 + i*.36)*s, 0);
+      for(let i = 1; i <= 5; i++){ const a = i*Math.PI/5; part(t, GEO.cyl10, i % 2 ? W : 0xe8304a, .2*s, .34*s, .2*s, (.55 - Math.cos(a)*.55)*s, (3.3 + Math.sin(a)*.55)*s, 0).rotation.z = -a; }
+      return;
+    }
+    if(k < .44){ // a cluster of sugared gumdrops: round-topped drops of many colours, white sugar on them
+      for(let i = 0; i < 5; i++){ const a = i*1.3, r = i ? .8 : 0, x = Math.cos(a)*r*s, z = Math.sin(a)*r*s, h = (i ? .6 : .9)*s, col = PC[(ci + i) % 6];
+        part(t, GEO.cyl10, col, .45*h, .5*h, .45*h, x, .25*h, z); part(t, GEO.ico1, col, .45*h, .45*h, .45*h, x, .5*h, z);
+        for(let j = 0; j < 3; j++) part(t, GEO.box, W, .06*s, .06*s, .06*s, x + Math.cos(j*2.1)*.25*h, .78*h, z + Math.sin(j*2.1)*.25*h); }
+      return;
+    }
+    if(k < .58){ // a cupcake house: a pleated wrapper of a wall with a door and windows, a dome of frosting, a cherry on top
+      part(t, GEO.cyl10, c2, 1.2*s, 1.3*s, 1.2*s, 0, .65*s, 0); for(let i = 0; i < 10; i++){ const a = i*Math.PI/5; part(t, GEO.box, W, .05*s, 1.3*s, .05*s, Math.cos(a)*1.21*s, .65*s, Math.sin(a)*1.21*s); }
+      part(t, GEO.ico1, Math.random() < .5 ? 0xffc8e0 : W, 1.4*s, .9*s, 1.4*s, 0, 1.5*s, 0); part(t, GEO.ico1, 0xe8304a, .28*s, .28*s, .28*s, 0, 2.5*s, 0); part(t, GEO.box, 0x3a7a2a, .04*s, .3*s, .04*s, .05*s, 2.85*s, 0);
+      part(t, GEO.box, CH, .4*s, .7*s, .06*s, 0, .35*s, 1.2*s); for(const sd of [-1, 1]) part(t, GEO.box, 0x8ee0ff, .3*s, .3*s, .06*s, .7*sd*s, .85*s, .98*s);
+      return;
+    }
+    if(k < .7){ // a great wrapped bonbon lying in the grass, twisted up at both ends
+      part(t, GEO.ico1, c, .8*s, .7*s, .7*s, 0, .7*s, 0); part(t, GEO.ico, W, .2*s, .1*s, .12*s, -.3*s, 1.15*s, .3*s);
+      for(const sd of [-1, 1]){ const w = part(t, GEO.cone, c2, .45*s, .8*s, .45*s, 1.15*sd*s, .7*s, 0); w.rotation.z = Math.PI/2*sd; part(t, GEO.ico, c2, .2*s, .2*s, .2*s, .8*sd*s, .7*s, 0); }
+      return;
+    }
+    if(k < .82){ // a chocolate bar half out of its wrapper: squares on top, a coloured wrapper with a band of foil
+      part(t, GEO.box, CH, 2.4*s, .4*s, 1.3*s, 0, .2*s, 0); for(let i = 0; i < 3; i++) for(let j = 0; j < 2; j++) part(t, GEO.box, 0x7a4630, .5*s, .1*s, .5*s, (-.85 + i*.6)*s, .45*s, (-.3 + j*.6)*s);
+      part(t, GEO.box, c, 1.0*s, .5*s, 1.4*s, .8*s, .25*s, 0); part(t, GEO.box, 0xd8dce4, .12*s, .52*s, 1.42*s, .25*s, .25*s, 0);
+      return;
+    }
+    // a cotton-candy tree: a white stick under a big fluffy cloud of pink or blue spun sugar
+    part(t, GEO.cyl10, W, .1*s, 2.4*s, .1*s, 0, 1.2*s, 0); const cc = Math.random() < .6 ? 0xffb0d8 : 0xa8dcff;
+    for(const [x, y, z, r] of [[0, 3.0, 0, .95], [.6, 2.7, .2, .7], [-.55, 2.75, -.1, .7], [.1, 3.55, -.2, .65], [-.15, 2.6, .55, .6]]) part(t, GEO.ico1, cc, r*s, r*.9*s, r*s, x*s, y*s, z*s);
+  },
+  ground(flat, c){ // sprinkles, little round sweets, small wrapped candies (they stay under the zone tint)
+    const n = 30*(c.r*c.r)/(25.5*25.5) + 3, PC = [0xff5f9e, 0xffb84a, 0x5ab8f0, 0x7ad06a, 0xb07ae8, 0xfffaf0];
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 4 === 1){ part(flat, GEO.ico1, PC[i % 6], .14, .1, .14, x, .06, z); continue; } // a little round sweet
+      if(i % 4 === 3){ const col = PC[(i + 2) % 6]; part(flat, GEO.ico1, col, .15, .1, .1, x, .07, z); for(const sd of [-1, 1]) part(flat, GEO.cone, col, .07, .12, .07, x + .19*sd, .07, z).rotation.z = Math.PI/2*sd; continue; } // a wrapped candy
+      for(let k = 0; k < 4; k++) part(flat, GEO.box, PC[(i + k) % 6], .14, .02, .04, x + (k % 2)*.22, .02, z + Math.floor(k/2)*.18).rotation.y = k*.9 + i; } // sprinkles
+  },
+  extra(deco){ // far off behind the red side: mountains of pink cream with caps of white icing, a cherry on the highest
+    for(const [x, z, k, c] of [[-46, -104, 1.3, 0xffc0dc], [6, -116, 1.7, 0xffd4e6], [54, -100, 1.2, 0xf8b0d0], [-84, -72, 1.0, 0xffe0c8], [86, -68, 1.0, 0xe8c8f0]]){
+      part(deco, GEO.cone, c, 22*k, 26*k, 22*k, x, WATER_Y + 13*k, z).rotation.y = .3; part(deco, GEO.cone, 0xfffaf0, 8.5*k, 10*k, 8.5*k, x, WATER_Y + 21*k, z).rotation.y = .3; }
+    part(deco, GEO.ico1, 0xe8304a, 3.4, 3.4, 3.4, 6, WATER_Y + 46.5, -116); part(deco, GEO.box, 0x3a7a2a, .5, 4, .5, 7, WATER_Y + 51, -116).rotation.z = -.3;
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -2543,6 +2598,11 @@ const LEVELS = [
    // v193: sweeps (lvl2, 4 seeds, 213 armies) at value 1990 (3 paper dragons, 14 snippers, 8 plane throwers held behind): random mixes win 79%.
    // At 1990 (2/18/8) 76%, 1960 (3/16/6) 91%, 1880 (2/16/8) 88%, 2020 (2/16/10) 69%, 2100 (3/16/8) 69%; shields and archers win at 1290 for three stars
    enemy:()=>[...F('pdragon',0,-7,3,3,4), ...F('snipper',0,-6,14,7,1.5), ...H(F('planer',0,-12,8,8,2.2))]},
+  {name:'Конфетная страна', theme:'candy', map:'ford', budget:1600, stars:[1450,1300], unlock:['gummer','toffee','ginger'], color:'#ff5fae', bonus:true,
+   hint:'Испытание: сладкий народ стережёт Конфетную страну. Пряничные великаны кричат «Догони меня!» и уводят твоих бойцов на себя, Тянучки прыгают им на спины, а Жвачницы поднимают в воздух самых дорогих. Возьми стрелков: клинком Тянучку на спине не достать.',
+   // v198: sweeps (lvl2, 4 seeds, 216 armies) at value 1925 (5 gingerbread giants and 9 gum blowers held behind, 17 toffees): random mixes win 78%.
+   // At 1260 (3/12/6) and 1610 (4/14/8) 100%, 1820 (4/16/10) 96%, 1890 (5/16/9) 81%, 1960 (5/16/10) 73%, 1960 (5/18/9) 78%; shields and archers win at 1295 for three stars
+   enemy:()=>[...H(F('ginger',0,-6,5,5,3.2)), ...F('toffee',0,-8,17,9,1.2), ...H(F('gummer',0,-12,9,9,1.7))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -6332,7 +6392,8 @@ const Ambient = (() => {
     crystal:{n:50, size:.11, fall:-.18, sway:.6, tumble:2.6, cols:[0xe6d6ff, 0xffffff, 0xb98cff, 0x9ae6ff], lo:0, hi:9, glow:true}, // v178: crystal sparkles drifting up
     fae:{n:52, size:.1, fall:.1, sway:1.3, tumble:2, cols:[0xffd6f0, 0xb8fff0, 0xfff2a0, 0xffffff], lo:.2, hi:8, bob:.4, glow:true}, // v183: fairy dust drifting down
     jelly:{n:36, size:.14, fall:-.25, sway:.8, tumble:.6, cols:[0xffffff, 0xe0fff0, 0xffe0f4, 0xf0ffd0], lo:0, hi:9, bob:.3}, // v188: bubbles drifting up
-    paper:{n:44, size:.12, fall:.45, sway:1.2, tumble:3, cols:[0xffffff, 0xffc0d0, 0xc0e8ff, 0xfff0a0, 0xd8f0c0], lo:.2, hi:9, bob:.2} // v193: paper confetti fluttering down
+    paper:{n:44, size:.12, fall:.45, sway:1.2, tumble:3, cols:[0xffffff, 0xffc0d0, 0xc0e8ff, 0xfff0a0, 0xd8f0c0], lo:.2, hi:9, bob:.2}, // v193: paper confetti fluttering down
+    candy:{n:40, size:.1, fall:.55, sway:.9, tumble:2.5, cols:[0xff5f9e, 0x8ee0ff, 0xffe070, 0xa8f0a0, 0xffffff], lo:.2, hi:9, bob:.2} // v198: sprinkles drifting down
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -6901,7 +6962,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Кристальные копи', parts:[['shard',.4],['tuner',.2],['druse',.4]]}, // v178
   {name:'Поляна фей', parts:[['pixie',.35],['enchant',.2],['stag',.45]]}, // v183
   {name:'Желейные холмы', parts:[['slime',.4],['slinger',.2],['jking',.4]]}, // v188
-  {name:'Бумажный сад', parts:[['snipper',.4],['planer',.3],['pdragon',.3]]} // v193
+  {name:'Бумажный сад', parts:[['snipper',.4],['planer',.3],['pdragon',.3]]}, // v193
+  {name:'Конфетная страна', parts:[['toffee',.35],['gummer',.3],['ginger',.35]]} // v198
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -7083,7 +7145,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
