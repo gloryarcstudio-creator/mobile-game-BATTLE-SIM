@@ -2196,6 +2196,70 @@ THEMES.jelly = {name:'Желейные холмы', skyTop:'#62b8ff', skyBot:'#f
     for(const [x, z, k, c] of [[-46, -100, 1.3, 0xff8ec8], [4, -112, 1.6, 0x7ae04a], [52, -98, 1.2, 0xffb83a], [-80, -70, 1.0, 0x5ac8ff], [84, -66, 1.0, 0xb86aff]]){ part(deco, GEO.ico1, c, 20*k, 12*k, 18*k, x, WATER_Y + 3*k, z); part(deco, GEO.ico, 0xffffff, 5*k, 1.2*k, 3.5*k, x - 7*k, WATER_Y + 11*k, z + 8*k).rotation.set(.5, 0, .6); }
     for(const [x, y, z, r] of [[-30, 26, -80, 2.2], [10, 32, -96, 3], [44, 22, -72, 1.8], [-56, 18, -56, 1.5], [28, 16, -60, 1.3]]) part(deco, GEO.ico1, 0xf4fcff, r, r, r, x, WATER_Y + y, z);
   }};
+/* v193 theme «Бумажный сад»: a garden cut and folded from paper under a soft cream sky, the home of the paper folk: folded paper firs in faceted tiers, beds of origami
+   tulips, posts hung with round paper lanterns, great origami cranes on stones, paper boats on ponds of blue paper, little pop-up paper houses, great folding fans stood
+   in the ground; paper scraps, confetti and tiny cranes underfoot; far off, folded paper mountains with white paper caps and paper cranes over them.
+   Paper confetti flutters down. No gulls. Sandbox and the paper folk's trial only (noDaily). */
+THEMES.paper = {name:'Бумажный сад', skyTop:'#8ccbf0', skyBot:'#fff4e2', grass:0xb4dc84, grass2:0xa4d074, cliff:0xeadfc8, water:0x78c4ea,
+  leaves:[0x6cc86a, 0xf27a98, 0xffcf5a], trunk:0xb88a5a, rock:0xe8e0d0, sun:0xfffaf0, sky:0xfff6ea, gnd:0x9ab47a, cloud:0xffffff, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random(), PC = [0xf2647e, 0xffb84a, 0x5ab8f0, 0x7ad06a, 0xb07ae8], ci = Math.floor(Math.random()*5), c = PC[ci], c2 = PC[(ci + 2) % 5], W = 0xfbf7ee, CR = 0xd9cfb8;
+    if(k < .16){ // a folded paper fir: three faceted tiers of green paper on a kraft-paper trunk, a paper star on top
+      part(t, GEO.box, 0xb88a5a, .3*s, 1.0*s, .3*s, 0, .5*s, 0);
+      for(let i = 0; i < 3; i++){ const r = (1.5 - i*.38)*s, h = (1.4 - i*.2)*s, y = (.9 + i*.85)*s; part(t, GEO.pyr, i % 2 ? 0x5cb85a : 0x6cc86a, r, h, r, 0, y + h/2, 0).rotation.y = i*.4; }
+      part(t, GEO.pyr, 0xffcf5a, .22*s, .35*s, .06*s, 0, 4.05*s, 0); part(t, GEO.pyr, 0xffcf5a, .22*s, .35*s, .06*s, 0, 3.8*s, 0).rotation.z = Math.PI;
+      return;
+    }
+    if(k < .3){ // a bed of origami tulips: stems of green paper, each with a folded cup of a flower and two pointed leaves
+      for(let i = 0; i < 6; i++){ const a = i*1.05, r = i ? .6 + (i % 2)*.35 : 0, x = Math.cos(a)*r*s, z = Math.sin(a)*r*s, h = (1.0 + (i % 3)*.3)*s;
+        part(t, GEO.box, 0x5cb85a, .05*s, h, .05*s, x, h/2, z); part(t, GEO.pyr, PC[(ci + i) % 5], .28*s, .45*s, .28*s, x, h + .12*s, z).rotation.set(Math.PI, i*.5, 0);
+        for(const sd of [-1, 1]) part(t, GEO.pyr, 0x6cc86a, .08*s, .55*s, .03*s, x + .1*sd*s, .3*s, z).rotation.z = -.5*sd; }
+      return;
+    }
+    if(k < .44){ // a lantern post: a wooden post and a crossbar hung with round paper lanterns, red and gold, a tassel under each
+      part(t, GEO.box, 0x8a6a48, .2*s, 3.4*s, .2*s, 0, 1.7*s, 0); part(t, GEO.box, 0x8a6a48, 2.4*s, .16*s, .16*s, 0, 3.2*s, 0);
+      for(const x of [-.9, 0, .9]){ const lc = x ? 0xe8404a : 0xffb84a; part(t, GEO.box, 0x3a3048, .02*s, .3*s, .02*s, x*s, 2.98*s, 0);
+        part(t, GEO.ico1, lc, .36*s, .32*s, .36*s, x*s, 2.55*s, 0); for(const y of [2.24, 2.86]) part(t, GEO.cyl10, 0x2a2230, .18*s, .06*s, .18*s, x*s, y*s, 0);
+        part(t, GEO.box, 0xffcf5a, .04*s, .3*s, .04*s, x*s, 2.05*s, 0); }
+      return;
+    }
+    if(k < .58){ // a great origami crane on a stone: a folded diamond of a body, the neck and tail swept up, the wings spread, the head bent down
+      part(t, GEO.box, 0xc8c0b0, 1.0*s, .4*s, .8*s, 0, .2*s, 0); const cc = Math.random() < .5 ? W : c;
+      part(t, GEO.pyr, cc, .55*s, .5*s, .3*s, 0, .99*s, 0); part(t, GEO.pyr, cc, .55*s, .38*s, .3*s, 0, .55*s, 0).rotation.z = Math.PI; // the body
+      part(t, GEO.pyr, cc, .08*s, 1.2*s, .06*s, .6*s, 1.4*s, 0).rotation.z = -.7; part(t, GEO.pyr, cc, .08*s, 1.1*s, .06*s, -.6*s, 1.4*s, 0).rotation.z = .7; // neck, tail
+      part(t, GEO.pyr, cc, .06*s, .32*s, .05*s, 1.06*s, 1.78*s, 0).rotation.z = -2.2; // the head
+      for(const sd of [-1, 1]) part(t, GEO.pyr, cc, .5*s, 1.3*s, .04*s, 0, 1.2*s, .55*sd*s).rotation.x = 1.25*sd; // the wings
+      return;
+    }
+    if(k < .7){ // a paper boat on a pond of blue paper
+      part(t, GEO.cyl10, 0x78c4ea, 1.4*s, .04*s, 1.4*s, 0, .02*s, 0); part(t, GEO.cyl10, 0xa8dcf4, .9*s, .045*s, .9*s, .3*s, .03*s, .2*s);
+      const bc = Math.random() < .5 ? W : c; part(t, GEO.box, bc, 1.1*s, .25*s, .5*s, 0, .2*s, 0); for(const sd of [-1, 1]) part(t, GEO.pyr, bc, .25*s, .5*s, .25*s, .62*sd*s, .2*s, 0).rotation.z = -1.57*sd; // the hull
+      part(t, GEO.pyr, bc, .55*s, .9*s, .1*s, 0, .78*s, 0); part(t, GEO.box, CR, .02*s, .85*s, .11*s, 0, .76*s, 0); // the sail and its fold
+      return;
+    }
+    if(k < .82){ // a pop-up paper house: a box of a house, a pointed roof, a door and windows drawn on, a little paper fence
+      part(t, GEO.box, W, 1.4*s, 1.1*s, 1.1*s, 0, .55*s, 0); part(t, GEO.pyr, c, 1.05*s, .8*s, 1.05*s, 0, 1.5*s, 0).rotation.y = Math.PI/4;
+      part(t, GEO.box, 0x8a6a48, .3*s, .55*s, .02*s, 0, .28*s, .56*s); for(const sd of [-1, 1]) part(t, GEO.box, 0x5ab8f0, .25*s, .25*s, .02*s, .45*sd*s, .7*s, .56*s);
+      for(let i = 0; i < 5; i++) part(t, GEO.pyr, CR, .08*s, .4*s, .02*s, (-.8 + i*.4)*s, .2*s, .95*s);
+      return;
+    }
+    // a great folding fan stood in the ground: ribs of paper in two colours spread in a half circle from a gold rivet
+    for(let i = 0; i < 9; i++){ const a = -1.25 + i*2.5/8; part(t, GEO.pyr, i % 2 ? c : c2, .3*s, 2.2*s, .03*s, Math.sin(a)*1.1*s, (.25 + Math.cos(a)*1.1)*s, 0).rotation.z = Math.PI - a; }
+    part(t, GEO.ico, 0xffcf5a, .12*s, .12*s, .12*s, 0, .25*s, .05*s);
+  },
+  ground(flat, c){ // scraps of paper, confetti, tiny folded cranes (they stay under the zone tint)
+    const n = 30*(c.r*c.r)/(25.5*25.5) + 3, PC = [0xf2647e, 0xffb84a, 0x5ab8f0, 0x7ad06a, 0xb07ae8];
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 4 === 1){ part(flat, GEO.pyr, i % 8 === 1 ? 0xfbf7ee : PC[i % 5], .14, .12, .24, x, .07, z).rotation.y = i; continue; } // a tiny folded crane
+      if(i % 4 === 3){ for(let k = 0; k < 3; k++) part(flat, GEO.box, PC[(i + k) % 5], .16, .01, .1, x + k*.2, .02, z + (k % 2)*.18).rotation.y = k*.7; continue; } // confetti
+      for(let k = 0; k < 2; k++) part(flat, GEO.box, 0xfbf7ee, .3, .01, .22, x + k*.35, .02, z - k*.15).rotation.y = k + i; } // scraps of paper
+  },
+  extra(deco){ // far off behind the red side: folded paper mountains with caps of white paper, paper cranes gliding over them
+    for(const [x, z, k, c] of [[-46, -104, 1.3, 0xb4c8e8], [6, -116, 1.7, 0xc8d8f0], [54, -100, 1.2, 0xa8c0e0], [-84, -72, 1.0, 0xd0e0c8], [86, -68, 1.0, 0xc0d8c0]]){
+      part(deco, GEO.pyr, c, 22*k, 26*k, 18*k, x, WATER_Y + 13*k, z).rotation.y = .3; part(deco, GEO.pyr, 0xfbf7ee, 7.4*k, 8.7*k, 6.1*k, x, WATER_Y + 21.7*k, z).rotation.y = .3; }
+    for(const [x, y, z, r] of [[-30, 28, -80, 2.2], [10, 34, -96, 3], [44, 24, -72, 1.8]]){ part(deco, GEO.pyr, 0xfbf7ee, r, r*.8, r*.35, x, WATER_Y + y, z).rotation.z = Math.PI/2;
+      for(const sd of [-1, 1]) part(deco, GEO.pyr, 0xfbf7ee, r*.8, r*1.6, r*.05, x, WATER_Y + y + .2*r, z + .9*r*sd).rotation.x = 1.3*sd; }
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -2456,6 +2520,11 @@ const LEVELS = [
    // v188: sweeps (lvl2, 4 seeds, 210 armies) at value 1800 (2 jelly kings, 20 slimes, 5 slingers held behind): random mixes win 80%.
    // At 1700 (2/18/5) 88%, 1820 (3/18/4) 77%, 1780 (2/18/6) 68%, 1800 (3/16/5) 54%, 1420 (2/14/4) 100%: the slingers behind weigh the most
    enemy:()=>[...F('jking',0,-6,2,2,4), ...F('slime',0,-8,20,10,1.4), ...H(F('slinger',0,-13,5,5,2.5))]},
+  {name:'Бумажный сад', theme:'paper', map:'island', budget:1600, stars:[1450,1300], unlock:['snipper','planer','pdragon'], color:'#e0446a', bonus:true,
+   hint:'Испытание: бумажный народ стережёт свой сад. Резчики вырезают из твоих павших бумажные копии, Самолётчицы из-за их спин запускают самолётики сквозь твой строй, а Бумажный дракон проносится через всю твою армию. Не строй бойцов в длинную линию и не корми резчиков пехотой.',
+   // v193: sweeps (lvl2, 4 seeds, 213 armies) at value 1990 (3 paper dragons, 14 snippers, 8 plane throwers held behind): random mixes win 79%.
+   // At 1990 (2/18/8) 76%, 1960 (3/16/6) 91%, 1880 (2/16/8) 88%, 2020 (2/16/10) 69%, 2100 (3/16/8) 69%; shields and archers win at 1290 for three stars
+   enemy:()=>[...F('pdragon',0,-7,3,3,4), ...F('snipper',0,-6,14,7,1.5), ...H(F('planer',0,-12,8,8,2.2))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -6111,7 +6180,8 @@ const Ambient = (() => {
     roses:{n:56, size:.26, fall:.6, sway:1.4, tumble:2.2, cols:[0xe8344f, 0xff6f9a, 0xffb0c8, 0xc8204a], lo:0, hi:10}, // v173: rose petals drifting down
     crystal:{n:50, size:.11, fall:-.18, sway:.6, tumble:2.6, cols:[0xe6d6ff, 0xffffff, 0xb98cff, 0x9ae6ff], lo:0, hi:9, glow:true}, // v178: crystal sparkles drifting up
     fae:{n:52, size:.1, fall:.1, sway:1.3, tumble:2, cols:[0xffd6f0, 0xb8fff0, 0xfff2a0, 0xffffff], lo:.2, hi:8, bob:.4, glow:true}, // v183: fairy dust drifting down
-    jelly:{n:36, size:.14, fall:-.25, sway:.8, tumble:.6, cols:[0xffffff, 0xe0fff0, 0xffe0f4, 0xf0ffd0], lo:0, hi:9, bob:.3} // v188: bubbles drifting up
+    jelly:{n:36, size:.14, fall:-.25, sway:.8, tumble:.6, cols:[0xffffff, 0xe0fff0, 0xffe0f4, 0xf0ffd0], lo:0, hi:9, bob:.3}, // v188: bubbles drifting up
+    paper:{n:44, size:.12, fall:.45, sway:1.2, tumble:3, cols:[0xffffff, 0xffc0d0, 0xc0e8ff, 0xfff0a0, 0xd8f0c0], lo:.2, hi:9, bob:.2} // v193: paper confetti fluttering down
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -6676,7 +6746,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Розарий', parts:[['sunflower',.4],['gardener',.25],['thorn',.35]]}, // v173
   {name:'Кристальные копи', parts:[['shard',.4],['tuner',.2],['druse',.4]]}, // v178
   {name:'Поляна фей', parts:[['pixie',.35],['enchant',.2],['stag',.45]]}, // v183
-  {name:'Желейные холмы', parts:[['slime',.4],['slinger',.2],['jking',.4]]} // v188
+  {name:'Желейные холмы', parts:[['slime',.4],['slinger',.2],['jking',.4]]}, // v188
+  {name:'Бумажный сад', parts:[['snipper',.4],['planer',.3],['pdragon',.3]]} // v193
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -6858,7 +6929,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
