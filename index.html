@@ -2121,6 +2121,64 @@ THEMES.fae = {name:'Поляна фей', skyTop:'#6a7ae0', skyBot:'#ffd8ec', gr
     for(const [x, z, h] of [[-60, -64, 16], [-24, -86, 20], [22, -90, 18], [60, -60, 15], [40, -76, 12]]){ part(deco, GEO.cyl, 0x7a5a48, h*.08, h*.6, h*.08, x, WATER_Y + h*.3, z); part(deco, GEO.ico1, 0x5ab87a, h*.42, h*.32, h*.42, x, WATER_Y + h*.75, z); }
     for(const [x, y, z, c] of [[-30, 22, -80, 0xfff27a], [10, 28, -96, 0xffb8e6], [44, 20, -72, 0xb8fff0], [-52, 16, -58, 0xffb8e6], [28, 14, -60, 0xfff27a]]) part(deco, GEO.ico, c, 1.1, 1.1, 1.1, x, WATER_Y + y, z);
   }};
+/* v188 theme «Желейные холмы»: a bright land of wobbly jelly under a clear candy sky, the home of the jelly folk: gumdrop mounds of jelly with a shine and bubbles,
+   jelly-fruit trees hung with round glossy fruit, layered jelly towers wobbling in bands of colour, bubbling slime pools, heaps of great jelly beans, jelly arches dripping
+   blobs, bubble springs blowing big bubbles; little beans, drops and glints underfoot; far off, huge jelly hills with a shine and great bubbles floating over them.
+   Bubbles drift up. No gulls. Sandbox and the jelly folk's trial only (noDaily). */
+THEMES.jelly = {name:'Желейные холмы', skyTop:'#62b8ff', skyBot:'#fff0f8', grass:0x9ee46a, grass2:0x8ad85a, cliff:0xc890d8, water:0x6ae0d0,
+  leaves:[0x7ad84a, 0xff8ec8, 0xffb84a], trunk:0x9a6aa8, rock:0xf0a8d0, sun:0xfffaf0, sky:0xfff4fa, gnd:0x8aa86a, cloud:0xffffff, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random(), JC = [0x7ae04a, 0xff6fa8, 0xffb83a, 0x5ac8ff, 0xb86aff], JL = [0xc8f8a8, 0xffc0dc, 0xffdca0, 0xb0e4ff, 0xdcb8ff], ci = Math.floor(Math.random()*5), c = JC[ci], cl = JL[ci], c2 = JC[(ci + 2) % 5];
+    const shine = (x, y, z, r) => part(t, GEO.ico, 0xffffff, .3*r*s, .08*r*s, .2*r*s, x*s, y*s, z*s).rotation.set(.5, 0, .6);
+    if(k < .17){ // a gumdrop mound of jelly: a squat dome on a lighter rim, a curl on top, a shine, bubbles under the skin
+      part(t, GEO.ico1, c, 1.6*s, 1.25*s, 1.6*s, 0, 1.0*s, 0); part(t, GEO.ico1, cl, 1.75*s, .3*s, 1.75*s, 0, .12*s, 0);
+      part(t, GEO.cone, c, .45*s, .8*s, .45*s, .15*s, 2.45*s, 0).rotation.z = -.4; shine(-.7, 1.75, .7, 2.4);
+      for(const [x, y, z, r] of [[1.05, 1.1, .9, .22], [-1.1, .8, -.7, .18], [.4, 1.9, -.8, .15]]) part(t, GEO.ico, cl, r*s, r*s, r*s, x*s, y*s, z*s);
+      return;
+    }
+    if(k < .32){ // a jelly-fruit tree: a twisted violet trunk, a round crown hung with glossy jelly fruit
+      const tr = part(t, GEO.cyl, 0x9a6aa8, .3*s, 2.6*s, .3*s, 0, 1.3*s, 0); tr.rotation.z = .1; part(t, GEO.ico1, 0x7ad84a, 1.8*s, 1.3*s, 1.8*s, .1*s, 3.3*s, 0);
+      for(let i = 0; i < 9; i++){ const a = i*Math.PI*2/9, r = 1.55 + (i % 2)*.2, fc = JC[(i + 1) % 5]; part(t, GEO.ico1, fc, .28*s, .3*s, .28*s, Math.cos(a)*r*s + .1*s, (2.8 + (i % 3)*.4)*s, Math.sin(a)*r*s);
+        part(t, GEO.ico, 0xffffff, .07*s, .04*s, .07*s, Math.cos(a)*r*s + .02*s, (2.98 + (i % 3)*.4)*s, Math.sin(a)*r*s + .12*s); }
+      return;
+    }
+    if(k < .46){ // a layered jelly tower: wobbly rounded layers in bands of colour, narrowing upward, a cherry on top
+      let y = 0; for(let i = 0; i < 4; i++){ const r = (1.2 - i*.22)*s, h = .55*s, cc = JC[(i + JC.indexOf(c)) % 5]; part(t, GEO.ico1, cc, r, h*.75, r, 0, y + h*.5, 0); y += h*.85; }
+      part(t, GEO.ico1, 0xd8304a, .22*s, .22*s, .22*s, 0, y + .15*s, 0); part(t, GEO.box, 0x5a8a3a, .03*s, .3*s, .03*s, .05*s, y + .4*s, 0).rotation.z = -.4; shine(-.45, 1.0, .65, 1.4);
+      return;
+    }
+    if(k < .6){ // a bubbling slime pool: a flat glossy puddle with a raised rim, bubbles rising and a big one about to pop
+      part(t, GEO.cyl10, 0x6ae04a, 1.5*s, .06*s, 1.5*s, 0, .03*s, 0); part(t, GEO.cyl10, 0xb8f88a, .8*s, .065*s, .8*s, .3*s, .04*s, -.2*s);
+      for(let i = 0; i < 12; i++){ const a = i*Math.PI*2/12; part(t, GEO.ico1, 0x5ac83a, .3*s, .18*s, .3*s, Math.cos(a)*1.55*s, .08*s, Math.sin(a)*1.55*s); }
+      for(const [x, y, z, r] of [[0, .3, 0, .35], [.5, .9, .3, .16], [-.3, 1.4, -.2, .12], [.2, 1.9, .1, .09], [-.6, .2, .5, .2]]) part(t, GEO.ico1, y > .5 ? 0xe8ffd8 : 0x9ef07a, r*s, r*s, r*s, x*s, y*s, z*s);
+      return;
+    }
+    if(k < .73){ // a heap of great jelly beans, glossy, in all colours
+      for(let i = 0; i < 7; i++){ const a = i*2.4, r = i ? .55 + (i % 2)*.3 : 0, b = part(t, GEO.ico1, JC[i % 5], .5*s, .32*s, .3*s, Math.cos(a)*r*s, (.3 + (i === 0)*.35 + (i % 3)*.1)*s, Math.sin(a)*r*s);
+        b.rotation.set(fxRand()*.6, a, fxRand()*.8); part(t, GEO.ico, 0xffffff, .12*s, .04*s, .08*s, Math.cos(a)*r*s - .1*s, (.55 + (i === 0)*.35 + (i % 3)*.1)*s, Math.sin(a)*r*s + .1*s); }
+      return;
+    }
+    if(k < .86){ // a jelly arch: two wobbly jelly pillars and a rounded arch over them, blobs dripping from it
+      for(const sd of [-1, 1]){ part(t, GEO.ico1, c, .45*s, 1.2*s, .45*s, 1.1*sd*s, 1.1*s, 0); part(t, GEO.ico1, c, .6*s, .3*s, .6*s, 1.1*sd*s, .15*s, 0); }
+      for(let i = 0; i < 7; i++){ const a = i*Math.PI/6; part(t, GEO.ico1, c2, .42*s, .36*s, .42*s, Math.cos(a)*1.1*s, (2.2 + Math.sin(a)*.9)*s, 0); }
+      for(const [x, y] of [[-.5, 2.55], [.2, 2.95], [.65, 2.6]]){ part(t, GEO.cone, c2, .12*s, .35*s, .12*s, x*s, (y - .3)*s, 0).rotation.x = Math.PI; part(t, GEO.ico1, c2, .1*s, .12*s, .1*s, x*s, (y - .65)*s, 0); }
+      return;
+    }
+    // a bubble spring: a ring of jelly round a spout, great soap-bright bubbles floating up from it
+    part(t, GEO.cyl10, 0xc890d8, .9*s, .35*s, .9*s, 0, .17*s, 0); part(t, GEO.cyl10, 0x8ae8f0, .7*s, .37*s, .7*s, 0, .18*s, 0); part(t, GEO.cyl10, 0xffffff, .2*s, .6*s, .2*s, 0, .45*s, 0);
+    for(const [x, y, z, r] of [[0, 1.2, 0, .3], [.4, 2.0, .2, .4], [-.3, 2.9, -.2, .32], [.2, 3.7, .3, .24], [-.5, 1.6, .4, .18]]){ part(t, GEO.ico1, 0xf4fcff, r*s, r*s, r*s, x*s, y*s, z*s); part(t, GEO.ico, 0xffd8f0, r*.35*s, r*.2*s, r*.35*s, (x - r*.4)*s, (y + r*.5)*s, (z + r*.4)*s); }
+  },
+  ground(flat, c){ // little jelly beans, drops of slime, bubbles and glints (they stay under the zone tint)
+    const n = 30*(c.r*c.r)/(25.5*25.5) + 3, JC = [0x7ae04a, 0xff6fa8, 0xffb83a, 0x5ac8ff, 0xb86aff];
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 4 === 1){ for(let k = 0; k < 3; k++) part(flat, GEO.ico, JC[(i + k) % 5], .14, .06, .08, x + k*.22, .04, z + (k % 2)*.18).rotation.y = k; continue; } // jelly beans
+      if(i % 4 === 3){ part(flat, GEO.cyl10, 0x6ae04a, .3, .02, .22, x, .02, z); part(flat, GEO.ico, 0xb8f88a, .07, .05, .07, x + .1, .05, z); continue; } // a drop of slime
+      for(let k = 0; k < 3; k++) part(flat, GEO.ico, k % 2 ? 0xffffff : 0xe8f8ff, .05, .05, .05, x + k*.2, .05, z - (k % 2)*.2); } // bubbles and glints
+  },
+  extra(deco){ // far off behind the red side: huge jelly hills with a shine, great bubbles floating over them
+    for(const [x, z, k, c] of [[-46, -100, 1.3, 0xff8ec8], [4, -112, 1.6, 0x7ae04a], [52, -98, 1.2, 0xffb83a], [-80, -70, 1.0, 0x5ac8ff], [84, -66, 1.0, 0xb86aff]]){ part(deco, GEO.ico1, c, 20*k, 12*k, 18*k, x, WATER_Y + 3*k, z); part(deco, GEO.ico, 0xffffff, 5*k, 1.2*k, 3.5*k, x - 7*k, WATER_Y + 11*k, z + 8*k).rotation.set(.5, 0, .6); }
+    for(const [x, y, z, r] of [[-30, 26, -80, 2.2], [10, 32, -96, 3], [44, 22, -72, 1.8], [-56, 18, -56, 1.5], [28, 16, -60, 1.3]]) part(deco, GEO.ico1, 0xf4fcff, r, r, r, x, WATER_Y + y, z);
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -2376,6 +2434,11 @@ const LEVELS = [
    // v183: sweeps (lvl2, 4 seeds, 207 armies) at value 1350 (2 stags, 28 pixies and 2 enchantresses held behind): random mixes win 76%.
    // At 1290 (2/26/2) 84%, 1230 (2/24/2) 88%, 1410 (2/30/2) 68%, 1320 (1/30/2) 67%. On the ford 1410 won 94% and on the bridge 98%: here the pixies fly over the straits
    enemy:()=>[...F('stag',0,-6,2,2,3.2), ...F('pixie',0,-9,28,10,1.1), ...H(F('enchant',0,-14,2,2,3))]},
+  {name:'Желейные холмы', theme:'jelly', map:'island', budget:1600, stars:[1450,1300], unlock:['slime','slinger','jking'], color:'#62c832', bonus:true,
+   hint:'Испытание: желейный народ стережёт свои холмы. Слизни делятся, когда их ранят, Пращницы из-за их спин забрасывают в твой строй комки желе со слизнятами, а Желейные короли прыгают прямо в гущу твоей армии. Не ставь бойцов плотной кучей, а королей расстреливай лучниками и степняками.',
+   // v188: sweeps (lvl2, 4 seeds, 210 armies) at value 1800 (2 jelly kings, 20 slimes, 5 slingers held behind): random mixes win 80%.
+   // At 1700 (2/18/5) 88%, 1820 (3/18/4) 77%, 1780 (2/18/6) 68%, 1800 (3/16/5) 54%, 1420 (2/14/4) 100%: the slingers behind weigh the most
+   enemy:()=>[...F('jking',0,-6,2,2,4), ...F('slime',0,-8,20,10,1.4), ...H(F('slinger',0,-13,5,5,2.5))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -5925,7 +5988,8 @@ const Ambient = (() => {
     clockwork:{n:44, size:.1, fall:-.22, sway:.8, tumble:1.4, cols:[0xfdf8f0, 0xffffff, 0xffd86a, 0xe8c878], lo:0, hi:10, glow:true}, // v168: steam and brass glints drifting up
     roses:{n:56, size:.26, fall:.6, sway:1.4, tumble:2.2, cols:[0xe8344f, 0xff6f9a, 0xffb0c8, 0xc8204a], lo:0, hi:10}, // v173: rose petals drifting down
     crystal:{n:50, size:.11, fall:-.18, sway:.6, tumble:2.6, cols:[0xe6d6ff, 0xffffff, 0xb98cff, 0x9ae6ff], lo:0, hi:9, glow:true}, // v178: crystal sparkles drifting up
-    fae:{n:52, size:.1, fall:.1, sway:1.3, tumble:2, cols:[0xffd6f0, 0xb8fff0, 0xfff2a0, 0xffffff], lo:.2, hi:8, bob:.4, glow:true} // v183: fairy dust drifting down
+    fae:{n:52, size:.1, fall:.1, sway:1.3, tumble:2, cols:[0xffd6f0, 0xb8fff0, 0xfff2a0, 0xffffff], lo:.2, hi:8, bob:.4, glow:true}, // v183: fairy dust drifting down
+    jelly:{n:36, size:.14, fall:-.25, sway:.8, tumble:.6, cols:[0xffffff, 0xe0fff0, 0xffe0f4, 0xf0ffd0], lo:0, hi:9, bob:.3} // v188: bubbles drifting up
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -6486,7 +6550,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Часовая площадь', parts:[['windup',.4],['clock',.25],['chimer',.35]]}, // v168
   {name:'Розарий', parts:[['sunflower',.4],['gardener',.25],['thorn',.35]]}, // v173
   {name:'Кристальные копи', parts:[['shard',.4],['tuner',.2],['druse',.4]]}, // v178
-  {name:'Поляна фей', parts:[['pixie',.35],['enchant',.2],['stag',.45]]} // v183
+  {name:'Поляна фей', parts:[['pixie',.35],['enchant',.2],['stag',.45]]}, // v183
+  {name:'Желейные холмы', parts:[['slime',.4],['slinger',.2],['jking',.4]]} // v188
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -6668,7 +6733,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
