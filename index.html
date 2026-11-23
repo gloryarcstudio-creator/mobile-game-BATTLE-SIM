@@ -1783,6 +1783,73 @@ THEMES.starfall = {name:'Звездопад', skyTop:'#3a3c8f', skyBot:'#f0c4e8'
     for(const [x, z, h] of [[-26, -92, 30], [44, -88, 24], [-62, -70, 20]]) part(deco, GEO.cone, 0x9aa8ff, 3.5, h, 3.5, x, WATER_Y + h/2, z);
     for(const [x, z, k] of [[-30, -106, 1], [14, -114, 1.4], [52, -102, .9]]) part(deco, GEO.cone, 0x7a74b0, 16*k, 24*k, 16*k, x, WATER_Y + 12*k, z);
   }};
+/* v168 theme «Заводной город»: a warm teal and peach sky over olive lawns, the home of the clockwork folk: brick clock towers with white faces, great brass gears half sunk
+   in the ground, copper boilers puffing steam from tall chimneys, brass trees with gear fruit, street lamps, gear gates, heaps of cogs and springs; cogs, bolts, copper plates
+   and little springs underfoot; far off, clock towers, smokestacks with steam and brown hills. Steam and brass glints drift up. No gulls. Sandbox and the clockwork trial only (noDaily). */
+THEMES.clockwork = {name:'Заводной город', skyTop:'#4f9fb3', skyBot:'#ffe2b8', grass:0xb0c47e, grass2:0xa2b872, cliff:0x8a6e52, water:0x3e8a9a,
+  leaves:[0xd9a640, 0x6fae8a, 0xc8964a], trunk:0x6e5230, rock:0x9a8a78, sun:0xfff0d8, sky:0xffe8c8, gnd:0x7a6a50, cloud:0xfff4e4, noDaily:true, noBirds:true,
+  tree(t, s){
+    t.rotation.y = rand(0, 3); const k = Math.random(), B = 0xc8964a, BD = 0x6e5230, BRICK = 0xc06a46, FACE = 0xf4efe0, INK = 0x2a2420, GLOW = 0xfff2b0, STEAM = 0xfdf8f0;
+    if(k < .16){ // a brick clock tower: a white face with two hands on two sides, a brass band and a pointed brass roof
+      part(t, GEO.box, BRICK, 1.2*s, 3.4*s, 1.2*s, 0, 1.7*s, 0); part(t, GEO.box, 0xa85a3a, 1.32*s, .2*s, 1.32*s, 0, 3.4*s, 0); part(t, GEO.box, BRICK, 1.1*s, .9*s, 1.1*s, 0, 3.95*s, 0);
+      part(t, GEO.cone, B, .95*s, 1.3*s, .95*s, 0, 5.05*s, 0).rotation.y = Math.PI/4; part(t, GEO.ico, 0xffe48a, .12*s, .12*s, .12*s, 0, 5.75*s, 0);
+      for(const r of [0, Math.PI/2]){ const f = pivot(t, 0, 3.95*s, 0); f.rotation.y = r; for(const sd of [-1, 1]){ const g = pivot(f, 0, 0, .56*s*sd); g.rotation.x = Math.PI/2*sd;
+        part(g, GEO.cyl10, B, .42*s, .05*s, .42*s, 0, 0, 0); part(g, GEO.cyl10, FACE, .36*s, .07*s, .36*s, 0, .01*s, 0); part(g, GEO.box, INK, .05*s, .05*s, .3*s, 0, .05*s, -.12*s); part(g, GEO.box, INK, .05*s, .05*s, .22*s, .08*s, .05*s, .06*s).rotation.y = 1.1; } }
+      part(t, GEO.box, 0x4a3a30, .45*s, .8*s, .05*s, 0, .4*s, .61*s); for(const y of [1.6, 2.5]) part(t, GEO.box, GLOW, .2*s, .3*s, .05*s, 0, y*s, .61*s);
+      return;
+    }
+    if(k < .3){ // a great brass gear standing half sunk in the ground, with a dark hub
+      const g = pivot(t, 0, 1.1*s, 0); g.rotation.x = Math.PI/2; part(g, GEO.cyl10, B, 1.5*s, .32*s, 1.5*s, 0, 0, 0); part(g, GEO.cyl10, BD, .45*s, .4*s, .45*s, 0, 0, 0);
+      for(let i = 0; i < 12; i++){ const a = i*Math.PI/6, th = pivot(g, Math.cos(a)*1.6*s, 0, Math.sin(a)*1.6*s); th.rotation.y = -a; part(th, GEO.box, B, .38*s, .3*s, .3*s, 0, 0, 0); }
+      for(let i = 0; i < 4; i++){ const a = i*Math.PI/2 + .4; part(g, GEO.cyl10, 0xa87a3a, .26*s, .36*s, .26*s, Math.cos(a)*.95*s, 0, Math.sin(a)*.95*s); } // holes
+      part(t, GEO.dode, 0x8a7a62, .9*s, .3*s, .6*s, 0, .08*s, 0);
+      return;
+    }
+    if(k < .46){ // a copper boiler on stubby legs with rivets, a pipe and a tall chimney puffing steam
+      part(t, GEO.cyl10, 0xc0703a, .85*s, 1.6*s, .85*s, 0, 1.2*s, 0); part(t, GEO.ico1, 0xc0703a, .85*s, .45*s, .85*s, 0, 2.0*s, 0); for(const y of [.6, 1.8]) part(t, GEO.cyl10, BD, .88*s, .08*s, .88*s, 0, y*s, 0);
+      for(const [x, z] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) part(t, GEO.box, BD, .14*s, .5*s, .14*s, x*s, .25*s, z*s);
+      part(t, GEO.cyl, 0x5a4a3e, .2*s, 2.0*s, .2*s, .3*s, 3.1*s, 0); part(t, GEO.cyl, BD, .26*s, .12*s, .26*s, .3*s, 4.1*s, 0);
+      for(const [x, y, z, r] of [[.3, 4.6, 0, .45], [.6, 5.1, .2, .55], [.2, 5.6, -.2, .4]]) part(t, GEO.ico1, STEAM, r*s, r*.8*s, r*s, x*s, y*s, z*s);
+      const p = pivot(t, -.85*s, 1.2*s, 0); p.rotation.z = Math.PI/2; part(p, GEO.cyl, B, .1*s, .8*s, .1*s, 0, .3*s, 0); part(t, GEO.cyl10, FACE, .2*s, .05*s, .2*s, 0, 1.5*s, .86*s).rotation.x = Math.PI/2; // a gauge
+      return;
+    }
+    if(k < .62){ // a brass tree: a dark iron trunk, round crowns of brass and verdigris leaves, little gears for fruit
+      const tr = pivot(t, 0, 0, 0); tr.rotation.z = .08; part(tr, GEO.cyl, T.trunk, .2*s, 2.2*s, .2*s, 0, 1.1*s, 0); const br = pivot(tr, 0, 1.5*s, 0); br.rotation.z = .8; part(br, GEO.cyl, T.trunk, .1*s, .9*s, .1*s, 0, .45*s, 0);
+      for(const [x, y, z, r, c] of [[0, 2.6, 0, 1.1, T.leaves[0]], [-.7, 2.1, .3, .7, T.leaves[1]], [.6, 2.3, -.4, .65, T.leaves[2]]]) part(t, GEO.ico, c, r*s, r*.85*s, r*s, x*s, y*s, z*s);
+      for(const [x, y, z] of [[.6, 1.9, .8], [-.9, 2.6, -.3], [.3, 3.4, .5], [1.0, 2.7, .2]]){ const g = part(t, GEO.cyl10, 0xffd86a, .16*s, .06*s, .16*s, x*s, y*s, z*s); g.rotation.x = Math.PI/2; }
+      return;
+    }
+    if(k < .76){ // two street lamps with brass posts and glowing globes, and a little bench between them
+      for(const sd of [-1, 1]){ part(t, GEO.cyl, 0x3e3a36, .07*s, 2.6*s, .07*s, .9*sd*s, 1.3*s, 0); part(t, GEO.box, B, .3*s, .08*s, .3*s, .9*sd*s, 2.62*s, 0); part(t, GEO.ico1, GLOW, .22*s, .26*s, .22*s, .9*sd*s, 2.85*s, 0); part(t, GEO.cone, BD, .26*s, .22*s, .26*s, .9*sd*s, 3.15*s, 0); }
+      part(t, GEO.box, 0x8a5a3a, 1.1*s, .08*s, .4*s, 0, .45*s, 0); part(t, GEO.box, 0x8a5a3a, 1.1*s, .35*s, .06*s, 0, .7*s, -.18*s); for(const sd of [-1, 1]) part(t, GEO.box, BD, .06*s, .45*s, .35*s, .5*sd*s, .22*s, 0);
+      return;
+    }
+    if(k < .88){ // a gear gate: two brick pillars, a brass beam and a gear turning on top
+      for(const sd of [-1, 1]){ part(t, GEO.box, BRICK, .5*s, 2.6*s, .5*s, .95*sd*s, 1.3*s, 0); part(t, GEO.box, 0xa85a3a, .6*s, .16*s, .6*s, .95*sd*s, 2.66*s, 0); }
+      part(t, GEO.box, B, 2.4*s, .22*s, .3*s, 0, 2.6*s, 0); const g = pivot(t, 0, 3.4*s, 0); g.rotation.x = Math.PI/2; part(g, GEO.cyl10, B, .7*s, .18*s, .7*s, 0, 0, 0); part(g, GEO.cyl10, BD, .2*s, .24*s, .2*s, 0, 0, 0);
+      for(let i = 0; i < 8; i++){ const a = i*Math.PI/4, th = pivot(g, Math.cos(a)*.76*s, 0, Math.sin(a)*.76*s); th.rotation.y = -a; part(th, GEO.box, B, .2*s, .16*s, .18*s, 0, 0, 0); }
+      return;
+    }
+    // a heap of spare parts: stacked cogs, a coiled spring and a wind-up key
+    for(const [x, y, z, r, c] of [[0, .1, 0, .7, B], [.1, .3, .05, .5, 0xa87a3a], [-.05, .48, -.05, .32, B], [.9, .08, .5, .4, 0xaab4be]]){ part(t, GEO.cyl10, c, r*s, .14*s, r*s, x*s, y*s, z*s); part(t, GEO.cyl10, BD, r*.3*s, .18*s, r*.3*s, x*s, y*s, z*s); }
+    const sp = pivot(t, -.9*s, .35*s, .3*s); sp.rotation.x = Math.PI/2; for(let i = 0; i < 4; i++) part(sp, GEO.coil, 0xaab4be, .22*s, .22*s, .3*s, 0, (i*.12 - .2)*s, 0).rotation.x = Math.PI/2;
+    const ky = pivot(t, .2*s, .75*s, -.6*s); ky.rotation.z = .5; part(ky, GEO.cyl, BD, .05*s, .6*s, .05*s, 0, 0, 0); for(const sd of [-1, 1]) part(ky, GEO.ico, B, .2*s, .12*s, .06*s, .18*sd*s, .32*s, 0);
+  },
+  ground(flat, c){ // little cogs, bolts, copper plates and springs (they stay under the zone tint)
+    const n = 30*(c.r*c.r)/(25.5*25.5) + 3;
+    for(let i = 0; i < n; i++){ const a = rand(0, Math.PI*2), r = Math.sqrt(Math.random())*(c.r - 1.2), x = c.x + Math.cos(a)*r, z = c.z + Math.sin(a)*r;
+      if(i % 6 === 1){ part(flat, GEO.cyl10, 0xd9a640, .26, .05, .26, x, .03, z); part(flat, GEO.cyl10, 0x6e5230, .08, .07, .08, x, .04, z); for(let k = 0; k < 6; k++){ const b = k*Math.PI/3; part(flat, GEO.box, 0xd9a640, .08, .05, .08, x + Math.cos(b)*.29, .03, z + Math.sin(b)*.29); } continue; } // a little cog
+      if(i % 6 === 3){ for(let k = 0; k < 3; k++) part(flat, GEO.box, 0xaab4be, .07, .07, .07, x + k*.2, .04, z + (k % 2)*.15); continue; } // bolts
+      if(i % 6 === 5){ const sp = part(flat, GEO.coil, 0xaab4be, .12, .12, .12, x, .06, z); sp.rotation.x = Math.PI/2; continue; } // a spring
+      part(flat, GEO.box, i % 2 ? 0xc0703a : 0xa86a40, rand(.3, .6), .04, rand(.25, .45), x, .03, z); } // a copper plate
+  },
+  extra(deco){ // far off behind the red side: clock towers, smokestacks with steam, and brown hills
+    for(const [x, z, h] of [[-40, -70, 16], [8, -86, 22], [46, -74, 14]]){ part(deco, GEO.box, 0xc06a46, 4, h, 4, x, WATER_Y + h/2, z); part(deco, GEO.cone, 0xc8964a, 3.4, 5, 3.4, x, WATER_Y + h + 2.5, z).rotation.y = Math.PI/4;
+      part(deco, GEO.cyl10, 0xf4efe0, 1.5, .3, 1.5, x, WATER_Y + h - 2.5, z + 2.1).rotation.x = Math.PI/2; }
+    for(const [x, z, h] of [[-20, -96, 26], [28, -100, 30], [-66, -58, 20], [66, -60, 18]]){ part(deco, GEO.cyl, 0x5a4a3e, 1.4, h, 1.4, x, WATER_Y + h/2, z);
+      for(const [dx, dy, r] of [[0, 2, 2.6], [1.8, 4.5, 3.2], [4.2, 7, 3.6]]) part(deco, GEO.ico1, 0xfdf8f0, r, r*.8, r, x + dx, WATER_Y + h + dy, z); }
+    for(const [x, z, k] of [[-34, -110, 1], [16, -118, 1.4], [56, -106, .9]]) part(deco, GEO.cone, 0x9a7a5a, 16*k, 20*k, 16*k, x, WATER_Y + 10*k, z);
+  }};
 MAPS.lanes = {name:'Три моста', lanes:true, demo:8,
   circles:[{x:0,z:20,r:11.5},{x:-12,z:18.5,r:7},{x:12,z:18.5,r:7}, {x:0,z:-20,r:11.5},{x:-12,z:-18.5,r:7},{x:12,z:-18.5,r:7}, {x:0,z:0,r:5.5}],
   bridges:[{x0:-14,x1:-10,z0:-12.5,z1:12.5},{x0:-2,x1:2,z0:4.8,z1:9.2},{x0:-2,x1:2,z0:-9.2,z1:-4.8},{x0:10,x1:14,z0:-12.5,z1:12.5}],
@@ -2018,6 +2085,11 @@ const LEVELS = [
    // v163: sweeps (lvl2, 4 seeds, 195 armies) at value 1245 (2 star giants held at the bridge head, 7 star knights, 5 comet callers held behind): random mixes win 73%;
    // hammers or shields with archers take 3★ at 1170, hook mixes at 1300. At 1090 (2/6/4) random mixes won 93%, at 1170 (2/6/5) 73%, at 1250 (3/6/4) 48%, at 1720 (3/8/8) 4%
    enemy:()=>[...H(F('titan',0,-6,2,2,3)), ...F('knight',0,-9,7,7,1.4), ...H(F('comet',0,-13,5,5,1.6))]},
+  {name:'Часовая площадь', theme:'clockwork', map:'ruins', budget:1600, stars:[1450,1300], unlock:['windup','clock','chimer'], color:'#b07a2a', bonus:true,
+   hint:'Испытание: заводной народ держит часовую площадь. Часобои стоят у руин и звоном колокола замедляют всех, кто подойдёт, Заводные солдаты бегут вперёд и бьют всё быстрее, пока не раскрутятся, а Часовщицы сзади отматывают время своим раненым. Бей Заводных солдат, когда они встают заводиться, Часобоев обходи или бей издалека, а до Часовщиц доберись всадниками или гарпиями. Хорошо работают молотобойцы с лучниками.',
+   // v168: sweeps (lvl2, 4 seeds, 198 armies) at value 1850 (4 chimers held at the ruins, 15 wind-up soldiers, 5 clockmakers held behind): random mixes win 74%;
+   // beasts or hammers with archers take 3★ at 1300. At 990 (2/8/3) random mixes won 100%, at 1200 (3/9/3) 94%, at 1450 (3/12/4) 87%, at 1600 (4/12/4) 86%
+   enemy:()=>[...H(F('chimer',0,-5,4,4,3.6)), ...F('windup',0,-7,15,15,1.0), ...H(F('clock',0,-11,5,5,2.2))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -5186,7 +5258,8 @@ const Ambient = (() => {
     desert:{n:90,  size:.08, fall:.06, sway:.5, tumble:1.6, wind:3.2, cols:[0xf3dca0, 0xe8c27a, 0xfff0c8, 0xd8a468], lo:0, hi:4}, // v148: sand blown across by the wind
     taiga:{n:55,  size:.07, fall:.3, sway:.9, tumble:1.4, cols:[0xc9a45a, 0x9aa85a, 0xe0c878, 0x7a9a4a], lo:0, hi:10}, // v153: pine needles drifting down
     crags:{n:48,  size:.1, fall:-.3, sway:1.0, tumble:1.2, cols:[0xffd36b, 0xffe9a8, 0x7a6a66, 0xff9a4a], lo:0, hi:10, glow:true}, // v158: gold glints and ash drifting up
-    starfall:{n:52, size:.09, fall:.25, sway:.6, tumble:1.6, cols:[0xfff2b0, 0xffe066, 0xd6dcff, 0xb9c4ff], lo:0, hi:10, glow:true} // v163: stardust drifting down
+    starfall:{n:52, size:.09, fall:.25, sway:.6, tumble:1.6, cols:[0xfff2b0, 0xffe066, 0xd6dcff, 0xb9c4ff], lo:0, hi:10, glow:true}, // v163: stardust drifting down
+    clockwork:{n:44, size:.1, fall:-.22, sway:.8, tumble:1.4, cols:[0xfdf8f0, 0xffffff, 0xffd86a, 0xe8c878], lo:0, hi:10, glow:true} // v168: steam and brass glints drifting up
   };
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), MAX);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; scene.add(mesh);
@@ -5734,7 +5807,8 @@ const RIVAL_ARCH = [ // v45: sandbox-only rivals built round the units the daily
   {name:'Барханный оазис', parts:[['weaver',.3],['whirl',.4],['sandworm',.3]]}, // v148
   {name:'Волчий брод', parts:[['were',.4],['alpha',.3],['owl',.3]]}, // v153
   {name:'Гнездо дракона', parts:[['scale',.4],['drakeling',.35],['dragon',.25]]}, // v158
-  {name:'Звёздный мост', parts:[['knight',.35],['comet',.35],['titan',.3]]} // v163
+  {name:'Звёздный мост', parts:[['knight',.35],['comet',.35],['titan',.3]]}, // v163
+  {name:'Часовая площадь', parts:[['windup',.4],['clock',.25],['chimer',.35]]} // v168
 ];
 function rivalArmy(){
   if(state.mode !== 'place' || !state.level.sandbox) return;
@@ -5916,7 +5990,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад']}; // v65: [link, toast]
+const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(THEMES), t = ks[(ks.indexOf(L.theme) + 1) % ks.length], keep = ownRuins.map(r => [r.x, r.z]);
