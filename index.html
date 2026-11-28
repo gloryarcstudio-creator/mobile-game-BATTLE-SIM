@@ -490,6 +490,44 @@ body.photo #callout{visibility:hidden}
 @media (max-width:380px){#menu .chips{gap:8px}.mbtn{padding:0 11px 0 8px;font-size:15px}#menu .lvl .n{width:40px;height:40px}#menu .lvl .s svg{width:18px;height:18px}}
 @media (orientation:landscape) and (max-height:560px){#menu .mbox{width:min(720px,100%)}#menu .logo{width:min(250px,60%)}#menu .lvl .t small{font-size:12px}}
 @media (prefers-reduced-motion: reduce){#menu .lvl.hot{animation:none}}
+
+/* v275 «новый вид» 2: the battle screen. A dark navy top bar with white text; light chunky tool buttons with navy outlines and a bottom lip; cards with a navy outline (the race colour stays on the lip); a green «В бой!» with an outlined title */
+:root{--nv:#16264a}
+#hud .chip,#hud .iconbtn,#follow{height:44px;min-height:0;padding:0 12px;border-radius:14px;border:2.5px solid var(--nv);background:linear-gradient(#3a5a9c,#253e74);color:#fff;
+  font:800 15px/1 var(--f-display);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 3px 0 var(--nv),0 6px 12px rgba(5,12,30,.22);align-self:auto}
+#hud .iconbtn{width:44px;padding:0}
+#hud .iconbtn svg{width:24px;height:24px;filter:drop-shadow(0 2px 0 rgba(8,16,36,.4))}
+#hud .iconbtn:active,#hud .sbb:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 1px 0 var(--nv)}
+#hud #lvlname{font:900 14.5px/39px var(--f-body);padding:0 10px;text-shadow:0 2px 0 rgba(8,16,36,.5)} /* the body font: long level names fit beside the gold */
+#hud #budget{padding:0 10px 0 7px}
+#budget{gap:5px;padding-left:8px}#budget svg{width:22px;height:22px;flex:none}#budget .v{font-weight:900;font-size:16px;text-shadow:0 2px 0 rgba(8,16,36,.5)}
+#hud #budget.low{color:#fff;background:linear-gradient(#e8604f,#b8352c)}
+#counts .b{color:#9cc4ff}#counts .r{color:#ff9585}#counts{font-weight:900;font-size:16px}
+#hud .tug{height:12px;border-radius:6px;border:2px solid var(--nv);box-sizing:content-box}
+#follow{height:42px;padding:0 10px 0 4px}#follow .fk,#follow .fx{color:#c9d6f0}#follow .fhp{background:rgba(255,255,255,.2)}
+#info{background:var(--panel-solid);border:2.5px solid var(--nv);border-radius:14px;box-shadow:0 4px 0 var(--nv),0 8px 14px rgba(5,12,30,.2)}
+.card{border:2.5px solid var(--nv);background:linear-gradient(#ffffff,#e4ecfa);box-shadow:0 4px 0 var(--nv);border-radius:15px}
+.card.sel{border-color:var(--nv);background:linear-gradient(#fff8d6,#ffd75a);transform:translateY(-4px)}
+.card .cs{display:flex;align-items:center;gap:2px;color:var(--nv);font:900 12.5px/1 var(--f-display);margin-top:1px}
+.card .cs::before{content:'';width:12px;height:12px;flex:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.6%22%20fill%3D%22%23ffd23f%22%20stroke%3D%22%2316264a%22%20stroke-width%3D%222.4%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%225.8%22%20fill%3D%22%23f4ad1e%22/%3E%3C/svg%3E") center/contain no-repeat}
+.card .nb{background:var(--nv);border:1.5px solid #fff;line-height:14px}
+.card.off{opacity:.5;filter:saturate(.4)}
+#cards{padding-top:8px;padding-bottom:6px}
+.tbtn{height:48px;min-width:48px;padding:0 13px;border-radius:15px;border:2.5px solid var(--nv);background:linear-gradient(#ffffff,#dde7f8);color:var(--nv);font:900 15px/1 var(--f-display);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.8),inset 0 -4px 0 rgba(22,38,74,.1),0 4px 0 var(--nv);display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s}
+.tbtn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 1px 0 var(--nv)}
+.tbtn svg{width:26px;height:26px;flex:none}
+.tbtn.ic{padding:0}
+.tbtn.on{background:linear-gradient(#ffe27a,#f5b324);color:var(--nv)}
+#goBtn{height:58px;padding:0 20px 0 14px;border-radius:18px;border:2.5px solid var(--nv);background:linear-gradient(#6ad66f,#2f9e48);color:#fff;font:900 21px/1 var(--f-display);letter-spacing:.03em;
+  text-shadow:0 2px 0 #1d5e2c,0 0 2px #1d5e2c;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.15),0 4px 0 var(--nv),0 8px 16px rgba(5,12,30,.3);display:inline-flex;align-items:center;gap:7px}
+#tools #teamBtn{padding:0 10px}
+#goBtn svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 0 rgba(8,16,36,.35))}
+#goBtn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 1px 0 var(--nv)}
+@media (orientation:portrait) and (max-width:400px){#tools{gap:5px}#tools .tbtn{min-width:40px;height:46px;padding:0}#tools .tbtn svg{width:23px;height:23px}#goBtn{height:54px;padding:0 12px 0 8px;font-size:18px;gap:5px}#goBtn svg{width:24px;height:24px}}
+@media (orientation:portrait) and (max-width:374px){#goBtn svg{display:none}#goBtn{padding:0 12px}} /* a narrow phone: the battle button without its swords */
+@media (orientation:landscape) and (max-height:560px){#tools .tbtn{height:40px}#battleTools .tbtn{height:44px}#goBtn{justify-content:center}#hud .chip,#hud .iconbtn{height:42px}#hud .iconbtn{width:42px}#hud #lvlname{line-height:37px}#hud .iconbtn{width:42px}}
+@media (max-width:380px){#hud{gap:5px}#hud .iconbtn{width:40px}#hud .chip{padding:0 8px}#hud #lvlname{font-size:14px;padding:0 8px}#hud #budget{padding:0 8px 0 5px}#budget svg{width:19px;height:19px}#budget .v{font-size:15px}} /* a narrow phone: a tighter top bar */
 </style>
 
 <div id="app">
@@ -497,12 +535,12 @@ body.photo #callout{visibility:hidden}
   <canvas id="ov"></canvas>
 
   <div id="hud" hidden>
-    <button class="iconbtn" id="backBtn" aria-label="В меню">‹</button>
+    <button class="iconbtn" id="backBtn" aria-label="В меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="chip" id="lvlname">Уровень</div>
     <button class="chip sbb" id="mirrorBtn" hidden aria-label="Зеркало">🪞<span class="w"> Зеркало</span></button><button class="chip sbb" id="rivalBtn" hidden aria-label="Соперник">🎲<span class="w"> Соперник</span></button><button class="chip sbb" id="buildBtn" hidden aria-label="Руины">🧱<span class="w"> Руины</span></button><button class="chip sbb" id="themeBtn" hidden aria-label="Сменить оформление">🎨<span class="w"></span></button>
-    <div class="chip" id="budget">💰 <span class="v">0</span></div>
+    <div class="chip" id="budget"><span class="v">0</span></div>
     <div class="chip" id="counts"><span class="b" id="cB">0</span><span class="tug"><i id="tugB"></i></span><span class="r" id="cR">0</span></div>
-    <button class="iconbtn" id="muteBtn" aria-label="Звук">🔊</button>
+    <button class="iconbtn" id="muteBtn" aria-label="Звук"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/></svg></button>
   </div>
   <button class="chip" id="follow" hidden aria-label="Перестать следить"><img id="fImg" alt=""><span class="fn" id="fName"></span><span class="fhp"><i id="fHp"></i></span><span class="fk" id="fK"></span><span class="fx" aria-hidden="true">✕</span></button>
 
@@ -513,20 +551,20 @@ body.photo #callout{visibility:hidden}
       <div id="cards"></div>
       <div id="tools">
         <button class="tbtn" id="teamBtn" hidden>Синие</button>
-        <button class="tbtn" id="eraseBtn" aria-label="Ластик">🧽</button>
-        <button class="tbtn" id="holdBtn" aria-label="Приказ: стоять на месте">🚩</button>
-        <button class="tbtn" id="undoBtn" aria-label="Отменить">↶</button>
-        <button class="tbtn" id="clearBtn" aria-label="Убрать всех">🗑</button>
-        <button class="tbtn" id="codeBtn" aria-label="Код армии">📋</button>
-        <button class="tbtn" id="mapBtn" aria-label="Сменить карту" hidden>🗺</button>
+        <button class="tbtn ic" id="eraseBtn" aria-label="Ластик"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 15.2l8.6-8.6a2 2 0 0 1 2.8 0l4.4 4.4a2 2 0 0 1 0 2.8l-6.4 6.4H7.3z" fill="#fff" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M2.8 15.2l4.5 5h4.9l2.2-2.2-6.9-6.9z" fill="#ff8fa6" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.2h9" stroke="#16264a" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <button class="tbtn ic" id="holdBtn" aria-label="Приказ: стоять на месте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21.5V3" stroke="#16264a" stroke-width="2.4" stroke-linecap="round"/><path d="M6.6 3.8h12l-2.8 4 2.8 4h-12z" fill="#e5484d" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+        <button class="tbtn ic" id="undoBtn" aria-label="Отменить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 10.5A7.6 7.6 0 1 1 7.8 18" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round"/><path d="M3.6 4.6v6.4H10" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="tbtn ic" id="clearBtn" aria-label="Убрать всех"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.8 7l1 13.6h10.4L18.2 7z" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.5 7h17M9 7V4.2h6V7M10 10.5v6.8M14 10.5v6.8" fill="none" stroke="#16264a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="tbtn ic" id="codeBtn" aria-label="Код армии"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="4" width="14.8" height="18" rx="2.6" fill="#fff" stroke="#16264a" stroke-width="1.8"/><rect x="8.4" y="2.2" width="7.2" height="4.2" rx="1.4" fill="#ffd23f" stroke="#16264a" stroke-width="1.6"/><path d="M8 11h8M8 14.5h8M8 18h5" stroke="#8ea6d8" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <button class="tbtn ic" id="mapBtn" aria-label="Сменить карту" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 6.2l5.8-2.6 6.8 2.6 5.8-2.6v14.2l-5.8 2.6-6.8-2.6-5.8 2.6z" fill="#bfe6a8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 3.6v14.2M15.4 6.2v14.2" stroke="#16264a" stroke-width="1.6"/></svg></button>
         <div class="spacer"></div>
-        <button id="goBtn">В бой!</button>
+        <button id="goBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#16264a" stroke-width="1.3" stroke-linejoin="round"><g transform="rotate(-42 12 12) translate(1.2 1.2) scale(.9)"><path d="M10.8 15V3.6L12 1.4l1.2 2.2V15z" fill="#eef3fb"/><path d="M12 2.6V14.6" stroke="#b7c4da" stroke-width=".9"/><rect x="7.8" y="14.8" width="8.4" height="2.3" rx="1.1" fill="#ffc531"/><rect x="11" y="17.1" width="2" height="3.6" fill="#a0622d"/><circle cx="12" cy="21.8" r="1.4" fill="#ffc531"/></g><g transform="rotate(42 12 12) translate(1.2 1.2) scale(.9)"><path d="M10.8 15V3.6L12 1.4l1.2 2.2V15z" fill="#eef3fb"/><path d="M12 2.6V14.6" stroke="#b7c4da" stroke-width=".9"/><rect x="7.8" y="14.8" width="8.4" height="2.3" rx="1.1" fill="#ffc531"/><rect x="11" y="17.1" width="2" height="3.6" fill="#a0622d"/><circle cx="12" cy="21.8" r="1.4" fill="#ffc531"/></g></g></svg><span>В бой!</span></button>
       </div>
     </div>
     <div id="battleTools" hidden>
-      <button class="tbtn" id="resetBtn">↺ Заново</button>
+      <button class="tbtn" id="resetBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.8 13.5A7.2 7.2 0 1 1 16.6 7" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round"/><path d="M17.6 2.8v4.8h-4.8" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Заново</span></button>
       <div class="spacer"></div>
-      <button class="tbtn" id="photoBtn" aria-label="Фото: спрятать кнопки">📷</button>
+      <button class="tbtn ic" id="photoBtn" aria-label="Фото: спрятать кнопки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7.2l1.6-2.6h4.8L16 7.2" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><rect x="2.4" y="7" width="19.2" height="13.2" rx="3" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8"/><circle cx="12" cy="13.6" r="3.8" fill="#7cc0ff" stroke="#16264a" stroke-width="1.8"/></svg></button>
       <button class="tbtn" id="pauseBtn">Пауза</button>
       <button class="tbtn" id="speedBtn">×1</button>
     </div>
@@ -647,7 +685,18 @@ body.photo #callout{visibility:hidden}
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const UI = { // v274: the menu's icons, drawn here so they look the same on every phone (emoji differ)
+const UI = { // v274: the menu's icons, drawn here so they look the same on every phone (emoji differ); v275: the battle screen's too
+  back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5L7.5 12l7 7" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sound:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/></svg>',
+  mute:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="#ff8a7a" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  erase:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 15.2l8.6-8.6a2 2 0 0 1 2.8 0l4.4 4.4a2 2 0 0 1 0 2.8l-6.4 6.4H7.3z" fill="#fff" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M2.8 15.2l4.5 5h4.9l2.2-2.2-6.9-6.9z" fill="#ff8fa6" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.2h9" stroke="#16264a" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  flag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21.5V3" stroke="#16264a" stroke-width="2.4" stroke-linecap="round"/><path d="M6.6 3.8h12l-2.8 4 2.8 4h-12z" fill="#e5484d" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 10.5A7.6 7.6 0 1 1 7.8 18" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round"/><path d="M3.6 4.6v6.4H10" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.8 7l1 13.6h10.4L18.2 7z" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.5 7h17M9 7V4.2h6V7M10 10.5v6.8M14 10.5v6.8" fill="none" stroke="#16264a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  code:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="4" width="14.8" height="18" rx="2.6" fill="#fff" stroke="#16264a" stroke-width="1.8"/><rect x="8.4" y="2.2" width="7.2" height="4.2" rx="1.4" fill="#ffd23f" stroke="#16264a" stroke-width="1.6"/><path d="M8 11h8M8 14.5h8M8 18h5" stroke="#8ea6d8" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  map:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 6.2l5.8-2.6 6.8 2.6 5.8-2.6v14.2l-5.8 2.6-6.8-2.6-5.8 2.6z" fill="#bfe6a8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 3.6v14.2M15.4 6.2v14.2" stroke="#16264a" stroke-width="1.6"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7.2l1.6-2.6h4.8L16 7.2" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"/><rect x="2.4" y="7" width="19.2" height="13.2" rx="3" fill="#dfe8f8" stroke="#16264a" stroke-width="1.8"/><circle cx="12" cy="13.6" r="3.8" fill="#7cc0ff" stroke="#16264a" stroke-width="1.8"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.8 13.5A7.2 7.2 0 1 1 16.6 7" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round"/><path d="M17.6 2.8v4.8h-4.8" fill="none" stroke="#16264a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   book:'<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#16264a" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6.4C10 4.5 6.6 4.1 2.8 4.7v13.6c3.8-.6 7.2 0 9.2 1.9z" fill="#fff"/><path d="M12 6.4c2-1.9 5.4-2.3 9.2-1.7v13.6c-3.8-.6-7.2 0-9.2 1.9z" fill="#d9e6ff"/></g><path d="M5.3 8.6c1.9-.2 3.5.1 4.7.8M5.3 11.6c1.9-.2 3.5.1 4.7.8M14 9.4c1.2-.7 2.8-1 4.7-.8M14 12.4c1.2-.7 2.8-1 4.7-.8" stroke="#8ea6d8" stroke-width="1.3" stroke-linecap="round" fill="none"/></svg>',
   medal:'<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#16264a" stroke-width="1.6" stroke-linejoin="round"><path d="M5.8 1.6h4.5l2.4 6.6H8.2z" fill="#e5484d"/><path d="M18.2 1.6h-4.5l-2.4 6.6h4.5z" fill="#3d7be0"/><circle cx="12" cy="15.2" r="7.1" fill="#ffd23f"/></g><circle cx="12" cy="15.2" r="4.7" fill="none" stroke="#e99a12" stroke-width="1.4"/><path d="M12 12.1l.95 1.95 2.15.3-1.55 1.5.37 2.13L12 16.98l-1.92 1 .37-2.13-1.55-1.5 2.15-.3z" fill="#e99a12"/></svg>',
   gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.0 10.2 L22.5 10.7 L22.5 13.3 L20.0 13.8 L18.9 16.4 L20.4 18.5 L18.5 20.4 L16.4 18.9 L13.8 20.0 L13.3 22.5 L10.7 22.5 L10.2 20.0 L7.6 18.9 L5.5 20.4 L3.6 18.5 L5.1 16.4 L4.0 13.8 L1.5 13.3 L1.5 10.7 L4.0 10.2 L5.1 7.6 L3.6 5.5 L5.5 3.6 L7.6 5.1 L10.2 4.0 L10.7 1.5 L13.3 1.5 L13.8 4.0 L16.4 5.1 L18.5 3.6 L20.4 5.5 L18.9 7.6Z" fill="#f1f5ff" stroke="#16264a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.7" fill="#8597bd" stroke="#16264a" stroke-width="1.6"/></svg>',
@@ -8987,6 +9036,7 @@ function showNewCard(){ // the newest unlocked card starts in view: portrait sho
 }
 function railCols(){ // landscape rail: a third column when two columns of cards do not fit its height (nine cards, or seven or eight on a short screen)
   const box = $('cards'); box.classList.remove('c3', 'tight');
+  const rb = $('raceBar'); box.style.top = ''; if(landscapeShort && !rb.hidden){ const r = rb.getBoundingClientRect(); if(r.height) box.style.top = Math.ceil(r.bottom + 8) + 'px'; } // v275 fix: on the landscape rail the cards start below every line of race chips (25 races took four lines and hid under the cards)
   if(box.children.length > 8 || !$('raceBar').hidden || (landscapeShort && box.scrollHeight > box.clientHeight + 1)) box.classList.add('c3'); // v96: the race chips need a three-card-wide rail
   if(landscapeShort && box.scrollHeight > box.clientHeight + 1) box.classList.add('tight'); // still too tall: smaller portraits, so four rows fit
 }
@@ -9336,7 +9386,7 @@ function refreshHUD(){
   document.querySelectorAll('.card').forEach(c => { const h = Hold.has(state.editTeam, c.dataset.k), b = c.querySelector('.hd'); if(h && !b) c.insertAdjacentHTML('beforeend', '<span class="hd">🚩</span>'); else if(!h && b) b.remove(); });
   const tb = $('teamBtn'); tb.className = 'tbtn t' + state.editTeam; tb.textContent = state.editTeam === 0 ? 'Синие' : 'Красные';
   const L = state.level;
-  $('budget').innerHTML = L.sandbox ? '💰 <span class="v">∞</span>' : `💰 <span class="v">${left}</span>`;
+  $('budget').innerHTML = L.sandbox ? `${UI.coin}<span class="v">∞</span>` : `${UI.coin}<span class="v">${left}</span>`;
   $('budget').classList.toggle('low', !L.sandbox && left < 20);
   $('budget').hidden = state.mode !== 'place' || L.sandbox; // no budget in the sandbox: leaves room for the title and both counts
   $('counts').hidden = state.mode === 'place' && !L.sandbox && !landscapeShort;
@@ -9803,7 +9853,7 @@ $('shareClose').onclick = () => { $('shareBox').hidden = true; };
 $('shareBox').onclick = e => { if(e.target === $('shareBox')) $('shareBox').hidden = true; };
 $('replayBtn').onclick = () => { if(!state.setup || state.seed == null || state.mode !== 'over') return; $('result').hidden = true; state.replay = true; beginBattle(); };
 $('sumBtn').onclick = () => { const open = !$('result').classList.contains('sumopen'); setSummary(open); store.set('isl-sum', open); };
-$('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').textContent = m ? '🔇' : '🔊'; if(!$('opts').hidden) buildOpts(); };
+$('muteBtn').onclick = () => { const m = SFX.toggle(); $('muteBtn').innerHTML = m ? UI.mute : UI.sound; if(!$('opts').hidden) buildOpts(); };
 function setShadows(on){ // the materials compile again without (or with) the shadow code
   renderer.shadowMap.enabled = on; sun.castShadow = on;
   scene.traverse(o => { const m = o.material; if(m) (Array.isArray(m) ? m : [m]).forEach(x => x.needsUpdate = true); });
@@ -9827,7 +9877,7 @@ function buildOpts(){ // v26
 $('optBtn').onclick = () => { buildOpts(); $('opts').hidden = false; };
 $('optClose').onclick = () => { $('opts').hidden = true; };
 $('opts').onclick = e => { if(e.target === $('opts')) $('opts').hidden = true; };
-$('muteBtn').textContent = SFX.muted ? '🔇' : '🔊';
+$('muteBtn').innerHTML = SFX.muted ? UI.mute : UI.sound;
 function toMenu(){
   setFollow(null);
   lockUI();
