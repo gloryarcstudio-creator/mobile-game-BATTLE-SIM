@@ -609,6 +609,34 @@ body.photo #callout{visibility:hidden}
 .boon{border:2.5px solid var(--nv);box-shadow:0 4px 0 var(--nv);background:linear-gradient(#fff9e0,#ffe7a0)}
 .boon b{font-family:var(--f-display);font-weight:900;color:var(--nv)}.boon small{color:#5b4a1a}.boon em{color:#8a5c00}
 .boon:active{transform:translateY(3px);box-shadow:0 1px 0 var(--nv)}
+
+/* v279 «новый вид» 5: the little things. Toasts and the tutorial bubble as outlined cards with a lip; «Пропустить» chunky; the race chips over the cards outlined (the chosen one gold); the race war «против» card with outlined halves, a gold swords badge and a drawn coin */
+#toast{background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink);border:2.5px solid var(--nv);border-radius:14px;padding:7px 14px 8px;font-family:var(--f-display);font-weight:800;font-size:15px;line-height:1.2;
+  box-shadow:0 4px 0 var(--nv),0 10px 22px rgba(5,12,30,.28);transform:translateX(-50%) translateY(-8px) scale(.9);transition:opacity .2s,transform .3s cubic-bezier(.2,1.5,.5,1)}
+#toast.show{transform:translateX(-50%)}
+#tutBub .in{background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink);border:2.5px solid var(--nv);font-weight:800;box-shadow:0 4px 0 var(--nv),0 10px 26px rgba(5,12,30,.28)}
+#tutDots i{width:8px;height:8px;background:rgba(22,38,74,.2);background:color-mix(in srgb,var(--ink) 22%,transparent)}
+#tutDots i.on{background:#ffd23f;box-shadow:0 0 0 1.5px var(--nv)}
+#tutSkip{border:2.5px solid var(--nv);border-radius:13px;background:linear-gradient(#ffffff,#dde7f8);color:var(--nv);font-family:var(--f-display);font-weight:800;box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 3px 0 var(--nv)}
+#tutSkip:active{box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 1px 0 var(--nv)}
+#raceBar .rf[data-r=people]{--rc:#3d6fd6}#raceBar .rf[data-r=orc]{--rc:#6f9a3e}#raceBar .rf[data-r=demon]{--rc:#c0392b}#raceBar .rf[data-r=elf]{--rc:#2a9d8f}#raceBar .rf[data-r=undead]{--rc:#7d6b91}#raceBar .rf[data-r=dwarf]{--rc:#c27c2c}#raceBar .rf[data-r=lizard]{--rc:#8cb21a}#raceBar .rf[data-r=sea]{--rc:#16a3c9}#raceBar .rf[data-r=sky]{--rc:#7a8cff}#raceBar .rf[data-r=goblin]{--rc:#8fb02a}#raceBar .rf[data-r=giant]{--rc:#7d8fa6}#raceBar .rf[data-r=insect]{--rc:#d9a000}#raceBar .rf[data-r=shroom]{--rc:#d4508f}#raceBar .rf[data-r=ice]{--rc:#3fa9d8}#raceBar .rf[data-r=sand]{--rc:#e2763c}#raceBar .rf[data-r=wild]{--rc:#9a6a3a}#raceBar .rf[data-r=drake]{--rc:#c0392b}#raceBar .rf[data-r=star]{--rc:#4b3fb8}#raceBar .rf[data-r=gear]{--rc:#b07a2a}#raceBar .rf[data-r=flora]{--rc:#d9418c}#raceBar .rf[data-r=gem]{--rc:#9a4fd6}#raceBar .rf[data-r=fae]{--rc:#36c2a8}#raceBar .rf[data-r=jelly]{--rc:#62c832}#raceBar .rf[data-r=paper]{--rc:#e0446a}#raceBar .rf[data-r=candy]{--rc:#ff5fae}
+#raceBar .rf{background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink);box-shadow:inset 0 0 0 2px var(--nv),inset 0 -5px 0 var(--rc,transparent),0 2px 0 var(--nv)} /* an inset ring, not a border, so the chips keep their width and the rows still fit; a stripe in the race's colour along the bottom */
+#raceBar .rf.on{background:linear-gradient(#fff3b0,#ffc531);color:var(--nv)}
+#raceBar .rf:active{transform:translateY(1px);box-shadow:inset 0 0 0 2px var(--nv),inset 0 -5px 0 var(--rc,transparent),0 1px 0 var(--nv)}
+@media not all and (orientation:landscape) and (max-height:560px){ /* the sandbox's 26 chips were 15 px wide and still did not fit: when the compact row overflows, real buttons in a row you swipe */
+  #raceBar.sw{gap:4px;padding:2px max(10px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px))}
+  #raceBar.sw .rf,#raceBar.sw .rf:not(.on){min-width:34px;min-height:32px;padding:0 6px;font-size:17px;border-radius:12px}
+  #raceBar.sw .rf.on{padding:0 10px;font-size:17px}#raceBar.sw .rf.on .w{font-size:13px}
+}
+#vsCard .vr{filter:drop-shadow(0 5px 0 rgba(8,16,36,.35))}
+#vsCard .vs{border:3px solid var(--nv);background:var(--c);background-image:linear-gradient(rgba(255,255,255,.25),rgba(0,0,0,.14));text-shadow:0 2px 0 var(--nv),0 0 2px var(--nv);box-shadow:inset 0 3px 0 rgba(255,255,255,.3),inset 0 -5px 0 rgba(0,0,0,.14)}
+#vsCard .vs.l{border-right-width:1.5px}#vsCard .vs.r{border-left-width:1.5px}
+#vsCard .vs small{display:inline-flex;align-items:center;gap:3px;opacity:1;text-shadow:0 1px 0 var(--nv)}
+#vsCard .vs small svg{width:14px;height:14px;flex:none}
+#vsCard .vx{width:56px;height:56px;top:12px;margin:0 0 0 -28px;border:3px solid var(--nv);background:radial-gradient(circle at 50% 35%,#fff6c4,#ffc531 70%);box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 3px 0 var(--nv)}
+#vsCard .vx svg{width:34px;height:34px;display:block} /* the badge sits level with the two icons, so long race names under them stay clear */
+#vsCard .vsub{background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink);border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv);font-family:var(--f-display);font-weight:800}
+@media (prefers-reduced-motion: reduce){#toast{transition:none;transform:translateX(-50%)}}
 </style>
 
 <div id="app">
@@ -9094,6 +9122,7 @@ function buildCards(){
   if(!rs.includes(state.raceF)) state.raceF = null;
   const rb = $('raceBar'); rb.hidden = rs.length < 2; $('placeUI').classList.toggle('rb', rs.length >= 2); rb.classList.toggle('ic', rs.length >= 4); rb.classList.toggle('ic2', rs.length >= 8); rb.classList.toggle('ic3', rs.length >= 10); rb.classList.toggle('ic4', rs.length >= 11); rb.classList.toggle('ic5', rs.length >= 12); rb.classList.toggle('ic6', rs.length >= 14); rb.classList.toggle('ic7', rs.length >= 15); $('placeUI').classList.toggle('rb2', rs.length >= 5); // v105: many races: icon chips, two lines on the landscape rail
   rb.innerHTML = rs.length < 2 ? '' : [null, ...rs].map(r => `<button class="rf${(state.raceF || null) === r ? ' on' : ''}" data-r="${r || ''}" aria-pressed="${(state.raceF || null) === r}"${r ? ` aria-label="${r === 'people' ? 'Люди' : RACES[r].name}"` : ''}>${r ? RACE_ICON[r] + `<span class="w"> ${r === 'people' ? 'Люди' : RACES[r].chip || RACES[r].name}</span>` : 'Все'}</button>`).join('');
+  fitRaceBar(rb); // v279: too many chips for one screen: bigger chips in a swipe row
   const onC = rb.querySelector('.rf.on'); if(onC){ const a = onC.getBoundingClientRect(), z = rb.getBoundingClientRect(); if(a.right > z.right - 6) rb.scrollLeft += a.right - z.right + 10; else if(a.left < z.left + 6) rb.scrollLeft -= z.left - a.left + 10; } // v110: the chosen chip stays in view
   const shown = state.raceF ? list.filter(k => raceOf(k) === state.raceF) : list;
   if(!shown.includes(state.sel)) state.sel = shown[0];
@@ -9124,6 +9153,8 @@ function railCols(){ // landscape rail: a third column when two columns of cards
 }
 function cardsMask(){ const c = $('cards'); c.classList.toggle('more', !landscapeShort && c.scrollLeft + c.clientWidth < c.scrollWidth - 4); }
 $('cards').addEventListener('scroll', cardsMask, {passive:true});
+function fitRaceBar(rb){ rb.classList.remove('sw'); if(rb.children.length > 2 && rb.clientWidth && rb.scrollWidth > rb.clientWidth + 1) rb.classList.add('sw'); } // v279: the compact chips first; if even they do not fit, the swipe row
+if(typeof ResizeObserver !== 'undefined'){ let w = 0; new ResizeObserver(() => { const rb = $('raceBar'), cw = rb.clientWidth; if(!cw){ w = 0; return; } if(cw !== w){ w = cw; fitRaceBar(rb); } }).observe($('raceBar')); } // the row is laid out only once the level is on screen, and again after a turn of the phone
 $('raceBar').addEventListener('click', e => { const b = e.target.closest('.rf'); if(!b) return; // v96: show one race's cards (or all again)
   state.raceF = b.dataset.r || null; state.erase = false; state.build = false; const c = $('cards'); buildCards(); c.scrollLeft = c.scrollTop = 0; cardsMask(); refreshHUD(); });
 (() => { // v83: the card row follows a dragged mouse or finger and the mouse wheel, even where the browser itself will not pan it
@@ -10395,7 +10426,7 @@ const RaceWar = (() => {
   let vsT = 0;
   function splash(L){ // v133: the «VS» card over the field for about two seconds (it lets taps through)
     const el = $('vsCard'), side = (r, c, sub) => `<div class="vs ${c}" style="--c:${colOf(r)}"><span class="i">${RACE_ICON[r]}</span>${chipOf(r)}<small>${sub}</small></div>`;
-    el.innerHTML = `<div class="vr">${side(L.me, 'l', 'твоя армия')}${side(L.foe, 'r', `${L.value} 💰`)}<span class="vx">⚔️</span></div><div class="vsub">${L.cup ? `🏆 Этап ${L.cup.i + 1} из ${L.cup.n} · ` : ''}«${L.arch}» · ${DIFF[L.diff].icon} ${DIFF[L.diff].name}</div>`;
+    el.innerHTML = `<div class="vr">${side(L.me, 'l', 'твоя армия')}${side(L.foe, 'r', `${L.value} ${UI.coin}`)}<span class="vx">${UI.swords}</span></div><div class="vsub">${L.cup ? `🏆 Этап ${L.cup.i + 1} из ${L.cup.n} · ` : ''}«${L.arch}» · ${DIFF[L.diff].icon} ${DIFF[L.diff].name}</div>`;
     el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); SFX.play('horn');
     clearTimeout(vsT); vsT = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, 2300);
   }
