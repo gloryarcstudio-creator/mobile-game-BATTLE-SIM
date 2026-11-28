@@ -528,6 +528,48 @@ body.photo #callout{visibility:hidden}
 @media (orientation:portrait) and (max-width:374px){#goBtn svg{display:none}#goBtn{padding:0 12px}} /* a narrow phone: the battle button without its swords */
 @media (orientation:landscape) and (max-height:560px){#tools .tbtn{height:40px}#battleTools .tbtn{height:44px}#goBtn{justify-content:center}#hud .chip,#hud .iconbtn{height:42px}#hud .iconbtn{width:42px}#hud #lvlname{line-height:37px}#hud .iconbtn{width:42px}}
 @media (max-width:380px){#hud{gap:5px}#hud .iconbtn{width:40px}#hud .chip{padding:0 8px}#hud #lvlname{font-size:14px;padding:0 8px}#hud #budget{padding:0 8px 0 5px}#budget svg{width:19px;height:19px}#budget .v{font-size:15px}} /* a narrow phone: a tighter top bar */
+
+/* v276 «новый вид» 3: the result screen. A cream card with a navy outline and lip; the title on a green or red banner wider than the card; three big outlined stars (the middle one raised) that pop in; chunky buttons everywhere .big is used */
+#result{background:radial-gradient(120% 80% at 50% 35%,rgba(10,22,46,.25),rgba(8,16,36,.7))}
+#result .mbox{border:3px solid var(--nv);border-radius:26px;box-shadow:0 6px 0 var(--nv),0 22px 50px rgba(5,12,30,.45);padding-top:16px}
+#resStars{line-height:0;letter-spacing:0;margin-bottom:-2px}
+#resStars .rs{display:inline-flex;align-items:flex-end;gap:2px}
+#resStars .rs>span{display:block;width:58px;height:58px;filter:drop-shadow(0 4px 0 rgba(8,16,36,.25))}
+#resStars .rs>span.r1{width:74px;height:74px;margin-bottom:14px}
+#resStars .rs svg{width:100%;height:100%;display:block}
+#resStars .rs>span.on{animation:starPop .5s cubic-bezier(.2,1.6,.4,1) both}
+#resStars .rs>span.r1.on{animation-delay:.25s}#resStars .rs>span.r2.on{animation-delay:.5s}
+@keyframes starPop{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+#result #resTitle{position:relative;margin:2px -30px 4px;padding:9px 12px 12px;border:3px solid var(--nv);border-radius:16px;color:#fff;font-size:33px;line-height:1.05;
+  text-shadow:0 3px 0 var(--nv),0 0 3px var(--nv);box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -6px 0 rgba(0,0,0,.15),0 5px 0 var(--nv),0 10px 18px rgba(5,12,30,.3)}
+#result #resTitle.win{background:linear-gradient(#73da74,#2f9e48)}
+#result #resTitle.lose{background:linear-gradient(#ff7f66,#cf3329)}
+#resText .tip{background:#eef4ff;border:2px solid rgba(22,38,74,.22);color:var(--nv)}
+#resText .unl{background:linear-gradient(#ffe27a,#f5b324);color:var(--nv);border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv)}
+#resText .unl.med{background:#fff6d6;border:2.5px solid var(--nv)}
+#resText .unl.rush{background:linear-gradient(#4cc9ff,#1c7fd9);color:#fff}#resText .unl.rw{background:linear-gradient(#ff7b62,#d2352b);color:#fff}
+#resText .dly{border:2.5px solid var(--nv);background:#fff6d6;box-shadow:0 3px 0 var(--nv)}
+#result .rlinks{gap:6px;margin:0}
+#result .rlinks .linkbtn{text-decoration:none;color:var(--nv);background:linear-gradient(#ffffff,#e4ecfa);border:2px solid var(--nv);border-radius:12px;box-shadow:0 3px 0 var(--nv);min-height:36px;padding:5px 10px;font-family:var(--f-display);font-weight:800;font-size:13px}
+#result .rlinks .linkbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--nv)}
+#result .rlinks .linkbtn[aria-expanded=true]{background:linear-gradient(#fff8d6,#ffd75a)}
+.big{border:3px solid var(--nv);border-radius:17px;background:linear-gradient(#6ad66f,#2f9e48);color:#fff;font-family:var(--f-display);font-weight:900;letter-spacing:.01em;
+  text-shadow:0 2px 0 #1d5e2c,0 0 2px #1d5e2c;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.15),0 5px 0 var(--nv);transition:transform .08s}
+.big:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,0,0,.15),0 2px 0 var(--nv)}
+.big.alt{border:3px solid var(--nv);background:linear-gradient(#ffffff,#dde7f8);color:var(--nv);text-shadow:none;box-shadow:inset 0 2px 0 rgba(255,255,255,.8),inset 0 -5px 0 rgba(22,38,74,.1),0 5px 0 var(--nv)}
+.big.alt:active{box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 2px 0 var(--nv)}
+@media (max-width:380px){#result #resTitle{margin-left:-24px;margin-right:-24px;font-size:30px}#resStars .rs>span{width:50px;height:50px}#resStars .rs>span.r1{width:64px;height:64px;margin-bottom:12px}}
+@media (orientation:landscape) and (max-height:560px){#resStars .rs>span{width:40px;height:40px}#resStars .rs>span.r1{width:50px;height:50px;margin-bottom:8px}#result #resTitle{font-size:26px;padding:6px 12px 9px;margin:0 -30px 2px}}
+@media (orientation:landscape) and (max-height:400px){#resStars .rs>span{width:32px;height:32px}#resStars .rs>span.r1{width:40px;height:40px;margin-bottom:6px}#result #resTitle{font-size:22px;padding:4px 10px 7px}}
+@media (prefers-reduced-motion: reduce){#resStars .rs>span.on{animation:none}}
+@media (orientation:portrait) and (max-height:700px){#result .mbox{gap:8px;padding-top:12px}#resStars .rs>span{width:42px;height:42px}#resStars .rs>span.r1{width:54px;height:54px;margin-bottom:9px}#result #resTitle{font-size:26px;padding:6px 10px 8px;margin-top:0;margin-bottom:2px}#resText{font-size:13px;gap:2px}#resText .tip,#resText .unl{padding:6px 8px}#result .rlinks .linkbtn{min-height:32px;padding:3px 8px;font-size:12.5px}.rbtns{gap:8px}#result .big{height:48px}} /* a short phone: the result still fits without scrolling */
+/* the other windows (settings, «Бойцы», «Награды», race war, gifts, army code, share): the same outlined card over a darker scene, and a red close button */
+#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox{background:radial-gradient(120% 80% at 50% 35%,rgba(10,22,46,.3),rgba(8,16,36,.7))}
+:is(#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox) .mbox{border:3px solid var(--nv);border-radius:26px;box-shadow:0 6px 0 var(--nv),0 22px 50px rgba(5,12,30,.45)}
+.cxh b{color:var(--ink);letter-spacing:-.01em}
+.cxh .iconbtn{width:42px;height:42px;border-radius:13px;border:2.5px solid var(--nv);background:linear-gradient(#ff8a70,#d2352b);color:#fff;font-size:18px;text-shadow:0 2px 0 rgba(90,10,0,.45);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.15),0 3px 0 var(--nv)}
+.cxh .iconbtn:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--nv)}
 </style>
 
 <div id="app">
@@ -707,6 +749,7 @@ const UI = { // v274: the menu's icons, drawn here so they look the same on ever
 };
 const uiStar = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.3l2.85 5.95 6.55.85-4.8 4.55 1.25 6.5L12 16.95 6.15 20.15 7.4 13.65 2.6 9.1l6.55-.85z" fill="${on ? '#ffd23f' : 'rgba(10,20,45,.38)'}" stroke="#16264a" stroke-width="1.9" stroke-linejoin="round"/>${on ? '<path d="M9.4 9.6l1.6-.25.9-1.9" stroke="#fff6c4" stroke-width="1.5" stroke-linecap="round" fill="none"/>' : ''}</svg>`;
 const uiStars = n => { n = Math.max(0, Math.min(3, n|0)); return `<span class="s" role="img" aria-label="${n} из 3">${[0, 1, 2].map(i => uiStar(i < n)).join('')}</span>`; };
+const resStarsHTML = n => { n = Math.max(0, Math.min(3, n|0)); return `<span class="rs" role="img" aria-label="${n} из 3">${[0, 1, 2].map(i => `<span class="r${i}${i < n ? ' on' : ''}">${uiStar(i < n)}</span>`).join('')}</span>`; }; // v276: the result screen's stars
 const uiSide = (stars, gold) => `<span class="side">${uiStars(stars)}<span class="bud">${UI.coin}${gold}</span></span>`; // stars and the budget, on the right of a menu tile
 const rand = (a, b) => a + Math.random() * (b - a);
 let fxSeed = 1; const fxRand = () => (fxSeed = fxSeed*16807 % 2147483647)/2147483647;
@@ -9771,7 +9814,7 @@ function endBattle(winner){
   const t = $('resTitle');
   if(L.sandbox){ t.textContent = winner === 0 ? 'Синие победили' : winner === 1 ? 'Красные победили' : 'Ничья'; t.className = winner === 1 ? 'lose' : 'win'; $('resStars').innerHTML = ''; }
   else if(L.rush){ t.textContent = win ? `Волна ${L.wave} отбита!` : 'Натиск окончен'; t.className = win ? 'win' : 'lose'; $('resStars').innerHTML = ''; }
-  else { t.textContent = win ? 'Победа!' : winner === -1 ? 'Ничья' : 'Поражение'; t.className = win ? 'win' : 'lose'; $('resStars').innerHTML = starsHTML(stars); }
+  else { t.textContent = win ? 'Победа!' : winner === -1 ? 'Ничья' : 'Поражение'; t.className = win ? 'win' : 'lose'; $('resStars').innerHTML = resStarsHTML(stars); }
   const by = team => { const m = {}; for(const u of roster) if(u.team === team && !u.def.decoy){ const e = m[u.type] || (m[u.type] = {dealt:0, kills:0, rings:0}); e.dealt += u.dealt; e.kills += u.kills; e.rings += u.rings; } return m; };
   const mine = by(0), theirs = by(1);
   const mvp = Object.entries(mine).sort((a,b) => b[1].dealt - a[1].dealt)[0];
