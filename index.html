@@ -570,6 +570,45 @@ body.photo #callout{visibility:hidden}
 .cxh .iconbtn{width:42px;height:42px;border-radius:13px;border:2.5px solid var(--nv);background:linear-gradient(#ff8a70,#d2352b);color:#fff;font-size:18px;text-shadow:0 2px 0 rgba(90,10,0,.45);
   box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.15),0 3px 0 var(--nv)}
 .cxh .iconbtn:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 var(--nv)}
+
+/* v278 «новый вид» 4: inside the windows. Fighter cards and award tiles with a navy outline and lip; each race heading a ribbon in the race's colour; settings rows and the race war picker in the same chunky style */
+.cx.orc,.cxr.orc{--rc:#6f9a3e}.cx.demon,.cxr.demon{--rc:#c0392b}.cx.elf,.cxr.elf{--rc:#2a9d8f}.cx.undead,.cxr.undead{--rc:#7d6b91}.cx.dwarf,.cxr.dwarf{--rc:#c27c2c}.cx.lizard,.cxr.lizard{--rc:#8cb21a}.cx.sea,.cxr.sea{--rc:#16a3c9}.cx.sky,.cxr.sky{--rc:#7a8cff}.cx.goblin,.cxr.goblin{--rc:#8fb02a}.cx.giant,.cxr.giant{--rc:#7d8fa6}.cx.insect,.cxr.insect{--rc:#d9a000}.cx.shroom,.cxr.shroom{--rc:#d4508f}.cx.ice,.cxr.ice{--rc:#3fa9d8}.cx.sand,.cxr.sand{--rc:#e2763c}.cx.wild,.cxr.wild{--rc:#9a6a3a}.cx.drake,.cxr.drake{--rc:#c0392b}.cx.star,.cxr.star{--rc:#4b3fb8}.cx.gear,.cxr.gear{--rc:#b07a2a}.cx.flora,.cxr.flora{--rc:#d9418c}.cx.gem,.cxr.gem{--rc:#9a4fd6}.cx.fae,.cxr.fae{--rc:#36c2a8}.cx.jelly,.cxr.jelly{--rc:#62c832}.cx.paper,.cxr.paper{--rc:#e0446a}.cx.candy,.cxr.candy{--rc:#ff5fae}
+:root{--cardA:#ffffff;--cardB:#eef3fb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--cardA:#28344f;--cardB:#1f2942}}
+:root[data-theme="dark"]{--cardA:#28344f;--cardB:#1f2942}
+.cx,.cxr{--rc:#3d6fd6}
+.cxr{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:6px 12px 7px;border:2.5px solid var(--nv);border-radius:13px;color:#fff;font-size:18px;
+  background:var(--rc);background-image:linear-gradient(rgba(255,255,255,.22),rgba(0,0,0,.12));text-shadow:0 2px 0 var(--nv),0 0 2px var(--nv);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 3px 0 var(--nv)}
+.cxr .ri{font-size:20px;text-shadow:none;filter:drop-shadow(0 1px 0 rgba(8,16,36,.4))}
+#codexList .cx{border:2.5px solid var(--nv);box-shadow:0 4px 0 var(--nv);background:linear-gradient(var(--cardA),var(--cardB))}
+.cx .pic{border:2.5px solid var(--nv);border-radius:14px;background:#e9eef7;background:color-mix(in srgb,var(--rc) 26%,#ffffff);box-shadow:inset 0 -4px 0 rgba(8,16,36,.08)}
+.cx .nm b{font-family:var(--f-display);font-weight:900;font-size:17px;color:var(--ink)}
+.cx .nm .c{display:inline-flex;align-items:center;gap:3px;color:var(--ink);font-family:var(--f-display)}
+.cx .nm .c::before{content:'';width:14px;height:14px;align-self:center;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.6%22%20fill%3D%22%23ffd23f%22%20stroke%3D%22%2316264a%22%20stroke-width%3D%222.4%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%225.8%22%20fill%3D%22%23f4ad1e%22/%3E%3C/svg%3E") center/contain no-repeat}
+.cx .nm .nw{background:#fff1c2;color:#7a5200;border:1.5px solid #e0b040}
+.cx .vs .lb{padding:2px 8px;border-radius:9px;border:2px solid var(--nv);color:#fff!important;font-size:11.5px;text-shadow:0 1px 0 rgba(8,16,36,.45);box-shadow:0 2px 0 var(--nv);min-height:0!important;margin-top:4px}
+.cx .vs .lb.w{background:#3fae5a}.cx .vs .lb.l{background:#d6463d}
+.cx .vs .more{background:var(--nv);color:#fff}
+.cx .tp{border-top:0;background:#eef4ff;border:2px solid rgba(22,38,74,.18);border-radius:12px;padding:7px 10px;color:var(--nv);margin-top:6px}
+.md{border:2.5px solid var(--nv);box-shadow:0 4px 0 var(--nv);background:linear-gradient(#fff9e0,#ffe7a0);color:#5b4a1a}
+.md b{font-family:var(--f-display);font-weight:900;color:var(--nv)}
+.md small{color:#8a5c00}
+.md .i{filter:drop-shadow(0 2px 0 rgba(8,16,36,.25))}
+.md.off{border-color:rgba(22,38,74,.4);box-shadow:0 4px 0 rgba(22,38,74,.4);background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink-soft)}
+.md.off b{color:var(--ink-soft)}
+.md.off small{color:var(--ink-soft)}
+.opt{border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv);background:linear-gradient(var(--cardA),var(--cardB))}
+.opt .ot b{font-family:var(--f-display);font-weight:800;color:var(--ink)}
+.opt .sw{width:52px;height:32px;border-radius:16px;border:2.5px solid var(--nv);background:#b8c2d6;box-shadow:inset 0 2px 0 rgba(0,0,0,.12)}
+.opt .sw::after{top:2px;left:2px;width:23px;height:23px;border:2px solid var(--nv);box-shadow:0 2px 0 rgba(8,16,36,.3)}
+.opt[aria-checked=true] .sw{background:#3fae5a}.opt[aria-checked=true] .sw::after{left:22px}
+.rwc{border:2px solid rgba(22,38,74,.35);box-shadow:0 3px 0 rgba(22,38,74,.35)}
+.rwc.on{border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv);background:color-mix(in srgb,var(--rc) 35%,var(--panel-solid))}
+.rwdb{border:2px solid rgba(22,38,74,.35);box-shadow:0 3px 0 rgba(22,38,74,.35)}
+.rwdb.on{border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv);background:linear-gradient(#fff8d6,#ffd75a);color:var(--nv)}.rwdb.on small{color:#5b4a1a}
+.boon{border:2.5px solid var(--nv);box-shadow:0 4px 0 var(--nv);background:linear-gradient(#fff9e0,#ffe7a0)}
+.boon b{font-family:var(--f-display);font-weight:900;color:var(--nv)}.boon small{color:#5b4a1a}.boon em{color:#8a5c00}
+.boon:active{transform:translateY(3px);box-shadow:0 1px 0 var(--nv)}
 </style>
 
 <div id="app">
@@ -9026,13 +9065,13 @@ function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each
   const have = new Set(unlockedFor(reach));
   const pic = k => THUMB[k] ? `<img src="${THUMB[k]}" alt="${DEFS[k].name}" title="${DEFS[k].name}">` : `<span class="em" title="${DEFS[k].name}">${DEFS[k].emoji}</span>`;
   const CX_CAP = 5; // v223 fix: a long row shows its first few and a «+N» chip that opens the rest
-  const row = (sym, ks) => ks.length ? `<span>${sym}</span><span class="ks">${ks.slice(0, CX_CAP).map(pic).join('')}${ks.length > CX_CAP ? `<button class="more" data-more="${ks.slice(CX_CAP).join(',')}" title="Показать всех">+${ks.length - CX_CAP}</button>` : ''}</span>` : '';
+  const row = (sym, ks) => ks.length ? `<span class="lb ${sym === 'Бьёт' ? 'w' : 'l'}">${sym}</span><span class="ks">${ks.slice(0, CX_CAP).map(pic).join('')}${ks.length > CX_CAP ? `<button class="more" data-more="${ks.slice(CX_CAP).join(',')}" title="Показать всех">+${ks.length - CX_CAP}</button>` : ''}</span>` : '';
   $('codexList').onclick = e => { const m = e.target.closest && e.target.closest('.more'); if(!m) return; SFX.play('pop'); m.outerHTML = m.dataset.more.split(',').filter(k => DEFS[k]).map(pic).join(''); };
   const races = [null, ...Object.keys(RACES)], byRace = r => ORDER.filter(k => (DEFS[k].race || null) === r); // v84: the people first, then each other race under its own heading
-  $('codexList').innerHTML = races.map(r => `<div class="cxr">${r ? RACES[r].name : 'Люди'}</div>` + byRace(r).map(k => { const d = DEFS[k], at = LEVELS.findIndex(L => (L.unlock || []).includes(k));
+  $('codexList').innerHTML = races.map(r => `<div class="cxr ${r || 'people'}"><span class="ri">${RACE_ICON[r || 'people'] || ''}</span>${r ? RACES[r].name : 'Люди'}</div>` + byRace(r).map(k => { const d = DEFS[k], at = LEVELS.findIndex(L => (L.unlock || []).includes(k));
     const vs = [row('Бьёт', beats(k)), row('Боится', fears(k))].filter(Boolean);
     return `<div class="cx${d.race ? ' ' + d.race : ''}"><span class="pic">${THUMB[k] ? `<img src="${THUMB[k]}" alt="">` : d.emoji}</span>` +
-      `<span class="nm"><b>${d.name}</b><span class="c">${d.cost} 💰</span>${!have.has(k) && at >= 0 ? `<span class="nw">в походе с уровня ${at+1}</span>` : ''}</span>` +
+      `<span class="nm"><b>${d.name}</b><span class="c">${d.cost}</span>${!have.has(k) && at >= 0 ? `<span class="nw">в походе с уровня ${at+1}</span>` : ''}</span>` +
       `<span class="st">${statLine(d)}</span><span>${d.desc}</span>` +
       (vs.length ? `<div class="vs">${vs.map(v => `<span class="g">${v}</span>`).join('')}</div>` : '') +
       `<div class="tp">💡 ${TIPS[k]}</div></div>`; }).join('')).join('');
