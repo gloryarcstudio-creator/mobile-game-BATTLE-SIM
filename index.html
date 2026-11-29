@@ -3601,6 +3601,11 @@ const LEVELS = [
    // v303: value 1780, charging. lvl2 8 seeds: 3★ shie9 arch18 @1170 7/8, shie10 arch20 @1300 6/8, beas2 arch15 @1300 8/8 (the shields+archers on «Остров» 0/8);
    // armies for 3★ 7 (on «Остров» 0), for 2★ 14 (1); only Лучники 5/8 (0/8). Random mixes 1/60 on both: a hard foe.
    enemy:()=>[...F('iron',0,-6.5,4,4,2.6), ...F('beast',0,-9.5,2,2,6), ...F('archer',0,-12.5,4,4,1.6)]},
+  {name:'Край обрыва', theme:'dusk', map:'crumble', budget:1600, stars:[1450,1300], color:'#d98b5f', bonus:true,
+   hint:'Испытание: враг поставил Катапульты и Лучников на самом краю острова, а край рушится: каждые 6 секунд в море падает ещё одно кольцо земли. Продержись за Щитоносцами в середине острова, и обрыв сам заберёт их задний ряд. Своих ставь ближе к середине: кто стоит на краю, падает вместе с ним.',
+   // v305: value 2100, the back line on the rings that fall at 18 and 24 s. lvl2 8 seeds, «Остров обвалов» vs «Остров»: random mixes 47/60 vs 9/60;
+   // 3★ armies 2 (shie26 @1300, shie13 arch16 @1290) vs 0, 2★ 9 vs 2; winning time median 27 s vs 50 s. (+2 hammers: 37/60 and no 3★; 8 shields: 55/60.)
+   enemy:()=>[...F('shield',0,-5,10,10,1.5), ...F('hammer',0,-7,4,4,2), ...F('archer',0,-12.5,12,12,1.7), ...F('catapult',0,-14.5,6,6,3.6)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
