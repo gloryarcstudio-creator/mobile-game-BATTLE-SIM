@@ -3354,6 +3354,12 @@ const LEVELS = [
    // random mixes win 58%; heavy fighters carry it: iron guards with catapults or archers, or moon stags with archers, take three stars at 1300 (7 battles of 8);
    // the slipping throws light armies into the sea: brawlers with spears lose 29 fighters a battle to it (15 with no slipping), iron guards none, stags under one
    enemy:()=>[...H(F('hammer',0,-5,7,7,1.4)), ...H(F('bomber',0,-6.6,7,7,1.4)), ...H(F('chief',0,-8.2,1,1,1)), ...H(F('archer',0,-9.6,8,8,1.2)), ...H(F('catapult',0,-12.5,3,3,3.5))]},
+  {name:'Бой чемпионов', theme:'autumn', map:'arena', budget:1600, stars:[1450,1300], color:'#b8743a', bonus:true,
+   hint:'Испытание: на арену вышли чемпионы: Рогачи, Вождь, Молотобойцы и Громилы. Здесь никого не сбросить в море, так что их придётся одолеть в бою. Поставь впереди щитоносцев или своих Рогачей, а лучники пусть бьют из-за их спин. Ловчие с сетями тоже помогут.',
+   // v289: sweeps (lvl2, 8 seeds, 224 armies) at value 1900 (2 horned beasts, the chief, 5 hammers, 5 brutes, 5 archers, all charging):
+   // random mixes win 33% (29% with no wall: it changes little here); archers behind a front win: 2 beasts with 15 archers take three stars at 1300 (8 of 8),
+   // shields with archers (7 of 8) and netters with shields and archers (8 of 8) from 1450; steppe riders alone win 8 of 8 at 1600
+   enemy:()=>[...F('beast',0,-5,2,2,5), ...F('chief',0,-8.5,1,1,1), ...F('hammer',0,-6.5,5,5,1.5), ...F('brute',0,-3.5,5,5,1.5), ...F('archer',0,-10,5,5,1.4)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
