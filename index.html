@@ -1717,7 +1717,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -1882,6 +1882,39 @@ function wallStop(u){ // v288: the wall of «Арена» stops a push at the ri
   u.kx -= out*nx*1.4; u.kz -= out*nz*1.4; // it bounces back a little
   if(out > WALL_HARD && !u.dead && state.mode === 'battle'){ u.wallN = (u.wallN || 0) + 1; u.hurt(out*WALL_K, -nx, -nz, 0, 0, false, null);
     if(!SFX.quiet){ puff(u.x + nx*.5, .7, u.z + nz*.5, 0xd9cdb5, .45, true); shake = Math.max(shake, .08); SFX.play('thud'); } }
+}
+/* v291 «Ветреный утёс»: a long island, 24 m across the line of battle. From WIND_T0 s on, every WIND_T s a gust blows for WIND_ON s,
+   by turns toward +x and toward -x (windNow()); it swells and dies away (a sine). It drives every fighter on foot sideways
+   (tickWind(): WIND_A per unit of mass, so a light one goes much further than a heavy one), and who is driven over the rim falls.
+   Flyers ride it out. The gust is the same for both sides. Two windmills on the far rim turn faster while it blows (WindFx). */
+const WIND_T = 8, WIND_T0 = 4, WIND_ON = 2.5, WIND_WARN = 1.5, WIND_A = 32;
+let windRotors = []; // the windmills' sails, turned by WindFx
+MAPS.wind = {circles:[{x:0,z:10,r:12},{x:0,z:-10,r:12},{x:0,z:0,r:12.5}], wind:true, zones:[{x0:-8,x1:8,z0:4,z1:14},{x0:-8,x1:8,z0:-14,z1:-4}],
+  mills:[[-10.6, 2.5, Math.PI/2], [-9.2, -16.4, 2.2]],
+  build(deco, land){
+    windRotors = [];
+    for(const [x, z, ry] of this.mills){ // a stone windmill with a pointed roof, its door and four sails turned to the island
+      part(deco, GEO.cyl, 0xd9ccb3, 1.1, 3.6, 1.1, x, 1.8, z); part(deco, GEO.cyl, 0xc4b597, 1.25, .35, 1.25, x, .17, z);
+      part(deco, GEO.cone, 0xb5553f, 1.4, 1.5, 1.4, x, 4.35, z); part(deco, GEO.box, 0x7a5236, .5, .85, .08, x + Math.sin(ry)*1.1, .42, z + Math.cos(ry)*1.1).rotation.y = ry; // a door on the land side
+      const hub = new THREE.Group(); hub.position.set(x + Math.sin(ry)*1.35, 3.3, z + Math.cos(ry)*1.35); hub.rotation.y = ry; world.add(hub);
+      const rot = new THREE.Group(); hub.add(rot); rot.rotation.z = rand(0, 3);
+      const mHub = new THREE.Mesh(GEO.cyl, M(0x6b4630)); mHub.scale.set(.28, .3, .28); mHub.rotation.x = Math.PI/2; rot.add(mHub);
+      for(let k = 0; k < 4; k++){ const arm = new THREE.Group(); arm.rotation.z = k*Math.PI/2; rot.add(arm);
+        const spar = new THREE.Mesh(GEO.box, M(0x5a3a26)); spar.scale.set(.1, 2.4, .08); spar.position.y = 1.2; arm.add(spar);
+        const sail = new THREE.Mesh(GEO.box, M(k % 2 ? 0xfffaf0 : 0xf3e6cf)); sail.scale.set(.55, 1.8, .04); sail.position.set(.32, 1.4, .02); arm.add(sail); }
+      bake(rot, [], VC_MAT).forEach(m => { m.castShadow = true; }); windRotors.push(rot); } // the sails in one mesh: one draw call a windmill
+  }};
+function windNow(t){ // v291: [direction, strength 0..1] of the wind at battle time t
+  if(t < WIND_T0) return [1, 0];
+  const k = Math.floor((t - WIND_T0)/WIND_T), p = t - WIND_T0 - k*WIND_T;
+  return [k % 2 ? -1 : 1, p < WIND_ON ? Math.sin(Math.PI*p/WIND_ON) : 0];
+}
+function windBlows(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.tortBy && !u.arc && !u.clingTo && !u.def.fly && !(u.stoneT > 0); } // v291
+function tickWind(dt){ // v291: the gust drives every fighter on foot sideways
+  const t = state.time, [dir, s] = windNow(t);
+  if(!SFX.quiet && t >= WIND_T0 && Math.floor((t - WIND_T0)/WIND_T) !== Math.floor((t - dt - WIND_T0)/WIND_T)) SFX.play('gust');
+  if(!s) return;
+  for(const u of units) if(windBlows(u)){ const a = WIND_A*s*dt/u.mass*(u.rooted ? .15 : 1); u.kx += dir*a; u.windV = (u.windV || 0) + a; }
 }
 function inBush(x, z){ for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < b.r*b.r) return true; return false; } // v283: in a thicket of «Заросли»
 function inMarsh(x, z){ for(const p of MAP.marsh || []) if((x-p.x)**2 + (z-p.z)**2 < p.r*p.r) return true; return false; } // v81: wading in a pool of «Болото»
@@ -3562,6 +3595,10 @@ const SFX = (() => {
     lance(){ tone('sine', 130*R(), 45, .3, .45); nz('bandpass', 1100*R(), 1.6, .14, .3, 260); },
     hum(){ tone('sawtooth', 190*R(), 176, .6, .045); tone('sawtooth', 247*R(), 230, .55, .035); nz('bandpass', 1500*R(), 7, .5, .05, 1350); }, // v39: the swarm
     steam(){ nz('highpass', 2200*R(), .7, .55, .32, 900); nz('bandpass', 600*R(), 1, .3, .18, 300); }, // v103: the steam suit vents
+    gust(){ const t0 = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; // v291: a gust of «Ветреный утёс» swells and dies away
+      f.type = 'bandpass'; f.Q.value = .7; f.frequency.setValueAtTime(320*R(), t0); f.frequency.linearRampToValueAtTime(900*R(), t0 + 1.1); f.frequency.linearRampToValueAtTime(280, t0 + WIND_ON);
+      g.gain.setValueAtTime(.0001, t0); g.gain.linearRampToValueAtTime(.2, t0 + 1.1); g.gain.linearRampToValueAtTime(.0001, t0 + WIND_ON);
+      s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + WIND_ON + .05); voices++; s.onended = () => voices--; },
     gun(){ nz('lowpass', 1600*R(), .8, .3, .5, 200); tone('sine', 150*R(), 42, .22, .4); nz('highpass', 2600, 1, .04, .16); }, // v101: the thunderer's bang
     bolt(){ tone('triangle', 230*R(), 95, .22, .16); nz('bandpass', 800*R(), 2, .14, .18, 2600); tone('square', 900*R(), 700, .05, .04); }, // v34: the ballista's heavy twang
     win(){ [523,659,784,1047].forEach((f,i) => tone('triangle', f, f, .24, .13, i*.11)); },
@@ -3764,6 +3801,7 @@ function buildWorld(themeKey, mapKey){
   if(T.extra) T.extra(deco); // v66: a theme's own far scenery (the smoking peak of «Огненный остров»)
   FordFx.set(); // v64: flowing water on «Брод» (nothing on other maps)
   WaterFx.set(); // v76: rings round waders, and on the lake
+  if(!MAP.wind) windRotors = []; WindFx.set(); // v291: the wind of «Ветреный утёс» (nothing on other maps)
   const zb = MAP.zones; const fx0 = Math.min(zb[0].x0, zb[1].x0)-1.5, fx1 = Math.max(zb[0].x1, zb[1].x1)+1.5;
   const fz0 = Math.min(zb[0].z0, zb[1].z0)-1.5, fz1 = Math.max(zb[0].z1, zb[1].z1)+1.5;
   const free = (x, z, pad) => {
@@ -3779,6 +3817,8 @@ function buildWorld(themeKey, mapKey){
     for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < (b.r + 1.5)**2) return false; // v283: nor in a thicket
     for(const g of MAP.geysers || []) if((x-g.x)**2 + (z-g.z)**2 < (g.r + 2)**2) return false; // v287: nor by a geyser
     if(MAP.wall) return false; // v288: none in «Арена»
+    for(const [mx, mz] of MAP.mills || []) if((x-mx)**2 + (z-mz)**2 < 16) return false; // v291: nor by a windmill
+    if(MAP.wind && x > -6) return false; // v291: on «Ветреный утёс» trees only on the far rim, so none hides the fighters the wind drives to the near one
     return true;
   };
   for(const c of MAP.circles){
@@ -8901,6 +8941,45 @@ const FordFx = (() => {
   }
   return {set, tick};
 })();
+/* v291 «Ветреный утёс»: the wind made visible. While a gust blows, white streaks of air and torn leaves rush across the island the
+   way it blows, thick at its height; a breath of them before it comes (WIND_WARN s), and a few at idle. The windmills' sails turn,
+   fast in a gust. Visual only (fxRand); fewer streaks under reduced motion, but never none: they show which way it will push. */
+const WindFx = (() => {
+  let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  const N = 90, NL = 40, o = new THREE.Object3D(), r = (lo, hi) => lo + fxRand()*(hi - lo);
+  let air = null, leaf = null, A = [], L = [], acc = 0, accL = 0;
+  function set(){
+    air = leaf = null; A = []; L = []; if(!MAP.wind || !world) return;
+    air = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .07, .07), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.8, depthWrite:false}), N); air.renderOrder = 3; air.frustumCulled = false; world.add(air);
+    leaf = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.18, 0), new THREE.MeshLambertMaterial({color:T.leaves[1] || T.leaves[0]}), NL); leaf.frustumCulled = false; world.add(leaf);
+    for(let i = 0; i < N; i++) A.push({on:false}); for(let i = 0; i < NL; i++) L.push({on:false});
+    tick(0);
+  }
+  const launch = (q, dir, s, isLeaf) => { q.on = true; q.d = dir; q.x = -dir*r(14, 18); q.z = r(-24, 24); q.y = isLeaf ? r(.2, 1.5) : r(.25, 3.2);
+    q.v = (isLeaf ? r(7, 11) : r(15, 24))*(.55 + .45*s); q.len = r(2, 4.5); q.t = 0; q.life = r(28, 36)/q.v; q.ph = r(0, 6.3); q.sp = r(4, 9); };
+  function tick(dt){
+    if(!air) return;
+    const battle = state.mode === 'battle', t = battle ? state.time : 0, [dir, s] = windNow(t);
+    const k = Math.floor((t - WIND_T0)/WIND_T), next = WIND_T0 + (t < WIND_T0 ? 0 : k + 1)*WIND_T, warn = battle && next - t < WIND_WARN ? 1 - (next - t)/WIND_WARN : 0;
+    const ndir = t < WIND_T0 ? 1 : (k + 1) % 2 ? -1 : 1, d = s > 0 ? dir : warn > 0 ? ndir : (Math.floor(performance.now()/9000) % 2 ? -1 : 1);
+    const rate = (s*60 + warn*8 + .8)*(quiet ? .4 : 1), rateL = s*14*(quiet ? .4 : 1);
+    acc += rate*dt; accL += rateL*dt;
+    for(const q of A){ if(acc < 1) break; if(!q.on){ launch(q, d, s, false); acc -= 1; } } acc = Math.min(acc, 1);
+    for(const q of L){ if(accL < 1) break; if(!q.on){ launch(q, d, s, true); accL -= 1; } } accL = Math.min(accL, 1);
+    A.forEach((q, i) => {
+      if(q.on){ q.t += dt; q.x += q.d*q.v*dt; if(q.t >= q.life) q.on = false; }
+      const e = q.on ? Math.sin(Math.PI*Math.min(1, q.t/q.life)) : 0;
+      o.position.set(q.on ? q.x : 0, q.on ? q.y : -50, q.on ? q.z : 0); o.rotation.set(0, 0, 0); o.scale.set(Math.max(.01, q.len*e), 1, 1); o.updateMatrix(); air.setMatrixAt(i, o.matrix);
+    });
+    L.forEach((q, i) => {
+      if(q.on){ q.t += dt; q.x += q.d*q.v*dt; q.y = Math.max(.12, q.y + Math.sin(q.t*3 + q.ph)*dt*1.2); if(q.t >= q.life) q.on = false; }
+      o.position.set(q.on ? q.x : 0, q.on ? q.y : -50, q.on ? q.z : 0); o.rotation.set(q.t*q.sp, q.t*q.sp*.7, q.ph); o.scale.setScalar(q.on ? 1 : .01); o.updateMatrix(); leaf.setMatrixAt(i, o.matrix);
+    });
+    air.instanceMatrix.needsUpdate = true; leaf.instanceMatrix.needsUpdate = true;
+    for(const rot of windRotors) rot.rotation.z += dt*(.5 + 4.5*s);
+  }
+  return {set, tick};
+})();
 /* v76: rings on the water. Fighters wading through a ford or the lake's shallows leave spreading rings behind them, and the still
    water of «Озеро» rings now and then. Visual only (fxRand), off under reduced motion like the ford's flow; built into the world. */
 const WaterFx = (() => {
@@ -9859,7 +9938,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn'}; // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn'}; // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
@@ -9868,7 +9947,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${MAP_TIP[m] ? ` · ${MAP_TIP[m]}` : ''}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся'}; // v283, v285, v287, v288
+const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых'}; // v283, v285, v287, v288, v291
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -10926,6 +11005,7 @@ function step(dt){
     if(walls.length) tickWalls(dt); // v225
     if(floes.length) tickFloes(dt); // v263
     if(MAP.geysers) tickGeysers(dt); // v287: «Долина гейзеров»
+    if(MAP.wind) tickWind(dt); // v291: «Ветреный утёс»
     tickThreads(dt); // v267: the star spinners' threads
     if(pastQ.length) tickPast(dt); // v268: the second hands' shadows from the past
     for(const u of units){ u.haste = false; u.guard = 0; u.lust = null; u.hot = null; }
@@ -11155,7 +11235,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
