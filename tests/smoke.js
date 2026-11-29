@@ -1,5 +1,6 @@
 // Smoke test: opens index.html in headless Chromium, enters every level in portrait and landscape,
-// places a small army, runs a few seconds of battle and fails on any page or console error.
+// also today's daily challenge (-1) and the rush (-2); places a small army, runs a few seconds of battle and fails on any page
+// or console error, or when the placement panel or the gold chip is still showing during the battle.
 // Usage: npm test   (set THREE_PATH=/path/to/three.min.js r128 to serve three.js locally when the CDN is unreachable)
 const {chromium} = require('playwright');
 const path = require('path');
@@ -18,7 +19,7 @@ const PAGE = 'file://' + path.resolve(__dirname, '..', 'index.html');
     await page.goto(PAGE);
     await page.waitForFunction(() => window.__game, null, {timeout: 20000});
     const n = await page.evaluate(() => __game.LEVELS.length);
-    for(let i = 0; i < n; i++){
+    for(const i of [...Array(n).keys(), -1, -2]){
       const info = await page.evaluate(i => {
         const G = __game; G.startLevel(i);
         const L = G.state.level, z = G.MAPS[L.map].zones[0];
@@ -32,6 +33,8 @@ const PAGE = 'file://' + path.resolve(__dirname, '..', 'index.html');
       }, i);
       await page.waitForTimeout(2500);
       const mode = await page.evaluate(() => __game.state.mode);
+      const shown = await page.evaluate(() => ['info', 'budget', 'placeUI'].filter(id => !document.getElementById(id).hidden));
+      if(mode === 'battle' && shown.length) errors.push(`${tag} ${info}: still shown in battle: ${shown.join(', ')}`);
       console.log(`${tag} ${i} ${info}: ${mode}`);
       await page.evaluate(() => __game.startLevel(0));
     }
