@@ -3753,6 +3753,11 @@ const LEVELS = [
    // v313: value 2060 (75 Рубак, 14 Лучников). lvl2 6 seeds, 30 random, «Смерчи» vs «Остров»: random mixes 26/30 vs 17/30 (avg 84% vs 58%); 3★ 1 vs 0,
    // 2★ 4 vs 0. mapchk 8 seeds: 2 Рогача, 2 Железных стража, 2 Щитоносца (1260) 8/8 vs 3/8; 13 Щитоносцев + 16 Лучников (1290) 6/8 vs 0/8. 60 Рубак: too easy; 90: too hard.
    enemy:()=>[...F('brawler',0,-7.8,75,25,1.2), ...F('archer',0,-11.5,14,14,1.2)]},
+  {name:'Огненный галоп', theme:'junk', map:'kegs', budget:1600, stars:[1450,1300], color:'#b5482e', bonus:true,
+   hint:'Испытание: на тебя мчатся 28 Всадников, прямо через бочки с порохом. Не выходи им навстречу: поставь армию в глубине своей зоны, тогда до бочек первыми доскачут Всадники и сами попадут под взрыв.',
+   // v315: value 2520 (28 Всадников). lvl2 6 seeds, 30 random, «Бочки с порохом» vs «Остров»: random mixes 12/30 vs 4/30 (avg 41% vs 16%); 3★ 9 vs 6,
+   // 2★ 16 vs 13. mapchk 8 seeds: 36 Рубак + 18 Лучников (1440) deep in the zone 6/8 vs 1/8, same army at the front 0/8 vs 0/8. 24 riders: too easy; 32: too hard.
+   enemy:()=>[...F('rider',0,-6,28,7,2.8)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
