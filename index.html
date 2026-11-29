@@ -1731,7 +1731,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -1923,6 +1923,43 @@ function windNow(t){ // v291: [direction, strength 0..1] of the wind at battle t
   const k = Math.floor((t - WIND_T0)/WIND_T), p = t - WIND_T0 - k*WIND_T;
   return [k % 2 ? -1 : 1, p < WIND_ON ? Math.sin(Math.PI*p/WIND_ON) : 0];
 }
+/* v295 «Туманная низина»: a wide low island (two overlapping circles) under thick fog. A shooter (anyone whose reach is over 3 m)
+   sees a foe no farther than FOG_SEE m: he aims at those he can see (pickTarget) and, seeing none, walks up until one comes out of
+   the fog (fogR() caps his reach). Blades, healers and auras fight as anywhere, and the fog is the same for both sides. Old
+   lanterns on posts glow along the shore; the haze and the drifting wisps are FogFx. */
+const FOG_SEE = 5;
+function fogR(d){ return MAP.fog && d.range > 3 ? Math.min(d.range, FOG_SEE) : d.range; } // v295: how far a fighter's strike reaches the foe he can see
+function fogColor(){ return new THREE.Color(T.skyBot).lerp(new THREE.Color(0xbfcbd2), .6); } // v295: a cool grey haze
+let lampMat = null;
+MAPS.fog = {circles:[{x:-6,z:0,r:22},{x:6,z:0,r:22}], fog:true, treeK:.65, zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}],
+  lampA:[145, 180, 215, 250, 290, 325], reedA:[8, 24, 40, 128, 142, 158, 172, 188, 202, 218, 232, 248, 262, 278, 292, 308, 322, 338, 352],
+  stones:[[-24.6, -3.2, .2], [-25.2, .4, -.25], [-24.4, 3.9, .1]],
+  build(deco, land){
+    const at = (deg, m) => { const a = deg*Math.PI/180, ca = Math.cos(a), sa = Math.sin(a); let R = 30; // the spot m in from the shore along that bearing
+      while(R > 5 && !this.circles.some(c => (R*ca - c.x)**2 + (R*sa - c.z)**2 < (c.r - m)**2)) R -= .2; return [R*ca, R*sa, ca, sa]; };
+    this.lampsAt = []; const glow = [];
+    lampMat = lampMat || new THREE.MeshBasicMaterial({color:0xffd57e});
+    for(const deg of this.lampA){ // a tall post, an arm toward the field and a lantern hanging from it
+      const [x, z, ca, sa] = at(deg, 1.8), lx = x - ca*.62, lz = z - sa*.62, ry = Math.atan2(sa, -ca);
+      part(deco, GEO.cyl, 0x4e3d30, .1, 2.4, .1, x, 1.2, z); part(deco, GEO.cyl, 0x3f3128, .18, .2, .18, x, .1, z);
+      part(deco, GEO.box, 0x4e3d30, .78, .08, .08, x - ca*.36, 2.26, z - sa*.36).rotation.y = ry;
+      part(deco, GEO.box, 0x2f2a26, .03, .14, .03, lx, 2.15, lz);
+      part(deco, GEO.pyr, 0x2f2a26, .26, .16, .26, lx, 2.05, lz).rotation.y = Math.PI/4; part(deco, GEO.box, 0x2f2a26, .3, .05, .3, lx, 1.66, lz);
+      const g = new THREE.Mesh(GEO.box, lampMat); g.scale.set(.24, .3, .24); g.position.set(lx, 1.83, lz); glow.push(g);
+      this.lampsAt.push([lx, 1.83, lz]);
+    }
+    if(glow.length) world.add(mergeStatic(glow)); // the lit panes, one draw call
+    const reed = [0x7b8f4a, 0x93a35a, 0x6d7d40];
+    for(const deg of this.reedA){ // reeds and bulrushes at the water's edge
+      const [x, z] = at(deg + rand(-4, 4), .7), n = 5 + (rand(0, 4)|0);
+      for(let k = 0; k < n; k++){ const h = rand(.6, 1.15), px = x + rand(-.5, .5), pz = z + rand(-.5, .5), m = part(deco, GEO.box, reed[k % 3], .05, h, .05, px, h/2, pz);
+        m.rotation.set(rand(-.15, .15), rand(0, 3), rand(-.15, .15)); if(k % 3 === 0) part(deco, GEO.cyl, 0x6b4a2e, .05, .2, .05, px, h + .02, pz); }
+    }
+    for(const [x, z, ry] of this.stones){ // three old standing stones on the left flank, moss on top
+      const h = rand(1.4, 1.9), s = part(deco, GEO.box, 0x8d8f93, .7, h, .42, x, h/2 - .05, z); s.rotation.set(rand(-.06, .06), ry, rand(-.08, .08));
+      part(deco, GEO.box, 0x6f8a45, .74, .12, .46, x, h - .08, z).rotation.y = ry;
+    }
+  }};
 function windBlows(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.tortBy && !u.arc && !u.clingTo && !u.def.fly && !(u.stoneT > 0); } // v291
 function tickWind(dt){ // v291: the gust drives every fighter on foot sideways
   const t = state.time, [dir, s] = windNow(t);
@@ -3783,6 +3820,8 @@ function buildWorld(themeKey, mapKey){
   document.documentElement.style.setProperty('--sky-bot', T.skyBot);
   if(skyTexture) skyTexture.dispose(); skyTexture = makeSky(T.skyTop, T.skyBot); scene.background = skyTexture;
   scene.fog = new THREE.Fog(new THREE.Color(T.skyBot), 95, 210);
+  sun.intensity = MAP.fog ? .5 : .82; hemi.intensity = MAP.fog ? .72 : .5; // v295: overcast in the fog
+  if(MAP.fog){ const fc = fogColor(); scene.fog = new THREE.Fog(fc, 35, 120); skyTexture.dispose(); skyTexture = makeSky(new THREE.Color(T.skyTop).lerp(fc, .6).getStyle(), fc.getStyle()); scene.background = skyTexture; } // v295: «Туманная низина»: thick haze and a pale sky (FogFx follows the zoom)
   sun.color.setHex(T.sun || 0xfff1d6); hemi.color.setHex(T.sky || 0xeaf6ff); hemi.groundColor.setHex(T.gnd || 0x5a6a48);
 
   const tops = [], cliffs = []; // every island top merges into one mesh and every cliff into another: 2 draw calls for any number of islands
@@ -3821,6 +3860,7 @@ function buildWorld(themeKey, mapKey){
   FordFx.set(); // v64: flowing water on «Брод» (nothing on other maps)
   WaterFx.set(); // v76: rings round waders, and on the lake
   if(!MAP.wind) windRotors = []; WindFx.set(); // v291: the wind of «Ветреный утёс» (nothing on other maps)
+  FogFx.set(); // v295: the fog of «Туманная низина» (nothing on other maps)
   const zb = MAP.zones; const fx0 = Math.min(zb[0].x0, zb[1].x0)-1.5, fx1 = Math.max(zb[0].x1, zb[1].x1)+1.5;
   const fz0 = Math.min(zb[0].z0, zb[1].z0)-1.5, fz1 = Math.max(zb[0].z1, zb[1].z1)+1.5;
   const free = (x, z, pad) => {
@@ -3837,6 +3877,7 @@ function buildWorld(themeKey, mapKey){
     for(const g of MAP.geysers || []) if((x-g.x)**2 + (z-g.z)**2 < (g.r + 2)**2) return false; // v287: nor by a geyser
     if(MAP.wall) return false; // v288: none in «Арена»
     for(const [mx, mz] of MAP.mills || []) if((x-mx)**2 + (z-mz)**2 < 16) return false; // v291: nor by a windmill
+    for(const p of MAP.fog ? MAP.lampsAt : []) if((x-p[0])**2 + (z-p[2])**2 < 9) return false; // v295: nor by a lantern
     if(MAP.wind && x > -6) return false; // v291: on «Ветреный утёс» trees only on the far rim, so none hides the fighters the wind drives to the near one
     return true;
   };
@@ -3846,7 +3887,7 @@ function buildWorld(themeKey, mapKey){
       part(flat, GEO.cyl, T.grass2, rand(.3,.9), .05, rand(.3,.9), c.x+Math.cos(a)*r, .02, c.z+Math.sin(a)*r).rotation.y = rand(0,3); }
     if(T.ground && !MAP.wall) T.ground(flat, c); // a theme's own ground cover («Цветущий сад»)
     let n = 0, guard = 0;
-    while(n < Math.max(8, 28*area) && guard++ < 900){
+    while(n < Math.max(8, 28*area*(MAP.treeK || 1)) && guard++ < 900){ // v295: treeK thins the trees (the two circles of «Туманная низина» overlap)
       const a = rand(0,Math.PI*2), r = rand(c.r*.35, c.r-1); const x = c.x+Math.cos(a)*r, z = c.z+Math.sin(a)*r;
       if(!free(x, z, 1)) continue; n++;
       const s = rand(.8,1.4), t = pivot(deco, x, 0, z), leaf = () => T.leaves[(Math.random()*T.leaves.length)|0];
@@ -6005,7 +6046,7 @@ class Unit{
     if(d.seeds && this.sdN > 0 && battle && (this.sdT -= dt) <= 0){ const t = this.sdTg; // v170 sunflower: the rest of the volley, at the same foe while it stands
       if(t && !t.dead && !t.removed && !t.under && !t.inside && t.team !== this.team && !(this.netT > 0) && this.wake <= 0){ shoot('seed', this, t); this.sdN--; this.sdT = d.seedGap; this.atk = 1; } else this.sdN = 0; }
     if(d.plant && battle){ // v170 sunflower: with a foe in reach for `plant` s he puts down roots; with none in reach for `unplant` s, or lifted off the ground, he pulls them up
-      const t = this.target, inR = !!t && !t.dead && t.team !== this.team && Math.hypot(t.x - this.x, t.z - this.z) < d.range + this.r + t.r + .3;
+      const t = this.target, inR = !!t && !t.dead && t.team !== this.team && Math.hypot(t.x - this.x, t.z - this.z) < fogR(d) + this.r + t.r + .3; // v295: in the fog, only a foe he can see
       if(this.rooted){ if(!grounded || this.grabT > 0 || hookOn(this)) uproot(this); else if(inR) this.urT = 0; else if((this.urT = (this.urT || 0) + dt) >= d.unplant) uproot(this); }
       else if(inR && grounded && !(this.netT > 0) && !(this.fearT > 0) && this.wake <= 0 && Math.hypot(this.kx, this.kz) < 1){
         if((this.rtT = (this.rtT || 0) + dt) >= d.plant){ this.rooted = true; this.rtT = 0; this.urT = 0; this.kx = this.kz = 0; this.rootA = 0; puff(this.x, .12, this.z, 0x8a6a3a, this.r + .7, false, 'ring'); SFX.play('plant'); } }
@@ -6045,7 +6086,7 @@ class Unit{
       const t = this.target;
       if(t){
         const dx = t.x - this.x, dz = t.z - this.z, dist = Math.hypot(dx,dz) || .001;
-        let reach = (t.veilT > 0 && d.range > 3 && t.team !== this.team ? Math.min(d.range, VEIL_SEE) : d.range) + this.r + t.r, want = dist > reach, away = false, canAct = true;
+        let reach = (t.veilT > 0 && d.range > 3 && t.team !== this.team ? Math.min(d.range, VEIL_SEE) : t.team !== this.team ? fogR(d) : d.range) + this.r + t.r, want = dist > reach, away = false, canAct = true;
         if(aloft(t) && d.kind === 'melee'){ want = dist > reach + 1; canAct = false; } // v195: no blade reaches a foe afloat in a gum bubble (v196: nor one on a foe's back)
         if(d.fly && d.range > 2 && !want && !onGround(this.x, this.z)) want = true; // v115: a flier who strikes from afar does not do it from over the water: he closes in until there is ground below
         if(this.type === 'healer' || d.kind === 'aura'){
@@ -6121,7 +6162,7 @@ class Unit{
     if(this.duelW && duelOk(this)){ this.target = this.duelW; return; } // v250: in a duel there is no one else
     if(this.confT > 0){ const f = confusedPick(this); if(f){ this.target = f; return; } } // v223: befuddled by a dizzycap's spores: he turns on his own side
     if(this.dareT > 0 && dareOk(this)){ this.target = this.dareBy; return; } // v197: dared by a gingerbread giant
-    const allD = alive[1-this.team], all00 = allD.some(f => f.duelW) && allD.some(f => !f.duelW) ? allD.filter(f => !f.duelW) : allD, vS2 = this.def.range > 3 ? VEIL_SEE*VEIL_SEE : 0, all0 = vS2 && all00.some(f => f.veilT > 0 && (f.x-this.x)**2 + (f.z-this.z)**2 > vS2) && all00.some(f => !(f.veilT > 0)) ? all00.filter(f => !(f.veilT > 0) || (f.x-this.x)**2 + (f.z-this.z)**2 <= vS2) : all00, allH = all0.some(f => f.hidden) && all0.some(f => !f.hidden) ? all0.filter(f => !f.hidden) : all0, allG = this.def.kind === 'melee' && allH.some(f => aloft(f)) && allH.some(f => !aloft(f)) ? allH.filter(f => !aloft(f)) : allH, rd = clungBy(this), all = rd ? allG.filter(f => f !== rd) : allG, friends = alive[this.team], foes = THRU_KIND[this.def.kind] && all.some(f => f.def.ethereal) && all.some(f => !f.def.ethereal) ? all.filter(f => !f.def.ethereal) : all; // v99: shooters whose shots pass through a ghost aim at someone else while they can
+    const allD = alive[1-this.team], all00 = allD.some(f => f.duelW) && allD.some(f => !f.duelW) ? allD.filter(f => !f.duelW) : allD, vS2 = this.def.range > 3 ? VEIL_SEE*VEIL_SEE : 0, fS2 = MAP.fog && this.def.range > 3 ? (FOG_SEE + 1.5)**2 : 0, all0 = vS2 && all00.some(f => f.veilT > 0 && (f.x-this.x)**2 + (f.z-this.z)**2 > vS2) && all00.some(f => !(f.veilT > 0)) ? all00.filter(f => !(f.veilT > 0) || (f.x-this.x)**2 + (f.z-this.z)**2 <= vS2) : all00, allV = fS2 && all0.some(f => (f.x-this.x)**2 + (f.z-this.z)**2 <= fS2) && all0.some(f => (f.x-this.x)**2 + (f.z-this.z)**2 > fS2) ? all0.filter(f => (f.x-this.x)**2 + (f.z-this.z)**2 <= fS2) : all0, allH = allV.some(f => f.hidden) && allV.some(f => !f.hidden) ? allV.filter(f => !f.hidden) : allV, allG = this.def.kind === 'melee' && allH.some(f => aloft(f)) && allH.some(f => !aloft(f)) ? allH.filter(f => !aloft(f)) : allH, rd = clungBy(this), all = rd ? allG.filter(f => f !== rd) : allG, friends = alive[this.team], foes = THRU_KIND[this.def.kind] && all.some(f => f.def.ethereal) && all.some(f => !f.def.ethereal) ? all.filter(f => !f.def.ethereal) : all; // v99: shooters whose shots pass through a ghost aim at someone else while they can
     let best = null, bd = 1e9;
     if(this.type === 'healer' || this.def.kind === 'aura'){
       for(const u of friends){ if(u === this || u.type === 'healer' || u.def.kind === 'aura' || (this.def.brood && u.def.pet) || u.def.decoy) continue; // v145: nor do healers, drummers and the rest follow a mirage // v128: a queen does not follow her ants into the fight
@@ -8999,6 +9040,43 @@ const WindFx = (() => {
   }
   return {set, tick};
 })();
+/* v295: the fog of «Туманная низина». The haze thickens with distance from the camera, scaled to its zoom, so the field looks the
+   same close up and far out; soft wisps drift slowly across the field from knee to head height; the lanterns glow through it.
+   Visual only (fxRand); the wisps barely move under reduced motion. */
+const FogFx = (() => {
+  let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  const N = 20, NB = 24, X = 36, o = new THREE.Object3D(), r = (lo, hi) => lo + fxRand()*(hi - lo), white = new THREE.Color(0xffffff);
+  let mesh = null, bank = null, W = [], B = [], tex = null;
+  function soft(){ // a round soft spot, white in the middle and clear at the rim
+    if(tex) return tex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return tex = new THREE.CanvasTexture(c); }
+  function set(){
+    mesh = bank = null; W = []; B = []; if(!MAP.fog || !world) return;
+    const fc = fogColor(), c = new THREE.Color();
+    mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:soft(), transparent:true, opacity:.55, depthWrite:false, fog:false}), N); // mist lying on the ground
+    mesh.renderOrder = 3; mesh.frustumCulled = false; world.add(mesh);
+    for(let i = 0; i < N; i++){ W.push({x:r(-X, X), z:r(-27, 27), y:r(.12, .5), sx:r(8, 16), sz:r(5, 9), v:r(.3, .6), ry:r(-.3, .3), ph:r(0, 6.3)}); mesh.setColorAt(i, c.copy(fc).lerp(white, r(.4, .8))); }
+    bank = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({color:0xf3f6f8, emissive:0x8a959c, transparent:true, opacity:.36, depthWrite:false}), NB); // low banks of mist rolling across
+    bank.renderOrder = 3; bank.frustumCulled = false; world.add(bank);
+    for(let i = 0; i < NB; i++) B.push({x:r(-X, X), z:r(-26, 26), y:r(.1, .5), sx:r(3.5, 6.5), sy:r(.7, 1.25), sz:r(2.4, 4.2), v:r(.3, .65), ry:r(0, 6.3), ph:r(0, 6.3)});
+    const P = MAP.lampsAt || [];
+    if(P.length){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3)); // the lanterns' glow, one draw call
+      world.add(new THREE.Points(g, new THREE.PointsMaterial({map:soft(), color:0xffc45e, size:3.4, transparent:true, opacity:.8, depthWrite:false, blending:THREE.AdditiveBlending, fog:false}))); }
+    tick(0);
+  }
+  function tick(dt){
+    if(!mesh) return;
+    if(scene.fog){ scene.fog.near = cam.r*.65; scene.fog.far = cam.r*2.4; }
+    const k = quiet ? .25 : 1, now = performance.now()/1000;
+    W.forEach((w, i) => { w.x += w.v*k*dt; if(w.x > X) w.x -= 2*X; const e = Math.min(1, (X - Math.abs(w.x))/8);
+      o.position.set(w.x, w.y + Math.sin(now*.4 + w.ph)*.08, w.z); o.rotation.set(0, w.ry, 0); o.scale.set(w.sx*e + .01, 1, w.sz*e + .01); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+    B.forEach((w, i) => { w.x += w.v*k*dt; if(w.x > X) w.x -= 2*X; const e = Math.min(1, (X - Math.abs(w.x))/7), br = 1 + Math.sin(now*.5 + w.ph)*.06; // it swells and settles a little
+      o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.ry + now*.03*k, 0); o.scale.set(w.sx*e*br + .01, w.sy*e + .01, w.sz*e*br + .01); o.updateMatrix(); bank.setMatrixAt(i, o.matrix); });
+    mesh.instanceMatrix.needsUpdate = true; bank.instanceMatrix.needsUpdate = true;
+  }
+  return {set, tick};
+})();
 /* v76: rings on the water. Fighters wading through a ford or the lake's shallows leave spreading rings behind them, and the still
    water of «Озеро» rings now and then. Visual only (fxRand), off under reduced motion like the ford's flow; built into the world. */
 const WaterFx = (() => {
@@ -9957,7 +10035,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn'}; // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow'}; // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
   const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
@@ -9971,7 +10049,7 @@ const MAP_DESC = {island:'Большой круглый остров', bridge:'�
   lanes:'Длинные мосты по краям и островок посередине', isthmus:'Два острова и перешеек', ruins:'Ряд развалин поперёк острова',
   ford:'Мелкий брод: в воде идут медленно', lake:'Озеро: в глубине тонут', swamp:'Лужи топи: в них вязнут',
   thicket:'Кусты: стрелы бьют вдвое слабее', floe:'На льду от удара летят дальше', geyser:'Гейзеры по очереди бьют паром',
-  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю'};
+  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи'};
 function mapPlan(key){ // a small top-down SVG plan of a field
   const M = MAPS[key], f = n => +n.toFixed(2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for(const c of M.circles){ x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); }
@@ -9991,6 +10069,8 @@ function mapPlan(key){ // a small top-down SVG plan of a field
   for(const [x, z, ry] of M.ruins || []) s += `<rect x="${f(x - 1.5)}" y="${f(z - .6)}" width="3" height="1.2" fill="#8d857a" transform="rotate(${f(-ry*180/Math.PI)} ${f(x)} ${f(z)})"/>`;
   if(M.wall) for(const c of M.circles) s += disc(c.x, c.z, c.r - .3, 'none', ' stroke="#8f8576" stroke-width="1.2"');
   for(const [x, z] of M.mills || []) s += disc(x, z, 1.3, '#d9ccb3', ' stroke="#b5553f" stroke-width=".6"');
+  if(M.fog) s += [[-12, -8, 11, 3.4], [9, -1, 12, 3.2], [-4, 9, 11, 3], [14, 13, 7, 2.4], [-17, 15, 6, 2.2], [4, -17, 9, 2.6]].map(([x, z, rx, rz]) => `<ellipse cx="${x}" cy="${z}" rx="${rx}" ry="${rz}" fill="#fff" fill-opacity=".6"/>`).join('') +
+    M.lampA.map(a => disc(Math.cos(a*Math.PI/180)*25, Math.sin(a*Math.PI/180)*19.5, 1.1, '#ffc45e', ' stroke="#4e3d30" stroke-width=".5"')).join(''); // v295
   return s + '</svg>';
 }
 const MapPick = (() => {
@@ -10006,7 +10086,7 @@ const MapPick = (() => {
 })();
 $('mapBtn').onclick = () => MapPick.open(); // v293: the picker (it was: the next field)
 const MAP_TIP = {ruins:'развалины посередине загораживают путь, их приходится обходить', ford:'в мелкой воде брода бойцы идут медленнее', lake:'по мелководью озера идут медленнее, а кого столкнут в глубину, тот тонет', swamp:'в лужах топи бойцы идут медленнее', // v294
-  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых'}; // v283, v285, v287, v288, v291
+  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки'}; // v283, v285, v287, v288, v291, v295
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -11295,7 +11375,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
