@@ -3832,6 +3832,11 @@ const LEVELS = [
    // lvchk 8 seeds: 15 Рубак at the zone edge + 20 Щитоносцев (1300, 3★) 8/8 vs 1/8 (all 5 stones ours); 30 Рубак + 14 Щитоносцев (1300) 7/8 vs 1/8; 15 Рубак, 10 Щитоносцев,
    // 3 Молотобойца, 14 Лучников at the edge (1570) 2/8 vs 0/8, the same 3.5 m back 0/8 vs 0/8 (the skaters take 4.9 stones); 26 Щитоносцев (1300) 6/8 vs 8/8.
    enemy:()=>[...[-10,-5,0,5,10].map(x => ['skater', x, -5.5]), ...F('shield',0,-6.5,14,14,1.5), ...F('archer',0,-9.5,18,9,1.4), ['catapult',0,-12.5]]},
+  {name:'Осада башен', theme:'dusk', map:'towers', budget:1600, stars:[1450,1300], color:'#c0583a', bonus:true,
+   hint:'Испытание: враг засел под своими башнями, а его лучники бьют из-за щитов издалека. Толпу Рубак башни выкосят по дороге. Веди крепких Щитоносцев: они выдержат и стрелы, и башни.',
+   // v321: foe 1660, all holding: 14 shields right under its towers, 24 archers behind them (range 13, beyond the towers' 8). lvl2b 6 seeds, 30 random, «Башни» vs «Остров»: random mixes 0/30 vs 1/30; 3★ 2 vs 3, 2★ 7 vs 9;
+   // 55% brawlers + 45% shields at 1450: 0% vs 83% (at 1600: 17% vs 100%); 75 brawlers 0/6 vs 5/6; 23 shields (1150) and 26 shields (1300) win every seed on both
+   enemy:()=>[...H(F('shield',0,-6.5,14,14,1.5)), ...H(F('archer',0,-9.5,24,12,1.3))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
