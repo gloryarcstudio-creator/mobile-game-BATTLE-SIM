@@ -3582,6 +3582,11 @@ const LEVELS = [
    // v301: value 2020, charging. lvl2 8 seeds: random mixes at budget win 20/60 (on «Остров» 1/60); 3★ shie10 arch20 @1300 8/8 and shie13 arch16 @1290 8/8
    // (shie10 arch20 on «Остров» 0/8); armies of only Рубаки, Рубаки+Щитоносцы or Всадники+Рубаки 0/8 on both. The spring decides it: the shields hold it and heal.
    enemy:()=>[...F('beast',0,-7,2,2,5), ...F('chief',0,-9.5,1,1,1), ...F('hammer',0,-6,6,6,1.5), ...F('spear',0,-8,6,6,1.5), ...F('archer',0,-11,6,6,1.4), ...F('healer',0,-12.5,2,2,3)]},
+  {name:'Тяжёлые в песках', theme:'desert', map:'quick', budget:1600, stars:[1450,1300], color:'#c9a066', bonus:true,
+   hint:'Испытание: на тебя идут четыре Железных стража и два Рогача, а за ними Лучники. На твёрдой земле их почти не остановить, но в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт. Поставь Лучников за Щитоносцами и расстреляй застрявших тяжеловесов.',
+   // v303: value 1780, charging. lvl2 8 seeds: 3★ shie9 arch18 @1170 7/8, shie10 arch20 @1300 6/8, beas2 arch15 @1300 8/8 (the shields+archers on «Остров» 0/8);
+   // armies for 3★ 7 (on «Остров» 0), for 2★ 14 (1); only Лучники 5/8 (0/8). Random mixes 1/60 on both: a hard foe.
+   enemy:()=>[...F('iron',0,-6.5,4,4,2.6), ...F('beast',0,-9.5,2,2,6), ...F('archer',0,-12.5,4,4,1.6)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
