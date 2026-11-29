@@ -1717,7 +1717,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -1797,6 +1797,28 @@ MAPS.thicket = {circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0
         part(deco, GEO.cone, L[(k + 1) % L.length], .09, h, .09, x, h/2, z); }
     }
   }};
+/* v285 «Ледяной пролив»: two islands joined by a sheet of sea ice (MAP.ice, ground like a ford, but dry). On the ice every blow
+   throws a fighter ICE_KNOCK times as far, and off its open sides lies the sea: hammers, barrels and horns push foes off the strait. */
+const ICE_KNOCK = 1.8;
+MAPS.floe = {circles:[{x:0,z:14,r:11},{x:0,z:-14,r:11}], ice:[{x0:-6.5,x1:6.5,z0:-8,z1:8}],
+  zones:[{x0:-7,x1:7,z0:8.5,z1:19.5},{x0:-7,x1:7,z0:-19.5,z1:-8.5}],
+  build(deco, land){
+    const f = this.ice[0], w = f.x1 - f.x0, l = f.z1 - f.z0, cx = (f.x0 + f.x1)/2, cz = (f.z0 + f.z1)/2, H = 13.8;
+    const under = new THREE.Mesh(new THREE.BoxGeometry(w, H, l, 6, 6, 5), M(0xa9d3e8)); jitter(under.geometry, .025);
+    under.position.set(cx, -.08 - H/2, cz); world.add(under); // a wall of old ice between the cliffs, down to the sea
+    for(const sd of [-1, 1]) for(let k = 0; k < 7; k++){ const h = rand(2, 6), y = -rand(1.2, 11); // icicles and blue seams down its open sides
+      part(deco, GEO.cone, k % 2 ? 0xd6eef8 : 0x8fc0db, rand(.25, .5), h, rand(.25, .5), (sd > 0 ? f.x1 : f.x0) + sd*.12, y, rand(-l/2 + 1, l/2 - 1)).rotation.x = Math.PI; }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, .06, l), M(0x9fd4ec)); top.position.set(cx, -.06, cz); top.receiveShadow = true; world.add(top); // the ice, a hair below the islands' grass
+    for(let k = 0; k < 9; k++){ const x = rand(f.x0 + 1, f.x1 - 1), z = rand(-2.6, 2.6), a = rand(0, 3.14); // cracks
+      for(let j = 0; j < 3; j++){ const len = rand(.8, 1.8); part(deco, GEO.box, 0x5f9fc4, len, .012, .05, x + Math.cos(a + j*.7)*len*.45, -.025, z + Math.sin(a + j*.7)*len*.45).rotation.y = -(a + j*.7); } }
+    for(let k = 0; k < 10; k++) part(deco, GEO.box, 0xc2e8f8, rand(1.4, 3.4), .012, rand(.06, .14), rand(f.x0 + 1.2, f.x1 - 1.2), -.024, rand(-2.8, 2.8)).rotation.y = rand(-.5, .5) + (k % 2)*1.2; // glassy streaks where it shines
+    for(let k = 0; k < 6; k++) part(deco, GEO.cyl10, 0xf7fbfe, rand(.4, 1), .03, rand(.3, .8), (k % 2 ? f.x0 + rand(.4, 1.2) : f.x1 - rand(.4, 1.2)), -.02, rand(-2.8, 2.8)).rotation.y = rand(0, 3); // a little snow blown to the edges
+    for(const sd of [-1, 1]){
+      part(deco, GEO.box, 0xffffff, .22, .1, l - 1, sd > 0 ? f.x1 + .05 : f.x0 - .05, -.06, cz); // a white rim along the edge
+      for(let k = 0; k < 8; k++){ const s = rand(.4, 1.1); part(deco, GEO.box, 0xd8eef8, s, rand(.12, .25), s*rand(.6, 1.2), (sd > 0 ? f.x1 : f.x0) + sd*rand(1.2, 5), WATER_Y + .45, rand(-6, 6)).rotation.y = rand(0, 3); } // broken floes drifting by
+    }
+  }};
+function onFloe(x, z){ for(const f of MAP.ice || []) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1){ for(const c of MAP.circles) if((x-c.x)**2 + (z-c.z)**2 < c.r*c.r) return false; return true; } return false; } // v285: on the ice, not on an island
 function inBush(x, z){ for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < b.r*b.r) return true; return false; } // v283: in a thicket of «Заросли»
 function inMarsh(x, z){ for(const p of MAP.marsh || []) if((x-p.x)**2 + (z-p.z)**2 < p.r*p.r) return true; return false; } // v81: wading in a pool of «Болото»
 function lakeWaypoint(u, gx, gz){ // v72: null when the straight way stays dry; else a point on the shore: the tangent from afar, a step round it near
@@ -3572,6 +3594,7 @@ function onGround(x, z){
   for(const c of MAP.circles){ const dx = x-c.x, dz = z-c.z; if(dx*dx + dz*dz < c.r*c.r) return true; }
   const bs = MAP.bridges; if(bs) for(const b of bs) if(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true;
   const fs = MAP.fords; if(fs) for(const f of fs) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return true; // v60
+  const is = MAP.ice; if(is) for(const f of is) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return true; // v285: the sea ice of «Ледяной пролив»
   return false;
 }
 function jitter(geo, amt){
@@ -5495,6 +5518,7 @@ class Unit{
     if(this.stoneT > 0){ amount *= .5; knock = lift = 0; } // v108: stone takes half and does not budge
     if(this.frogT > 0){ knock *= .3; lift = 0; } // v181: a frog is hardly pushed and never thrown up
     if(this.rooted){ knock *= .15; lift = 0; } // v170: a rooted sunflower is hardly pushed
+    if(MAP.ice && knock > 0 && !d.fly && this.y < .6 && onFloe(this.x, this.z)){ knock *= ICE_KNOCK; this.iceN = (this.iceN || 0) + 1; } // v285: slipping on the ice
     if(this.slickT > 0) knock *= this.slickK || 1; // v224: glazed by a skater, he flies further
     if(d.shell && src && src !== this && (ranged || knock > 0)){ const ox = src.x - this.x, oz = src.z - this.z, L = Math.hypot(ox, oz); // v126 beetle: a blow or a shot from within 60° of his front
       if(L > .01 && ox*Math.sin(this.face) + oz*Math.cos(this.face) > L*.5){ amount *= d.shell; knock *= .5; lift *= .5; if((this.shellFx = (this.shellFx || 0) - 1) < 0){ this.shellFx = 2; puff(this.x + ox/L*.9, 1.0, this.z + oz/L*.9, 0xfff6d0, .3, true); SFX.play('clank'); } } }
@@ -9725,7 +9749,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow'}; // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost'}; // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
@@ -9734,7 +9758,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${MAP_TIP[m] ? ` · ${MAP_TIP[m]}` : ''}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее'}; // v283
+const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море'}; // v283, v285
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
