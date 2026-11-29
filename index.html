@@ -3284,6 +3284,12 @@ const LEVELS = [
    // v284: sweeps (lvl2, 8 seeds, 236 armies) at value 1915 (12 archers, 3 healers and 4 shields at the right thicket, 8 archers in the left flank thicket, 8 spears in the middle one, 3 catapults, all held):
    // random mixes win 35% (the same camp on a plain island 12%: the bushes also cover the attackers); shields win at 1170 for three stars, shields with archers only from 1450 here (from 1170 on the island)
    enemy:()=>[...H(F('spear',0,-1.6,8,4,1.2)), ...H(F('shield',8,-6.3,4,4,1.1)), ...H(F('archer',8,-9,12,4,1.0)), ...H(F('healer',8,-11.2,3,3,1.0)), ...H(F('archer',-14.5,-1.5,8,4,1.0)), ...H(F('catapult',0,-13,3,3,3))]},
+  {name:'Тонкий лёд', theme:'frost', map:'floe', budget:1600, stars:[1450,1300], color:'#5aa9d6', bonus:true,
+   hint:'Испытание: на том берегу ждут Молотобойцы, Бочкари и Вождь. На льду удар отбрасывает почти вдвое дальше, и лёгких бойцов сбрасывает прямо в море. Посылай тяжёлых: Железного стража, Лунного оленя или Древня с места почти не сдвинуть.',
+   // v286: sweeps (lvl2, 8 seeds, 232 armies) at value 1880 (7 hammers, 7 barrels and the chief at the near edge of their island, 8 archers and 3 catapults behind, all held):
+   // random mixes win 58%; heavy fighters carry it: iron guards with catapults or archers, or moon stags with archers, take three stars at 1300 (7 battles of 8);
+   // the slipping throws light armies into the sea: brawlers with spears lose 29 fighters a battle to it (15 with no slipping), iron guards none, stags under one
+   enemy:()=>[...H(F('hammer',0,-5,7,7,1.4)), ...H(F('bomber',0,-6.6,7,7,1.4)), ...H(F('chief',0,-8.2,1,1,1)), ...H(F('archer',0,-9.6,8,8,1.2)), ...H(F('catapult',0,-12.5,3,3,3.5))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
