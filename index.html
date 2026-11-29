@@ -1717,7 +1717,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -1819,6 +1819,42 @@ MAPS.floe = {circles:[{x:0,z:14,r:11},{x:0,z:-14,r:11}], ice:[{x0:-6.5,x1:6.5,z0
     }
   }};
 function onFloe(x, z){ for(const f of MAP.ice || []) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1){ for(const c of MAP.circles) if((x-c.x)**2 + (z-c.z)**2 < c.r*c.r) return false; return true; } return false; } // v285: on the ice, not on an island
+/* v287 «Долина гейзеров»: the big island with five geysers: one in the middle, one on each flank and one in each zone (opposite
+   corners, so the field is the same for both). They blow in turn, every GEYSER_T s each: the middle one at ph 0, the flanks at 2,
+   the zones at 4 (the first blasts come GEYSER_T0 s into the fight). A geyser bubbles GEYSER_WARN s before it blows; whoever stands
+   within its r on the ground then takes GEYSER_DMG, is thrown up (GEYSER_LIFT) and a little out (GEYSER_KNOCK). Flyers are above it. */
+const GEYSER_T = 6, GEYSER_T0 = 3, GEYSER_WARN = 1.2, GEYSER_DMG = 40, GEYSER_LIFT = 7, GEYSER_KNOCK = 3;
+MAPS.geyser = {circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}],
+  geysers:[{x:0,z:0,r:2,ph:0},{x:-9.5,z:0,r:1.7,ph:2},{x:9.5,z:0,r:1.7,ph:2},{x:6,z:9,r:1.6,ph:4},{x:-6,z:-9,r:1.6,ph:4}],
+  build(deco, land){
+    for(const g of this.geysers){
+      const disc = (r, h, c, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r + .08, h, 22), M(c)); m.position.set(g.x, y, g.z); m.receiveShadow = true; world.add(m); return m; };
+      disc(g.r + .6, .04, 0xe9e1cc, .02); // a pale crust of salts round the vent
+      disc(g.r*.95, .05, 0xd2c6a6, .03); // a low terrace of it
+      for(let k = 0; k < 6; k++){ const a = k*1.047 + rand(-.3, .3), L = rand(.6, 1.1); // rusty runnels where the hot water spills over
+        part(deco, GEO.box, k % 2 ? 0xc98a4a : 0xb7773e, .16, .012, L, g.x + Math.sin(a)*(g.r*.7 + L/2), .057, g.z + Math.cos(a)*(g.r*.7 + L/2)).rotation.y = a; }
+      disc(g.r*.68, .06, 0xa6dfee, .045); // the pool's pale rim
+      disc(g.r*.58, .065, 0x4fb0d4, .048); // the hot blue pool
+      disc(g.r*.22, .07, 0x234a5e, .052); // the throat
+      for(let k = 0; k < Math.round(g.r*7); k++){ const a = k/Math.round(g.r*7)*6.28 + rand(-.2, .2), rr = g.r + rand(.35, .75), s = rand(.16, .34); // knobs of sinter on the rim
+        part(deco, k % 3 ? GEO.ico : GEO.dode, k % 4 ? 0xf1e8d2 : 0xd8b07a, s*1.3, s*rand(.5, .9), s*1.3, g.x + Math.cos(a)*rr, s*.3, g.z + Math.sin(a)*rr).rotation.set(rand(0, 3), rand(0, 3), 0); }
+    }
+  }};
+function onGeyser(g, u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.def.fly && (u.y || 0) < .6 && (u.x - g.x)**2 + (u.z - g.z)**2 < g.r*g.r; } // v287
+function tickGeysers(dt){ // v287: each geyser bubbles, then blows
+  const t = state.time, t0 = t - dt;
+  for(const g of MAP.geysers){
+    const k1 = Math.floor((t - g.ph)/GEYSER_T), k0 = Math.floor((t0 - g.ph)/GEYSER_T), next = (k1 + 1)*GEYSER_T + g.ph;
+    if(!SFX.quiet && next >= GEYSER_T0 && next - t < GEYSER_WARN && fxRand() < dt*14) puff(g.x + (fxRand() - .5)*g.r*.9, .25, g.z + (fxRand() - .5)*g.r*.9, 0xeaf6fb, .18 + fxRand()*.16, true); // it bubbles
+    if(!SFX.quiet && fxRand() < dt*1.5) puff(g.x + (fxRand() - .5)*.4, .5, g.z + (fxRand() - .5)*.4, 0xf4f8fa, .3 + fxRand()*.2, true); // a wisp of steam all the while
+    if(k1 === k0 || t < GEYSER_T0) continue;
+    let n = 0;
+    for(const u of units) if(onGeyser(g, u)){ const dx = u.x - g.x, dz = u.z - g.z; u.hurt(GEYSER_DMG, dx || .01, dz, GEYSER_KNOCK, GEYSER_LIFT, false, null); u.gyN = (u.gyN || 0) + 1; n++; }
+    if(!SFX.quiet){ for(let k = 0; k < 7; k++) puff(g.x + (fxRand() - .5)*.5, .4 + k*.75, g.z + (fxRand() - .5)*.5, k % 2 ? 0xffffff : 0xe3eff5, .7 + k*.15, true); // the column of steam
+      puff(g.x, .12, g.z, 0xeaf3f7, g.r + .5, false, 'ring'); for(let k = 0; k < 4; k++){ const a = k*1.57 + fxRand(); puff(g.x + Math.cos(a)*g.r*.7, .5, g.z + Math.sin(a)*g.r*.7, 0x9fd6ec, .3, true); } // a ring and a splash of hot water
+      shake = Math.max(shake, n ? .15 : .06); SFX.play('steam'); }
+  }
+}
 function inBush(x, z){ for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < b.r*b.r) return true; return false; } // v283: in a thicket of «Заросли»
 function inMarsh(x, z){ for(const p of MAP.marsh || []) if((x-p.x)**2 + (z-p.z)**2 < p.r*p.r) return true; return false; } // v81: wading in a pool of «Болото»
 function lakeWaypoint(u, gx, gz){ // v72: null when the straight way stays dry; else a point on the shore: the tangent from afar, a step round it near
@@ -3677,6 +3713,7 @@ function buildWorld(themeKey, mapKey){
     for(const b of bridges) if(x > b.x0-3 && x < b.x1+3 && z > b.z0-3 && z < b.z1+3) return false;
     for(const f of MAP.fords || []) if(x > f.x0-2 && x < f.x1+2 && z > f.z0-2 && z < f.z1+2) return false; // v60: keep trees out of the ford's mouths
     for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < (b.r + 1.5)**2) return false; // v283: nor in a thicket
+    for(const g of MAP.geysers || []) if((x-g.x)**2 + (z-g.z)**2 < (g.r + 2)**2) return false; // v287: nor by a geyser
     return true;
   };
   for(const c of MAP.circles){
@@ -9755,7 +9792,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost'}; // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano'}; // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
@@ -9764,7 +9801,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${MAP_TIP[m] ? ` · ${MAP_TIP[m]}` : ''}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море'}; // v283, v285
+const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает'}; // v283, v285, v287
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -10821,6 +10858,7 @@ function step(dt){
     state.time += dt;
     if(walls.length) tickWalls(dt); // v225
     if(floes.length) tickFloes(dt); // v263
+    if(MAP.geysers) tickGeysers(dt); // v287: «Долина гейзеров»
     tickThreads(dt); // v267: the star spinners' threads
     if(pastQ.length) tickPast(dt); // v268: the second hands' shadows from the past
     for(const u of units){ u.haste = false; u.guard = 0; u.lust = null; u.hot = null; }
