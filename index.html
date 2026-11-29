@@ -216,6 +216,13 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 .rwc:active{transform:translateY(2px);box-shadow:none}
 .rwc{position:relative}.rwc .bd{position:absolute;top:2px;right:3px;font-style:normal;font-size:9.5px;font-weight:800;line-height:1;color:var(--ink-soft)}
 #raceBox .mbox{gap:8px}
+#mapBox .mbox{gap:8px;width:min(560px,100%)}#mapBox .sub{margin-bottom:0} /* v293: the sandbox field picker */
+.mpg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mpc{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px 6px 6px;border-radius:14px;background:var(--panel);border:2px solid var(--line);box-shadow:0 2px 0 var(--line);font-family:var(--f-body);color:var(--ink);text-align:left;cursor:pointer}
+.mpc svg{flex:none;width:60px;height:60px;border-radius:10px;display:block}.mpc .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mpc b{font-size:13.5px;font-weight:900;line-height:1.15}.mpc small{font-size:11px;font-weight:700;line-height:1.25;color:var(--ink-soft)}
+.mpc.on{border-color:var(--gold);background:#fff3cf;box-shadow:0 2px 0 var(--gold)}.mpc:active{transform:translateY(2px);box-shadow:none}
+@media (orientation:landscape) and (max-height:560px){#mapBox .mbox{width:min(760px,100%)}.mpg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .rwd{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rwdb{min-height:40px;border-radius:12px;background:var(--panel);border:2px solid var(--line);box-shadow:0 2px 0 var(--line);font-family:var(--f-body);font-weight:800;font-size:13.5px;color:var(--ink);cursor:pointer}
 .rwdb.on{border-color:var(--gold);background:#fff3cf;box-shadow:0 2px 0 var(--gold)}.rwdb small{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft)}
@@ -233,7 +240,7 @@ body.photo #hud,body.photo #follow,body.photo #tray{visibility:hidden} /* v50: p
 #result .mbox{text-align:center;align-items:stretch}
 /* v9 unit guide («Бойцы»): one card per unit with its numbers, what it beats and what beats it */
 .chip{align-self:center;background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--f-body);font-weight:800;font-size:14px;color:var(--ink)}
-#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox{background:rgba(20,32,52,.35)}
+#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox,#mapBox{background:rgba(20,32,52,.35)}
 #boonBox .cxh b{font-size:24px}
 #boonList{display:flex;flex-direction:column;gap:8px}
 .boon{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:2px solid var(--gold);box-shadow:0 3px 0 var(--line);border-radius:16px;padding:12px;font-family:var(--f-body);color:var(--ink);cursor:pointer}
@@ -564,8 +571,8 @@ body.photo #callout{visibility:hidden}
 @media (prefers-reduced-motion: reduce){#resStars .rs>span.on{animation:none}}
 @media (orientation:portrait) and (max-height:700px){#result .mbox{gap:8px;padding-top:12px}#resStars .rs>span{width:42px;height:42px}#resStars .rs>span.r1{width:54px;height:54px;margin-bottom:9px}#result #resTitle{font-size:26px;padding:6px 10px 8px;margin-top:0;margin-bottom:2px}#resText{font-size:13px;gap:2px}#resText .tip,#resText .unl{padding:6px 8px}#result .rlinks .linkbtn{min-height:32px;padding:3px 8px;font-size:12.5px}.rbtns{gap:8px}#result .big{height:48px}} /* a short phone: the result still fits without scrolling */
 /* the other windows (settings, «Бойцы», «Награды», race war, gifts, army code, share): the same outlined card over a darker scene, and a red close button */
-#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox{background:radial-gradient(120% 80% at 50% 35%,rgba(10,22,46,.3),rgba(8,16,36,.7))}
-:is(#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox) .mbox{border:3px solid var(--nv);border-radius:26px;box-shadow:0 6px 0 var(--nv),0 22px 50px rgba(5,12,30,.45)}
+#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox,#mapBox{background:radial-gradient(120% 80% at 50% 35%,rgba(10,22,46,.3),rgba(8,16,36,.7))}
+:is(#codex,#medals,#shareBox,#codeBox,#opts,#boonBox,#raceBox,#mapBox) .mbox{border:3px solid var(--nv);border-radius:26px;box-shadow:0 6px 0 var(--nv),0 22px 50px rgba(5,12,30,.45)}
 .cxh b{color:var(--ink);letter-spacing:-.01em}
 .cxh .iconbtn{width:42px;height:42px;border-radius:13px;border:2.5px solid var(--nv);background:linear-gradient(#ff8a70,#d2352b);color:#fff;font-size:18px;text-shadow:0 2px 0 rgba(90,10,0,.45);
   box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.15),0 3px 0 var(--nv)}
@@ -759,6 +766,13 @@ body.photo #callout{visibility:hidden}
     </div>
   </div>
 
+  <div id="mapBox" class="overlay" hidden role="dialog" aria-label="Поле боя">
+    <div class="mbox">
+      <div class="cxh"><b>🗺️ Поле боя</b><button class="iconbtn" id="mapClose" aria-label="Закрыть">✕</button></div>
+      <div class="sub">Бойцы, которые не влезут в зону на новом поле, вернутся в кошелёк.</div>
+      <div class="mpg" id="mapGrid"></div>
+    </div>
+  </div>
   <div id="codeBox" class="overlay" hidden role="dialog" aria-label="Код армии">
     <div class="mbox">
       <b>Код армии</b>
@@ -9944,14 +9958,53 @@ $('codeLoad').onclick = () => {
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
 const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn'}; // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
-$('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
-  const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
-  const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
+function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
+  const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
   MAP = MAPS[m]; buildWorld(L.theme, m); world.userData.zones.forEach(z => z.visible = true); fitPlacement();
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${MAP_TIP[m] ? ` · ${MAP_TIP[m]}` : ''}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
-};
+}
+/* v293: the field picker. Every sandbox field as a card: a plan of it from above (blue zone at the bottom, as the portrait camera
+   sees it), its name and what is special there. */
+const MAP_DESC = {island:'Большой круглый остров', bridge:'Два острова и узкий мост', archipelago:'Островок посередине и два моста',
+  lanes:'Длинные мосты по краям и островок посередине', isthmus:'Два острова и перешеек', ruins:'Ряд развалин поперёк острова',
+  ford:'Мелкий брод: в воде идут медленно', lake:'Озеро: в глубине тонут', swamp:'Лужи топи: в них вязнут',
+  thicket:'Кусты: стрелы бьют вдвое слабее', floe:'На льду от удара летят дальше', geyser:'Гейзеры по очереди бьют паром',
+  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю'};
+function mapPlan(key){ // a small top-down SVG plan of a field
+  const M = MAPS[key], f = n => +n.toFixed(2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for(const c of M.circles){ x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); }
+  const S = Math.max(x1 - x0, z1 - z0) + 4, cx = (x0 + x1)/2, cz = (z0 + z1)/2, bx = f(cx - S/2), bz = f(cz - S/2);
+  const rect = (r, fill, more) => `<rect x="${f(r.x0)}" y="${f(r.z0)}" width="${f(r.x1 - r.x0)}" height="${f(r.z1 - r.z0)}" fill="${fill}"${more || ''}/>`;
+  const disc = (x, z, r, fill, more) => `<circle cx="${f(x)}" cy="${f(z)}" r="${f(r)}" fill="${fill}"${more || ''}/>`;
+  let s = `<svg viewBox="${bx} ${bz} ${f(S)} ${f(S)}" aria-hidden="true"><rect x="${bx}" y="${bz}" width="${f(S)}" height="${f(S)}" fill="#7ccfe3"/>`;
+  for(const r of M.fords || []) s += rect(r, '#b5e8f2');
+  for(const r of M.ice || []) s += rect(r, '#eef8fc');
+  s += M.circles.map(c => disc(c.x, c.z, c.r, M.wall ? '#e2cd98' : '#9bd16c')).join('');
+  for(const r of M.bridges || []) s += rect(r, '#a8713f');
+  M.zones.forEach((r, t) => { s += rect(r, t ? '#e8463c' : '#2f6fe0', ` fill-opacity=".38" stroke="${t ? '#e8463c' : '#2f6fe0'}" stroke-width=".6" rx="1.2"`); });
+  for(const l of M.lakes || []) s += disc(l.x, l.z, l.r, '#8fdcee') + disc(l.x, l.z, l.deep || l.r*.7, '#3f9fd0');
+  for(const p of M.marsh || []) s += disc(p.x, p.z, p.r, '#7d8f45');
+  for(const b of M.bush || []) s += disc(b.x, b.z, b.r, '#3f7f34');
+  for(const g of M.geysers || []) s += disc(g.x, g.z, g.r, '#4fb0d4', ' stroke="#fff" stroke-width=".6"');
+  for(const [x, z, ry] of M.ruins || []) s += `<rect x="${f(x - 1.5)}" y="${f(z - .6)}" width="3" height="1.2" fill="#8d857a" transform="rotate(${f(-ry*180/Math.PI)} ${f(x)} ${f(z)})"/>`;
+  if(M.wall) for(const c of M.circles) s += disc(c.x, c.z, c.r - .3, 'none', ' stroke="#8f8576" stroke-width="1.2"');
+  for(const [x, z] of M.mills || []) s += disc(x, z, 1.3, '#d9ccb3', ' stroke="#b5553f" stroke-width=".6"');
+  return s + '</svg>';
+}
+const MapPick = (() => {
+  const plans = {};
+  function draw(){ const L = state.level;
+    $('mapGrid').innerHTML = Object.keys(SB_MAPS).map(m => `<button class="mpc${m === L.map ? ' on' : ''}" data-m="${m}" aria-pressed="${m === L.map}">${plans[m] || (plans[m] = mapPlan(m))}<span class="t"><b>${MAP_NAMES[m]}</b><small>${MAP_DESC[m] || ''}</small></span></button>`).join(''); }
+  function open(){ const L = state.level; if(!L || !L.maps || state.mode !== 'place') return; draw(); $('mapBox').hidden = false; $('mapBox').scrollTop = 0; SFX.play('pop'); }
+  function close(){ $('mapBox').hidden = true; }
+  $('mapGrid').onclick = e => { const b = e.target.closest('.mpc'); if(!b) return; close(); if(b.dataset.m !== state.level.map) sbSetMap(b.dataset.m); };
+  $('mapClose').onclick = close;
+  $('mapBox').onclick = e => { if(e.target === $('mapBox')) close(); };
+  return {open, close};
+})();
+$('mapBtn').onclick = () => MapPick.open(); // v293: the picker (it was: the next field)
 const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых'}; // v283, v285, v287, v288, v291
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
