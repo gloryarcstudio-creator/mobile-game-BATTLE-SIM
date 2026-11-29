@@ -3623,6 +3623,11 @@ const LEVELS = [
    // v305: value 2100, the back line on the rings that fall at 18 and 24 s. lvl2 8 seeds, «Остров обвалов» vs «Остров»: random mixes 47/60 vs 9/60;
    // 3★ armies 2 (shie26 @1300, shie13 arch16 @1290) vs 0, 2★ 9 vs 2; winning time median 27 s vs 50 s. (+2 hammers: 37/60 and no 3★; 8 shields: 55/60.)
    enemy:()=>[...F('shield',0,-5,10,10,1.5), ...F('hammer',0,-7,4,4,2), ...F('archer',0,-12.5,12,12,1.7), ...F('catapult',0,-14.5,6,6,3.6)]},
+  {name:'Через стену', theme:'shrooms', map:'bounce', budget:1600, stars:[1450,1300], color:'#e2475a', bonus:true,
+   hint:'Испытание: враг спрятал Лучников за стеной из Щитоносцев. На обычном поле атаку расстреляли бы у стены, но здесь посередине большие грибы: кто на них наступит, перелетает на 9 м вперёд, прямо через стену к Лучникам. Ставь Рубак напротив грибов.',
+   // v307: value 2320, charging. lvl2 8 seeds, «Прыгучие грибы» vs «Остров»: 3★ armies 4 (braw65 @1300 7/8, shie26 @1300 8/8) vs 0, 2★ 12 vs 0;
+   // Рубаки only win 7/8 to 8/8 from 1300 up (on «Остров» 0/8 at any budget). Random mixes 0/60 on both. (10 shields, 20 archers, 2 healers, 2 catapults: 27 armies for 3★.)
+   enemy:()=>[...F('shield',0,-6,12,12,1.4), ...F('archer',0,-9.5,28,14,1.4), ...F('healer',0,-12.5,4,4,3), ...F('catapult',0,-14,3,3,7)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
