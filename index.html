@@ -1731,7 +1731,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом', pits:'Волчьи ямы'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -2223,6 +2223,28 @@ function kegBlast(k){ // v314: a stack blows
   if(!SFX.quiet){ puff(k.x, .7, k.z, 0xffb02e, 1.9); puff(k.x, .5, k.z, 0xfff1b0, 1.1); puff(k.x, 1.4, k.z, 0x5f5a55, 2.6, true); puff(k.x, .15, k.z, 0xffe2a0, KEG_R, false, 'ring');
     for(let i = 0; i < 3; i++){ const a = i*2.09 + .5; puff(k.x + Math.cos(a)*.55, .8, k.z + Math.sin(a)*.55, 0xff8a2a, 1.3); puff(k.x + Math.cos(a)*.9, 1, k.z + Math.sin(a)*.9, 0x7a5232, .35, true); } // each keg, and its staves
     shake = Math.max(shake, .4); if(state.time - kegBoomT > .12){ SFX.play('boom'); SFX.buzz(20); kegBoomT = state.time; } }
+}
+/* v316 «Волчьи ямы»: pits [x, z] (MAP.traps) under straw covers in two rows across the middle; the row on one side is the other's turned half round.
+   pitS holds each pit's state for the battle under way (spawnSetup() covers them all again): open once someone has stepped on it.
+   A fighter on foot whose middle comes within PIT_R of a pit's falls in and is out of the battle; one PIT_BIG m across or more stumbles
+   (PIT_BIGK of his full health and PIT_STUN s). Either way the pit is spent. */
+const PIT_R = .85, PIT_BIG = 2, PIT_BIGK = .25, PIT_STUN = 1.5;
+MAPS.pits = {circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], traps:[[-9,1.4],[-5,1.4],[-1,1.4],[3,1.4],[7,1.4],[11,1.4],[9,-1.4],[5,-1.4],[1,-1.4],[-3,-1.4],[-7,-1.4],[-11,-1.4]],
+  build(deco){ PitFx.build(this, deco); }};
+let pitS = [];
+function pitReset(){ pitS = MAP && MAP.traps ? MAP.traps.map(([x, z]) => ({x, z, open:false})) : []; } // v316: every pit covered again
+function pitStep(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.def.fly && !u.def.decoy && !u.def.segN && !u.arc && !u.clingTo && !u.rideH && !u.hidden && !(u.y > .3); }
+function tickPits(dt){ // v316: who steps on a cover goes through
+  for(const p of pitS){ if(p.open) continue;
+    for(const u of units){ if(!pitStep(u) || (u.x - p.x)**2 + (u.z - p.z)**2 > PIT_R*PIT_R) continue;
+      p.open = true; p.at = state.time; u.ptN = (u.ptN || 0) + 1;
+      const big = 2*u.r >= PIT_BIG;
+      if(big){ u.hurt(PIT_BIGK*u.maxHp, .01, 0, 0, 0, false, null); u.wake = Math.max(u.wake || 0, PIT_STUN); u.retarget = 0; } // too big to fall in: he stumbles
+      else { u.x = p.x; u.z = p.z; u.kx = u.kz = 0; u.hurt(u.hp + 1e4, .01, 0, 0, 0, false, null); if(u.dead) u.pitY = .55; else u.wake = Math.max(u.wake || 0, PIT_STUN); }
+      if(!SFX.quiet){ puff(p.x, .3, p.z, 0xd9b45a, 1.1); puff(p.x, .2, p.z, 0x8a6a42, 1.5, false, 'ring'); puff(p.x, .6, p.z, 0x7a6248, .9, true); SFX.play('pit');
+        if(!big) Callout.say(BIG[u.type] ? `${u.def.name} в яме!` : 'В яму!', 1 - u.team, BIG[u.type] ? 3 : 1); }
+      break; }
+  }
 }
 function windBlows(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.tortBy && !u.arc && !u.clingTo && !u.def.fly && !(u.stoneT > 0); } // v291
 function tickWind(dt){ // v291: the gust drives every fighter on foot sideways
@@ -3879,6 +3901,7 @@ const SFX = (() => {
     whoosh(){ nz('bandpass', 300, 1.2, .35, .1, 1400); },
     thud(){ tone('sine', 120*R(), 40, .3, .45); nz('lowpass', 500, .7, .2, .22); },
     crumble(){ tone('sine', 55*R(), 26, .9, .45); nz('lowpass', 300*R(), .8, .8, .4, 80); }, // v304: an arc of land breaks off
+    pit(){ nz('lowpass', 900*R(), .9, .35, .3, 200); tone('triangle', 180*R(), 70, .3, .18); nz('bandpass', 2400, 1.5, .15, .08, 1200); }, // v316: a cover gives way
     fuse(){ nz('highpass', 3500, .8, .45, .05, 6500); tone('square', 1800*R(), 2400, .08, .015); }, // v314: a keg's fuse catches
     bounce(){ tone('sine', 150*R(), 560, .28, .22); tone('triangle', 300*R(), 900, .18, .06, .04); }, // v306: a mushroom flings a fighter
     star(){ nz('bandpass', 2400*R(), 1.4, .45, .16, 500); tone('sine', 95*R(), 34, .7, .55, .38); nz('lowpass', 500*R(), .8, .6, .35, 90); }, // v308: a star whistles down and strikes
@@ -6042,7 +6065,7 @@ class Unit{
     if(INST) this.own = rigOwners(this.mesh); else scene.add(this.mesh);
     this.sync();
   }
-  sync(){ const fl = this.def.fly && !this.dead, wd = !fl && this.y < .05 && ((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z)) || (MAP.marsh && inMarsh(this.x, this.z))) ? .24 : 0; this.mesh.position.set(this.x, this.y - wd - (MAP.quick && !fl && this.y < .05 && inQuick(this.x, this.z) ? Math.min(.45, .06*((this.def.mass || 1) - 1)) : 0) - (this.plgT > 0 && !this.dead ? .55 : 0) + (fl ? .9 + Math.sin(this.phase*2.2)*.12 : 0) + (MAP.hills ? hillY(this.x, this.z) : 0), this.z); // v114: a flier hovers (v310: on a hill, higher) // v60: knee-deep in a ford
+  sync(){ const fl = this.def.fly && !this.dead, wd = !fl && this.y < .05 && ((MAP.fords && inFord(this.x, this.z)) || (MAP.lakes && inShallow(this.x, this.z)) || (MAP.marsh && inMarsh(this.x, this.z))) ? .24 : 0; this.mesh.position.set(this.x, this.y - wd - (MAP.quick && !fl && this.y < .05 && inQuick(this.x, this.z) ? Math.min(.45, .06*((this.def.mass || 1) - 1)) : 0) - (this.plgT > 0 && !this.dead ? .55 : 0) + (fl ? .9 + Math.sin(this.phase*2.2)*.12 : 0) + (MAP.hills ? hillY(this.x, this.z) : 0) - (this.pitY || 0), this.z); // v114: a flier hovers (v310: on a hill, higher) // v60: knee-deep in a ford
     if(wd && !this.dead && !SFX.quiet && state.mode === 'battle' && Math.hypot(this.x - (this.spx ?? this.x), this.z - (this.spz ?? this.z)) > 1.1){ puff(this.x, -.08, this.z, 0xffffff, .7, false, 'ring'); this.spx = this.x; this.spz = this.z; } // a splash every metre or so
     if(!wd) this.spx = this.spz = null; if(!this.dead){ const w = this.netT > 0 ? Math.min(1, this.netT*2) : 0; this.mesh.rotation.set(0, this.face + (w ? Math.sin(this.netT*29)*.13*w : 0), w ? Math.sin(this.netT*21)*.06*w : 0); } } // v47: a tangled unit twists and rocks in the net
   hurt(amount, dx, dz, knock, lift, ranged, src){
@@ -6192,7 +6215,7 @@ class Unit{
         _q.setFromAxisAngle(this.fallAxis, this.fall); this.mesh.quaternion.copy(_q).multiply(this.yaw);
       }
       if(sinking) this.y -= dt*.3;
-      this.mesh.position.set(this.x, this.y + (this.type === 'beast' || this.type === 'mammoth' || this.type === 'sandworm' ? .4 : this.def.mount ? .3 : .1)*Math.sin(this.fall) + (MAP.hills ? hillY(this.x, this.z) : 0), this.z);
+      this.mesh.position.set(this.x, this.y + (this.type === 'beast' || this.type === 'mammoth' || this.type === 'sandworm' ? .4 : this.def.mount ? .3 : .1)*Math.sin(this.fall) + (MAP.hills ? hillY(this.x, this.z) : 0) - (this.pitY || 0), this.z);
       if(this.deadT > 9) this.remove();
       return;
     }
@@ -9541,6 +9564,39 @@ const KegFx = (() => {
   }
   return {build, tick};
 })();
+/* v316: the pits of «Волчьи ямы». One cover shape (loose bundles of straw lying every which way, two branches) and one open-pit shape (a dark hole,
+   a ring of dug earth, broken sticks), each drawn at every pit by an instanced mesh; a spent pit hides its cover and shows its hole. In
+   placing every pit is covered; in battle it shows pitS. Nothing here touches the battle's dice. */
+const PitFx = (() => {
+  let cov = null, hole = null, list = [];
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function coverShape(){ const g = new THREE.Group();
+    part(g, GEO.cyl10, 0xd9b45a, PIT_R + .12, .06, PIT_R + .12, 0, .03, 0); part(g, GEO.cyl10, 0xc9a24a, PIT_R - .2, .05, PIT_R - .2, 0, .08, 0); // straw, a little heaped
+    for(let i = 0; i < 9; i++){ const x = ((i % 3) - 1)*.42 + Math.sin(i*2.7)*.12, z = (Math.floor(i/3) - 1)*.42 + Math.cos(i*1.9)*.12; // loose bundles of straw lying every which way
+      const s = part(g, GEO.box, [0xe3c46a, 0xc9a24a, 0xd6b257][i % 3], .16, .07, .55 + (i % 4)*.12, x, .12 + (i % 2)*.03, z); s.rotation.set(0, i*1.37, Math.sin(i)*.15); }
+    for(let i = 0; i < 2; i++){ const s = part(g, GEO.box, 0x6e5230, .06, .05, 2*PIT_R, (i - .5)*.5, .1, 0); s.rotation.y = .5 + i*1.9; } // two branches poking out
+    return bake(g, [], VC_MAT)[0].geometry; }
+  function holeShape(){ const g = new THREE.Group();
+    part(g, GEO.cyl10, 0x6b4a2a, PIT_R + .35, .1, PIT_R + .35, 0, .03, 0); part(g, GEO.cyl10, 0x1d140c, PIT_R, .06, PIT_R, 0, .07, 0); // the earth thrown up, the hole
+    for(let i = 0; i < 3; i++){ const s = part(g, GEO.box, 0x7a5a30, .07, .05, 1, Math.cos(i*2.1)*PIT_R*.7, .12, Math.sin(i*2.1)*PIT_R*.7); s.rotation.set(.3, i*2.1 + .6, .2); } // broken sticks
+    for(let i = 0; i < 4; i++){ const a = i*1.6 + .4; part(g, GEO.cone, 0xc9a24a, .08, .18, .08, Math.cos(a)*(PIT_R + .2), .12, Math.sin(a)*(PIT_R + .2)); } // straw blown aside
+    return bake(g, [], VC_MAT)[0].geometry; }
+  function build(M, deco){
+    list = (M.traps || []).map(([x, z], i) => ({x, z, yaw:i*1.3, open:false}));
+    cov = new THREE.InstancedMesh(coverShape(), VC_MAT, list.length); hole = new THREE.InstancedMesh(holeShape(), VC_MAT, list.length); world.add(cov, hole);
+    list.forEach((p, i) => put(p, i)); cov.instanceMatrix.needsUpdate = hole.instanceMatrix.needsUpdate = true;
+  }
+  function put(p, i){ Q.setFromAxisAngle(UP, p.yaw);
+    M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.open ? 0 : 1)); cov.setMatrixAt(i, M4);
+    M4.compose(V.set(p.x, 0, p.z), Q, S.setScalar(p.open ? 1 : 0)); hole.setMatrixAt(i, M4); }
+  function tick(){
+    if(!cov || !MAP.traps || !list.length) return;
+    const live = (state.mode === 'battle' || state.mode === 'over') && pitS.length === list.length; let dirty = false;
+    list.forEach((p, i) => { const o = !!(live && pitS[i].open); if(o !== p.open){ p.open = o; put(p, i); dirty = true; } });
+    if(dirty) cov.instanceMatrix.needsUpdate = hole.instanceMatrix.needsUpdate = true;
+  }
+  return {build, tick};
+})();
 /* v306: the springy mushrooms of «Прыгучие грибы»: a fat spotted cap on a short stem, baked; squash() sets it squashing, tick() springs it back. */
 const PadFx = (() => {
   let pads = [];
@@ -10542,7 +10598,7 @@ function clearUnits(){
   for(const p of puffPool){ p.on = false; p.m.visible = false; }
   alive[0].length = alive[1].length = 0;
 }
-function spawnSetup(setup){ clearUnits(); kegReset(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = u.held0 = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
+function spawnSetup(setup){ clearUnits(); kegReset(); pitReset(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = u.held0 = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
 const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
   key(){ const L = state.level; return L.daily ? 'd' + L.day : L.sandbox ? 'sb' : L.race ? 'rw' + L.me : String(state.levelIdx); }, // v130: the race war keeps the last army of each race
   save(){
@@ -10647,7 +10703,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk'}; // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk', pits:'taiga'}; // v316: «Волчьи ямы» // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
   const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
@@ -10661,7 +10717,7 @@ const MAP_DESC = {island:'Большой круглый остров', bridge:'�
   lanes:'Длинные мосты по краям и островок посередине', isthmus:'Два острова и перешеек', ruins:'Ряд развалин поперёк острова',
   ford:'Мелкий брод: в воде идут медленно', lake:'Озеро: в глубине тонут', swamp:'Лужи топи: в них вязнут',
   thicket:'Кусты: стрелы бьют вдвое слабее', floe:'На льду от удара летят дальше', geyser:'Гейзеры по очереди бьют паром',
-  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке', crumble:'Остров рушится с краёв', bounce:'Гриб подкинет через строй', meteor:'Звёзды бьют в толпу', hills:'С холма бьют дальше и сильнее', twister:'Смерч швыряет лёгких', kegs:'Взрыв бочки ранит даже великанов'};
+  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке', crumble:'Остров рушится с краёв', bounce:'Гриб подкинет через строй', meteor:'Звёзды бьют в толпу', hills:'С холма бьют дальше и сильнее', twister:'Смерч швыряет лёгких', kegs:'Взрыв бочки ранит даже великанов', pits:'Кто первым наступит, тот и провалится'};
 function mapPlan(key){ // a small top-down SVG plan of a field
   const M = MAPS[key], f = n => +n.toFixed(2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for(const c of M.circles){ x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); }
@@ -10686,6 +10742,7 @@ function mapPlan(key){ // a small top-down SVG plan of a field
   for(const q of M.quick || []) s += disc(q.x, q.z, q.r, '#b98f52'); // v302
   for(const q of M.pads || []) s += disc(q.x, q.z, q.r, '#e2475a'); // v306
   for(const [x, z, r] of M.craters || []) s += disc(x, z, r + .8, '#f4c542'); // v308
+  for(const [x, z] of M.traps || []) s += disc(x, z, 1.3, '#d9b45a', ' stroke="#5a3d22" stroke-width=".45"'); // v316
   for(const [x, z] of M.kegs || []) s += disc(x, z, 1.5, '#b5482e', ' stroke="#3b2a20" stroke-width=".35"'); // v314: a stack of kegs
   if(M.twister) for(let k = 0; k < 2; k++){ let d = ''; for(let i = 0; i <= 80; i++){ const [x, z] = twPos(k, i*.5); d += `${i ? 'L' : 'M'}${f(x)} ${f(z)}`; } s += `<path d="${d}" fill="none" stroke="#6d5f4e" stroke-width="1.1" stroke-dasharray="2 1.4" stroke-opacity=".8"/>` + disc(...twPos(k, 0), 2.6, '#f2efe9', ' stroke="#6d5f4e" stroke-width=".8"'); } // v312
   for(const q of M.hills || []) s += disc(q.x, q.z, q.rb, '#6f9a45', ' stroke="#4d7431" stroke-width=".5"') + disc(q.x, q.z, q.rm, '#8fbd5c') + disc(q.x, q.z, q.rt, '#b4dc7c'); // v310
@@ -10708,7 +10765,7 @@ const MapPick = (() => {
 })();
 $('mapBtn').onclick = () => MapPick.open(); // v293: the picker (it was: the next field)
 const MAP_TIP = {ruins:'развалины посередине загораживают путь, их приходится обходить', ford:'в мелкой воде брода бойцы идут медленнее', lake:'по мелководью озера идут медленнее, а кого столкнут в глубину, тот тонет', swamp:'в лужах топи бойцы идут медленнее', // v294
-  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле', crumble:'остров рушится с краёв: каждые 6 с в море падает ещё одно кольцо земли, и кто стоит на нём, падает вместе с ним', bounce:'большие грибы посередине пружинят: кто на них наступит, перелетает на 9 м вперёд, прямо через вражеский строй', meteor:'с неба падают звёзды: каждые 3 с звезда бьёт туда, где бойцы стоят теснее всего, свои и чужие. Не собирай армию в толпу', hills:'у каждой стороны два холма: кто бьёт издалека и стоит на холме, достаёт врага в полтора раза дальше и бьёт на треть сильнее. Поставь стрелков на свои холмы', twister:'по острову бродят два смерча: лёгкого бойца смерч подхватывает и швыряет в сторону, бывает, что и в море, а тяжёлого только толкает. Здесь сильнее тяжёлые бойцы', kegs:'посреди острова стоят бочки с порохом: кто к ним подойдёт, тот и подожжёт, и через миг они рванут и отнимут у всех вокруг, своих и чужих, до трети здоровья. Громилам тут достаётся наравне с мелкими, а первым к бочкам лучше не лезть'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302, v304, v306, v308, v310, v312, v314
+  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле', crumble:'остров рушится с краёв: каждые 6 с в море падает ещё одно кольцо земли, и кто стоит на нём, падает вместе с ним', bounce:'большие грибы посередине пружинят: кто на них наступит, перелетает на 9 м вперёд, прямо через вражеский строй', meteor:'с неба падают звёзды: каждые 3 с звезда бьёт туда, где бойцы стоят теснее всего, свои и чужие. Не собирай армию в толпу', hills:'у каждой стороны два холма: кто бьёт издалека и стоит на холме, достаёт врага в полтора раза дальше и бьёт на треть сильнее. Поставь стрелков на свои холмы', twister:'по острову бродят два смерча: лёгкого бойца смерч подхватывает и швыряет в сторону, бывает, что и в море, а тяжёлого только толкает. Здесь сильнее тяжёлые бойцы', kegs:'посреди острова стоят бочки с порохом: кто к ним подойдёт, тот и подожжёт, и через миг они рванут и отнимут у всех вокруг, своих и чужих, до трети здоровья. Громилам тут достаётся наравне с мелкими, а первым к бочкам лучше не лезть', pits:'посреди острова волчьи ямы, прикрытые соломой: кто первым на яму наступит, тот в неё и провалится и из боя выбывает, а великан просто споткнётся. Пусти вперёд дешёвых бойцов, а дорогих держи позади'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302, v304, v306, v308, v310, v312, v314, v316
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -11775,6 +11832,7 @@ function step(dt){
     if(MAP.meteor) tickStars(dt); // v308: «Звёздный дождь»
     if(MAP.twister) tickTwisters(dt); // v312: «Смерчи»
     if(MAP.kegs) tickKegs(dt); // v314: «Бочки с порохом»
+    if(MAP.traps) tickPits(dt); // v316: «Волчьи ямы»
     tickThreads(dt); // v267: the star spinners' threads
     if(pastQ.length) tickPast(dt); // v268: the second hands' shadows from the past
     for(const u of units){ u.haste = false; u.guard = 0; u.lust = null; u.hot = null; }
@@ -12004,7 +12062,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); PadFx.tick(raw*(state.paused ? 0 : slowmo)); StarFx.tick(raw*(state.paused ? 0 : slowmo)); TwFx.tick(raw*(state.paused ? 0 : slowmo)); KegFx.tick(raw*(state.paused ? 0 : slowmo)); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); PadFx.tick(raw*(state.paused ? 0 : slowmo)); StarFx.tick(raw*(state.paused ? 0 : slowmo)); TwFx.tick(raw*(state.paused ? 0 : slowmo)); KegFx.tick(raw*(state.paused ? 0 : slowmo)); PitFx.tick(); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
