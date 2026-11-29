@@ -1731,7 +1731,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -2082,6 +2082,20 @@ function tickQuick(dt){ // v302: sand spurts round the heavy ones wading (visual
   if(SFX.quiet) return;
   for(const u of units){ if(u.dead || u.removed || u.def.fly || (u.def.mass || 1) <= 1.2 || !inQuick(u.x, u.z)) continue;
     if((u.qFx = (u.qFx || 0) - dt) <= 0){ u.qFx = .5/Math.min(4, u.def.mass); puff(u.x + (fxRand() - .5)*u.r*2, .1, u.z + (fxRand() - .5)*u.r*2, fxRand() < .5 ? 0xd8b478 : 0xf0d8a0, .22 + .04*Math.min(6, u.def.mass), true); } }
+}
+const CR_CORE = 11, CR_N = 6, CR_STEP = .25, CR_WARN = 2.5; // v304: the firm core, arcs per ring, the delay from arc to arc, the warning
+MAPS.crumble = {circles:[{x:0,z:0,r:CR_CORE}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], treeK:0,
+  rings:[{r0:21.5, r1:25.5, t:6, off:0}, {r0:18, r1:21.5, t:12, off:0.3}, {r0:14.5, r1:18, t:18, off:0.6}, {r0:11, r1:14.5, t:24, off:0.9}], // outermost first; t: when its first arc drops
+  build(deco){ CrumbleFx.build(this); }};
+function crumbleArc(x, z){ // v304: [ring, arc index] of a spot on the crumbling land, or null
+  const r = Math.hypot(x, z);
+  for(const g of MAP.rings) if(r >= g.r0 && r < g.r1){ const a = ((Math.atan2(z, x) - g.off) % 6.2832 + 6.2832) % 6.2832; return [g, Math.min(CR_N - 1, Math.floor(a/(6.2832/CR_N)))]; }
+  return null;
+}
+function crumbleT(g, k){ return g.t + k*CR_STEP; } // when arc k of ring g drops
+function crumbleUp(x, z){ // v304: is this spot of the crumbling land still there? (whole before the battle)
+  const h = crumbleArc(x, z); if(!h) return false;
+  return !(state.mode === 'battle' || state.mode === 'over') || state.time < crumbleT(h[0], h[1]);
 }
 function windBlows(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.tortBy && !u.arc && !u.clingTo && !u.def.fly && !(u.stoneT > 0); } // v291
 function tickWind(dt){ // v291: the gust drives every fighter on foot sideways
@@ -3707,6 +3721,7 @@ const SFX = (() => {
     twang(){ tone('triangle', 440*R(), 210, .14, .12); },
     whoosh(){ nz('bandpass', 300, 1.2, .35, .1, 1400); },
     thud(){ tone('sine', 120*R(), 40, .3, .45); nz('lowpass', 500, .7, .2, .22); },
+    crumble(){ tone('sine', 55*R(), 26, .9, .45); nz('lowpass', 300*R(), .8, .8, .4, 80); }, // v304: an arc of land breaks off
     stomp(){ tone('sine', 72*R(), 32, .4, .55); nz('lowpass', 320, .7, .3, .32); },
     chime(){ tone('sine', 880, 880, .25, .08); tone('sine', 1320, 1320, .3, .05, .04); },
     boink(){ tone('triangle', 540*R(), 150, .2, .1); },
@@ -3933,6 +3948,7 @@ let world = null, T = THEMES.meadow, MAP = MAPS.island, skyTexture = null, block
 function onGround(x, z){
   if(MAP.lakes && inLake(x, z)) return false; // v72: the lake on «Озеро»
   for(const c of MAP.circles){ const dx = x-c.x, dz = z-c.z; if(dx*dx + dz*dz < c.r*c.r) return true; }
+  if(MAP.rings && crumbleUp(x, z)) return true; // v304: «Остров обвалов»: the rings round the core, till they fall
   const bs = MAP.bridges; if(bs) for(const b of bs) if(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true;
   const fs = MAP.fords; if(fs) for(const f of fs) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return true; // v60
   const is = MAP.ice; if(is) for(const f of is) if(x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return true; // v285: the sea ice of «Ледяной пролив»
@@ -3958,7 +3974,7 @@ function cliffDress(deco){
         part(deco, GEO.box, root ? T.trunk : T.leaves[(i + k) % T.leaves.length], root ? .08 : .06, L, root ? .08 : .06, c.x + ox*(c.r + .03), -.5 - L/2, c.z + oz*(c.r + .03)).rotation.set(rand(-.08, .08), 0, rand(-.08, .08));
         if(!root) for(const f of k === 0 ? [.45, 1] : [1]) part(deco, GEO.ico, T.leaves[(i + k) % T.leaves.length], .18, .12, .18, c.x + ox*(c.r + .06), -.5 - L*f, c.z + oz*(c.r + .06)); } // leaf tufts down a vine
     }
-    for(let i = 0, tries = 0; i < Math.max(2, Math.round(c.r/6)) && tries++ < 40; ){ // small rocks floating beside the island
+    for(let i = 0, tries = 0; i < (MAP.rings ? 0 : Math.max(2, Math.round(c.r/6))) && tries++ < 40; ){ // small rocks floating beside the island (v304: none under «Остров обвалов»)
       const a = rand(0, 6.28), d = c.r + rand(1.8, 4.5), x = c.x + Math.cos(a)*d, z = c.z + Math.sin(a)*d; if(covered(x, z, c, 3)) continue; i++;
       const s = rand(.5, 1.3), y = rand(-9, -4);
       part(deco, GEO.dode, T.cliff, s, s*.8, s, x, y, z).rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
@@ -4052,6 +4068,7 @@ function buildWorld(themeKey, mapKey){
     for(const f of MAP.lava || []) if(x > f.x0 - 4 && z > f.z0 - 2.6 && z < f.z1 + 2.6) return false; // v297: nor by the lava
     for(const s of MAP.springs || []) if((x-s.x)**2 + (z-s.z)**2 < (s.r + 3)**2) return false; // v300: nor by the spring
     for(const q of MAP.quick || []) if((x-q.x)**2 + (z-q.z)**2 < (q.r + 2.5)**2) return false; // v302: nor by the quicksand
+    if(MAP.rings) return false; // v304: none on «Остров обвалов»
     if(MAP.wind && x > -6) return false; // v291: on «Ветреный утёс» trees only on the far rim, so none hides the fighters the wind drives to the near one
     return true;
   };
@@ -9252,6 +9269,55 @@ const FogFx = (() => {
   }
   return {set, tick};
 })();
+/* v304: the arcs of «Остров обвалов». Each arc is one baked mesh (grass on top, rock under it, a few tufts and stones), pivoted on
+   its inner edge. Posed every frame from state.time: whole while placing; in the battle it cracks and shakes for CR_WARN s, then
+   drops and tips outward, and is hidden once far below. A dark crack line marks each ring's inner edge while it is warned. */
+const CrumbleFx = (() => {
+  let arcs = [], cracks = [];
+  function sector(r0, r1, a0, a1, depth, y){ // a flat ring sector in the world's XZ plane, from y - depth to y
+    const s = new THREE.Shape(), n = 10;
+    for(let i = 0; i <= n; i++){ const a = a0 + (a1 - a0)*i/n; s[i ? 'lineTo' : 'moveTo'](Math.cos(a)*r1, -Math.sin(a)*r1); }
+    for(let i = n; i >= 0; i--){ const a = a0 + (a1 - a0)*i/n; s.lineTo(Math.cos(a)*r0, -Math.sin(a)*r0); }
+    return new THREE.ExtrudeGeometry(s, {depth, bevelEnabled:false, curveSegments:4}).rotateX(-Math.PI/2).translate(0, y - depth, 0);
+  }
+  function build(M){
+    arcs = []; cracks = [];
+    const W = 6.2832/CR_N, grass2 = T.grass2 || new THREE.Color(T.grass).multiplyScalar(.9).getHex();
+    for(const g of M.rings) for(let k = 0; k < CR_N; k++){
+      const a0 = g.off + k*W + .004, a1 = g.off + (k + 1)*W - .004, am = (a0 + a1)/2, r0 = g.r0 === CR_CORE ? CR_CORE - .4 : g.r0;
+      const px = Math.cos(am)*g.r0, pz = Math.sin(am)*g.r0, root = new THREE.Group(); root.position.set(px, 0, pz); world.add(root);
+      const add = (geo, c) => part(root, geo.translate(-px, 0, -pz), c, 1, 1, 1, 0, 0, 0);
+      add(sector(r0, g.r1, a0, a1, .8, 0), T.grass); // the turf
+      add(sector(r0 + .1, g.r1 - .35, a0 + .01, a1 - .01, 4.2, -.8), T.cliff); // the rock under it
+      add(sector(r0 + .5, g.r1 - 1.3, a0 + .05, a1 - .05, 3.2, -5), new THREE.Color(T.cliff).multiplyScalar(.85).getHex()); // and a narrower lump below
+      for(let i = 0; i < 7; i++){ const a = rand(a0 + .03, a1 - .03), r = rand(r0 + .6, g.r1 - .6), x = Math.cos(a)*r - px, z = Math.sin(a)*r - pz;
+        if(i < 3) part(root, GEO.cyl, grass2, rand(.4, .9), .03, rand(.3, .7), x, .012, z).rotation.y = rand(0, 3); // patches
+        else if(i < 6) for(let q = 0; q < 3; q++) part(root, GEO.cone, T.leaves[(i + q) % T.leaves.length], .1, rand(.3, .5), .1, x + rand(-.18, .18), .2, z + rand(-.18, .18)); // tufts
+        else part(root, GEO.dode, T.rock, rand(.18, .3), rand(.1, .18), rand(.18, .3), x, .05, z).rotation.y = rand(0, 3); } // a stone
+      bake(root, [], VC_MAT).forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+      arcs.push({root, g, k, px, pz, am, t:crumbleT(g, k), fell:false});
+    }
+    for(const g of M.rings){ if(g.r0 === CR_CORE) continue; // the crack lines (the core's own edge needs none: its cliff shows when the last ring goes)
+      const m = new THREE.Mesh(new THREE.RingGeometry(g.r0 - .07, g.r0 + .07, 72).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0x2a1d16, transparent:true, opacity:0, depthWrite:false}));
+      m.position.y = .015; m.visible = false; world.add(m); cracks.push({m, g}); }
+    tick(0);
+  }
+  function tick(dt){
+    if(!arcs.length || !MAP.rings) return;
+    const on = state.mode === 'battle' || state.mode === 'over', t = state.time;
+    for(const c of arcs){
+      const tau = on ? t - c.t : -99, root = c.root;
+      if(tau < -CR_WARN){ root.position.set(c.px, 0, c.pz); root.rotation.set(0, 0, 0); root.visible = true; c.fell = false; continue; }
+      if(tau < 0){ const w = (1 + tau/CR_WARN)*.06; root.position.set(c.px + Math.sin(t*47 + c.k)*w, 0, c.pz + Math.cos(t*53 + c.k)*w); root.rotation.set(0, 0, 0); root.visible = true; // it shakes
+        if(!SFX.quiet && fxRand() < dt*6) puff(c.px + Math.cos(c.am)*(c.g.r1 - c.g.r0)*fxRand(), .2, c.pz + Math.sin(c.am)*(c.g.r1 - c.g.r0)*fxRand(), 0xcdb89a, .4, true); // dust
+        continue; }
+      if(!c.fell){ c.fell = true; if(!SFX.quiet && state.mode === 'battle' && tau < .5){ SFX.play('crumble'); shake = Math.max(shake, .18); for(let i = 0; i < 4; i++) puff(c.px + Math.cos(c.am)*(c.g.r1 - c.g.r0)*fxRand(), .3, c.pz + Math.sin(c.am)*(c.g.r1 - c.g.r0)*fxRand(), 0xcdb89a, .8, true); } }
+      const y = -7*tau*tau; root.visible = y > -40; root.position.set(c.px, y, c.pz); root.rotation.set(0, 0, 0); root.rotateOnAxis(new THREE.Vector3(-Math.sin(c.am), 0, Math.cos(c.am)), -Math.min(1.2, tau*.9)); // drops and tips outward
+    }
+    for(const c of cracks){ const tau = on ? t - c.g.t : -99, k = tau < -CR_WARN || tau > CR_STEP*CR_N ? 0 : Math.min(1, (tau + CR_WARN)/1); c.m.visible = k > .01; c.m.material.opacity = .8*k; }
+  }
+  return {build, tick};
+})();
 /* v300: the life of «Живой родник»: the water's glow breathes, and bright motes well up from it and drift away. Visual only (fxRand). */
 const SpringFx = (() => {
   let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
@@ -10283,7 +10349,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert'}; // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk'}; // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
   const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
@@ -10297,16 +10363,18 @@ const MAP_DESC = {island:'Большой круглый остров', bridge:'�
   lanes:'Длинные мосты по краям и островок посередине', isthmus:'Два острова и перешеек', ruins:'Ряд развалин поперёк острова',
   ford:'Мелкий брод: в воде идут медленно', lake:'Озеро: в глубине тонут', swamp:'Лужи топи: в них вязнут',
   thicket:'Кусты: стрелы бьют вдвое слабее', floe:'На льду от удара летят дальше', geyser:'Гейзеры по очереди бьют паром',
-  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке'};
+  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке', crumble:'Остров рушится с краёв'};
 function mapPlan(key){ // a small top-down SVG plan of a field
   const M = MAPS[key], f = n => +n.toFixed(2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for(const c of M.circles){ x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); }
+  for(const g of M.rings || []){ x0 = Math.min(x0, -g.r1); x1 = Math.max(x1, g.r1); z0 = Math.min(z0, -g.r1); z1 = Math.max(z1, g.r1); } // v304
   const S = Math.max(x1 - x0, z1 - z0) + 4, cx = (x0 + x1)/2, cz = (z0 + z1)/2, bx = f(cx - S/2), bz = f(cz - S/2);
   const rect = (r, fill, more) => `<rect x="${f(r.x0)}" y="${f(r.z0)}" width="${f(r.x1 - r.x0)}" height="${f(r.z1 - r.z0)}" fill="${fill}"${more || ''}/>`;
   const disc = (x, z, r, fill, more) => `<circle cx="${f(x)}" cy="${f(z)}" r="${f(r)}" fill="${fill}"${more || ''}/>`;
   let s = `<svg viewBox="${bx} ${bz} ${f(S)} ${f(S)}" aria-hidden="true"><rect x="${bx}" y="${bz}" width="${f(S)}" height="${f(S)}" fill="#7ccfe3"/>`;
   for(const r of M.fords || []) s += rect(r, '#b5e8f2');
   for(const r of M.ice || []) s += rect(r, '#eef8fc');
+  (M.rings || []).forEach((g, i) => { s += disc(0, 0, g.r1, ['#d6e3b4', '#c6dba0', '#b5d58c', '#a7d07c'][i % 4]); }); // v304: the rings that fall, paler the sooner
   s += M.circles.map(c => disc(c.x, c.z, c.r, M.wall ? '#e2cd98' : '#9bd16c')).join('');
   for(const r of M.bridges || []) s += rect(r, '#a8713f');
   M.zones.forEach((r, t) => { s += rect(r, t ? '#e8463c' : '#2f6fe0', ` fill-opacity=".38" stroke="${t ? '#e8463c' : '#2f6fe0'}" stroke-width=".6" rx="1.2"`); });
@@ -10337,7 +10405,7 @@ const MapPick = (() => {
 })();
 $('mapBtn').onclick = () => MapPick.open(); // v293: the picker (it was: the next field)
 const MAP_TIP = {ruins:'развалины посередине загораживают путь, их приходится обходить', ford:'в мелкой воде брода бойцы идут медленнее', lake:'по мелководью озера идут медленнее, а кого столкнут в глубину, тот тонет', swamp:'в лужах топи бойцы идут медленнее', // v294
-  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302
+  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле', crumble:'остров рушится с краёв: каждые 6 с в море падает ещё одно кольцо земли, и кто стоит на нём, падает вместе с ним'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302, v304
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -11629,7 +11697,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
