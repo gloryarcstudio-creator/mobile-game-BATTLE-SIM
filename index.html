@@ -3692,6 +3692,11 @@ const LEVELS = [
    // v309: value 3200, 160 Рубак packed. lvl2 8 seeds, «Звёздный дождь» vs «Остров»: random mixes 53/60 vs 26/60 (avg 86% vs 42%); 2★ 2 vs 2; no lvl2
    // recipe makes 3★, but 2 Рогача in front and 15 Лучников packed behind (1300) win 8/8 vs 0/8 (mapchk). Spread out they win 3/8. 120 Рубак: 58/60 vs 46/60, too easy.
    enemy:()=>[...F('brawler',0,-9.85,160,20,1.1)]},
+  {name:'Штурм высот', theme:'giants', map:'hills', budget:1600, stars:[1450,1300], color:'#6f9a45', bonus:true,
+   hint:'Испытание: враг засел на своих холмах, и оттуда его Лучники и Катапульты бьют в полтора раза дальше и на треть сильнее. Выставь вперёд Щитоносцев, им стрелы почти не страшны, а своих Лучников поставь на свои холмы: тогда и они будут бить дальше и сильнее.',
+   // v311: value 1440 (2 Катапульты and 12 Лучников held on its hills, 6 Щитоносцев, 2 Молотобойца, 12 Рубак). lvl2 8 seeds, «Холмы» vs «Остров»: random mixes 41/60
+   // vs 59/60 (avg 60% vs 96%); 3★ 2 vs 7, 2★ 10 vs 19. mapchk 16 seeds: 13 Щитоносцев + 16 Лучников on our hills (1290) 16/16, the same archers off the hills 11/16.
+   enemy:()=>[...H([[-6.5,-9.5],[6.5,-9.5]].flatMap(([x, z]) => [['catapult', x, z], ...[0,1,2,3,4,5].map(k => ['archer', x + Math.cos(k*1.047)*1.75, z + Math.sin(k*1.047)*1.75])])), ...F('shield',0,-4.5,6,6,1.6), ...F('hammer',0,-6,2,2,1.4), ...F('brawler',0,-7.5,12,12,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
