@@ -3780,6 +3780,11 @@ const LEVELS = [
    // v315: value 2520 (28 Всадников). lvl2 6 seeds, 30 random, «Бочки с порохом» vs «Остров»: random mixes 12/30 vs 4/30 (avg 41% vs 16%); 3★ 9 vs 6,
    // 2★ 16 vs 13. mapchk 8 seeds: 36 Рубак + 18 Лучников (1440) deep in the zone 6/8 vs 1/8, same army at the front 0/8 vs 0/8. 24 riders: too easy; 32: too hard.
    enemy:()=>[...F('rider',0,-6,28,7,2.8)]},
+  {name:'Волчья тропа', theme:'taiga', map:'pits', budget:1600, stars:[1450,1300], color:'#8a6a3a', bonus:true,
+   hint:'Испытание: враг засел за двумя рядами волчьих ям и ждёт. Кто первым пойдёт через ямы, тот в них и провалится. Пусти вперёд дешёвых Рубак: пусть они найдут ямы, а за ними пройдут Щитоносцы.',
+   // v317: value 1680, all holding. lvl2 6 seeds, 30 random, «Волчьи ямы» vs «Остров»: random mixes 1/30 vs 2/30 (avg 6% vs 9%); 3★ 0 vs 5, 2★ 2 vs 13
+   // (the harness puts shields in front). mapchk 8 seeds: 14 Рубак ahead of 20 Щитоносцев (1280) 8/8 vs 8/8; shields ahead 0/8 vs 8/8; 26 Щитоносцев 1/8 vs 8/8.
+   enemy:()=>[...H(F('shield',0,-4.5,12,12,1.6)), ...H(F('archer',0,-7,20,10,1.3)), ...H(F('catapult',0,-11,2,2,8))]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
