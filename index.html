@@ -1717,7 +1717,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -1854,6 +1854,34 @@ function tickGeysers(dt){ // v287: each geyser bubbles, then blows
       puff(g.x, .12, g.z, 0xeaf3f7, g.r + .5, false, 'ring'); for(let k = 0; k < 4; k++){ const a = k*1.57 + fxRand(); puff(g.x + Math.cos(a)*g.r*.7, .5, g.z + Math.sin(a)*g.r*.7, 0x9fd6ec, .3, true); } // a ring and a splash of hot water
       shake = Math.max(shake, n ? .15 : .06); SFX.play('steam'); }
   }
+}
+/* v288 «Арена»: a small round island (r 16) ringed by a low stone wall on its rim (MAP.wall). Whoever a push would carry over the rim
+   is stopped at the wall instead (wallStop, after the push moves him), so nobody falls into the sea here; one who hits it faster
+   than WALL_HARD m/s is hurt for WALL_K per m/s of it. Flyers pass over. A sand floor, four towers; no trees. */
+const WALL_HARD = 4, WALL_K = 3;
+MAPS.arena = {circles:[{x:0,z:0,r:16}], wall:true, zones:[{x0:-9,x1:9,z0:2,z1:11},{x0:-9,x1:9,z0:-11,z1:-2}],
+  build(deco, land){
+    const R = this.circles[0].r, disc = (r, h, c, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), M(c)); m.position.set(0, y, 0); m.receiveShadow = true; world.add(m); return m; };
+    disc(R - .4, .04, 0xd8c08c, .02); // the sand
+    disc(R*.42, .045, 0xcdb27c, .025); disc(R*.42 - .18, .05, 0xd8c08c, .03); // a raked ring round the middle
+    disc(1.1, .055, 0xc7a96f, .035); // and a mark at the centre
+    const n = Math.round(Math.PI*2*R/1.25);
+    for(let k = 0; k < n; k++){ const a = k/n*Math.PI*2, x = Math.sin(a)*R, z = Math.cos(a)*R, c = [0x9c9284, 0x8f8576, 0xa69c8d][k % 3];
+      part(deco, GEO.box, c, 1.32, 1.0, .7, x, .5, z).rotation.y = a; // a block of the wall
+      if(k % 2 === 0) part(deco, GEO.box, 0xb3a999, .62, .34, .74, x, 1.17, z).rotation.y = a; } // and a merlon on every other one
+    for(let k = 0; k < 4; k++){ const a = Math.PI/4 + k*Math.PI/2, x = Math.sin(a)*R, z = Math.cos(a)*R; // four round towers
+      part(deco, GEO.cyl, 0x978d7f, 1.05, 2.3, 1.05, x, 1.15, z); part(deco, GEO.cyl, 0xb3a999, 1.2, .3, 1.2, x, 2.45, z);
+      part(deco, GEO.cone, 0xa8533e, 1.25, 1.2, 1.25, x, 3.2, z); part(deco, GEO.box, 0x6b4630, .06, 1.1, .06, x, 4.2, z);
+      part(deco, GEO.box, 0xe0b23a, .5, .3, .03, x + .27, 4.55, z); }
+  }};
+function wallStop(u){ // v288: the wall of «Арена» stops a push at the rim; a hard knock against it hurts
+  const c = MAP.circles[0], R = c.r - .4 - (u.def.r || .4), dx = u.x - c.x, dz = u.z - c.z, L = Math.hypot(dx, dz);
+  if(L <= R) return;
+  const nx = dx/L, nz = dz/L, out = u.kx*nx + u.kz*nz; u.x = c.x + nx*R; u.z = c.z + nz*R;
+  if(out <= 0) return;
+  u.kx -= out*nx*1.4; u.kz -= out*nz*1.4; // it bounces back a little
+  if(out > WALL_HARD && !u.dead && state.mode === 'battle'){ u.wallN = (u.wallN || 0) + 1; u.hurt(out*WALL_K, -nx, -nz, 0, 0, false, null);
+    if(!SFX.quiet){ puff(u.x + nx*.5, .7, u.z + nz*.5, 0xd9cdb5, .45, true); shake = Math.max(shake, .08); SFX.play('thud'); } }
 }
 function inBush(x, z){ for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < b.r*b.r) return true; return false; } // v283: in a thicket of «Заросли»
 function inMarsh(x, z){ for(const p of MAP.marsh || []) if((x-p.x)**2 + (z-p.z)**2 < p.r*p.r) return true; return false; } // v81: wading in a pool of «Болото»
@@ -3714,13 +3742,14 @@ function buildWorld(themeKey, mapKey){
     for(const f of MAP.fords || []) if(x > f.x0-2 && x < f.x1+2 && z > f.z0-2 && z < f.z1+2) return false; // v60: keep trees out of the ford's mouths
     for(const b of MAP.bush || []) if((x-b.x)**2 + (z-b.z)**2 < (b.r + 1.5)**2) return false; // v283: nor in a thicket
     for(const g of MAP.geysers || []) if((x-g.x)**2 + (z-g.z)**2 < (g.r + 2)**2) return false; // v287: nor by a geyser
+    if(MAP.wall) return false; // v288: none in «Арена»
     return true;
   };
   for(const c of MAP.circles){
     const area = (c.r*c.r)/(25.5*25.5);
-    for(let i=0;i<110*area;i++){ const a = rand(0,Math.PI*2), r = Math.sqrt(Math.random())*(c.r-1.5);
+    for(let i=0;i<(MAP.wall ? 0 : 110*area);i++){ const a = rand(0,Math.PI*2), r = Math.sqrt(Math.random())*(c.r-1.5);
       part(flat, GEO.cyl, T.grass2, rand(.3,.9), .05, rand(.3,.9), c.x+Math.cos(a)*r, .02, c.z+Math.sin(a)*r).rotation.y = rand(0,3); }
-    if(T.ground) T.ground(flat, c); // a theme's own ground cover («Цветущий сад»)
+    if(T.ground && !MAP.wall) T.ground(flat, c); // a theme's own ground cover («Цветущий сад»)
     let n = 0, guard = 0;
     while(n < Math.max(8, 28*area) && guard++ < 900){
       const a = rand(0,Math.PI*2), r = rand(c.r*.35, c.r-1); const x = c.x+Math.cos(a)*r, z = c.z+Math.sin(a)*r;
@@ -5651,6 +5680,7 @@ class Unit{
     // a mount keeps its footing at a shore or bridge rail: a push under 3.2 m/s (crowding, blows, arrows, boulders, stomps) never steps a living rider into the sea; a close bomb or a charge still can
     if(d.mount && !this.dead && this.y > -.05 && this.kx*this.kx + this.kz*this.kz < 10.24 && onGround(this.x, this.z) && !onGround(this.x + this.kx*dt, this.z + this.kz*dt)) this.kx = this.kz = 0;
     this.x += this.kx*dt; this.z += this.kz*dt;
+    if(MAP.wall && !(d.fly && !this.dead)) wallStop(this); // v288: «Арена»
     // once below the rim a unit (or corpse) never stands on land again: drifting under an island or bridge it keeps falling to the sea
     const g = this.y > -1 && (onGround(this.x, this.z) || (d.fly && !this.dead)), sinking = this.dead && this.deadT > 6;
     if(!(this.gumT > 0) && !this.clingTo && !this.rideH && (this.y > 0 || this.vy > 0 || !g)){ this.vy -= 24*dt; this.y += this.vy*dt; } // v195: afloat in a gum bubble, no falling
@@ -9792,7 +9822,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano'}; // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn'}; // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 $('mapBtn').onclick = () => { // the units that still stand in their zone stay; the rest go back to the purse
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
   const ks = Object.keys(SB_MAPS), m = ks[(ks.indexOf(L.map) + 1) % ks.length];
@@ -9801,7 +9831,7 @@ $('mapBtn').onclick = () => { // the units that still stand in their zone stay; 
   let gone = 0; units.forEach(u => { if(!inZone(u.team, u.x, u.z)){ u.remove(); gone++; } }); units = units.filter(u => !u.removed); state.undo = [];
   SFX.play('pop'); refreshHUD(); toast(`🗺 ${MAP_NAMES[m]}${MAP_TIP[m] ? ` · ${MAP_TIP[m]}` : ''}${gone ? ` · убрано не влезших: ${gone}` : ''}`);
 };
-const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает'}; // v283, v285, v287
+const MAP_TIP = {thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся'}; // v283, v285, v287, v288
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
