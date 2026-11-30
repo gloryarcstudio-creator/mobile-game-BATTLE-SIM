@@ -3942,6 +3942,11 @@ const LEVELS = [
    // v326: 50 brawlers, 6 riders, 8 archers (1860) charge over the poppies. 10 shields + 20 archers @1300: 6/6 here vs 0/6 on the island;
    // 52 skeletons 6/6 vs 0/6; 2 beasts + 30 brawlers 0/6 on both; 65 brawlers 0/6 on both. lvl2b: 3★ armies 4 here vs 0, 2★ 22 vs 1.
    enemy:()=>[...F('brawler',0,-5,50,10,1.2), ...F('rider',0,-12,6,6,2), ...F('archer',0,-14,8,8,1.5)]},
+  {name:'Морской набег', theme:'reef', map:'tide', budget:1600, stars:[1450,1300], color:'#1f9fc4', bonus:true,
+   hint:'Испытание: через отмель на тебя идёт морской народ: Кракен, Тритоны и Панцирники. В воде они быстрее и бьют сильнее, а твои бойцы там слабеют. Не встречай их в воде: поставь армию подальше от отмели и дай приказ 🚩, пусть враг выйдет на песок. Или бей издалека.',
+   // v328: a kraken, 8 tritons, 4 turtles (1170) charge across the flat. 6 seeds here vs the island: 65 brawlers 0/6 vs 5/6, 2 beasts + 30 brawlers 0/6 vs 6/6;
+   // the same placed back (z 11+) with the hold order 5/6 and 6/6 here; 10 shields + 20 archers 6/6 on both. lvl2b: 3★ armies 9 here vs 28, 2★ 24 vs 59.
+   enemy:()=>[...F('kraken',0,-7,1,1,4), ...F('triton',0,-5,8,8,1.4), ...F('turtle',0,-9,4,4,1.5)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
