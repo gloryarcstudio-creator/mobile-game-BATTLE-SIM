@@ -4409,6 +4409,12 @@ const LEVELS = [
    // 9 (720) 7/8 vs 0; 6 shields + 12 archers far back on hold (780) 8/8 vs 0, with 10 archers (700) 6/8 vs 0, the same walking up 0/8 on both; 40 brawlers 0/8 on both.
    // lvl2b: random mixes at 800 win 32% here vs 5% on the island (the big ones: mammoth, devourer, dragon).
    enemy:()=>[...F('brawler',0,-7,30,10,1.05), ...F('spear',0,-10.5,8,8,1.2), ...F('hammer',0,-12,4,4,1.4), ...F('archer',0,-13.5,6,6,1.2)]},
+  {name:'Тягучий час', theme:'desert', map:'hglass', budget:800, stars:[750,700], color:'#d9a441', bonus:true,
+   hint:'Испытание: на тебя идут Молотобойцы и Копейщики, а за ними Лучники. Поставь Щитоносцев и Лучников подальше за кругом: враг будет вдвое дольше брести через круг у часов, а стрелы летят туда как обычно.',
+   // v363: 12 hammers, 12 spears, 8 archers (1700), crossing the slow circle. 8 seeds here vs the plain island: 6 shields + 12 archers (780) 8/8 vs 0/8
+   // (at the circle edge, far back, on hold or walking), 4 shields + 13 archers far back on hold (720) 8/8 vs 0, 6 shields + 10 archers (700) 4-6/8 vs 0;
+   // 20 archers, 18 spears, 40 brawlers, 10 knights, 11 hammers, 10 steppe, 3 mammoths 0/6 on both.
+   enemy:()=>[...F('hammer',0,-7,12,6,1.4), ...F('spear',0,-9.5,12,12,1.2), ...F('archer',0,-11.5,8,8,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
