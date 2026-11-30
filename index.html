@@ -4294,6 +4294,12 @@ const LEVELS = [
    // 40 brawlers 6/12 vs 0, 10 knights 3/12 vs 0; 20 archers, 6 shields + 12 archers 0/12 on both; shields alone (14 or 16) 12/12 on both.
    // lvl2b: random mixes at 800 win 11% here vs 0% on the island.
    enemy:()=>[...F('shield',0,-6,8,8,1.3), ...F('archer',0,-8,16,8,1.2)]},
+  {name:'Пленники', theme:'taiga', map:'cages', budget:1000, stars:[950,900], color:'#9a6a3a', bonus:true,
+   hint:'Испытание: впереди врага скачут 6 Всадников, чтобы первыми открыть клетки, за ними идут Молотобойцы и Копейщики. Поставь толпу Рубак во всю ширину поля и беги к клеткам: пленные выйдут биться за тебя, а не за врага.',
+   // v355: 6 riders ahead of 8 hammers and 10 spears (1550), racing for the cages. 12 seeds: 50 brawlers in a wide line (1000) 12/12 here vs 0/12 on the plain island
+   // (on hold 3/12), 48 (960) 11/12 vs 0, 45 (900) 7/12 vs 0; 7 shields + 16 archers 0/12 on both; 6 shields + 35 brawlers 5/12 vs 0; 30 brawlers + 10 archers 4/12 on both.
+   // lvl2b: random mixes at 1000 win 12% here vs 18% on the island (the enemy riders open the cages first).
+   enemy:()=>[...F('rider',0,-5,6,6,1.8), ...F('hammer',0,-7,8,8,1.4), ...F('spear',0,-9,10,10,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
