@@ -4264,6 +4264,12 @@ const LEVELS = [
    // 12/12 here vs 0/12 on the plain island (walking 9/12 vs 0), 7 + 16 (990) 12/12 vs 0, 5 + 15 (850) 9/12 vs 0; at the rings 0/12; 24 archers alone 0/12.
    // lvl2b: random mixes at 1000 win 13% here vs 2% on the island.
    enemy:()=>[...F('hammer',0,-5,14,14,1.0), ...F('spear',0,-7,16,16,1.0), ...F('archer',0,-10,8,8,1.2)]},
+  {name:'Сквозь скалы', theme:'desert', map:'spires', budget:800, stars:[750,700], color:'#c27a46', bonus:true,
+   hint:'Испытание: на тебя идут 8 Щитоносцев и 16 Лучников. Не перестреливайся с ними: стрелы разобьются о скалы. Веди Щитоносцев и толпу Рубак прямо сквозь скалы, там стрелы их почти не достанут.',
+   // v353: 8 shields and 16 archers (1040) marching across «Лес скал». 12 seeds: 6 shields + 25 brawlers (800) 11/12 here vs 0/12 on the plain island,
+   // 40 brawlers 6/12 vs 0, 10 knights 3/12 vs 0; 20 archers, 6 shields + 12 archers 0/12 on both; shields alone (14 or 16) 12/12 on both.
+   // lvl2b: random mixes at 800 win 11% here vs 0% on the island.
+   enemy:()=>[...F('shield',0,-6,8,8,1.3), ...F('archer',0,-8,16,8,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
