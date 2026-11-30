@@ -4242,6 +4242,12 @@ const LEVELS = [
    // v349: 5 treants, 6 bombers, 6 brawlers (1620) on «Жаровни». 12 seeds: 6 shields + 16 archers in rings at the blue braziers (940) 12/12, 7 + 16 (990) 12/12,
    // 5 + 16 (890) 9/12; on the plain island 0; archers in a line mid-camp 1/12, between and behind the braziers 0/12, 24 archers alone 0/12, brawlers, knights 0/12.
    enemy:()=>[...F('treant',0,-7,5,5,2.6), ...F('bomber',0,-9.5,6,6,1.4), ...F('brawler',0,-11.5,6,6,1.05)]},
+  {name:'Через пасеку', theme:'bloom', map:'hives', budget:1000, stars:[950,900], color:'#e8b64a', bonus:true,
+   hint:'Испытание: через пасеку идут 14 Молотобойцев и 16 Копейщиков, за ними 8 Лучников. Не беги к ульям сам: поставь Щитоносцев и Лучников подальше за ульями и дай им приказ 🚩. Враг пойдёт через пасеку под твоими стрелами, и пчёлы его изжалят.',
+   // v351: 14 hammers, 16 spears and 8 archers (2020) marching across «Пасека». 12 seeds: 6 shields + 16 archers 8-11 behind the hives on hold (940)
+   // 12/12 here vs 0/12 on the plain island (walking 9/12 vs 0), 7 + 16 (990) 12/12 vs 0, 5 + 15 (850) 9/12 vs 0; at the rings 0/12; 24 archers alone 0/12.
+   // lvl2b: random mixes at 1000 win 13% here vs 2% on the island.
+   enemy:()=>[...F('hammer',0,-5,14,14,1.0), ...F('spear',0,-7,16,16,1.0), ...F('archer',0,-10,8,8,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
