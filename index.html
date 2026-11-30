@@ -4114,6 +4114,12 @@ const LEVELS = [
    // + 15 archers (900) 6/6 vs 3/6, the same on hold 6/6 vs 0/6, 22 archers 6/6 vs 0/6, shields + hammers + archers 5/6 vs 1/6; 50 brawlers, knights, riders, drakelings 0/6 here.
    // lvl2b: 3★ 25 here vs 10, 2★ 41 vs 24; random mixes at 1200 win 81% vs 92%.
    enemy:()=>[...F('shield',0,-8.4,8,8,1.3), ...F('hammer',0,-9.8,4,4,1.4), ...F('brawler',0,-12.3,40,10,1.05)]},
+  {name:'Рогачи на льду', theme:'frost', map:'thin', budget:1200, stars:[1050,950], color:'#7fb6d6', bonus:true,
+   hint:'Испытание: через пруд идут три тяжёлых Рогача, за ними Щитоносцы и толпа Рубак. Поставь Щитоносцев у самого льда, а за ними Лучников: враг будет драться на льду и проломит его.',
+   // v340: 3 beasts, 6 shields, 24 brawlers, 10 archers (2230), charging across the pond. 6 seeds here vs the plain island: 4 shields at the ice edge
+   // + 15 archers behind (800) 5/6 vs 0/6 (12 seeds without hold 8/12), the same 5.4 further back on hold 0/12 (without hold they walk up to the ice: 8/12); 8 shields + 15 archers at the edge 5-6/6 vs 0/6; brawlers, riders, beasts, archers alone 0/6.
+   // lvl2b: 3★ 7 here vs 0, 2★ 12 vs 0; random mixes at 1200 win 3% vs 0%.
+   enemy:()=>[...F('beast',0,-9,3,3,4), ...F('shield',0,-10.5,6,6,1.3), ...F('brawler',0,-12,24,12,1.05), ...F('archer',0,-14.5,10,10,1.1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
