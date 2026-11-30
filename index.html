@@ -1735,7 +1735,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом', pits:'Волчьи ямы', crys:'Камни силы', towers:'Башни', blizzard:'Метель', tstorm:'Гроза', poppy:'Маковое поле', tide:'Прилив', grave:'Старый погост'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом', pits:'Волчьи ямы', crys:'Камни силы', towers:'Башни', blizzard:'Метель', tstorm:'Гроза', poppy:'Маковое поле', tide:'Прилив', grave:'Старый погост', lair:'Спящий дракон'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -2381,6 +2381,38 @@ function tdReset(){ tideK = 0; } // v327
 function tickTide(dt){ // v327: count who wades (for the tests and the look)
   tideK += dt; if(tideK < .25) return; tideK -= .25;
   for(const u of units) if(!u.dead && !u.removed && inTide(u)) u.tideW = (u.tideW || 0) + .25;
+}
+/* v331 «Спящий дракон»: on a rock in the middle of the big island a dragon sleeps (MAP.lair; the rock is solid). A fighter of either side
+   whose edge comes within DR_R m of the middle wakes it. Awake, it turns on the nearest fighter in its circle and, after a DR_WIND s
+   wind-up, breathes fire that way: everyone of both sides in the cone (DR_CONE) within the circle is burnt for DR_DMG; DR_CD s on it
+   winds up again (the first time DR_UP s after it wakes). With nobody in the circle for DR_SLEEP s it sleeps again. The dragonkin are its kin: they do not wake it and its fire does not burn
+   them. The buried, those inside another and mirages are not seen nor burnt. drS: its state in the battle under way. No dice. */
+const DR_R = 7, DR_CONE = .8, DR_CD = 2.6, DR_WIND = .6, DR_UP = 1, DR_DMG = 40, DR_SLEEP = 6, DR_ROCK = 1.1;
+MAPS.lair = {circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], lair:true,
+  build(deco){ blockers.push([0, 0]); for(let k = 0; k < 6; k++) blockers.push([Math.cos(k*Math.PI/3)*DR_ROCK, Math.sin(k*Math.PI/3)*DR_ROCK]); DragonFx.build(this, deco); }}; // the rock: solid
+let drS = null;
+function drReset(){ drS = MAP && MAP.lair ? {awake:false, cd:0, wind:-1, idle:0, fx:1, fz:0, at:-9, fireAt:-9, wakeAt:-9, n:0, wakeN:0} : null; } // v331
+function drFoe(u){ return !u.dead && !u.removed && !u.under && !u.inside && !u.def.decoy && u.def.race !== 'drake'; } // one the dragon sees and burns
+function tickDragon(dt){ // v331: the sleeping dragon wakes, turns on the nearest and breathes fire
+  const s = drS; if(!s) return;
+  let best = null, bd = 1e9;
+  for(const side of alive) for(const u of side){ if(!drFoe(u) || u.hidden) continue; const q = Math.hypot(u.x, u.z) - u.r; if(q < DR_R && q < bd){ bd = q; best = u; } }
+  if(!s.awake){ if(!best) return; s.awake = true; s.wakeN++; s.wakeAt = state.time; s.cd = DR_UP; s.idle = 0; s.wind = -1; drAim(best);
+    if(!SFX.quiet){ SFX.play('roar'); Callout.say('Дракон проснулся!', 2, 2); } return; }
+  if(s.wind >= 0){ s.wind -= dt; if(s.wind <= 1e-9){ s.wind = -1; drBreath(); } return; }
+  s.cd -= dt;
+  if(!best){ if((s.idle += dt) >= DR_SLEEP) s.awake = false; return; }
+  s.idle = 0; if(s.cd > 0) return;
+  drAim(best); s.wind = DR_WIND; s.at = state.time; s.cd = DR_CD;
+}
+function drAim(u){ const L = Math.hypot(u.x, u.z) || 1; drS.fx = u.x/L; drS.fz = u.z/L; }
+function drBreath(){ // the fire: everyone in the cone within the circle
+  const s = drS; s.n++; s.fireAt = state.time;
+  for(const side of alive) for(const u of side){ if(!drFoe(u)) continue; const dd = Math.hypot(u.x, u.z) || .01;
+    if(dd - u.r > DR_R || (dd > 2.4 && (u.x*s.fx + u.z*s.fz)/dd < DR_CONE)) continue;
+    if(u.hidden) reveal(u, false);
+    const h0 = u.hp; u.hurt(DR_DMG, u.x/dd, u.z/dd, 1, 0, false, null); u.drgN = (u.drgN || 0) + 1; u.drgD = (u.drgD || 0) + Math.max(0, h0 - Math.max(0, u.hp)); }
+  if(!SFX.quiet){ SFX.play('breath'); puff(s.fx*DR_R*.75, .12, s.fz*DR_R*.75, 0xff9a2a, DR_R*.4, false, 'ring'); }
 }
 /* v329 «Старый погост»: the big island is an old graveyard. A fighter who falls here (on the ground, not into the sea) rises GV_T s
    later as a Костяк of the side that struck him down, where he lay. As for the Некромант, only fighters of human build and size rise;
@@ -4102,6 +4134,7 @@ const SFX = (() => {
     boink(){ tone('triangle', 540*R(), 150, .2, .1); },
     splash(){ nz('lowpass', 1400, .8, .55, .3, 260); },
     boom(){ tone('sine', 85, 28, .6, .65); nz('lowpass', 1000, .7, .6, .55, 120); },
+    roar(){ nz('lowpass', 420*R(), 1.4, 1.5, .5, 120); tone('sawtooth', 118*R(), 52, 1.3, .07); tone('square', 84*R(), 44, 1.2, .035, .06); }, // v331: the dragon wakes
     surf(){ nz('lowpass', 620*R(), .6, 1.6, .3, 240); nz('highpass', 2400*R(), .5, 1.1, .1, 1200); }, // v327: the tide coming in
     thunder(){ nz('highpass', 3200*R(), .7, .14, .42, 1100); tone('sine', 68*R(), 28, 1.3, .5, .06); nz('lowpass', 480*R(), .8, 1.6, .48, 60); }, // v323: a thunderclap
     drum(){ tone('sine', 165*R(), 70, .12, .2); },
@@ -9762,6 +9795,100 @@ const KegFx = (() => {
   }
   return {build, tick};
 })();
+/* v331: the dragon of «Спящий дракон». An emerald dragon curled on a basalt rock, with its hoard beside it and the ground scorched round.
+   It is posed every frame from drS (read only): asleep its head rests on its paws, wings folded, «z» drifting up and smoke from the
+   nostrils; awake it lifts its head, its eyes glow and it turns on whom it aims at; before each breath the cone it will burn glows on
+   the ground, then fire pours from its jaws. The circle of DR_R m is drawn on the ground. */
+const DragonFx = (() => {
+  let D = null, P = {}, eyes = [], ring = null, cone = null, zs = [], on = false;
+  const ANG = Math.acos(DR_CONE), V = new THREE.Vector3(), V2 = new THREE.Vector3(), REST = Math.PI/2;
+  const st = {yaw:REST, neck:.5, head:-.42, jaw:0, wing:0};
+  const SK = 0x2f7d5b, SK2 = 0x22603f, BL = 0xe2c374, HN = 0xf0e4c4, WG = 0x4f9a72, ROCK = 0x5a3a36, ROCK2 = 0x6c4842;
+  function zTex(){ const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = '#2b3550'; g.strokeText('z', 32, 34); g.fillStyle = '#f4f8ff'; g.fillText('z', 32, 34);
+    return new THREE.CanvasTexture(c); }
+  function dragon(){
+    const d = new THREE.Group(); d.name = 'dr';
+    part(d, GEO.ico1, SK, .78, .56, 1.3, 0, .52, 0); part(d, GEO.ico1, BL, .58, .34, 1.08, 0, .3, .08); // the trunk, the gold belly
+    for(let k = 0; k < 7; k++){ const z = .95 - k*.33, y = .52 + .56*Math.sqrt(Math.max(0, 1 - (z/1.3)**2)); part(d, GEO.cone, k % 2 ? HN : SK2, .1, .34, .12, 0, y + .1, z).rotation.x = -.4; } // spines down the back
+    for(const sd of [-1, 1]){
+      const a = part(d, GEO.box, SK, .24, .55, .26, .5*sd, .32, 1.0); a.rotation.x = .75; part(d, GEO.box, SK2, .3, .13, .42, .5*sd, .07, 1.3); // a front leg folded, its paw
+      for(const c of [-.09, 0, .09]) part(d, GEO.cone, HN, .035, .14, .035, .5*sd + c, .06, 1.55).rotation.x = Math.PI/2; // claws
+      part(d, GEO.ico1, SK, .36, .44, .58, .62*sd, .36, -.55); part(d, GEO.box, SK2, .28, .13, .48, .66*sd, .07, -.08); } // a hind leg tucked in, its foot
+    let px = 0, pz = -1.22, py = .42; // the tail curls round on the rock: tapering segments on a widening arc, a spade at its tip
+    for(let k = 1; k <= 9; k++){ const t = k/9, a = t*2.5, Rt = 1.15 + .35*t, x = Math.sin(a)*Rt, z = -Math.cos(a)*Rt - .1, y = .42 - .3*t;
+      V.set(x - px, y - py, z - pz); const L = V.length(), m = part(d, GEO.cyl, SK, .22 - .16*t, L + .08, .22 - .16*t, (x + px)/2, (y + py)/2, (z + pz)/2);
+      m.quaternion.setFromUnitVectors(V2.set(0, 1, 0), V.normalize()); if(k % 2) part(d, GEO.cone, SK2, .05, .14, .06, x, y + .2 - .1*t, z).rotation.z = .3;
+      px = x; py = y; pz = z; }
+    const sp = part(d, GEO.cone, SK2, .24, .4, .04, px + .2, py, pz + .15); sp.rotation.set(Math.PI/2, 0, -1.3); // the spade
+    const nk = pivot(d, 0, .85, 1.05, 'neck'); // the neck: it lifts and drops the head
+    for(const [z, r] of [[.2, .32], [.62, .28], [1.02, .25]]){ part(nk, GEO.cyl, SK, r, .5, r, 0, 0, z).rotation.x = Math.PI/2; part(nk, GEO.box, BL, r*1.1, .08, .42, 0, -r*.85, z); part(nk, GEO.cone, SK2, .07, .22, .09, 0, r + .06, z).rotation.x = -.4; }
+    const hd = pivot(nk, 0, 0, 1.3, 'head');
+    part(hd, GEO.box, SK, .56, .44, .56, 0, .05, .02); part(hd, GEO.box, SK2, .6, .1, .24, 0, .27, .12); part(hd, GEO.box, SK, .42, .26, .58, 0, -.02, .5); // skull, brow, snout
+    for(const sd of [-1, 1]){ part(hd, GEO.box, 0x16301f, .02, .03, .14, .285*sd, .13, .2); part(hd, GEO.box, 0x16301f, .05, .04, .04, .1*sd, .06, .8); // a closed eye, a nostril
+      part(hd, GEO.cone, HN, .08, .78, .08, .18*sd, .28, -.2).rotation.set(-1.15, 0, -.2*sd); part(hd, GEO.cone, HN, .05, .4, .05, .27*sd, .12, -.12).rotation.set(-1.3, 0, -.75*sd); // horns
+      part(hd, GEO.cone, 0xfff8e8, .03, .13, .03, .14*sd, -.19, .72).rotation.x = Math.PI; } // fangs
+    const jw = pivot(hd, 0, -.15, .2, 'jaw'); part(jw, GEO.box, BL, .38, .1, .6, 0, -.04, .3); for(const sd of [-1, 1]) part(jw, GEO.cone, 0xfff8e8, .025, .09, .025, .14*sd, .04, .5);
+    for(const [w, sd] of [[pivot(d, -.48, .98, .4, 'wingL'), -1], [pivot(d, .48, .98, .4, 'wingR'), 1]]){
+      const F = [[.12, 2.3], [.6, 2.0], [1.08, 1.6], [1.55, 1.05]]; // the spines fan back from the shoulder: [sweep, length]
+      F.forEach(([a, L], k) => { const fp = pivot(w, 0, 0, 0); fp.rotation.y = a*sd; part(fp, GEO.box, k ? SK2 : SK, L, .08, .08, sd*L/2, 0, 0);
+        if(k < F.length - 1){ const [a2, L2] = F[k + 1], m = Math.min(L, L2)*.96, h = (a2 - a)/2, mp = pivot(w, 0, -.02 - k*.006, 0); mp.rotation.y = (a + h)*sd;
+          part(mp, GEO.cone, WG, .02, m, m*Math.tan(h), sd*m/2, 0, 0).rotation.z = sd*Math.PI/2; } }); }
+    bake(d, ['neck', 'head', 'jaw', 'wingL', 'wingR'], VC_MAT).forEach(m => { m.castShadow = true; });
+    P = {neck:d.getObjectByName('neck'), head:d.getObjectByName('head'), jaw:d.getObjectByName('jaw'), wingL:d.getObjectByName('wingL'), wingR:d.getObjectByName('wingR')};
+    const EM = new THREE.MeshBasicMaterial({color:0xffd23a}); eyes = [-1, 1].map(sd => { const e = new THREE.Mesh(GEO.box, EM); e.scale.set(.05, .1, .15); e.position.set(.29*sd, .13, .2); e.visible = false; P.head.add(e); return e; });
+    return d;
+  }
+  function build(M, deco){
+    on = true;
+    part(deco, GEO.dode, ROCK2, 2.6, .5, 2.4, 0, .12, 0).rotation.y = .4; part(deco, GEO.dode, ROCK, 2.15, .62, 2.0, 0, .42, 0).rotation.y = 1.1; // the rock
+    for(let k = 0; k < 7; k++){ const a = k*.9 + .3, r = rand(2.2, 2.6); part(deco, GEO.dode, k % 2 ? ROCK : ROCK2, rand(.35, .6), rand(.3, .5), rand(.35, .6), Math.cos(a)*r, .15, Math.sin(a)*r).rotation.y = rand(0, 3); } // boulders round it
+    for(let k = 0; k < 9; k++){ const x = 1.2 + rand(-.6, .6), z = -2.4 + rand(-.5, .5); // the hoard on the far side: gold coins, a cup, a chest
+      part(deco, GEO.cyl10, k % 3 ? 0xf2c23a : 0xd9a226, .2, .05, .2, x, .04 + (k % 3)*.04, z).rotation.set(rand(-.3, .3), 0, rand(-.3, .3)); }
+    part(deco, GEO.ico, 0xf2c23a, .7, .32, .55, 1.3, .12, -2.5); part(deco, GEO.box, 0x7a4a26, .6, .4, .42, .3, .2, -2.85).rotation.y = .3; part(deco, GEO.box, 0xd9a226, .64, .06, .46, .3, .42, -2.85).rotation.y = .3; // a heap of gold, a chest
+    part(deco, GEO.cyl10, 0xf2c23a, .1, .26, .1, 2.0, .2, -2.1); part(deco, GEO.cyl10, 0xf2c23a, .17, .05, .17, 2.0, .34, -2.1); // a gold cup
+    for(const [x, z, ry] of [[-2.9, 1.6, .5], [3.1, 1.2, -.8], [-2.4, -2.5, 2]]){ const g = pivot(deco, x, 0, z); g.rotation.y = ry; // old bones
+      part(g, GEO.box, 0xe8e0cc, .9, .1, .1, 0, .05, 0); part(g, GEO.ico, 0xe8e0cc, .09, .08, .09, .45, .06, 0); part(g, GEO.ico, 0xe8e0cc, .09, .08, .09, -.45, .06, 0); }
+    if(MAP.flatG) for(let k = 0; k < 14; k++){ const a = rand(0, 6.283), r = rand(1.8, 5.6); part(MAP.flatG, GEO.cyl, k % 2 ? 0x4a3a2c : 0x5a4634, rand(.4, .8), .04, rand(.4, .8), Math.cos(a)*r, .03, Math.sin(a)*r).rotation.y = rand(0, 3); } // scorched ground
+    D = dragon(); D.position.set(0, .86, 0); D.scale.setScalar(1.3); world.add(D);
+    ring = new THREE.Mesh(new THREE.RingGeometry(DR_R - .16, DR_R, 96).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xff6a2a, transparent:true, opacity:.32, depthWrite:false}));
+    ring.position.y = .06; ring.renderOrder = 1; world.add(ring);
+    cone = new THREE.Mesh(new THREE.CircleGeometry(DR_R, 24, -ANG, 2*ANG).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xff5a1a, transparent:true, opacity:0, depthWrite:false}));
+    cone.position.y = .07; cone.renderOrder = 1; cone.visible = false; world.add(cone);
+    const zt = zTex(); zs = [0, 1, 2].map(i => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map:zt, transparent:true, depthWrite:false})); s.renderOrder = 3; world.add(s); return s; });
+    Object.assign(st, {yaw:REST, neck:.5, head:-.42, jaw:0, wing:0});
+  }
+  let smoke = 0;
+  function tick(dt){
+    if(!on || !MAP.lair || !D){ if(on && !MAP.lair){ on = false; D = null; } return; }
+    const live = (state.mode === 'battle' || state.mode === 'over') && drS, s = live ? drS : null, now = state.time;
+    const awake = !!(s && s.awake), wind = s && s.wind >= 0, fire = s && now - s.fireAt < .55;
+    let yaw = REST, neck = .5, head = -.42, jaw = 0, wing = 0;
+    if(awake || fire){ yaw = Math.atan2(s.fx, s.fz); neck = -.42; head = .3; wing = .3;
+      const up = Math.min(1, (now - s.wakeAt)/.8); neck = .5 - 1.0*up; head = -.42 + .87*up;
+      if(wind){ const k = 1 - s.wind/DR_WIND; neck -= .3*k; head -= .1*k; jaw = .25*k; wing = .3 + .5*k; }
+      if(fire){ neck = -.05; head = .35; jaw = .6; wing = 1; } }
+    const k = Math.min(1, dt*(fire ? 14 : 5)); let dy = yaw - st.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    st.yaw += dy*Math.min(1, dt*4); st.neck += (neck - st.neck)*k; st.head += (head - st.head)*k; st.jaw += (jaw - st.jaw)*k; st.wing += (wing - st.wing)*Math.min(1, dt*4);
+    D.rotation.y = st.yaw; P.neck.rotation.x = st.neck; P.head.rotation.x = st.head; P.jaw.rotation.x = st.jaw;
+    for(const [w, sd] of [[P.wingL, -1], [P.wingR, 1]]){ w.scale.x = .3 + .7*st.wing; w.rotation.z = sd*(.22 + .23*st.wing); w.rotation.y = sd*.25*(1 - st.wing); } // folded: the fan drawn in along the back
+    for(const e of eyes) e.visible = awake;
+    ring.material.opacity = !live ? .32 : awake ? .3 + .14*Math.sin(now*6) : .16;
+    if(wind){ cone.visible = true; cone.rotation.y = Math.atan2(-s.fz, s.fx); cone.material.opacity = .12 + .3*(1 - s.wind/DR_WIND); }
+    else if(fire){ cone.visible = true; cone.material.opacity = Math.max(0, .42 - (now - s.fireAt)*.84); } else cone.visible = false;
+    D.updateMatrixWorld(true); P.head.localToWorld(V.set(0, -.08, .85)); // the jaws
+    zs.forEach((z, i) => { const t = ((performance.now()/1000)*.45 + i/3) % 1; z.visible = !awake && !fire; if(!z.visible) return;
+      z.position.set(V.x + t*.5 + Math.sin(t*6 + i)*.15, V.y + .5 + t*1.6, V.z + t*.2); z.scale.setScalar(.3 + t*.45); z.material.opacity = Math.min(1, t*5)*(1 - t); });
+    if(dt > 0){
+      if(!awake && !fire){ if((smoke -= dt) < 0){ smoke = 1.2 + fxRand()*.8; puff(V.x, V.y + .05, V.z, 0x8a8178, .22, true); } }
+      else if(wind && fxRand() < dt*12) puff(V.x, V.y, V.z, fxRand() < .5 ? 0xff7a1a : 0xffc24a, .18, true); // embers in the jaws
+      if(fire && now - s.fireAt < .45){ const fx = s.fx, fz = s.fz, Lf = Math.max(1.5, DR_R - Math.hypot(V.x, V.z)); for(let n = 0; n < 3; n++){ const f = fxRand(), d = .3 + f*Lf, w = (fxRand() - .5)*d*Math.tan(ANG)*1.5; // the fire pours from the jaws to the ground: a pale hot core, orange, then red
+        puff(V.x + fx*d - fz*w, V.y - (V.y - .35)*Math.min(1, f*1.4), V.z + fz*d + fx*w, f < .2 ? 0xffd860 : f < .5 ? 0xff8a1a : fxRand() < .5 ? 0xff4a10 : 0xe8300c, .3 + f*.8, false); }
+        if(fxRand() < .5){ const f = .55 + fxRand()*.45, d = f*Lf, w = (fxRand() - .5)*d*Math.tan(ANG)*1.4; puff(V.x + fx*d - fz*w, .5, V.z + fz*d + fx*w, 0x4a3c36, .55, true); } } // dark smoke where it lands
+    }
+  }
+  return {build, tick};
+})();
 /* v329: the graveyard of «Старый погост». Headstones lean across the middle (scenery); under each body that is about to rise a pale
    green glow grows (read from the battle, nothing changed), so the player sees it coming. */
 const GraveFx = (() => {
@@ -11076,7 +11203,7 @@ function clearUnits(){
   for(const p of puffPool){ p.on = false; p.m.visible = false; }
   alive[0].length = alive[1].length = 0;
 }
-function spawnSetup(setup){ clearUnits(); kegReset(); pitReset(); crysReset(); towerReset(); blzReset(); ltReset(); ppReset(); tdReset(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = u.held0 = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
+function spawnSetup(setup){ clearUnits(); kegReset(); pitReset(); crysReset(); towerReset(); blzReset(); ltReset(); ppReset(); tdReset(); drReset(); for(const [type, team, x, z, m, h] of setup){ const u = new Unit(type, team, x, z); if(m > 1){ u.maxHp = u.hp = u.shownHp = DEFS[type].hp*m; u.boost = m; } if(h) u.hold = u.held0 = 1; units.push(u); } } // m: v16 rush veterans' health multiplier; h: v35 the order to hold its spot
 const Army = { // v8: the army last sent into battle on each level comes back when the player returns to that level
   key(){ const L = state.level; return L.daily ? 'd' + L.day : L.sandbox ? 'sb' : L.race ? 'rw' + L.me : String(state.levelIdx); }, // v130: the race war keeps the last army of each race
   save(){
@@ -11181,7 +11308,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk', pits:'taiga', crys:'crystal', towers:'dusk', blizzard:'frost', tstorm:'peaks', poppy:'meadow', tide:'reef', grave:'gloom'}; // v329: «Старый погост» // v327: «Прилив» // v325: «Маковое поле» // v323: «Гроза» // v322: «Метель» // v320: «Башни» // v318: «Камни силы» // v316: «Волчьи ямы» // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk', pits:'taiga', crys:'crystal', towers:'dusk', blizzard:'frost', tstorm:'peaks', poppy:'meadow', tide:'reef', grave:'gloom', lair:'crags'}; // v331: «Спящий дракон» // v329: «Старый погост» // v327: «Прилив» // v325: «Маковое поле» // v323: «Гроза» // v322: «Метель» // v320: «Башни» // v318: «Камни силы» // v316: «Волчьи ямы» // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
   const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
@@ -11195,7 +11322,7 @@ const MAP_DESC = {island:'Большой круглый остров', bridge:'�
   lanes:'Длинные мосты по краям и островок посередине', isthmus:'Два острова и перешеек', ruins:'Ряд развалин поперёк острова',
   ford:'Мелкий брод: в воде идут медленно', lake:'Озеро: в глубине тонут', swamp:'Лужи топи: в них вязнут',
   thicket:'Кусты: стрелы бьют вдвое слабее', floe:'На льду от удара летят дальше', geyser:'Гейзеры по очереди бьют паром',
-  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке', crumble:'Остров рушится с краёв', bounce:'Гриб подкинет через строй', meteor:'Звёзды бьют в толпу', hills:'С холма бьют дальше и сильнее', twister:'Смерч швыряет лёгких', kegs:'Взрыв бочки ранит даже великанов', pits:'Кто первым наступит, тот и провалится', crys:'Кто первым добежит, тот и сильнее', towers:'Башни бьют врагов у своего края', blizzard:'Кто один, тот замерзает', tstorm:'Молния бьёт самых крупных', poppy:'В маках засыпают', tide:'В прилив в воде бьют слабее', grave:'Павший встаёт за победителя'};
+  arena:'Стена по кругу: в море не упасть', wind:'Порывы ветра сносят к краю', fog:'Туман: стрелки видят врага только вблизи', lava:'Река лавы жжёт тех, кто её переходит', spring:'Родник лечит тех, кого в нём больше', quick:'Тяжёлые вязнут в песке', crumble:'Остров рушится с краёв', bounce:'Гриб подкинет через строй', meteor:'Звёзды бьют в толпу', hills:'С холма бьют дальше и сильнее', twister:'Смерч швыряет лёгких', kegs:'Взрыв бочки ранит даже великанов', pits:'Кто первым наступит, тот и провалится', crys:'Кто первым добежит, тот и сильнее', towers:'Башни бьют врагов у своего края', blizzard:'Кто один, тот замерзает', tstorm:'Молния бьёт самых крупных', poppy:'В маках засыпают', tide:'В прилив в воде бьют слабее', grave:'Павший встаёт за победителя', lair:'Дракон жжёт всех, кто подойдёт'};
 function mapPlan(key){ // a small top-down SVG plan of a field
   const M = MAPS[key], f = n => +n.toFixed(2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for(const c of M.circles){ x0 = Math.min(x0, c.x - c.r); x1 = Math.max(x1, c.x + c.r); z0 = Math.min(z0, c.z - c.r); z1 = Math.max(z1, c.z + c.r); }
@@ -11221,6 +11348,7 @@ function mapPlan(key){ // a small top-down SVG plan of a field
   for(const q of M.pads || []) s += disc(q.x, q.z, q.r, '#e2475a'); // v306
   for(const [x, z, r] of M.craters || []) s += disc(x, z, r + .8, '#f4c542'); // v308
   for(const [x, z, t] of M.towers || []) s += `<circle cx="${f(x)}" cy="${f(z)}" r="${f(WT_R)}" fill="none" stroke="${t ? '#d6463d' : '#3d6fd6'}" stroke-width=".35" stroke-dasharray="1 .8"/><rect x="${f(x - 1.1)}" y="${f(z - 1.1)}" width="2.2" height="2.2" fill="${t ? '#d6463d' : '#3d6fd6'}" stroke="#4a3a2e" stroke-width=".4"/>`; // v320
+  if(M.lair) s += `<circle cx="0" cy="0" r="${f(DR_R)}" fill="#ff8a3a" fill-opacity=".22" stroke="#e8542a" stroke-width=".5" stroke-dasharray="1.2 .8"/>` + disc(0, 0, 3, '#6c4842', ' stroke="#3b2622" stroke-width=".5"') + `<path d="M0 -2.6C2 -.8 1.8 1.4 0 2C-1.8 1.4 -2 -.8 0 -2.6Z" fill="#ff7a1a"/><path d="M0 -.8C.9 .2 .8 1.2 0 1.5C-.8 1.2 -.9 .2 0 -.8Z" fill="#ffd84a"/>`; // v331
   if(M.grave) for(const [x, z] of [[-16, -.4], [-8, .4], [0, -.4], [8, .4], [16, -.4]]) s += `<rect x="${f(x - 1.3)}" y="${f(z - 2)}" width="2.6" height="4" rx="1.3" fill="#8c8f9a" stroke="#55516a" stroke-width=".45"/><path d="M${f(x)} ${f(z - 1.2)}v2.2M${f(x - .7)} ${f(z - .5)}h1.4" stroke="#55516a" stroke-width=".45"/>`; // v329
   if(M.tide){ s += rect({x0:-24.6, x1:24.6, z0:-TD_W, z1:TD_W}, '#46b6cf', ' rx="1.5"'); for(const [x, z] of [[-17, -1.4], [-8, 1.2], [2, -1.3], [12, 1.1], [19, -.9]]) s += `<path d="M${f(x - 2)} ${f(z)}q1 -.9 2 0t2 0" fill="none" stroke="#fff" stroke-width=".55"/>`; } // v327
   if(M.poppies) for(const [x, z, r] of M.poppies) for(const [a, b] of [[-.5, -.9], [.6, -.3], [-.3, .8], [.9, .9]]) s += `<circle cx="${f(x + a*r*.7)}" cy="${f(z + b*r*.7)}" r="${f(.85)}" fill="#e0302a"/>`; // v325
@@ -11250,7 +11378,7 @@ const MapPick = (() => {
 })();
 $('mapBtn').onclick = () => MapPick.open(); // v293: the picker (it was: the next field)
 const MAP_TIP = {ruins:'развалины посередине загораживают путь, их приходится обходить', ford:'в мелкой воде брода бойцы идут медленнее', lake:'по мелководью озера идут медленнее, а кого столкнут в глубину, тот тонет', swamp:'в лужах топи бойцы идут медленнее', // v294
-  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле', crumble:'остров рушится с краёв: каждые 6 с в море падает ещё одно кольцо земли, и кто стоит на нём, падает вместе с ним', bounce:'большие грибы посередине пружинят: кто на них наступит, перелетает на 9 м вперёд, прямо через вражеский строй', meteor:'с неба падают звёзды: каждые 3 с звезда бьёт туда, где бойцы стоят теснее всего, свои и чужие. Не собирай армию в толпу', hills:'у каждой стороны два холма: кто бьёт издалека и стоит на холме, достаёт врага в полтора раза дальше и бьёт на треть сильнее. Поставь стрелков на свои холмы', twister:'по острову бродят два смерча: лёгкого бойца смерч подхватывает и швыряет в сторону, бывает, что и в море, а тяжёлого только толкает. Здесь сильнее тяжёлые бойцы', kegs:'посреди острова стоят бочки с порохом: кто к ним подойдёт, тот и подожжёт, и через миг они рванут и отнимут у всех вокруг, своих и чужих, до трети здоровья. Громилам тут достаётся наравне с мелкими, а первым к бочкам лучше не лезть', pits:'посреди острова волчьи ямы, прикрытые соломой: кто первым на яму наступит, тот в неё и провалится и из боя выбывает, а великан просто споткнётся. Пусти вперёд дешёвых бойцов, а дорогих держи позади', crys:'посреди острова парят золотые камни силы: первый боец, который до камня добежит, подрастёт, станет в полтора раза крепче и до конца боя будет бить вдвое сильнее. Поставь быстрых бойцов вперёд, тогда камни достанутся тебе', towers:'у каждой стороны по две башни у края зоны: башня стреляет по врагам, которые подходят к ней ближе 8 шагов, а сломать её нельзя. Не беги к чужим башням первым: пусть враг сам придёт под твои', blizzard:'в метели боец, рядом с которым нет никого из своих, мёрзнет: идёт медленнее, а потом вмерзает в лёд и ничего не может, пока не оттает. Кто стоит плечом к плечу, тот греется. Держи армию плотным строем', tstorm:'в грозе молния раз за разом бьёт самого крупного бойца, то у тебя, то у врага: отнимает почти пятую часть его здоровья и на миг оглушает. Мелкому бойцу это нипочём, а великаны тают. Бери бойцов помельче', poppy:'кто постоит в маках, тот засыпает: лежит и ничего не делает, пока не проснётся. Удар или выстрел будит спящего и бьёт вдвое сильнее. Летунов, нежить и грибной народ маки не берут. Толпа, что бежит через маки, уснёт под стрелами и камнями: бей издалека', tide:'в прилив середину поля заливает вода: в ней бойцы идут медленно и бьют слабее, а морской народ плывёт быстро и бьёт сильнее. Вода приходит и уходит: в прилив не лезь в воду, встречай врага на берегу', grave:'на старом погосте павший встаёт Костяком за того, кто его сразил. Нежить, звери и великаны не встают. Толпа дешёвых бойцов кормит врага: бери меньше, да крепче, или нежить'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302, v304, v306, v308, v310, v312, v314, v316, v318, v320, v322, v323, v325, v327, v329
+  thicket:'в кустах стрелы и камни бьют вдвое слабее', floe:'на льду бойцов отбрасывает почти вдвое дальше, а по бокам море', geyser:'гейзеры по очереди бьют паром: кто стоит над ними, того обжигает и подбрасывает', arena:'стена не даёт упасть в море, но кто врежется в неё с разгона, тот ушибётся', wind:'порывы ветра дуют то слева, то справа и сносят к краю, лёгких дальше, чем тяжёлых', fog:'в густом тумане стрелки видят врага только вблизи, до 5 м: им приходится подходить, и там их достают рубаки', lava:'кто идёт через лаву, тот горит и идёт медленнее, а стрелки бьют через реку; летунов и Драконий народ лава не жжёт', spring:'родник посередине лечит ту сторону, чьих бойцов в нём больше, и светится её цветом', quick:'в зыбучем песке тяжёлые вязнут: чем тяжелее боец, тем медленнее он там ходит и бьёт, а Рубаки и Лучники бегут как по земле', crumble:'остров рушится с краёв: каждые 6 с в море падает ещё одно кольцо земли, и кто стоит на нём, падает вместе с ним', bounce:'большие грибы посередине пружинят: кто на них наступит, перелетает на 9 м вперёд, прямо через вражеский строй', meteor:'с неба падают звёзды: каждые 3 с звезда бьёт туда, где бойцы стоят теснее всего, свои и чужие. Не собирай армию в толпу', hills:'у каждой стороны два холма: кто бьёт издалека и стоит на холме, достаёт врага в полтора раза дальше и бьёт на треть сильнее. Поставь стрелков на свои холмы', twister:'по острову бродят два смерча: лёгкого бойца смерч подхватывает и швыряет в сторону, бывает, что и в море, а тяжёлого только толкает. Здесь сильнее тяжёлые бойцы', kegs:'посреди острова стоят бочки с порохом: кто к ним подойдёт, тот и подожжёт, и через миг они рванут и отнимут у всех вокруг, своих и чужих, до трети здоровья. Громилам тут достаётся наравне с мелкими, а первым к бочкам лучше не лезть', pits:'посреди острова волчьи ямы, прикрытые соломой: кто первым на яму наступит, тот в неё и провалится и из боя выбывает, а великан просто споткнётся. Пусти вперёд дешёвых бойцов, а дорогих держи позади', crys:'посреди острова парят золотые камни силы: первый боец, который до камня добежит, подрастёт, станет в полтора раза крепче и до конца боя будет бить вдвое сильнее. Поставь быстрых бойцов вперёд, тогда камни достанутся тебе', towers:'у каждой стороны по две башни у края зоны: башня стреляет по врагам, которые подходят к ней ближе 8 шагов, а сломать её нельзя. Не беги к чужим башням первым: пусть враг сам придёт под твои', blizzard:'в метели боец, рядом с которым нет никого из своих, мёрзнет: идёт медленнее, а потом вмерзает в лёд и ничего не может, пока не оттает. Кто стоит плечом к плечу, тот греется. Держи армию плотным строем', tstorm:'в грозе молния раз за разом бьёт самого крупного бойца, то у тебя, то у врага: отнимает почти пятую часть его здоровья и на миг оглушает. Мелкому бойцу это нипочём, а великаны тают. Бери бойцов помельче', poppy:'кто постоит в маках, тот засыпает: лежит и ничего не делает, пока не проснётся. Удар или выстрел будит спящего и бьёт вдвое сильнее. Летунов, нежить и грибной народ маки не берут. Толпа, что бежит через маки, уснёт под стрелами и камнями: бей издалека', tide:'в прилив середину поля заливает вода: в ней бойцы идут медленно и бьют слабее, а морской народ плывёт быстро и бьёт сильнее. Вода приходит и уходит: в прилив не лезь в воду, встречай врага на берегу', grave:'на старом погосте павший встаёт Костяком за того, кто его сразил. Нежить, звери и великаны не встают. Толпа дешёвых бойцов кормит врага: бери меньше, да крепче, или нежить', lair:'посреди поля на скале спит дракон. Кто войдёт в огненный круг, разбудит его, и дракон жжёт всех рядом, своих и чужих. Не лезь в середину первым, пусть враг придёт сам. Драконий народ огонь не жжёт'}; // v283, v285, v287, v288, v291, v295, v297, v300, v302, v304, v306, v308, v310, v312, v314, v316, v318, v320, v322, v323, v325, v327, v329, v331
 const THEME_NAMES = {meadow:['Луг', 'Летний луг'], autumn:['Осень', 'Золотая осень'], frost:['Снег', 'Снежный край'], dusk:['Закат', 'Закатные скалы'], bloom:['Сад', 'Цветущий сад'], volcano:['Вулкан', 'Огненный остров'], gloom:['Погост', 'Туманный погост'], bog:['Топь', 'Змеиная топь'], reef:['Лагуна', 'Коралловая лагуна'], peaks:['Вершины', 'Облачные вершины'], junk:['Свалка', 'Ржавая свалка'], giants:['Великаны', 'Земля великанов'], insects:['Насекомые', 'Травяные джунгли'], shrooms:['Грибы', 'Грибная чаща'], glacier:['Лёд', 'Ледник'], desert:['Песок', 'Пустыня'], taiga:['Хвоя', 'Тайга'], crags:['Скалы', 'Драконьи скалы'], starfall:['Звёзды', 'Звездопад'], clockwork:['Шестерни', 'Заводной город'], roses:['Розы', 'Розарий'], crystal:['Кристаллы', 'Кристальные копи'], fae:['Феи', 'Поляна фей'], jelly:['Желе', 'Желейные холмы'], paper:['Бумага', 'Бумажный сад'], candy:['Сладости', 'Конфетная страна']}; // v65: [link, toast]
 function sbTheme(){ // v65: the sandbox field in the next theme; the armies and the player's own ruins stay where they are
   const L = state.level; if(!L || !L.maps || state.mode !== 'place') return;
@@ -12325,6 +12453,7 @@ function step(dt){
     if(MAP.poppies) tickPoppy(dt); // v325: «Маковое поле»
     if(MAP.tide) tickTide(dt); // v327: «Прилив»
     if(MAP.grave) tickGrave(dt); // v329: «Старый погост»
+    if(MAP.lair) tickDragon(dt); // v331: «Спящий дракон»
     tickThreads(dt); // v267: the star spinners' threads
     if(pastQ.length) tickPast(dt); // v268: the second hands' shadows from the past
     for(const u of units){ u.haste = false; u.guard = 0; u.lust = null; u.hot = null; }
@@ -12564,7 +12693,7 @@ function frame(){
   if(follow) drawFollow();
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
-  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); PadFx.tick(raw*(state.paused ? 0 : slowmo)); StarFx.tick(raw*(state.paused ? 0 : slowmo)); TwFx.tick(raw*(state.paused ? 0 : slowmo)); KegFx.tick(raw*(state.paused ? 0 : slowmo)); PitFx.tick(); CrysFx.tick(raw*(state.paused ? 0 : slowmo)); TowerFx.tick(); BlizzFx.tick(raw*(state.paused ? 0 : slowmo)); StormFx.tick(raw*(state.paused ? 0 : slowmo)); PoppyFx.tick(raw*(state.paused ? 0 : slowmo)); TideFx.tick(raw*(state.paused ? 0 : slowmo)); GraveFx.tick(); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
+  updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); PadFx.tick(raw*(state.paused ? 0 : slowmo)); StarFx.tick(raw*(state.paused ? 0 : slowmo)); TwFx.tick(raw*(state.paused ? 0 : slowmo)); KegFx.tick(raw*(state.paused ? 0 : slowmo)); PitFx.tick(); CrysFx.tick(raw*(state.paused ? 0 : slowmo)); TowerFx.tick(); BlizzFx.tick(raw*(state.paused ? 0 : slowmo)); StormFx.tick(raw*(state.paused ? 0 : slowmo)); PoppyFx.tick(raw*(state.paused ? 0 : slowmo)); TideFx.tick(raw*(state.paused ? 0 : slowmo)); GraveFx.tick(); DragonFx.tick(raw*(state.paused ? 0 : slowmo)); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
@@ -12750,6 +12879,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.dragon = () => drS; // v331 headless access: the sleeping dragon's state
 window.__game.hold = Hold; // v35 headless access: sets[team] of held types, toggle(team, type)
 window.__game.race = RaceWar; // v130 headless access: army(foe, seed, map), level(), data(); startLevel(-3) opens the current fight
 window.__game.rush = Rush; // v16 headless access: army(wave, seed), data(), restart(); startLevel(-2) opens the current wave
