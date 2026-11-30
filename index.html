@@ -3916,6 +3916,11 @@ const LEVELS = [
    // v324: 3 mammoths, 2 beasts, 6 archers charge; lightning hits the biggest each side. 10 shields + 20 archers @1300 holding: 12/12 here vs 2/12 on the island;
    // without the order 10/12 vs 5/12; 1 beast + 3 shields + 20 archers 0-1/12 on both (the beast takes the strikes). Random mixes 3% (island 4%).
    enemy:()=>[...F('mammoth',0,-6,3,3,4.5), ...F('beast',0,-9,2,2,5), ...F('archer',0,-12,6,6,1.6)]},
+  {name:'Сонная орда', theme:'meadow', map:'poppy', budget:1600, stars:[1450,1300], color:'#d9342b', bonus:true,
+   hint:'Испытание: орда Рубак со Всадниками бежит на тебя через маки, а сзади стреляют Лучники. Кто пробежит маки, уснёт, а спящих бьют вдвое. Не лезь в маки сам: встреть орду стрелами и камнями катапульт или возьми нежить, она не спит.',
+   // v326: 50 brawlers, 6 riders, 8 archers (1860) charge over the poppies. 10 shields + 20 archers @1300: 6/6 here vs 0/6 on the island;
+   // 52 skeletons 6/6 vs 0/6; 2 beasts + 30 brawlers 0/6 on both; 65 brawlers 0/6 on both. lvl2b: 3★ armies 4 here vs 0, 2★ 22 vs 1.
+   enemy:()=>[...F('brawler',0,-5,50,10,1.2), ...F('rider',0,-12,6,6,2), ...F('archer',0,-14,8,8,1.5)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
