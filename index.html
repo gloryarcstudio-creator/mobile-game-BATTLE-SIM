@@ -707,6 +707,27 @@ body.photo #callout{visibility:hidden}
 #adBox .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#f39c18)}
 #adBox .x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:40px;height:40px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:none;color:#fff;font-size:18px;font-weight:900}
 @media (prefers-reduced-motion:reduce){.gift-pill .gi{animation:none}}
+
+/* step 5: paid items in the shop, the test payment sheet */
+#shopIap{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shp{display:flex;flex-direction:column;gap:6px;padding:12px 10px;border-radius:18px;border:2.5px solid var(--nv);background:linear-gradient(#fff6d6,#ffe9a6);box-shadow:0 3px 0 var(--nv)}
+.shp .ic{font-size:30px;line-height:1}
+.shp b{font:900 16px/1.1 var(--f-display);color:var(--nv)}
+.shp span{font-size:12.5px;font-weight:700;color:#4a5878;line-height:1.3}
+.shp button{margin-top:auto;height:38px;border-radius:12px;border:2.5px solid var(--nv);background:linear-gradient(#7fe08a,#33b24a);color:#fff;font:900 16px/1 var(--f-display);text-shadow:0 1px 0 rgba(0,0,0,.3);box-shadow:0 2px 0 var(--nv)}
+.shp button:disabled{background:var(--nv);text-shadow:none}
+.shp.own{background:#eef3ff}
+#shopRestore{display:block;margin:8px auto 0;background:none;border:none;color:#4a5878;font-weight:800;font-size:13px;text-decoration:underline}
+#iapBox{position:fixed;inset:0;z-index:7;background:rgba(6,12,28,.75);display:flex;align-items:flex-end;justify-content:center}
+#iapBox[hidden]{display:none}
+#iapBox .iapSh{width:min(440px,100%);text-transform:none;letter-spacing:normal;background:#fff;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;color:var(--nv);text-align:center}
+#iapBox .iapSh b{font:900 19px/1.2 var(--f-display)}
+#iapBox .iapSh .pr{font:900 26px/1 var(--f-display)}
+#iapBox .iapSh p{margin:0;font-size:13px;font-weight:700;color:#6b7896}
+#iapBox .iapSh button{width:100%;height:44px;border-radius:14px;border:2.5px solid var(--nv);font:900 16px/1 var(--f-display)}
+#iapBox .ok{background:linear-gradient(#7fe08a,#33b24a);color:#fff}
+#iapBox .no{background:#fff;color:var(--nv)}
+@media (max-width:360px){#shopIap{grid-template-columns:1fr}}
 </style>
 
 <div id="app">
@@ -788,6 +809,9 @@ body.photo #callout{visibility:hidden}
       <div id="shopCols"></div>
       <div class="shh">Эффекты победы</div>
       <div id="shopFx"></div>
+      <div class="shh">Покупки</div>
+      <div id="shopIap"></div>
+      <button id="shopRestore">Восстановить покупки</button>
       <div class="shh">Скоро</div>
       <div id="shopSoon"><div><span>🎭</span>Облики рас</div><div><span>🏝️</span>Оформление полей</div><div><span>📺</span>Награды за рекламу</div></div>
     </div>
@@ -879,6 +903,7 @@ body.photo #callout{visibility:hidden}
 
   <div id="banner">В БОЙ!</div>
   <div id="toast"></div>
+  <div id="iapBox" hidden><div class="iapSh"><b id="iapName"></b><div class="pr" id="iapPrice"></div><p>Тестовая покупка: деньги не списываются. В приложении здесь откроется оплата App Store или Google Play.</p><button class="ok" id="iapOk">Купить (тест)</button><button class="no" id="iapNo">Отмена</button></div></div>
   <div id="adBox" hidden><button class="x" aria-label="Закрыть">✕</button><div class="tvb">📺</div><b>Здесь будет реклама</b><p>Это заглушка. В приложении на этом месте покажется короткий ролик, а потом придёт награда.</p><div class="bar"><i></i></div></div>
   <div id="vsCard" hidden aria-hidden="true"></div>
   <div id="callout" aria-live="polite"></div>
@@ -12556,7 +12581,7 @@ const Shop = (() => {
     const d = data(); if(d.own.includes(id)) return;
     Sparks.add(-c.price); d.own.push(id); save(d); SFX.play('chime'); Sparks.pill(true); wear(id);
   }
-  function open(){ ask = null; build(); $('shop').hidden = false; $('shop').scrollTop = 0; }
+  function open(){ ask = null; build(); try{ IAP.build(); }catch(e){} $('shop').hidden = false; $('shop').scrollTop = 0; }
   $('shopCols').onclick = click; $('shopFx').onclick = fxClick;
   $('shopClose').addEventListener('click', () => { const c = $('fxPrev'); if(c) c.hidden = true; });
   try{ Confetti.setStyle(data().fx); }catch(e){}
@@ -12572,13 +12597,16 @@ const Ads = (() => {
   const KEY = 'isl-ads', LIMIT = 10, GIFT = 50, STUB_S = 3;
   const today = () => { const d = new Date(), p = v => String(v).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   function data(){ const o = store.get(KEY, null), d = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-    return d.d === today() ? {d:d.d, n:Math.max(0, +d.n || 0), gift:d.gift || ''} : {d:today(), n:0, gift:d.gift || ''}; }
+    const keep = {gift:d.gift || '', first:d.first || today(), b:Math.max(0, +d.b || 0), lastAt:+d.lastAt || 0, loss:Math.max(0, +d.loss || 0)}; // first: the first day played; b: battles since the last ad between battles; loss: losses in a row
+    return d.d === today() ? {d:d.d, n:Math.max(0, +d.n || 0), ...keep} : {d:today(), n:0, ...keep}; }
   const save = d => store.set(KEY, d);
   const left = () => Math.max(0, LIMIT - data().n);
   let busy = false;
-  function stub(){ return new Promise(res => {
+  function stub(kind){ return new Promise(res => {
     const box = $('adBox'), bar = box.querySelector('.bar i'), t0 = performance.now(); let done = false;
     box.hidden = false; bar.style.width = '0';
+    box.querySelector('b').textContent = kind === 'between' ? 'Реклама между боями' : 'Здесь будет реклама';
+    box.querySelector('p').textContent = kind === 'between' ? 'Это заглушка. В приложении здесь иногда будет короткая реклама. Купи «Без рекламы» в магазине, и её не будет.' : 'Это заглушка. В приложении на этом месте покажется короткий ролик, а потом придёт награда.';
     const end = ok => { if(done) return; done = true; box.hidden = true; res(ok); };
     box.querySelector('.x').onclick = () => end(false);
     const step = t => { if(done) return; const f = Math.min(1, (t - t0)/(STUB_S*1000)); bar.style.width = (f*100) + '%'; if(f >= 1) end(true); else requestAnimationFrame(step); };
@@ -12589,9 +12617,9 @@ const Ads = (() => {
     if(Ads.off) return true;
     if(!left()){ toast('На сегодня ролики закончились. Загляни завтра', 2200); return false; }
     busy = true; let ok = false;
-    try{ ok = window.BattleAds && typeof window.BattleAds.rewarded === 'function' ? !!(await window.BattleAds.rewarded(placement)) : await stub(); }catch(e){ ok = false; }
+    try{ ok = window.BattleAds && typeof window.BattleAds.rewarded === 'function' ? !!(await window.BattleAds.rewarded(placement)) : await stub('reward'); }catch(e){ ok = false; }
     busy = false;
-    if(ok){ const d = data(); d.n++; save(d); } else toast('Награда придёт, если досмотреть ролик', 1800);
+    if(ok){ const d = data(); d.n++; d.lastAt = Date.now(); save(d); } else toast('Награда придёт, если досмотреть ролик', 1800);
     return ok;
   }
   function giftPill(){ const b = $('giftPill'); if(!b) return; b.hidden = data().gift === today() || (!left() && !Ads.off); }
@@ -12602,7 +12630,81 @@ const Ads = (() => {
     toast(`🎁 Подарок дня: +${GIFT} Искр`, 1800);
   }
   $('giftPill').onclick = gift;
-  return {rewarded, data, left, giftPill, LIMIT, GIFT, off:false};
+  // ---- ads between battles (step 5): rare, never in a battle, never for a new player ----
+  const EVERY = 3, GAP_MS = 4*60*1000, NEW_LEVELS = 10;
+  function battle(win){ // endBattle: counts the battles that may lead to an ad between battles
+    try{ const L = state.level; if(!L || L.sandbox) return; const d = data(); d.b++; d.loss = win ? 0 : d.loss + 1; save(d); }catch(e){}
+  }
+  function due(){
+    if(Ads.off) return false;
+    const L = state.level, d = data();
+    if(!L || L.sandbox || state.mode !== 'over') return false;
+    if(d.first === today()) return false; // not on the first day
+    let won = 0; try{ LEVELS.forEach((x, i) => { if(!x.sandbox && (progress.stars[i] || 0) >= 1) won++; }); }catch(e){}
+    if(won < NEW_LEVELS) return false; // not in the first 10 levels
+    if(d.b < EVERY || Date.now() - d.lastAt < GAP_MS) return false; // at most one per 3 battles and per 4 minutes (a rewarded video resets the clock too)
+    if(d.loss >= 2) return false; // not after two losses in a row
+    return true;
+  }
+  let pass = false;
+  async function between(btn){
+    const d = data(); d.b = 0; d.lastAt = Date.now(); save(d);
+    try{ if(window.BattleAds && typeof window.BattleAds.interstitial === 'function') await window.BattleAds.interstitial(); else await stub('between'); }catch(e){}
+    pass = true; try{ btn.click(); }finally{ pass = false; }
+  }
+  document.addEventListener('click', e => { // runs before the buttons' own handlers (capture), so the ad comes first, then the step asked for
+    if(pass) return;
+    const btn = e.target.closest && e.target.closest('#nextBtn, #retryBtn, #menuBtn'); if(!btn) return;
+    if(!due()) return;
+    e.stopImmediatePropagation(); e.preventDefault(); between(btn);
+  }, true);
+  return {rewarded, data, left, giftPill, battle, due, LIMIT, GIFT, EVERY, GAP_MS, NEW_LEVELS, off:false};
+})();
+/* ================= IAP: paid items (shop plan, step 5; a test sheet until the app) =================
+   IAP.buy(id) -> Promise<bool>: in the app window.BattleIAP.buy(id) opens the store's payment; here a test sheet, no money.
+   'isl-iap' = {own:[ids]}. noads or starter owned -> Ads.off (no ads between battles; rewarded gifts come without a video). */
+const IAP = (() => {
+  const KEY = 'isl-iap';
+  const ITEMS = [
+    {id:'noads',   icon:'🚫📺', name:'Без рекламы',   price:'$2.99', desc:'Навсегда убирает рекламу между боями. Награды за ролики приходят сразу, без ролика.'},
+    {id:'starter', icon:'🎒',  name:'Набор новичка', price:'$4.99', desc:'Без рекламы, 1000 Искр и золотой цвет армии. Можно купить один раз.'}
+  ];
+  const own = () => { const o = store.get(KEY, null); return o && Array.isArray(o.own) ? o.own.filter(id => ITEMS.some(x => x.id === id)) : []; };
+  const has = id => own().includes(id);
+  const sync = () => { Ads.off = has('noads') || has('starter'); try{ Ads.giftPill(); }catch(e){} };
+  function grant(id, quiet){
+    const o = own(); if(o.includes(id)) return; o.push(id); store.set(KEY, {own:o});
+    if(id === 'starter'){ Sparks.add(1000); Sparks.pill(true); try{ const d = Shop.data(); if(!d.own.includes('gold')){ d.own.push('gold'); store.set('isl-shop', {own:d.own, col:d.col, fxOwn:d.fxOwn, fx:d.fx}); } }catch(e){} }
+    sync(); if(!quiet){ SFX.play('chime'); toast(id === 'starter' ? '🎒 Набор новичка: +1000 Искр, золотой цвет, без рекламы' : '🚫 Реклама между боями выключена', 2400); }
+  }
+  function sheet(it){ return new Promise(res => {
+    $('iapName').textContent = it.name; $('iapPrice').textContent = it.price; $('iapBox').hidden = false;
+    const end = ok => { $('iapBox').hidden = true; $('iapOk').onclick = $('iapNo').onclick = null; res(ok); };
+    $('iapOk').onclick = () => end(true); $('iapNo').onclick = () => end(false);
+  }); }
+  async function buy(id){
+    const it = ITEMS.find(x => x.id === id); if(!it || has(id)) return false;
+    let ok = false;
+    try{ ok = window.BattleIAP && typeof window.BattleIAP.buy === 'function' ? !!(await window.BattleIAP.buy(id)) : await sheet(it); }catch(e){ ok = false; }
+    if(ok) grant(id);
+    return ok;
+  }
+  async function restore(){
+    SFX.play('pop');
+    if(window.BattleIAP && typeof window.BattleIAP.restore === 'function'){
+      try{ const ids = await window.BattleIAP.restore(); (Array.isArray(ids) ? ids : []).forEach(id => grant(id, true)); toast('Покупки восстановлены', 1800); }catch(e){ toast('Не получилось восстановить покупки', 1800); }
+    } else toast(own().length ? 'Покупки на месте' : 'Покупок пока нет. В приложении здесь вернутся покупки с другого телефона', 2600);
+    build();
+  }
+  function build(){
+    const el = $('shopIap'); if(!el) return;
+    el.innerHTML = ITEMS.map(it => { const got = has(it.id) || (it.id === 'noads' && has('starter'));
+      return `<div class="shp${got ? ' own' : ''}"><span class="ic">${it.icon}</span><b>${it.name}</b><span>${it.desc}</span><button data-iap="${it.id}"${got ? ' disabled' : ''}>${got ? 'Куплено' : it.price}</button></div>`; }).join('');
+  }
+  $('shopIap').onclick = async e => { const b = e.target.closest && e.target.closest('button[data-iap]'); if(!b || b.disabled) return; SFX.play('pop'); if(await buy(b.dataset.iap)){ build(); try{ Shop.build(); }catch(e){} } };
+  $('shopRestore').onclick = restore;
+  sync();
+  return {buy, restore, has, own, build, ITEMS};
 })();
 function endBattle(winner){
   setPhoto(false); for(const u of units) if(u.team0 != null) uncharm(u); // v110
@@ -12646,6 +12748,7 @@ function endBattle(winner){
     }
   }
   Chron.add(win); // v31: before Rush.result, which may close the run
+  try{ Ads.battle(win); }catch(e){} // step 5: counts battles for the ad between battles (a replay returns earlier)
   if(L.daily) Daily.result(win, stars, lines);
   if(L.rush) Rush.result(win, lines);
   if(L.race) RaceWar.result(win, lines);
@@ -13905,6 +14008,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.iap = IAP; // step 5 headless access: buy(id), restore(), has(id), ITEMS
 window.__game.ads = Ads; // rewarded-ads stub: rewarded(placement), data(), left()
 window.__game.shop = Shop; // v346 headless access: data(), apply(id, rebuild), open(), COLS
 window.__game.turn = () => vtS; // v357 headless access: blows and harm per side
