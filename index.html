@@ -4212,6 +4212,11 @@ const LEVELS = [
    // 11/12 vs 0/12 (blue holds the altar 21 s), 10 sh + 17 ar (1180) 12/12 vs 2/12; the same 1100 on hold 4/12 (red holds it longer, 15 s vs 11 s); 10 sh + 13 ar (1020) 0/12.
    // lvl2b: winning mixes 7 here vs 1 (18 falcons) there; random mixes at 1200 win 2% vs 1%.
    enemy:()=>[...F('beast',0,-7,4,4,3.2), ...F('archer',0,-10.5,6,6,1.2)]},
+  {name:'Лес в огне', theme:'dusk', map:'braz', budget:1000, stars:[950,900], color:'#e8742a', bonus:true,
+   hint:'Испытание: идут пять Древней, за ними Бочкари и Рубаки. Простые стрелы Древней почти не берут. Поставь Лучников в круги у своих жаровен, а Щитоносцев перед ними: горящие стрелы жгут дерево вдвое.',
+   // v349: 5 treants, 6 bombers, 6 brawlers (1620) on «Жаровни». 12 seeds: 6 shields + 16 archers in rings at the blue braziers (940) 12/12, 7 + 16 (990) 12/12,
+   // 5 + 16 (890) 9/12; on the plain island 0; archers in a line mid-camp 1/12, between and behind the braziers 0/12, 24 archers alone 0/12, brawlers, knights 0/12.
+   enemy:()=>[...F('treant',0,-7,5,5,2.6), ...F('bomber',0,-9.5,6,6,1.4), ...F('brawler',0,-11.5,6,6,1.05)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
