@@ -4518,6 +4518,13 @@ const LEVELS = [
    // (at the circle edge, far back, on hold or walking), 4 shields + 13 archers far back on hold (720) 8/8 vs 0, 6 shields + 10 archers (700) 4-6/8 vs 0;
    // 20 archers, 18 spears, 40 brawlers, 10 knights, 11 hammers, 10 steppe, 3 mammoths 0/6 on both.
    enemy:()=>[...F('hammer',0,-7,12,6,1.4), ...F('spear',0,-9.5,12,12,1.2), ...F('archer',0,-11.5,8,8,1.2)]},
+  {name:'Канонада', theme:'crags', map:'cannon', budget:650, stars:[600,550], color:'#8a7a66', bonus:true,
+   hint:'Испытание: на тебя бежит толпа Рубак, а за ними идут Лучники. Поставь двух Щитоносцев к своей пушке и дай Щитоносцам приказ «Стоять»: пока они рядом, пушка бьёт по толпе. Лучников и ещё пару Щитоносцев ставь впереди.',
+   // v367: 40 brawlers + 8 archers (1120) charging. 8 seeds here vs the plain island: 2 shields at the cannon + 3 in front (all holding) + 10 archers
+   // (650) 8/8 vs 2/8; 2 + 2 + 10 archers (600) 7/8 vs 0/8; a mammoth + 2 shields at the cannon + 5 archers (600) 7/8 vs 0/8; 2 + 2 + 8 archers (520) 5/8 vs 0/8;
+   // the same 5 shields away from the cannon 0/8; 13 shields, 16 archers, 2 mammoths + a shield 0/8 on both; mammoth + devourer + rider 1-2/8 on both.
+   // lvl2b: random mixes at 650 win 12% on average (3 of 20 win over half: big units).
+   enemy:()=>[...F('brawler',0,-8.5,40,10,1.05), ...F('archer',0,-12,8,8,1.1)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
