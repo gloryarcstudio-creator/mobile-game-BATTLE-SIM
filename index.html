@@ -4003,6 +4003,11 @@ const LEVELS = [
    // v330: 10 hammers, 8 archers (1020). 6 seeds here vs the island: 10 shields + 20 archers 0/6 vs 6/6, 65 brawlers 0/6 vs 6/6; 36 skeletons + 10 archers 6/6 vs 3/6;
    // 17 knights 6/6 on both, 3 beasts + 6 archers 6/6 on both. lvl2b: 3★ armies 14 here vs 35, 2★ 32 vs 70; random mixes at 1600 win 100% on both.
    enemy:()=>[...F('hammer',0,-5,10,10,1.4), ...F('archer',0,-8,8,8,1.4)]},
+  {name:'Не буди дракона', theme:'crags', map:'lair', budget:1600, stars:[1450,1300], color:'#2f7d5b', bonus:true,
+   hint:'Испытание: на тебя бежит толпа Рубак с Молотобойцами впереди, а за ними Лучники. Посреди поля спит дракон и жжёт всех, кто к нему подойдёт, и твоих, и чужих. Не беги в середину: поставь войско подальше от огненного круга и дай приказ «Стоять» (🚩), пусть враг сам пройдёт через огонь. Или возьми драконий народ: его огонь не жжёт.',
+   // v332: 6 hammers, 30 brawlers, 6 archers (1260), charging. 6 seeds here vs the island: 65 brawlers at the front 0/6 vs 0/6, far back and held 6/6 vs 0/6;
+   // 10 shields + 40 brawlers 0/6 vs 0/6, far back and held 5/6 vs 1/6; 16 scales 6/6 vs 0/6; 10 shields + 20 archers 6/6 on both. lvl2b: 3★ 25 here vs 22, 2★ 48 vs 49; random mixes at 1600 win 100% on both.
+   enemy:()=>[...F('hammer',0,-5,6,6,1.4), ...F('brawler',0,-7,30,10,1.1), ...F('archer',0,-10,6,6,1.4)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
