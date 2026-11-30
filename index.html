@@ -657,6 +657,33 @@ body.photo #callout{visibility:hidden}
 #resText .unl.spk b{font-size:18px;color:#ffe27a}
 #resText .unl.spk small{flex-basis:100%;font-weight:700;opacity:.85;font-size:12.5px}
 @media (prefers-reduced-motion:reduce){.spk-pill.bump svg{animation:none}}
+
+/* v346 «Магазин»: the shop window (opened from the sparks pill) */
+.spk-pill .bag{display:grid;place-items:center;width:24px;height:24px;margin-left:2px;border-radius:8px;background:linear-gradient(#ffd75a,#f39c18);border:2px solid var(--nv)}
+.spk-pill .bag svg{width:16px;height:16px;filter:none}
+#shop{z-index:4} /* above the sparks pill (z 3) */
+#toast{z-index:5} /* v346: over the shop window */
+#shop{background:radial-gradient(120% 80% at 50% 35%,rgba(10,22,46,.3),rgba(8,16,36,.7))}
+#shop .mbox{width:min(640px,100%);border:3px solid var(--nv);border-radius:26px;box-shadow:0 6px 0 var(--nv),0 22px 50px rgba(5,12,30,.45)}
+#shop .shbal{display:flex;align-items:center;gap:6px;font:900 17px/1 var(--f-display);color:var(--nv)}
+#shop .shbal svg{width:26px;height:26px}
+#shop .shh{font:900 17px/1.2 var(--f-display);color:var(--nv);margin:6px 0 8px}
+#shopCols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:420px){#shopCols{grid-template-columns:repeat(2,1fr)}}
+.shc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;border-radius:18px;background:#f4f7ff;border:2.5px solid #c9d5ef;text-align:center}
+.shc.on{border-color:var(--nv);background:#fffbe8;box-shadow:0 3px 0 var(--nv)}
+.shc .flag{width:64px;height:64px}
+.shc b{font:900 15px/1.1 var(--f-display);color:var(--nv)}
+.shc button{width:100%;height:36px;border-radius:12px;border:2.5px solid var(--nv);font:900 14px/1 var(--f-display);display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 2px 0 var(--nv);color:var(--nv);background:#fff}
+.shc button svg{width:18px;height:18px}
+.shc button.buy{background:linear-gradient(#ffe27a,#f5b324)}
+.shc button.ask{background:linear-gradient(#7fe08a,#33b24a);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.shc button.poor{background:#e9edf6;color:#6b7896;box-shadow:none;border-color:#b5c0da}
+.shc button.sel{background:var(--nv);color:#fff}
+.shc button:active{transform:translateY(2px);box-shadow:none}
+#shopSoon{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+#shopSoon div{padding:10px 6px;border-radius:14px;border:2px dashed #b5c0da;color:#6b7896;font-weight:800;font-size:13px;text-align:center}
+#shopSoon div span{display:block;font-size:22px;margin-bottom:2px}
 </style>
 
 <div id="app">
@@ -729,6 +756,16 @@ body.photo #callout{visibility:hidden}
     </div>
   </div>
 
+  <div id="shop" class="overlay" hidden>
+    <div class="mbox">
+      <div class="cxh"><b>Магазин</b><span class="shbal" id="shopBal"></span><button class="iconbtn" id="shopClose" aria-label="Закрыть">✕</button></div>
+      <div class="sub">Всё здесь только меняет вид армии. Сильнее бойцы от этого не станут.</div>
+      <div class="shh">Цвета армии</div>
+      <div id="shopCols"></div>
+      <div class="shh">Скоро</div>
+      <div id="shopSoon"><div><span>🎭</span>Облики рас</div><div><span>🏝️</span>Оформление полей</div><div><span>🎆</span>Эффекты победы</div></div>
+    </div>
+  </div>
   <div id="medals" class="overlay" hidden>
     <div class="mbox">
       <div class="cxh"><b>Награды</b><button class="iconbtn" id="medalsClose" aria-label="Закрыть">✕</button></div>
@@ -11091,6 +11128,7 @@ function buildMenu(){
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
   medalLabel();
   Sparks.pill(); // v345
+  $('sparkPill').setAttribute('aria-label', 'Искры и магазин'); // v346
 }
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
@@ -11975,7 +12013,7 @@ const Sparks = (() => {
   const fmt = n => typeof fmtN === 'function' ? fmtN(n) : String(n);
   function pill(bump){
     const b = $('sparkPill'); if(!b) return;
-    b.innerHTML = `${ICON}<span>${fmt(data().n)}</span>`;
+    b.innerHTML = `${ICON}<span>${fmt(data().n)}</span><span class="bag">${typeof Shop === 'object' ? Shop.BAG : ''}</span>`; // v346: the bag = the shop
     b.title = `${fmt(data().n)} ${word(data().n)}`;
     if(bump){ b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
   }
@@ -12005,8 +12043,77 @@ const Sparks = (() => {
     requestAnimationFrame(step);
   }
   const pillEl = document.getElementById('sparkPill');
-  if(pillEl) pillEl.onclick = () => { SFX.play('pop'); pill(true); toast('Искры дают за новые звёзды, награды, испытание дня и победы. Скоро на них можно будет менять вид армии', 3600); };
+  if(pillEl) pillEl.onclick = () => { SFX.play('pop'); if(typeof Shop === 'object'){ Shop.open(); return; } pill(true); toast('Искры дают за новые звёзды, награды, испытание дня и победы. Скоро на них можно будет менять вид армии', 3600); };
   return {data, pill, add, result, countUp, ICON, STAR, MEDAL, WIN, WIN_MAX, DLY, DLY_STEP, DLY_MAX};
+})();
+/* ================= v346 «Магазин»: the shop window; army colours for sparks (shop plan, step 2) =================
+   'isl-shop' = {own: colour ids bought, col: the colour worn}. A colour repaints only the player's side (team 0): TEAM_COL[0],
+   the CSS --blue, the unit templates and card pictures of team 0. A look only: no fight reads it, so replays and dailies stay the same. */
+const Shop = (() => {
+  const KEY = 'isl-shop';
+  const COLS = [
+    {id:'blue',    name:'Синий',      adj:'синяя',      price:0,   main:0x3d6fd6, dark:0x274a9a, light:0x8fb0f0, css:'#3d6fd6', cssD:'#274a9a'},
+    {id:'emerald', name:'Изумрудный', adj:'изумрудная', price:300, main:0x2f9e57, dark:0x1d6a39, light:0x8fdcaa, css:'#2f9e57', cssD:'#1d6a39'},
+    {id:'violet',  name:'Фиолетовый', adj:'фиолетовая', price:300, main:0x7b4fd3, dark:0x51338f, light:0xbda4f0, css:'#7b4fd3', cssD:'#51338f'},
+    {id:'gold',    name:'Золотой',    adj:'золотая',    price:300, main:0xe2a31c, dark:0x9c6c0f, light:0xf6d98a, css:'#d9991a', cssD:'#9c6c0f'},
+    {id:'teal',    name:'Бирюзовый',  adj:'бирюзовая',  price:300, main:0x17a3a8, dark:0x0e6e72, light:0x86dcdf, css:'#17a3a8', cssD:'#0e6e72'},
+    {id:'coal',    name:'Угольный',   adj:'угольная',   price:300, main:0x464c57, dark:0x272a31, light:0xa2a9b6, css:'#464c57', cssD:'#272a31'}
+  ];
+  const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15l-1.3 12.5H5.8z" fill="#fff" stroke="#16264a" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10" fill="none" stroke="#16264a" stroke-width="2" stroke-linecap="round"/></svg>';
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const flag = c => `<svg class="flag" viewBox="0 0 64 64" aria-hidden="true"><rect x="13" y="6" width="4" height="54" rx="2" fill="#7a5534" stroke="#16264a" stroke-width="2"/><path d="M17 9h36l-7 11 7 11H17z" fill="${hex(c.main)}" stroke="#16264a" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 24h34l3 7H17z" fill="${hex(c.dark)}" opacity=".55"/><path d="M28 13l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="${hex(c.light)}" stroke="#16264a" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="15" cy="60" rx="9" ry="2.6" fill="rgba(0,0,0,.18)"/></svg>`;
+  function data(){
+    const o = store.get(KEY, null), d = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    const own = Array.isArray(d.own) ? d.own.filter(id => COLS.some(c => c.id === id)) : [];
+    if(!own.includes('blue')) own.unshift('blue');
+    return {own, col:own.includes(d.col) ? d.col : 'blue'};
+  }
+  const save = d => store.set(KEY, {own:d.own, col:d.col});
+  function apply(id, rebuild){ // repaint the player's side; rebuild = the templates and card pictures too (not while a battle runs)
+    const c = COLS.find(x => x.id === id) || COLS[0];
+    Object.assign(TEAM_COL[0], {main:c.main, dark:c.dark, light:c.light, css:c.css});
+    try{ document.documentElement.style.setProperty('--blue', c.css); document.documentElement.style.setProperty('--blue-dark', c.cssD); }catch(e){}
+    try{ rings[0].material.color.setHex(c.main); }catch(e){}
+    try{ PLANE_GEO.km[0].color.setHex(c.main); }catch(e){}
+    if(!rebuild) return;
+    for(const k of Object.keys(TPL)) if(k.endsWith('0')) delete TPL[k]; // template keys are type + team
+    for(const b of Object.values(UBUN)) b.has[0] = false; // refilled from the new templates on the next draw
+    THUMB = makeThumbs();
+  }
+  let ask = null, askT = 0;
+  function build(){
+    const d = data(), bal = Sparks.data().n;
+    $('shopBal').innerHTML = `${Sparks.ICON}${fmtN(bal)}`;
+    $('shopCols').innerHTML = COLS.map(c => {
+      const own = d.own.includes(c.id), on = d.col === c.id;
+      const btn = on ? `<button class="sel" disabled>Выбран</button>` : own ? `<button data-pick="${c.id}">Выбрать</button>`
+        : ask === c.id ? `<button class="ask" data-buy="${c.id}">Купить?</button>`
+        : `<button class="${bal >= c.price ? 'buy' : 'poor'}" data-buy="${c.id}">${Sparks.ICON}${c.price}</button>`;
+      return `<div class="shc${on ? ' on' : ''}">${flag(c)}<b>${c.name}</b>${btn}</div>`;
+    }).join('');
+  }
+  function wear(id){
+    const d = data(), c = COLS.find(x => x.id === id); if(!c) return;
+    d.col = id; save(d);
+    toast(`🎨 Перекрашиваем армию…`, 900);
+    setTimeout(() => { apply(id, true); build(); toast(`Теперь твоя армия ${c.adj}`, 1800); }, 30);
+  }
+  function click(e){
+    const t = e.target.closest && e.target.closest('button'); if(!t) return;
+    if(t.dataset.pick){ SFX.play('pop'); wear(t.dataset.pick); return; }
+    const id = t.dataset.buy, c = COLS.find(x => x.id === id); if(!c) return;
+    const bal = Sparks.data().n;
+    if(bal < c.price){ SFX.play('pop'); toast(`Не хватает ${c.price - bal} ${pl(c.price - bal, 'Искры', 'Искр', 'Искр')}. Их дают за звёзды, награды и победы`, 2600); return; }
+    if(ask !== id){ ask = id; SFX.play('pop'); build(); clearTimeout(askT); askT = setTimeout(() => { ask = null; if(!$('shop').hidden) build(); }, 3000); return; }
+    ask = null; clearTimeout(askT);
+    const d = data(); if(d.own.includes(id)) return;
+    Sparks.add(-c.price); d.own.push(id); save(d); SFX.play('chime'); Sparks.pill(true); wear(id);
+  }
+  function open(){ ask = null; build(); $('shop').hidden = false; $('shop').scrollTop = 0; }
+  $('shopCols').onclick = click;
+  $('shopClose').onclick = () => { $('shop').hidden = true; Sparks.pill(); };
+  $('shop').onclick = e => { if(e.target === $('shop')){ $('shop').hidden = true; Sparks.pill(); } };
+  return {data, apply, open, build, COLS, BAG};
 })();
 function endBattle(winner){
   setPhoto(false); for(const u of units) if(u.team0 != null) uncharm(u); // v110
@@ -13292,7 +13399,7 @@ const Tut = (() => {
   return {level};
 })();
 
-resize(); THUMB = makeThumbs(); buildMenu(); menuToHot(); buildWorld('meadow', 'island'); menuDemo(); warmFX();
+resize(); try{ Shop.apply(Shop.data().col, false); }catch(e){} THUMB = makeThumbs(); buildMenu(); // v346: the army colour first menuToHot(); buildWorld('meadow', 'island'); menuDemo(); warmFX();
 renderer.compile(scene, camera); // every shader program up front (r128 also visits hidden objects): fx batches, the puff shader, and the ghost ring,
                                  // whose persistent material keeps the zone overlays' program alive across level changes
 frame();
@@ -13300,6 +13407,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.shop = Shop; // v346 headless access: data(), apply(id, rebuild), open(), COLS
 window.__game.sparks = Sparks; // v345 headless access: data(), add(k), result()
 window.__game.altar = () => alS; // v341 headless access: the altar
 window.__game.thin = () => thS; // v339 headless access: the floes
