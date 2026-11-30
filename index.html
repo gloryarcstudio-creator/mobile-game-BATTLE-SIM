@@ -3966,6 +3966,11 @@ const LEVELS = [
    // v328: a kraken, 8 tritons, 4 turtles (1170) charge across the flat. 6 seeds here vs the island: 65 brawlers 0/6 vs 5/6, 2 beasts + 30 brawlers 0/6 vs 6/6;
    // the same placed back (z 11+) with the hold order 5/6 and 6/6 here; 10 shields + 20 archers 6/6 on both. lvl2b: 3★ armies 9 here vs 28, 2★ 24 vs 59.
    enemy:()=>[...F('kraken',0,-7,1,1,4), ...F('triton',0,-5,8,8,1.4), ...F('turtle',0,-9,4,4,1.5)]},
+  {name:'Костяная жатва', theme:'gloom', map:'grave', budget:1600, stars:[1450,1300], color:'#7f8c6a', bonus:true,
+   hint:'Испытание: на тебя идут Молотобойцы, они косят толпу одним ударом, а за ними стреляют Лучники. На погосте каждый твой павший встанет Костяком за врага. Не бери толпу дешёвых бойцов: возьми немного крепких, например Звёздных рыцарей или Рогачей, или Скелетов с Лучниками: нежить за врага не встаёт.',
+   // v330: 10 hammers, 8 archers (1020). 6 seeds here vs the island: 10 shields + 20 archers 0/6 vs 6/6, 65 brawlers 0/6 vs 6/6; 36 skeletons + 10 archers 6/6 vs 3/6;
+   // 17 knights 6/6 on both, 3 beasts + 6 archers 6/6 on both. lvl2b: 3★ armies 14 here vs 35, 2★ 32 vs 70; random mixes at 1600 win 100% on both.
+   enemy:()=>[...F('hammer',0,-5,10,10,1.4), ...F('archer',0,-8,8,8,1.4)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
