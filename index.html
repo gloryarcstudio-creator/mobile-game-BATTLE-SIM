@@ -4392,6 +4392,12 @@ const LEVELS = [
    // on the plain island, the same further back on hold 6/6 vs 0/6; 7 shields + 16 archers (990) 5/6 vs 0; 6 shields + 12 archers (780) 1/6 vs 0;
    // 50 brawlers, 12 steppe riders, 2 beasts + 10 brawlers 0/6 on both. lvl2b: random mixes at 1000 win 35% here vs 2% on the island (the heavy ones).
    enemy:()=>[...F('brawler',0,-6,44,15,1.05), ...F('hammer',0,-8.5,6,6,1.4), ...F('axer',0,-10.5,8,8,1.2)]},
+  {name:'Тихий омут', theme:'reef', map:'whirl', budget:800, stars:[750,700], color:'#3f9fd0', bonus:true,
+   hint:'Испытание: на тебя идёт толпа Рубак с Копейщиками, Молотобойцами и Лучниками. Не лезь к воде: поставь Щитоносцев и Лучников подальше с приказом «Стоять» или возьми Степняков, и пусть враг сам обходит омут, а течение тянет его в воду.',
+   // v361: 30 brawlers, 8 spears, 4 hammers, 6 archers (1480), coming round the whirlpool. 8 seeds here vs the plain island: 10 steppe riders (800) 8/8 vs 0/8,
+   // 9 (720) 7/8 vs 0; 6 shields + 12 archers far back on hold (780) 8/8 vs 0, with 10 archers (700) 6/8 vs 0, the same walking up 0/8 on both; 40 brawlers 0/8 on both.
+   // lvl2b: random mixes at 800 win 32% here vs 5% on the island (the big ones: mammoth, devourer, dragon).
+   enemy:()=>[...F('brawler',0,-7,30,10,1.05), ...F('spear',0,-10.5,8,8,1.2), ...F('hammer',0,-12,4,4,1.4), ...F('archer',0,-13.5,6,6,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
