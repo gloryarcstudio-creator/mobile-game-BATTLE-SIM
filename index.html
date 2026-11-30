@@ -645,6 +645,18 @@ body.photo #callout{visibility:hidden}
 #vsCard .vx svg{width:34px;height:34px;display:block} /* the badge sits level with the two icons, so long race names under them stay clear */
 #vsCard .vsub{background:linear-gradient(var(--cardA),var(--cardB));color:var(--ink);border:2.5px solid var(--nv);box-shadow:0 3px 0 var(--nv);font-family:var(--f-display);font-weight:800}
 @media (prefers-reduced-motion: reduce){#toast{transition:none;transform:translateX(-50%)}}
+
+/* v345 «Искры»: the wallet pill on the menu, the sparks line on the result card */
+.spk-pill{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));z-index:3;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 6px;border-radius:999px;border:2.5px solid var(--nv);background:linear-gradient(#2a3f72,#16264a);color:#fff;font:900 17px/1 var(--f-display);text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 3px 0 var(--nv);cursor:pointer}
+.spk-pill svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.3))}
+.spk-pill:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 1px 0 var(--nv)}
+.spk-pill.bump svg{animation:spkBump .5s ease-out}
+@keyframes spkBump{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(20deg)}100%{transform:scale(1)}}
+#resText .unl.spk{background:linear-gradient(#34508f,#1c2f5c);color:#fff;flex-wrap:wrap;gap:4px 8px}
+#resText .unl.spk svg{width:26px;height:26px;flex:none}
+#resText .unl.spk b{font-size:18px;color:#ffe27a}
+#resText .unl.spk small{flex-basis:100%;font-weight:700;opacity:.85;font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.spk-pill.bump svg{animation:none}}
 </style>
 
 <div id="app">
@@ -691,6 +703,7 @@ body.photo #callout{visibility:hidden}
   </div>
 
   <div id="menu" class="overlay">
+    <button id="sparkPill" class="spk-pill" aria-label="Искры"></button>
     <div class="mbox">
       <svg class="logo" viewBox="0 0 360 156" role="img" aria-label="Битва островов"><defs><linearGradient id="lgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6b8"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#f39a17"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d7eeff"/><stop offset="1" stop-color="#7cc0ff"/></linearGradient></defs><g font-family="Rubik, system-ui, sans-serif" font-weight="900" text-anchor="middle" stroke-linejoin="round" paint-order="stroke"><text x="180" y="68" font-size="62" textLength="196" lengthAdjust="spacingAndGlyphs" fill="#0b1630" stroke="#0b1630" stroke-width="14" transform="translate(0 6)">Битва</text><text x="180" y="68" font-size="62" textLength="196" lengthAdjust="spacingAndGlyphs" fill="url(#lgG)" stroke="#16264a" stroke-width="11">Битва</text><text x="180" y="136" font-size="60" textLength="324" lengthAdjust="spacingAndGlyphs" fill="#0b1630" stroke="#0b1630" stroke-width="14" transform="translate(0 6)">островов</text><text x="180" y="136" font-size="60" textLength="324" lengthAdjust="spacingAndGlyphs" fill="url(#lgB)" stroke="#16264a" stroke-width="11">островов</text></g></svg>
       <div class="sub">Расставь армию и смотри, как она дерётся</div>
@@ -11077,6 +11090,7 @@ function buildMenu(){
   try{ RaceWar.menu(box); }catch(e){}
   $('unlockAll').textContent = progress.all ? 'Закрыть уровни снова' : 'Открыть все уровни';
   medalLabel();
+  Sparks.pill(); // v345
 }
 $('unlockAll').onclick = () => { progress.all = !progress.all; saveProgress(); buildMenu(); };
 function buildCodex(){ // v9: who beats whom comes from TIP_USES (the cards each loss tip recommends), read both ways
@@ -11936,6 +11950,64 @@ async function shareResult(){ // native share sheet on phones, else the clipboar
   document.body.appendChild(ta); ta.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove();
   if(ok) toast('Скопировано: вставь в чат'); else shareBox(text);
 }
+/* ================= v345 «Искры»: one currency earned by playing (shop plan, step 1) =================
+   Kept in 'isl-sparks' = {n: balance, t: earned in all, d: today's local day, w: small wins paid today, dly: last daily day paid}.
+   Paid: 20 per NEW star in the campaign and the trials, 50 per new medal, the daily's first win of the day 30 + 10 per day
+   of the streak after the first (100 at most), any other win 5 (20 such a day). The sandbox and replays pay nothing.
+   The first time it opens it pays for the stars and medals already won. Nothing in a battle reads it. */
+const Sparks = (() => {
+  const KEY = 'isl-sparks', STAR = 20, MEDAL = 50, WIN = 5, WIN_MAX = 20, DLY = 30, DLY_STEP = 10, DLY_MAX = 100;
+  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l2.7 7.7 7.7 2.7-7.7 2.7L12 22.4l-2.7-7.7L1.6 12l7.7-2.7z" fill="#ffd23f" stroke="#16264a" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.6l1.3 4.1 4.1 1.3-4.1 1.3L12 17.4l-1.3-4.1L6.6 12l4.1-1.3z" fill="#fff6b8"/><circle cx="19.3" cy="4.7" r="1.5" fill="#fff6b8" stroke="#16264a" stroke-width="1"/></svg>';
+  const today = () => { const d = new Date(), p = v => String(v).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const word = n => pl(n, 'Искра', 'Искры', 'Искр');
+  function data(){
+    let o = store.get(KEY, null);
+    if(!o || typeof o !== 'object' || Array.isArray(o)){ // first open: what the player already won turns into sparks
+      let st = 0; try{ LEVELS.forEach((L, i) => { if(!L.sandbox) st += Math.max(0, Math.min(3, +progress.stars[i] || 0)); }); }catch(e){}
+      let md = 0; try{ md = MEDALS.filter(m => medalsGot()[m.id]).length; }catch(e){}
+      const n = st*STAR + md*MEDAL;
+      o = {n, t:n, d:today(), w:0, dly:'', seed:n}; store.set(KEY, o);
+    }
+    o.n = Math.max(0, Math.floor(+o.n || 0)); o.t = Math.max(o.n, Math.floor(+o.t || 0));
+    if(o.d !== today()){ o.d = today(); o.w = 0; }
+    return o;
+  }
+  const fmt = n => typeof fmtN === 'function' ? fmtN(n) : String(n);
+  function pill(bump){
+    const b = $('sparkPill'); if(!b) return;
+    b.innerHTML = `${ICON}<span>${fmt(data().n)}</span>`;
+    b.title = `${fmt(data().n)} ${word(data().n)}`;
+    if(bump){ b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+  }
+  function add(k){ const o = data(); o.n += k; o.t += k; store.set(KEY, o); return o.n; }
+  function result(win, info, lines){ // called by endBattle after the medals: pays this battle and adds a line to the result card
+    try{
+      const L = state.level; if(!L || L.sandbox) return 0;
+      const o = data(), parts = []; let sum = 0;
+      if(info.newStars > 0){ const k = info.newStars*STAR; sum += k; parts.push(`★ ${info.newStars > 1 ? 'новые звёзды' : 'новая звезда'} +${k}`); }
+      if(L.daily && win && o.dly !== L.day){
+        const st = Math.max(1, +(store.get('isl-daily', {}) || {}).streak || 1), k = Math.min(DLY_MAX, DLY + DLY_STEP*(st - 1));
+        o.dly = L.day; sum += k; parts.push(`испытание дня +${k}`);
+      } else if(win && !info.newStars && o.w < WIN_MAX){ o.w++; sum += WIN; parts.push(`победа +${WIN}`); }
+      if(info.medals > 0){ const k = info.medals*MEDAL; sum += k; parts.push(`🏅 ${info.medals > 1 ? 'награды' : 'награда'} +${k}`); }
+      store.set(KEY, o);
+      if(!sum) return 0;
+      const n = add(sum);
+      lines.push(`<div class="unl spk">${ICON}<span><b class="spkN" data-to="${sum}">+${sum}</b> ${word(sum)}</span><span>· всего ${fmt(n)}</span><small>${parts.join(' · ')}</small></div>`);
+      return sum;
+    }catch(e){ return 0; }
+  }
+  function countUp(){ // the +N on the result card counts up once the card is shown
+    const el = document.querySelector('#resText .spkN'); if(!el) return;
+    const to = +el.dataset.to || 0, t0 = performance.now(), T = 650;
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const step = t => { const f = Math.min(1, (t - t0)/T); el.textContent = '+' + Math.round(to*(1 - (1 - f)**3)); if(f < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  const pillEl = document.getElementById('sparkPill');
+  if(pillEl) pillEl.onclick = () => { SFX.play('pop'); pill(true); toast('Искры дают за новые звёзды, награды, испытание дня и победы. Скоро на них можно будет менять вид армии', 3600); };
+  return {data, pill, add, result, countUp, ICON, STAR, MEDAL, WIN, WIN_MAX, DLY, DLY_STEP, DLY_MAX};
+})();
 function endBattle(winner){
   setPhoto(false); for(const u of units) if(u.team0 != null) uncharm(u); // v110
   state.mode = 'over'; state.won = winner; slowmo = 1; battleDice(null);
@@ -11943,7 +12015,7 @@ function endBattle(winner){
   if(state.replay){ state.replay = false; $('lvlname').textContent = state.level.name; $('result').hidden = false; $('tray').hidden = true; SFX.play(winner === 1 && !state.level.sandbox ? 'lose' : 'win'); lockUI(); return; } // the result of the first run is still on the card
   const L = state.level, win = winner === 0;
   const [b, r] = updateCounts(true);
-  let stars = 0;
+  let stars = 0; const st0 = !L.sandbox && !L.daily && !L.rush && !L.race ? progress.stars[state.levelIdx] || 0 : 0; // v345: the stars before this battle, for the sparks
   if(win && !L.sandbox && !L.rush) stars = 1 + (state.spent <= L.stars[0] ? 1 : 0) + (state.spent <= L.stars[1] ? 1 : 0);
   const t = $('resTitle');
   if(L.sandbox){ t.textContent = winner === 0 ? 'Синие победили' : winner === 1 ? 'Красные победили' : 'Ничья'; t.className = winner === 1 ? 'lose' : 'win'; $('resStars').innerHTML = ''; }
@@ -11978,7 +12050,8 @@ function endBattle(winner){
   if(L.race) RaceWar.result(win, lines);
   const fresh = checkMedals(win);
   if(fresh.length){ lines.push(`<div class="unl med">🏅 ${fresh.length > 1 ? 'Новые награды' : 'Новая награда'}: ${fresh.map(m => `${m.icon} ${m.name}`).join(', ')}</div>`); SFX.play('chime'); }
-  $('resText').innerHTML = lines.join('');
+  Sparks.result(win, {newStars:win && !L.daily && !L.rush && !L.race ? Math.max(0, stars - st0) : 0, medals:fresh.length}, lines); // v345
+  $('resText').innerHTML = lines.join(''); Sparks.countUp();
   state.share = shareText(L, win, winner, stars, b, r, mvp);
   $('resSum').innerHTML = summaryHTML(); setSummary(!!store.get('isl-sum', false));
   const hasNext = L.race || (win && !L.sandbox && !L.daily && (L.rush || state.levelIdx < LEVELS.length-2)); // v130: a race war always offers a new fight
@@ -13227,6 +13300,7 @@ window.__game = {state, units:() => units, startLevel, startBattle, DEFS, LEVELS
   toScreen:(x, z) => { applyCam(false); camera.updateMatrixWorld(); _v.set(x, 0, z).project(camera); return [(_v.x+1)/2*window.innerWidth, (1-_v.y)/2*window.innerHeight]; },
   place:(type, team, x, z) => { const u = new Unit(type, team, x, z); units.push(u); refreshHUD(); return u; },
   loadMap:(theme, map) => { MAP = MAPS[map]; buildWorld(theme, map); world.userData.zones.forEach(z => z.visible = state.mode === 'place'); if(state.mode === 'place') fitPlacement(); }};
+window.__game.sparks = Sparks; // v345 headless access: data(), add(k), result()
 window.__game.altar = () => alS; // v341 headless access: the altar
 window.__game.thin = () => thS; // v339 headless access: the floes
 window.__game.draw = () => dbS; // v337 headless access: the drawbridge
