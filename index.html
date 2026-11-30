@@ -4087,6 +4087,12 @@ const LEVELS = [
    // + 4 archers (980) at the front gap 6/6 vs 0/6 (on hold too); 8 shields + 16 archers just behind them on hold 3/6 vs 0/6 (0/6 without hold), with the archers on the blue lane 1/6
    // vs 0/6. lvl2b: 3★ 1 here vs 0, 2★ 9 vs 2; random mixes at 1300 win 99% vs 87%.
    enemy:()=>[...F('shield',0,-4.5,10,10,1.3), ...F('brawler',0,-6,12,12,1.1), ...F('archer',0,-8,12,12,1.1)]},
+  {name:'Пока мост поднят', theme:'dusk', map:'draw', budget:1200, stars:[1050,950], color:'#9b6a43', bonus:true,
+   hint:'Испытание: на тебя идёт большая толпа Рубак со Щитоносцами и Молотобойцами. В начале боя мост поднят, и толпа ждёт у своих ворот. Возьми Лучников: пока мост поднят, они бьют врага через воду, а ближний бой стоит без дела.',
+   // v338: 8 shields, 4 hammers, 40 brawlers (1480), charging; they wait at their gate while the bridge is up. 6 seeds here vs the plain bridge: 6 shields
+   // + 15 archers (900) 6/6 vs 3/6, the same on hold 6/6 vs 0/6, 22 archers 6/6 vs 0/6, shields + hammers + archers 5/6 vs 1/6; 50 brawlers, knights, riders, drakelings 0/6 here.
+   // lvl2b: 3★ 25 here vs 10, 2★ 41 vs 24; random mixes at 1200 win 81% vs 92%.
+   enemy:()=>[...F('shield',0,-8.4,8,8,1.3), ...F('hammer',0,-9.8,4,4,1.4), ...F('brawler',0,-12.3,40,10,1.05)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
