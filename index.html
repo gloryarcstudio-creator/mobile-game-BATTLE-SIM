@@ -681,6 +681,11 @@ body.photo #callout{visibility:hidden}
 .shc button.poor{background:#e9edf6;color:#6b7896;box-shadow:none;border-color:#b5c0da}
 .shc button.sel{background:var(--nv);color:#fff}
 .shc button:active{transform:translateY(2px);box-shadow:none}
+#fxPrev{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+#shopFx{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:420px){#shopFx{grid-template-columns:repeat(2,1fr)}}
+.shc .fxi{width:64px;height:64px;display:grid;place-items:center;font-size:40px;line-height:1}
+.shc .see{height:28px;margin-top:-2px;font-size:12.5px;background:#eef3ff;box-shadow:none;border-width:2px}
 #shopSoon{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
 #shopSoon div{padding:10px 6px;border-radius:14px;border:2px dashed #b5c0da;color:#6b7896;font-weight:800;font-size:13px;text-align:center}
 #shopSoon div span{display:block;font-size:22px;margin-bottom:2px}
@@ -762,8 +767,10 @@ body.photo #callout{visibility:hidden}
       <div class="sub">Всё здесь только меняет вид армии. Сильнее бойцы от этого не станут.</div>
       <div class="shh">Цвета армии</div>
       <div id="shopCols"></div>
+      <div class="shh">Эффекты победы</div>
+      <div id="shopFx"></div>
       <div class="shh">Скоро</div>
-      <div id="shopSoon"><div><span>🎭</span>Облики рас</div><div><span>🏝️</span>Оформление полей</div><div><span>🎆</span>Эффекты победы</div></div>
+      <div id="shopSoon"><div><span>🎭</span>Облики рас</div><div><span>🏝️</span>Оформление полей</div><div><span>📺</span>Награды за рекламу</div></div>
     </div>
   </div>
   <div id="medals" class="overlay" hidden>
@@ -10876,10 +10883,25 @@ const Confetti = (() => {
   let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   let t = 0;
   const r = (a, b) => a + fxRand()*(b - a);
-  function burst(team){
+  const GEO0 = mesh.geometry, GEOS = {}; // v-fx: the shop's victory effects: each style its paper, colours and throw
+  function star(){ const sh = new THREE.Shape(); for(let i = 0; i < 10; i++){ const a = i*Math.PI/5 + Math.PI/2, r = i % 2 ? .13 : .32; i ? sh.lineTo(Math.cos(a)*r, Math.sin(a)*r) : sh.moveTo(Math.cos(a)*r, Math.sin(a)*r); } return new THREE.ShapeGeometry(sh); }
+  const geoOf = k => k === 'star' ? GEOS.star || (GEOS.star = star()) : k === 'petal' ? GEOS.petal || (GEOS.petal = new THREE.CircleGeometry(.2, 8).scale(1.35, .75, 1)) : k === 'flake' ? GEOS.flake || (GEOS.flake = new THREE.PlaneGeometry(.26, .26)) : k === 'spark' ? GEOS.spark || (GEOS.spark = new THREE.PlaneGeometry(.38, .38)) : GEO0;
+  const STYLES = {
+    confetti:{geo:'paper', throw:'cannon', cols:null},
+    gold:{geo:'flake', throw:'cannon', cols:[0xffd23f, 0xffe68a, 0xf5b324, 0xffffff, 0xe29a12]},
+    petals:{geo:'petal', throw:'cannon', cols:[0xff9ec7, 0xffc7de, 0xffffff, 0xff7eb6, 0xf7b2d9]},
+    stars:{geo:'star', throw:'sky', cols:[0xffd23f, 0xffffff, 0xbfe3ff, 0xfff1a8]},
+    salute:{geo:'spark', throw:'bang', cols:null}
+  };
+  let style = 'confetti';
+  function setStyle(k){ style = STYLES[k] ? k : 'confetti'; }
+  function burst(team, k){
     if(quiet) return;
-    const cols = [0xffd23f, 0xffffff, 0xff7eb6, 0x5ee07a, 0xffa53d, team === 1 ? 0xe2534a : 0x4a7ee6, team === 1 ? 0xe2534a : 0x4a7ee6];
+    const S = STYLES[k || style] || STYLES.confetti, tc = TEAM_COL[team === 1 ? 1 : 0].main;
+    const cols = S.cols ? [...S.cols, tc] : [0xffd23f, 0xffffff, 0xff7eb6, 0x5ee07a, 0xffa53d, tc, tc];
+    mesh.geometry = geoOf(S.geo);
     t = 0; mesh.count = MAX; mesh.visible = true;
+    if(S.throw !== 'cannon'){ fling(S, cols); return; }
     const half = Math.min(11, Math.max(4, Math.min(cam.r, 30)*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.8)); // cannons just inside the edges of the view (the finale zooms in to 26), so a phone held upright sees both
     for(let i = 0; i < MAX; i++){ const p = P[i], side = i % 2 ? 1 : -1; // two cannons, left and right of the view, throw paper up and in
       const a = cam.theta + side*Math.PI/2, d = half*r(.8, 1.05);
@@ -10887,6 +10909,18 @@ const Confetti = (() => {
       const k = r(.25, .6); p.vx = -Math.sin(a)*d*k; p.vz = -Math.cos(a)*d*k; p.vy = r(10, 16);
       p.ph = r(0, 6.3); p.sp = r(.7, 1.4); p.rx = r(0, 6.3); p.ry = r(0, 6.3); p.rz = r(0, 6.3); p.d = r(0, .25);
       mesh.setColorAt(i, col.setHex(cols[(fxRand()*cols.length)|0])); }
+    mesh.instanceColor.needsUpdate = true; tick(0);
+  }
+  function fling(S, cols){ // 'sky': stars drift down over the whole view; 'bang': three shells burst high up, one after another
+    const half = Math.min(11, Math.max(4, Math.min(cam.r, 30)*Math.tan(camera.fov*Math.PI/360)*camera.aspect*.8));
+    const shells = [0, 1, 2].map(j => ({x:r(-half*.6, half*.6), y:r(8, 11), z:r(-3, 3), d:j*.55, c:cols[(fxRand()*cols.length)|0]}));
+    for(let i = 0; i < MAX; i++){ const p = P[i];
+      if(S.throw === 'sky'){ p.x = r(-half*1.2, half*1.2); p.z = r(-half*1.2, half*1.2); p.y = r(9, 17); p.vx = r(-.5, .5); p.vz = r(-.5, .5); p.vy = r(-1, 0); p.d = r(0, .8); }
+      else { const sh = shells[i % 3], u = r(-1, 1), a = r(0, 6.3), q = Math.sqrt(1 - u*u), v = r(8, 12);
+        p.x = sh.x; p.y = sh.y; p.z = sh.z; p.vx = q*Math.cos(a)*v; p.vz = q*Math.sin(a)*v; p.vy = u*v + 3; p.d = sh.d; }
+      p.ph = r(0, 6.3); p.sp = r(.7, 1.4); p.rx = r(0, 6.3); p.ry = r(0, 6.3); p.rz = r(0, 6.3);
+      mesh.setColorAt(i, col.setHex(S.throw === 'bang' && fxRand() < .7 ? shells[i % 3].c : cols[(fxRand()*cols.length)|0])); }
+    if(S.throw === 'bang') SFX.play('boom');
     mesh.instanceColor.needsUpdate = true; tick(0);
   }
   function clear(){ mesh.count = 0; mesh.visible = false; }
@@ -10905,7 +10939,7 @@ const Confetti = (() => {
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
-  return {burst, clear, tick};
+  return {burst, clear, tick, setStyle, STYLES};
 })();
 let portrait = false, landscapeShort = false;
 function applyCam(withShake){
@@ -12110,6 +12144,13 @@ const Shop = (() => {
     {id:'teal',    name:'Бирюзовый',  adj:'бирюзовая',  price:300, main:0x17a3a8, dark:0x0e6e72, light:0x86dcdf, css:'#17a3a8', cssD:'#0e6e72'},
     {id:'coal',    name:'Угольный',   adj:'угольная',   price:300, main:0x464c57, dark:0x272a31, light:0xa2a9b6, css:'#464c57', cssD:'#272a31'}
   ];
+  const FX = [ // v-fx: victory effects
+    {id:'confetti', name:'Конфетти',       icon:'🎉', price:0},
+    {id:'gold',     name:'Золотой дождь',  icon:'💰', price:400},
+    {id:'petals',   name:'Лепестки',       icon:'🌸', price:400},
+    {id:'stars',    name:'Звездопад',      icon:'🌟', price:400},
+    {id:'salute',   name:'Салют',          icon:'🎆', price:400}
+  ];
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15l-1.3 12.5H5.8z" fill="#fff" stroke="#16264a" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10" fill="none" stroke="#16264a" stroke-width="2" stroke-linecap="round"/></svg>';
   const hex = n => '#' + n.toString(16).padStart(6, '0');
   const flag = c => `<svg class="flag" viewBox="0 0 64 64" aria-hidden="true"><rect x="13" y="6" width="4" height="54" rx="2" fill="#7a5534" stroke="#16264a" stroke-width="2"/><path d="M17 9h36l-7 11 7 11H17z" fill="${hex(c.main)}" stroke="#16264a" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 24h34l3 7H17z" fill="${hex(c.dark)}" opacity=".55"/><path d="M28 13l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="${hex(c.light)}" stroke="#16264a" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="15" cy="60" rx="9" ry="2.6" fill="rgba(0,0,0,.18)"/></svg>`;
@@ -12117,9 +12158,11 @@ const Shop = (() => {
     const o = store.get(KEY, null), d = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
     const own = Array.isArray(d.own) ? d.own.filter(id => COLS.some(c => c.id === id)) : [];
     if(!own.includes('blue')) own.unshift('blue');
-    return {own, col:own.includes(d.col) ? d.col : 'blue'};
+    const fxOwn = Array.isArray(d.fxOwn) ? d.fxOwn.filter(id => FX.some(f => f.id === id)) : [];
+    if(!fxOwn.includes('confetti')) fxOwn.unshift('confetti');
+    return {own, col:own.includes(d.col) ? d.col : 'blue', fxOwn, fx:fxOwn.includes(d.fx) ? d.fx : 'confetti'};
   }
-  const save = d => store.set(KEY, {own:d.own, col:d.col});
+  const save = d => store.set(KEY, {own:d.own, col:d.col, fxOwn:d.fxOwn, fx:d.fx});
   function apply(id, rebuild){ // repaint the player's side; rebuild = the templates and card pictures too (not while a battle runs)
     const c = COLS.find(x => x.id === id) || COLS[0];
     Object.assign(TEAM_COL[0], {main:c.main, dark:c.dark, light:c.light, css:c.css});
@@ -12142,6 +12185,64 @@ const Shop = (() => {
         : `<button class="${bal >= c.price ? 'buy' : 'poor'}" data-buy="${c.id}">${Sparks.ICON}${c.price}</button>`;
       return `<div class="shc${on ? ' on' : ''}">${flag(c)}<b>${c.name}</b>${btn}</div>`;
     }).join('');
+    $('shopFx').innerHTML = FX.map(f => {
+      const own = d.fxOwn.includes(f.id), on = d.fx === f.id;
+      const btn = on ? `<button class="sel" disabled>Выбран</button>` : own ? `<button data-fxpick="${f.id}">Выбрать</button>`
+        : ask === 'fx:' + f.id ? `<button class="ask" data-fxbuy="${f.id}">Купить?</button>`
+        : `<button class="${bal >= f.price ? 'buy' : 'poor'}" data-fxbuy="${f.id}">${Sparks.ICON}${f.price}</button>`;
+      return `<div class="shc${on ? ' on' : ''}"><span class="fxi" aria-hidden="true">${f.icon}</span><b>${f.name}</b>${btn}<button class="see" data-fxsee="${f.id}">▶ Посмотреть</button></div>`;
+    }).join('');
+  }
+  let pvRaf = 0;
+  function preview(id){ // a 2D copy of the effect drawn over the shop window (the menu has no field to throw it over)
+    const S = Confetti.STYLES[id] || Confetti.STYLES.confetti, tc = TEAM_COL[0].main;
+    const cols = (S.cols ? [...S.cols, tc] : [0xffd23f, 0xffffff, 0xff7eb6, 0x5ee07a, 0xffa53d, tc, tc]).map(hex);
+    let cv = $('fxPrev'); if(!cv){ cv = document.createElement('canvas'); cv.id = 'fxPrev'; document.body.appendChild(cv); }
+    const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1); cv.width = W*dpr; cv.height = H*dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); cv.hidden = false;
+    let quiet = false; try{ quiet = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+    if(quiet){ cv.hidden = true; toast('Анимации выключены в настройках телефона', 1800); return; }
+    const R = (a, b) => a + Math.random()*(b - a), N = 160, P = [], U = H/22, Z = Math.max(6, Math.min(W, H)/34); // U: one metre of motion on screen, Z: paper size
+    const shells = [0, 1, 2].map(j => ({x:W*R(.25, .75), y:H*R(.2, .35), d:j*.55, c:cols[(Math.random()*cols.length)|0]}));
+    for(let i = 0; i < N; i++){ const p = {ph:R(0, 6.3), sp:R(.7, 1.4), rot:R(0, 6.3), c:cols[(Math.random()*cols.length)|0]};
+      if(S.throw === 'sky'){ p.x = R(0, W); p.y = R(-H*.15, H*.1); p.vx = R(-.3, .3)*U; p.vy = R(2, 3)*U; p.d = R(0, 1.2); }
+      else if(S.throw === 'bang'){ const sh = shells[i % 3], a = R(0, 6.3), v = R(9, 15)*U; p.x = sh.x; p.y = sh.y; p.vx = Math.cos(a)*v; p.vy = Math.sin(a)*v - 2*U; p.d = sh.d; if(Math.random() < .7) p.c = sh.c; }
+      else { const side = i % 2 ? 1 : -1; p.x = side > 0 ? W + 10 : -10; p.y = H*R(.7, .95); p.vx = -side*R(5, 11)*U; p.vy = -R(16, 24)*U; p.d = R(0, .25); }
+      P.push(p); }
+    const sz = S.geo === 'star' ? .55 : S.geo === 'spark' ? .4 : S.geo === 'petal' ? .4 : S.geo === 'flake' ? .3 : .45;
+    function shape(p, k){
+      const w = sz*Z*k*2;
+      if(S.geo === 'star'){ g.beginPath(); for(let j = 0; j < 10; j++){ const a = j*Math.PI/5 - Math.PI/2, r = (j % 2 ? .4 : 1)*w; j ? g.lineTo(Math.cos(a)*r, Math.sin(a)*r) : g.moveTo(Math.cos(a)*r, Math.sin(a)*r); } g.closePath(); g.fill(); }
+      else if(S.geo === 'petal'){ g.beginPath(); g.ellipse(0, 0, w, w*.55, 0, 0, 6.3); g.fill(); }
+      else if(S.geo === 'paper'){ g.fillRect(-w, -w*.3, w*2, w*.6); }
+      else g.fillRect(-w*.5, -w*.5, w, w);
+    }
+    if(S.throw === 'bang') SFX.play('boom');
+    cancelAnimationFrame(pvRaf); const t0 = performance.now(), LIFE = 3.6; let last = t0;
+    const step = now => {
+      const t = (now - t0)/1000, dt = Math.min(.05, (now - last)/1000); last = now;
+      g.clearRect(0, 0, W, H);
+      if(t > LIFE || cv.hidden){ cv.hidden = true; return; }
+      const a = Math.min(1, (LIFE - t)/.6), drag = Math.exp(-1.6*dt);
+      for(const p of P){ if(t < p.d) continue;
+        p.vy += 14*U*dt; p.vx *= drag; p.vy *= drag; const vmax = (S.throw === 'sky' ? 3.2 : 1.8)*U*p.sp; if(p.vy > vmax) p.vy = vmax;
+        p.x += (p.vx + Math.sin(t*2.2*p.sp + p.ph)*.9*U)*dt; p.y += p.vy*dt; p.rot += 4*p.sp*dt;
+        g.save(); g.globalAlpha = a; g.fillStyle = p.c; g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, .55 + .45*Math.abs(Math.sin(t*3*p.sp + p.ph))); shape(p, 1); g.restore(); }
+      pvRaf = requestAnimationFrame(step);
+    };
+    pvRaf = requestAnimationFrame(step);
+  }
+  function fxClick(e){
+    const t = e.target.closest && e.target.closest('button'); if(!t) return;
+    if(t.dataset.fxsee){ SFX.play('pop'); preview(t.dataset.fxsee); return; }
+    if(t.dataset.fxpick){ const d = data(); d.fx = t.dataset.fxpick; save(d); Confetti.setStyle(d.fx); SFX.play('pop'); build(); return; }
+    const id = t.dataset.fxbuy, f = FX.find(x => x.id === id); if(!f) return;
+    const bal = Sparks.data().n;
+    if(bal < f.price){ SFX.play('pop'); toast(`Не хватает ${f.price - bal} ${pl(f.price - bal, 'Искры', 'Искр', 'Искр')}. Их дают за звёзды, награды и победы`, 2600); return; }
+    if(ask !== 'fx:' + id){ ask = 'fx:' + id; SFX.play('pop'); build(); clearTimeout(askT); askT = setTimeout(() => { ask = null; if(!$('shop').hidden) build(); }, 3000); return; }
+    ask = null; clearTimeout(askT);
+    const d = data(); if(d.fxOwn.includes(id)) return;
+    Sparks.add(-f.price); d.fxOwn.push(id); d.fx = id; save(d); Confetti.setStyle(id); SFX.play('chime'); Sparks.pill(true); build(); toast(`${f.icon} Теперь после победы: ${f.name}`, 2000);
   }
   function wear(id){
     const d = data(), c = COLS.find(x => x.id === id); if(!c) return;
@@ -12161,10 +12262,12 @@ const Shop = (() => {
     Sparks.add(-c.price); d.own.push(id); save(d); SFX.play('chime'); Sparks.pill(true); wear(id);
   }
   function open(){ ask = null; build(); $('shop').hidden = false; $('shop').scrollTop = 0; }
-  $('shopCols').onclick = click;
+  $('shopCols').onclick = click; $('shopFx').onclick = fxClick;
+  $('shopClose').addEventListener('click', () => { const c = $('fxPrev'); if(c) c.hidden = true; });
+  try{ Confetti.setStyle(data().fx); }catch(e){}
   $('shopClose').onclick = () => { $('shop').hidden = true; Sparks.pill(); };
   $('shop').onclick = e => { if(e.target === $('shop')){ $('shop').hidden = true; Sparks.pill(); } };
-  return {data, apply, open, build, COLS, BAG};
+  return {data, apply, open, build, COLS, FX, BAG};
 })();
 function endBattle(winner){
   setPhoto(false); for(const u of units) if(u.team0 != null) uncharm(u); // v110
