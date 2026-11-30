@@ -1,6 +1,6 @@
 {
   "name": "battle-of-islands",
-  "version": "0.356.0",
+  "version": "0.357.0",
   "private": true,
   "description": "Битва островов: HTML5 low-poly battle sandbox prototype for mobile",
   "scripts": {
