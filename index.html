@@ -1735,7 +1735,7 @@ const MAPS = {
   // v46 «Руины»: the big island with four broken colonnades in a line across the middle: three gates about 3.5 m wide, open flanks
   ruins:{circles:[{x:0,z:0,r:25.5}], zones:[{x0:-12,x1:12,z0:3,z1:15},{x0:-12,x1:12,z0:-15,z1:-3}], ruins:[[-10.5,0,0],[-3.5,0,0],[3.5,0,0],[10.5,0,0]]}
 };
-const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом', pits:'Волчьи ямы', crys:'Камни силы', towers:'Башни', blizzard:'Метель', tstorm:'Гроза', poppy:'Маковое поле', tide:'Прилив', grave:'Старый погост', lair:'Спящий дракон', quake:'Дрожь земли', rocks:'Камнепад', draw:'Цепной мост', thin:'Тонкий лёд', altar:'Алтарь силы'};
+const MAP_NAMES = {island:'Остров', bridge:'Мост', archipelago:'Три острова', lanes:'Три моста', isthmus:'Перешеек', ruins:'Руины', ford:'Брод', lake:'Озеро', swamp:'Болото', thicket:'Заросли', floe:'Ледяной пролив', geyser:'Долина гейзеров', arena:'Арена', wind:'Ветреный утёс', fog:'Туманная низина', lava:'Огненная река', spring:'Живой родник', quick:'Зыбучие пески', crumble:'Остров обвалов', bounce:'Прыгучие грибы', meteor:'Звёздный дождь', hills:'Холмы', twister:'Смерчи', kegs:'Бочки с порохом', pits:'Волчьи ямы', crys:'Камни силы', towers:'Башни', blizzard:'Метель', tstorm:'Гроза', poppy:'Маковое поле', tide:'Прилив', grave:'Старый погост', lair:'Спящий дракон', quake:'Дрожь земли', rocks:'Камнепад', draw:'Цепной мост', thin:'Хрупкий лёд', altar:'Алтарь силы'};
 /* v60 «Брод»: two islands joined by a flooded saddle. In the shallow water (fords, outside the islands) every unit walks at FORD_SLOW,
    and both open sides of the ford spill down the cliffs as waterfalls: a push off its edge is a fall like anywhere else. */
 const FORD_SLOW = .6;
@@ -2401,7 +2401,7 @@ function tickAltar(dt){ // v341: who stands round the altar moves its mark; a fu
   if(s.own !== was && s.own >= 0){ s.k++; s.at = state.time; if(!SFX.quiet){ SFX.play('altar'); Callout.say(s.own ? 'Красные взяли алтарь!' : 'Синие взяли алтарь!', s.own, 2); } }
   if(s.own >= 0) s.t[s.own] += dt;
 }
-/* v339 «Тонкий лёд»: a frozen pond across the middle of the big island, made of TH_S x TH_S floes (the outer rows a floe shorter at each
+/* v339 «Хрупкий лёд» (v342: renamed from «Тонкий лёд», the name of level 56): a frozen pond across the middle of the big island, made of TH_S x TH_S floes (the outer rows a floe shorter at each
    end). Every fighter on foot (not flying, not aloft, not underground nor inside another) standing on a floe wears it by his mass each
    second (thS.w); from TH_CRACK of TH_HP it shows cracks, at TH_HP it breaks, and a broken floe is no ground (onGround): whoever stands on
    it drops through into the water, and a push can throw a fighter in. The heavy ones break it fastest; flyers never. No dice. */
@@ -4501,7 +4501,7 @@ function bake(root, names, mat){
 /* ================= World ================= */
 let world = null, T = THEMES.meadow, MAP = MAPS.island, skyTexture = null, blockers = [], ownRuins = []; // blockers: solid circles [x, z] of the ruins; ownRuins: v49 the sandbox player's own {x, z, g, b}
 function onGround(x, z){
-  if(MAP.thin && thHole(x, z)) return false; // v339: a broken floe of «Тонкий лёд»
+  if(MAP.thin && thHole(x, z)) return false; // v339: a broken floe of «Хрупкий лёд»
   if(MAP.lakes && inLake(x, z)) return false; // v72: the lake on «Озеро»
   for(const c of MAP.circles){ const dx = x-c.x, dz = z-c.z; if(dx*dx + dz*dz < c.r*c.r) return true; }
   if(MAP.rings && crumbleUp(x, z)) return true; // v304: «Остров обвалов»: the rings round the core, till they fall
@@ -9979,7 +9979,7 @@ const AltarFx = (() => {
   }
   return {build, tick};
 })();
-/* v339: the frozen pond of «Тонкий лёд». Dark water under the floes (one instanced mesh); a floe greys as it wears, shows a crack from
+/* v339: the frozen pond of «Хрупкий лёд». Dark water under the floes (one instanced mesh); a floe greys as it wears, shows a crack from
    TH_CRACK of the way and a second one near the end, and when it breaks it goes, leaving open water with a few bobbing chunks and a splash.
    Snow lumps, frozen reeds and two warning signs round the pond. Reads thS (nothing changed). */
 const ThinFx = (() => {
@@ -11632,7 +11632,7 @@ $('codeLoad').onclick = () => {
   $('codeBox').hidden = true; SFX.play('pop'); refreshHUD();
   toast(r.skip ? `Расставлено ${r.placed}, не встали ${r.skip}${r.other ? ' (код с другого уровня)' : ''}` : `Расставлено бойцов: ${r.placed}${r.other ? ' (код с другого уровня)' : ''}`);
 };
-const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk', pits:'taiga', crys:'crystal', towers:'dusk', blizzard:'frost', tstorm:'peaks', poppy:'meadow', tide:'reef', grave:'gloom', lair:'crags', quake:'giants', rocks:'peaks', draw:'dusk', thin:'frost', altar:'fae'}; // v341: «Алтарь силы» // v339: «Тонкий лёд» // v337: «Цепной мост» // v335: «Камнепад» // v333: «Дрожь земли» // v331: «Спящий дракон» // v329: «Старый погост» // v327: «Прилив» // v325: «Маковое поле» // v323: «Гроза» // v322: «Метель» // v320: «Башни» // v318: «Камни силы» // v316: «Волчьи ямы» // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
+const SB_MAPS = {island:'meadow', bridge:'frost', archipelago:'dusk', lanes:'bloom', isthmus:'autumn', ruins:'volcano', ford:'meadow', lake:'autumn', swamp:'meadow', thicket:'meadow', floe:'frost', geyser:'volcano', arena:'autumn', wind:'autumn', fog:'meadow', lava:'volcano', spring:'bloom', quick:'desert', crumble:'dusk', bounce:'shrooms', meteor:'starfall', hills:'giants', twister:'autumn', kegs:'junk', pits:'taiga', crys:'crystal', towers:'dusk', blizzard:'frost', tstorm:'peaks', poppy:'meadow', tide:'reef', grave:'gloom', lair:'crags', quake:'giants', rocks:'peaks', draw:'dusk', thin:'frost', altar:'fae'}; // v341: «Алтарь силы» // v339: «Хрупкий лёд» // v337: «Цепной мост» // v335: «Камнепад» // v333: «Дрожь земли» // v331: «Спящий дракон» // v329: «Старый погост» // v327: «Прилив» // v325: «Маковое поле» // v323: «Гроза» // v322: «Метель» // v320: «Башни» // v318: «Камни силы» // v316: «Волчьи ямы» // v314: «Бочки с порохом» // v312: «Смерчи» // v310: «Холмы» // v308: «Звёздный дождь» // v306: «Прыгучие грибы» // v304: «Остров обвалов» // v302: «Зыбучие пески» // v300: «Живой родник» // v297: «Огненная река» // v295: «Туманная низина» // v291: «Ветреный утёс» // v288: «Арена» // v287: «Долина гейзеров» // v285: «Ледяной пролив» // v283: «Заросли» // v81: «Болото» // v66: «Руины» on the volcano // v28: sandbox maps in switch order, each with its theme
 function sbSetMap(m){ // the units that still stand in their zone stay; the rest go back to the purse (v293: to the field picked in the sheet)
   const L = state.level; if(!L || !L.maps || state.mode !== 'place' || !SB_MAPS[m]) return;
   L.map = m; L.theme = SB_MAPS[m]; store.set('isl-sbmap', m); store.set('isl-sbtheme', null); // v65: a new map comes in its own theme
@@ -12787,7 +12787,7 @@ function step(dt){
     if(MAP.quake) tickQuake(dt); // v333: «Дрожь земли»
     if(MAP.rocks) tickRocks(dt); // v335: «Камнепад»
     if(MAP.draw) tickDraw(dt); // v337: «Цепной мост»
-    if(MAP.thin) tickThin(dt); // v339: «Тонкий лёд»
+    if(MAP.thin) tickThin(dt); // v339: «Хрупкий лёд»
     if(MAP.altar) tickAltar(dt); // v341: «Алтарь силы»
     tickThreads(dt); // v267: the star spinners' threads
     if(pastQ.length) tickPast(dt); // v268: the second hands' shadows from the past
