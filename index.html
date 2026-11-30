@@ -4344,6 +4344,12 @@ const LEVELS = [
    // (on hold 3/12), 48 (960) 11/12 vs 0, 45 (900) 7/12 vs 0; 7 shields + 16 archers 0/12 on both; 6 shields + 35 brawlers 5/12 vs 0; 30 brawlers + 10 archers 4/12 on both.
    // lvl2b: random mixes at 1000 win 12% here vs 18% on the island (the enemy riders open the cages first).
    enemy:()=>[...F('rider',0,-5,6,6,1.8), ...F('hammer',0,-7,8,8,1.4), ...F('spear',0,-9,10,10,1.2)]},
+  {name:'Под бревном', theme:'clockwork', map:'turn', budget:1000, stars:[950,900], color:'#c9a24a', bonus:true,
+   hint:'Испытание: на тебя бежит толпа Рубак, за ней Молотобойцы и Метатели. Не встречай толпу у вертушки: поставь Щитоносцев и Лучников подальше, и пусть бревно сбивает Рубак, пока они бегут через середину.',
+   // v358: 44 brawlers ahead of 6 hammers and 8 axers (1700), running through the turnstile. 6 seeds: 6 shields + 15 archers (900) 6/6 here vs 0/6
+   // on the plain island, the same further back on hold 6/6 vs 0/6; 7 shields + 16 archers (990) 5/6 vs 0; 6 shields + 12 archers (780) 1/6 vs 0;
+   // 50 brawlers, 12 steppe riders, 2 beasts + 10 brawlers 0/6 on both. lvl2b: random mixes at 1000 win 35% here vs 2% on the island (the heavy ones).
+   enemy:()=>[...F('brawler',0,-6,44,15,1.05), ...F('hammer',0,-8.5,6,6,1.4), ...F('axer',0,-10.5,8,8,1.2)]},
   {name:'Песочница', theme:'meadow', map:'island', budget:Infinity, sandbox:true, maps:true, color:'#8a6bd1', hint:'Расставь обе армии сам. Все юниты открыты.', enemy:()=>[]}
 ];
 const WATER_Y = -14;
@@ -12617,10 +12623,10 @@ function endBattle(winner){
   const lines = [`<div>Выжило: <b style="color:var(--blue)">синих ${b}</b>, <b style="color:var(--red)">красных ${r}</b> · ${Math.round(state.time)} с</div>`];
   if(mvp && mvp[1].dealt > 0) lines.push(`<div>Герой боя: <b>${DEFS[mvp[0]].name}</b> · ${Math.round(mvp[1].dealt)} урона, ${mvp[1].kills} побеждено${mvp[1].rings ? `, ${mvp[1].rings} в ${MAP.lakes || MAP.thin ? 'воду' : 'море'}` : ''}</div>`);
   if(stats.rings[1] || stats.rings[0]) lines.push(`<div>Упали в ${MAP.lakes || MAP.thin ? 'воду' : 'море'}: красных ${stats.rings[1]}${stats.fall ? ` (в водопад ${stats.fall})` : ''}${stats.lake ? ` (${MAP.thin ? 'под лёд' : 'в озеро'} ${stats.lake})` : ''}, синих ${stats.rings[0]}</div>`); // v62: red ones down the ford's falls
-  if(MAP.turn && vtS && (vtS.n[0] || vtS.n[1])) lines.push(`<div>Вертушка сбила с ног: синих ${vtS.n[0]} раз, красных ${vtS.n[1]} раз</div>`); // v357
+  if(MAP.turn && vtS && (vtS.n[0] || vtS.n[1])) lines.push(`<div>Вертушка сбила с ног: синих ${vtS.n[0]} ${pl(vtS.n[0], 'раз', 'раза', 'раз')}, красных ${vtS.n[1]} ${pl(vtS.n[1], 'раз', 'раза', 'раз')}</div>`); // v357
   if(MAP.cages && cgS && (cgS.n[0] || cgS.n[1])) lines.push(`<div>Из клеток вышли биться: за синих ${cgS.n[0]}, за красных ${cgS.n[1]}</div>`); // v354
   if(MAP.spires && spS && (spS.n[0] || spS.n[1])) lines.push(`<div>О скалы разбилось выстрелов: синих ${spS.n[0]}, красных ${spS.n[1]}</div>`); // v352
-  if(MAP.hives && hvS && (hvS.st[0] || hvS.st[1])) lines.push(`<div>Пчёлы жалили: синих ${hvS.st[0]} раз, красных ${hvS.st[1]} раз</div>`); // v350
+  if(MAP.hives && hvS && (hvS.st[0] || hvS.st[1])) lines.push(`<div>Пчёлы жалили: синих ${hvS.st[0]} ${pl(hvS.st[0], 'раз', 'раза', 'раз')}, красных ${hvS.st[1]} ${pl(hvS.st[1], 'раз', 'раза', 'раз')}</div>`); // v350
   if(MAP.braz && brS && (brS.n[0] || brS.n[1])) lines.push(`<div>Горящих стрел: синие ${brS.n[0]}, красные ${brS.n[1]}</div>`); // v347
   if(MAP.altar && alS && (alS.t[0] || alS.t[1])) lines.push(`<div>Алтарь держали: синие ${Math.round(alS.t[0])} с, красные ${Math.round(alS.t[1])} с</div>`); // v341
   if(stats.saved >= 1) lines.push(`<div>🎌 Знамёна сберегли синим ${Math.round(stats.saved)} здоровья</div>`); // v57
