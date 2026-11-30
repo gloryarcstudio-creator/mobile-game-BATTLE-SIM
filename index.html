@@ -4429,6 +4429,10 @@ const isSharedMat = m => m === VC_MAT || m === CORPSE_MAT || Object.values(matCa
 function part(parent, geo, color, sx, sy, sz, x, y, z){
   const m = new THREE.Mesh(geo, M(color)); m.scale.set(sx,sy,sz); m.position.set(x,y,z); parent.add(m); return m;
 }
+function bowRig(arm, color, s, hold){ // v344: a bow with its grip in the fist (pivot 'bow'; frame() keeps it upright as the arm swings or aims), the bow arm a little out from the side
+  arm.rotation.z = -.15; const b = pivot(hold || arm,0,-.55,.05,'bow'), a = pivot(b,0,0,0); a.rotation.set(0,Math.PI/2,Math.PI/2);
+  part(a,GEO.bow,color,s,s*.65,s,0,-.38*s*.65,0); part(a,GEO.box,0xf4f0e0,.76*s,.014,.014,0,-.38*s*.65,0); return b;
+}
 function pivot(parent, x, y, z, name){ const g = new THREE.Group(); g.position.set(x,y,z); if(name) g.name = name; parent.add(g); return g; }
 
 /* Merge every mesh into one vertex-coloured mesh per animated pivot (cuts draw calls ~3x). */
@@ -4683,7 +4687,7 @@ function buildWorld(themeKey, mapKey){
 
 /* ================= Unit models ================= */
 const GINGER=0xb86d34, ICING=0xfffaf0, CANDY_SKIN=0xffbcd9, CANDY_PINK=0xff7fb5, PAPER_SKIN=0xf6f0e2, PAPER_CREASE=0xd9cfb8, JELLY_SKIN=0x8fe36a, FAE_SKIN=0xf6dcd8, FAE_HAIR=0x7ae0c8, FAE_WING=0xd8f8f0, GEM_SKIN=0xdcbcf0, GEM_CRYS=0xa66cf0, GEM_PALE=0xf0e4ff, FLORA_SKIN=0x7cc35a, FLORA_LEAF=0x3f9a3a, FLORA_ROOT=0x8a6a3a, CLOCK_DRESS=0x2f5f5a, GEAR_BRASS=0xc8964a, GEAR_DARK=0x6e5230, GEAR_STEEL=0xaab4be, GEAR_GLOW=0x7ff0ff, STAR_ROBE=0x2b3480, STAR_SKIN=0x6b5bd0, STAR_HAIR=0xe4e8ff, STAR_GOLD=0xf2c94c, STAR_SILVER=0xc9d2e3, DRAKE_SKIN=0xa8322a, DRAKE_BELLY=0xe8b04a, DRAKE_HORN=0xf0e6cc, DRAKE_WING=0x7a1f1a, WILD_FUR=0x8f7458, WILD_MUZ=0xd8c3a0, SAND_SKIN=0xe0b878, SAND_CREST=0xc98b4e, SAND_ROBE=0xf3e2b8, ICE_SKIN=0xbfe2f2, ICE_BLOCK=0x9fd0ea, ICE_CRYST=0xe4f7ff, ICE_ROBE=0xd8ecfa, SHROOM_SKIN=0xf0e4c8, SHROOM_GILL=0xe2cfae, TROLL_SKIN=0x82996f, GIANT_SKIN=0xa3abb8, GOB_SKIN=0xa8bd3a, SEA_SKIN=0x86cfd2, SEA_FIN=0x2a93a8, LIZ_SKIN=0x4e9c80, LIZ_CREST=0xe0703a, DWARF_SKIN=0xeab38c, BARK=0x7a5a3a, ELF_SKIN=0xf6dcc4, DEMON_SKIN=0xc9473c, ORC_SKIN=0x82a85a, SKIN=0xf1c39b, WOOD=0x9b6a43, METAL=0xc9d0d8, DARKW=0x6b4630, BONE=0xf3ead6, ROPE=0xcfae74, IRON=0x59606b;
-const PIVOTS = { human:['body','legL','legR','armL','armR','hook','maul'], catapult:['body','arm','stone','flag'], beast:['body','leg0','leg1','leg2','leg3','headP','wingL','wingR','seg0','seg1','seg2','seg3','seg4','seg5'], // v192: seg: the paper dragon's drums // v116: wings (the griffin's; the other beasts have none)
+const PIVOTS = { human:['body','legL','legR','armL','armR','hook','maul','bow'], catapult:['body','arm','stone','flag'], beast:['body','leg0','leg1','leg2','leg3','headP','wingL','wingR','seg0','seg1','seg2','seg3','seg4','seg5'], // v192: seg: the paper dragon's drums // v116: wings (the griffin's; the other beasts have none)
   rider:['body','leg0','leg1','leg2','leg3','headP','tail','rider','lance'] };
 function anchor(par, y){ // iron grapnel hanging below y, rope eye on top
   part(par,GEO.box,IRON,.05,.24,.05,0,y-.12,0); part(par,GEO.ico,IRON,.045,.045,.045,0,y,0);
@@ -4904,7 +4908,7 @@ function buildHumanoid(type, team){
     part(mc,GEO.box,DARKW,.06,.6,.06,0,.3,0); part(mc,GEO.ico,METAL,.14,.14,.14,0,.62,0);
   } else if(type === 'archer'){
     part(head,GEO.cone,0x4f7a3a,1.25,1.0,1.25,0,.55,-.1);
-    const bw = pivot(armL,0,-.55,.05); bw.rotation.set(0,Math.PI/2,Math.PI/2); part(bw,GEO.bow,WOOD,1,1,1,0,0,0);
+    bowRig(armL,WOOD,1);
     part(body,GEO.cyl,DARKW,.09,.5,.09,.12,1.1,-.22).rotation.x = .3;
   } else if(type === 'healer'){
     part(head,GEO.ico,0xf4f0e0,1.15,.55,1.15,0,.55,0);
@@ -5079,7 +5083,7 @@ function buildHumanoid(type, team){
     const fe = pivot(head,.7,.6,-.3); fe.rotation.set(-.4, 0, -.6); part(fe,GEO.cone,0xe8dcc0,.12,.9,.04,0,.4,0); part(fe,GEO.cone,0x7a5a3a,.1,.4,.045,0,.55,0); // a falcon feather
     part(body,GEO.box,CLOAK,.56,.16,.42,0,1.38,0); part(body,GEO.ico,C.light,.08,.08,.05,0,1.36,.2); // a green cowl at the shoulders, a team clasp
     part(armL,GEO.box,0x6b4630,.16,.2,.16,0,-.42,0); // a leather bracer
-    const bw = pivot(armL,0,-.55,.05); bw.rotation.set(0,Math.PI/2,Math.PI/2); part(bw,GEO.bow,0x5a3a22,1.3,1.3,1.3,0,0,0); // a long dark bow
+    bowRig(armL,0x5a3a22,1.3); // a long dark bow
     const qv = pivot(body,.13,1.12,-.25); qv.rotation.x = .3; part(qv,GEO.cyl,0x6b4630,.1,.55,.1,0,0,0); for(const x of [-.04, .04]) part(qv,GEO.cone,0xf2c94c,.05,.14,.03,x,.34,0); // quiver, gold fletching
   } else if(type === 'dawn'){ // v204: long golden hair with a sun circlet, a white robe with a gold hem, a team sash, a staff topped with a sun
     const HAIR = 0xf6d36a, ROBE = 0xfbf6ea, GOLD = 0xf2c94c;
@@ -5677,7 +5681,7 @@ function buildHumanoid(type, team){
     part(ax,GEO.dode,0x8a8f98,.16,.3,.34,0,1.02,.2).rotation.x = .2; part(ax,GEO.box,0xe8e2d2,.1,.06,.1,0,1.12,0);
   } else if(type === 'were'){ // v150: a fur mantle over a team jerkin, claws, a short bow in the left hand (pivot 'hook') and a quiver; hidden till he turns (pivot 'maul'): a wolf's long snout and fangs, a shaggy mane, a tail
     part(body,GEO.box,0x6f5a46,.66,.2,.44,0,1.38,-.02); part(body,GEO.box,C.light,.1,.62,.05,.12,1.05,.17);
-    const bw = pivot(armL,0,-.55,.05,'hook'); bw.rotation.set(0,Math.PI/2,Math.PI/2); part(bw,GEO.bow,WOOD,.85,.85,.85,0,0,0);
+    bowRig(armL,WOOD,.85,pivot(armL,0,0,0,'hook')); // 'hook' hides the bow when he turns
     const qv = pivot(body,.12,1.1,-.22); qv.rotation.x = .3; part(qv,GEO.cyl,DARKW,.09,.5,.09,0,0,0); for(const x of [-.03, .03]) part(qv,GEO.box,0xe8e0d0,.03,.12,.06,x,.3,0);
     for(const [arm, y] of [[armR, -.55], [armL, -.55]]) for(const x of [-.05, 0, .05]){ const k = part(arm,GEO.cone,0xf2ead8,.025,.16,.025,x,y - .1,.05); k.rotation.x = Math.PI - .3; }
     const wh = pivot(body,0,head.position.y,0,'maul'); wh.scale.copy(head.scale); wh.visible = false; // head-sized: the snout and fangs in the head's own measure
@@ -5808,7 +5812,7 @@ function buildHumanoid(type, team){
     part(head,GEO.cyl10,0xd8b74a,1.13,.09,1.13,0,.42,0); for(const sd of [-1, 0, 1]) part(head,GEO.cone,0x6fbf5a,.12,.28,.05,.3*sd,.62,1.0).rotation.x = .3; // gold circlet with three leaves
     const ck = pivot(body,0,1.42,-.18); ck.rotation.x = .1; part(ck,GEO.box,CLOAK,.56,1.0,.06,0,-.48,0); part(ck,GEO.box,0x24553a,.58,.08,.08,0,-.96,0); // cloak and hem
     part(body,GEO.ico,C.light,.08,.08,.05,0,1.36,.17); part(body,GEO.box,CLOAK,.5,.12,.34,0,1.37,0); // team clasp, cloak collar
-    const bw = pivot(armL,0,-.55,.05); bw.rotation.set(0,Math.PI/2,Math.PI/2); part(bw,GEO.bow,0xd9c38a,1.15,1.15,1.15,0,0,0); // a tall pale bow
+    bowRig(armL,0xd9c38a,1.15); // a tall pale bow
     const qv = pivot(body,.13,1.12,-.25); qv.rotation.x = .3; part(qv,GEO.cyl,0x6b4630,.1,.55,.1,0,0,0); for(const x of [-.04, .04]) part(qv,GEO.cone,0x6fbf5a,.05,.14,.03,x,.34,0); // quiver, green fletching
   } else if(type === 'imp'){ // v88 imp: small and red, curled black horns, yellow eyes, pointed ears, bat wings, a tail with a spade tip, a short black trident
     const HORN = 0x2e2424, WING = 0x7a2622;
@@ -12549,6 +12553,7 @@ function makeThumbs(){
     for(const team of [0, 1]) for(const k of [...ORDER, 'hound', 'bones']){ // red copies ('r:' keys) are for the enemy rows of the battle summary; v79: the hound has a row there too
       const m = template(k, team).clone(); m.rotation.y = -.55; sc.add(m); m.updateMatrixWorld(true);
       if(k === 'pdragon') for(let i = 2; i < DEFS.pdragon.segN; i++){ const g = m.getObjectByName('seg' + i); if(g) g.parent.remove(g); } // v192: the paper dragon's head and first drums
+      const bw = m.getObjectByName('bow'); if(bw){ m.getObjectByName('armL').rotation.x = -1; bw.rotation.x = 1; m.updateMatrixWorld(true); } // v344
       const ln = m.getObjectByName('lance'), lp = ln && ln.parent; if(ln) lp.remove(ln); // frame the rider on its mount; the lance may run off the card
       if(k === 'houndsman'){ const d = template('hound', team).clone(); d.position.set(.6, 0, .3); d.rotation.y = .5; m.add(d); m.updateMatrixWorld(true); } // v77: one of his hounds at his side
       box.setFromObject(m); box.getBoundingSphere(sph); if(k === 'spear'){ sph.radius *= .74; sph.center.y += .25; } // frame the man; the spear point may run off the card if(ln){ ln.rotation.x = -.35; lp.add(ln); m.updateMatrixWorld(true); } // lowered on the card, so the tip and pennant stay in frame
@@ -13036,6 +13041,7 @@ function frame(){
   shake = Math.max(0, shake - raw*.8);
   applyCam(true);
   updateIndicators(); drawUnits(); drawFX(); Ambient.tick(raw*(state.paused ? 0 : slowmo)); Birds.tick(raw*(state.paused ? 0 : slowmo)); FordFx.tick(raw*(state.paused ? 0 : slowmo)); WaterFx.tick(raw*(state.paused ? 0 : slowmo)); WindFx.tick(raw*(state.paused ? 0 : slowmo)); FogFx.tick(raw*(state.paused ? 0 : slowmo)); LavaFx.tick(raw*(state.paused ? 0 : slowmo)); SpringFx.tick(raw*(state.paused ? 0 : slowmo)); CrumbleFx.tick(raw*(state.paused ? 0 : slowmo)); PadFx.tick(raw*(state.paused ? 0 : slowmo)); StarFx.tick(raw*(state.paused ? 0 : slowmo)); TwFx.tick(raw*(state.paused ? 0 : slowmo)); KegFx.tick(raw*(state.paused ? 0 : slowmo)); PitFx.tick(); CrysFx.tick(raw*(state.paused ? 0 : slowmo)); TowerFx.tick(); BlizzFx.tick(raw*(state.paused ? 0 : slowmo)); StormFx.tick(raw*(state.paused ? 0 : slowmo)); PoppyFx.tick(raw*(state.paused ? 0 : slowmo)); TideFx.tick(raw*(state.paused ? 0 : slowmo)); GraveFx.tick(); DragonFx.tick(raw*(state.paused ? 0 : slowmo)); QuakeFx.tick(); RockFx.tick(raw*(state.paused ? 0 : slowmo)); DrawFx.tick(); ThinFx.tick(raw*(state.paused ? 0 : slowmo)); AltarFx.tick(raw*(state.paused ? 0 : slowmo)); if(MAP.pits && MAP.quick) for(const [i, m] of MAP.pits.entries()) m.rotation.y += raw*(state.paused ? 0 : slowmo)*(i % 2 ? -.12 : .12); Confetti.tick(state.paused ? 0 : raw);
+  for(const u of units){ const p = u.p; if(p && p.bow && p.armL) p.bow.rotation.x = -p.armL.rotation.x; } // v344: bows stand upright
   renderer.render(scene, camera);
   drawOverlay(raw);
   if(state.mode === 'battle' && DPR > 1){ perfAcc += raw; perfN++; perfT += raw;
