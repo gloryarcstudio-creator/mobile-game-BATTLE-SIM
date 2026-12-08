@@ -1,0 +1,77 @@
+using UnityEngine;
+using BattleSim.Core;
+
+namespace BattleSim
+{
+    /// <summary>A placeholder low-poly figure: a body in the side's colour, a head, and a sign of what it fights with.</summary>
+    sealed class FighterFigure : MonoBehaviour
+    {
+        Transform body;
+        Renderer[] renderers;
+        Color team;
+        double lastHp;
+        float flash, fall;
+
+        public static FighterFigure Make(Fighter f, Transform parent, Color team)
+        {
+            var go = new GameObject(f.Def.Name);
+            go.transform.SetParent(parent, false);
+            var fig = go.AddComponent<FighterFigure>();
+            fig.team = team;
+            fig.lastHp = f.Hp;
+            float r = (float)f.R, h = 1.2f + r;
+
+            fig.body = new GameObject("Body").transform;
+            fig.body.SetParent(go.transform, false);
+            Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
+            Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(0xf1c9a0));
+            switch (f.Def.Kind)
+            {
+                case "melee" when f.Def.Has("brace"):
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .45f, r * .9f), new Vector3(r * 1.8f, h * .6f, .12f), BattleView.Hex(0xb8b8c8));
+                    break;
+                case "melee":
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xd8d8e0));
+                    break;
+                case "arrow":
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .3f), new Vector3(.06f, 1.1f, .06f), BattleView.Hex(0x8a5a2b));
+                    break;
+                case "heal":
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .7f, r * .4f), Vector3.one * .3f, BattleView.Hex(0x6ee07a));
+                    break;
+            }
+            fig.renderers = go.GetComponentsInChildren<Renderer>();
+            return fig;
+        }
+
+        static void Part(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Color c)
+        {
+            var p = GameObject.CreatePrimitive(type);
+            Destroy(p.GetComponent<Collider>());
+            p.transform.SetParent(parent, false);
+            p.transform.localPosition = pos;
+            p.transform.localScale = scale;
+            p.GetComponent<Renderer>().sharedMaterial = Materials.Get(c);
+        }
+
+        public void Sync(Fighter f, float dt, Color corpse)
+        {
+            transform.position = new Vector3((float)f.X, (float)f.Y, (float)f.Z);
+            transform.rotation = Quaternion.Euler(0, (float)f.Face * Mathf.Rad2Deg, 0);
+            if (f.Hp < lastHp) flash = .12f;
+            lastHp = f.Hp;
+            if (f.Dead)
+            {
+                if (fall == 0) foreach (var r in renderers) if (r.sharedMaterial.color == team) r.sharedMaterial = Materials.Get(corpse);
+                fall = Mathf.Min(90, fall + dt * 300);
+                body.localRotation = Quaternion.Euler(fall, 0, 0);
+                return;
+            }
+            // a hop on each blow, shot or heal, and a short squash when hit
+            float atk = (float)f.Attacking / .3f;
+            flash = Mathf.Max(0, flash - dt);
+            body.localScale = new Vector3(1 + flash, 1 - flash * 1.5f + atk * .08f, 1 + flash);
+            body.localRotation = Quaternion.Euler(-atk * 12, 0, 0);
+        }
+    }
+}

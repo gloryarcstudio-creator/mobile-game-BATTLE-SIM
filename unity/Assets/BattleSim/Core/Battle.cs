@@ -34,6 +34,8 @@ namespace BattleSim.Core
         public const double Step = 1.0 / 60;
         /// <summary>The «Остров» field: one round island of this radius around the centre.</summary>
         public const double IslandRadius = 25.5;
+        /// <summary>Height of the sea below the island (the prototype's WATER_Y).</summary>
+        public const double WaterY = -14;
 
         public readonly GameData Data;
         public readonly BattleDice Dice;
@@ -260,7 +262,7 @@ namespace BattleSim.Core
             double fr = grounded ? Math.Exp(-6 * dt) : Math.Exp(-.3 * dt);
             KX *= fr; KZ *= fr;
             if (!Fell && Y < -2.5 && !g) { Fell = true; Die(); }
-            if (Y < -6) { Removed = true; Dead = true; return; } // into the sea
+            if (Y < Battle.WaterY + .3) { Removed = true; Dead = true; return; } // into the sea
             if (Dead) return;
             if (Slow > 0) Slow -= dt;
             if (Unbrace > 0) Unbrace -= dt;
