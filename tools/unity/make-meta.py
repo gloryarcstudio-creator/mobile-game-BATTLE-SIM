@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Writes Unity .meta files with stable GUIDs (md5 of the path) for files under unity/Assets that have none,
+so the repo and every copy of the project agree on asset ids. Usage: python3 tools/unity/make-meta.py"""
+import hashlib, os, sys
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'unity')
+def guid(rel): return hashlib.md5(('battlesim:' + rel).encode()).hexdigest()
+def body(rel, is_dir):
+    g = guid(rel)
+    if is_dir:
+        return f"fileFormatVersion: 2\nguid: {g}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+    ext = os.path.splitext(rel)[1]
+    if ext == '.cs':
+        return f"fileFormatVersion: 2\nguid: {g}\nMonoImporter:\n  externalObjects: {{}}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {{instanceID: 0}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+    if ext == '.asmdef':
+        return f"fileFormatVersion: 2\nguid: {g}\nAssemblyDefinitionImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+    if ext in ('.json', '.txt', '.md'):
+        return f"fileFormatVersion: 2\nguid: {g}\nTextScriptImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+    return f"fileFormatVersion: 2\nguid: {g}\nDefaultImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+made = 0
+for dirpath, dirs, files in os.walk(os.path.join(root, 'Assets')):
+    for name in dirs + files:
+        if name.endswith('.meta'): continue
+        full = os.path.join(dirpath, name); rel = os.path.relpath(full, root).replace(os.sep, '/')
+        if os.path.exists(full + '.meta'): continue
+        with open(full + '.meta', 'w', newline='\n') as f: f.write(body(rel, os.path.isdir(full)))
+        made += 1
+print(f'{made} .meta files written')

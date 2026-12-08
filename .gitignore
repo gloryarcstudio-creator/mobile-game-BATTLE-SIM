@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+tools/unity/core-tests/bin/
+tools/unity/core-tests/obj/
