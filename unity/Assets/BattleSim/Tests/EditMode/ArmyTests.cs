@@ -66,5 +66,16 @@ namespace BattleSim.Tests
             int wins = Enumerable.Range(1, 40).Count(s => Battle.Simulate(data, setup, (uint)s).Winner == 0);
             Assert.That(wins, Is.GreaterThan(30));
         }
+    
+        [Test]
+        public void SandboxOffersEveryPortedFighter()
+        {
+            var L = Level.Sandbox(data);
+            Assert.That(L.Unlock, Is.SupersetOf(new[] { "brawler", "shield", "archer", "healer", "catapult", "bomber", "drummer", "banner" }));
+            Assert.That(L.Unlock.All(id => Battle.IsSupported(data.Unit(id))));
+            Assert.That(L.StarsFor(true, 10), Is.EqualTo(0));
+            var a = new Army(data, L.Budget);
+            Assert.That(a.Place(1, "catapult", 0, -10), Is.EqualTo(PlaceCheck.Ok));
+        }
     }
 }

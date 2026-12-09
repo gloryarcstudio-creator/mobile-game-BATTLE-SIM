@@ -22,8 +22,12 @@ namespace BattleSim
 
         enum Mode { Place, Battle }
         Mode mode;
+        Level[] levels;
+        int levelIdx;
         Level level;
         Army army;
+        /// <summary>The side being set up: always blue on a level, either side in the sandbox.</summary>
+        int editTeam;
         string selected;
         bool erase;
         readonly Stack<List<Placement>> undo = new Stack<List<Placement>>();
@@ -45,11 +49,20 @@ namespace BattleSim
         {
             Application.targetFrameRate = 60;
             var data = GameDataLoader.Data;
-            level = Level.First(data);
-            army = new Army(data, level.Budget);
+            levels = new[] { Level.First(data), Level.Sandbox(data) };
+            BuildWorld();
+            LoadLevel(0);
+        }
+
+        void LoadLevel(int i)
+        {
+            levelIdx = i;
+            level = levels[i];
+            army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
             selected = level.Unlock[0];
-            BuildWorld();
+            editTeam = 0; erase = false;
+            undo.Clear();
             ToPlacement();
         }
 
@@ -59,11 +72,20 @@ namespace BattleSim
             ClearBattle();
             placedFor = -1;
             zoneMark.gameObject.SetActive(true);
+            ShowZone();
+        }
+
+        void ShowZone()
+        {
+            var z = Army.IslandZones[editTeam];
+            zoneMark.localScale = new Vector3((float)(z.X1 - z.X0), .02f, (float)(z.Z1 - z.Z0));
+            zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
         }
 
         void StartBattle()
         {
-            if (army.Units.All(u => u.Team != 0)) { Toast("Поставь хотя бы одного бойца"); return; }
+            if (army.Units.All(u => u.Team != 0)) { Toast("Поставь хотя бы одного синего"); return; }
+            if (army.Units.All(u => u.Team != 1)) { Toast("Поставь хотя бы одного красного"); return; }
             mode = Mode.Battle;
             foreach (var f in placed) Destroy(f.gameObject);
             placed.Clear();
@@ -137,11 +159,11 @@ namespace BattleSim
             if (first) { stroke = new List<Placement>(); lastPaint = null; }
             if (erase)
             {
-                army.EraseAt(0, at.x, at.y);
+                army.EraseAt(editTeam, at.x, at.y);
                 return;
             }
             if (lastPaint.HasValue && Vector2.Distance(lastPaint.Value, at) < army.PaintGap(selected)) return;
-            var why = army.Place(0, selected, at.x, at.y);
+            var why = army.Place(editTeam, selected, at.x, at.y);
             if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; }
             else if (first) Toast(why == PlaceCheck.Gold ? "Не хватает золота" : why == PlaceCheck.Busy ? "Тут уже кто-то стоит" : "Ставь бойцов на своей половине");
         }
@@ -160,7 +182,7 @@ namespace BattleSim
 
         void ShowGhost(Vector2 at)
         {
-            var why = erase ? (army.InZone(0, at.x, at.y) ? PlaceCheck.Ok : PlaceCheck.Zone) : army.Check(0, selected, at.x, at.y);
+            var why = erase ? (army.InZone(editTeam, at.x, at.y) ? PlaceCheck.Ok : PlaceCheck.Zone) : army.Check(editTeam, selected, at.x, at.y);
             float s = erase ? .7f : (float)GameDataLoader.Data.Unit(selected).Radius * 1.3f;
             ghost.gameObject.SetActive(true);
             ghost.position = new Vector3(at.x, .09f, at.y);
@@ -184,18 +206,25 @@ namespace BattleSim
             }
         }
 
+        /// <summary>Arrows and boulders in flight; each pooled object holds both shapes and shows the one it needs.</summary>
         void SyncArrows()
         {
             var arrows = battle.Arrows;
             while (arrowPool.Count < arrows.Count)
             {
-                var a = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(a.GetComponent<Collider>());
-                a.name = "Arrow";
-                a.transform.SetParent(root, false);
-                a.transform.localScale = new Vector3(.06f, .06f, .7f);
-                a.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8a5a2b));
-                arrowPool.Add(a.transform);
+                var a = new GameObject("Missile").transform;
+                a.SetParent(root, false);
+                var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(shaft.GetComponent<Collider>());
+                shaft.transform.SetParent(a, false);
+                shaft.transform.localScale = new Vector3(.06f, .06f, .7f);
+                shaft.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8a5a2b));
+                var stone = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(stone.GetComponent<Collider>());
+                stone.transform.SetParent(a, false);
+                stone.transform.localScale = Vector3.one * .9f;
+                stone.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8c8478));
+                arrowPool.Add(a);
             }
             for (int i = 0; i < arrowPool.Count; i++)
             {
@@ -203,9 +232,11 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                // the prototype's arc: from bow height down to the ground, with a peak that grows with the distance
-                float s = (float)p.Progress, dist = (float)Battle.Hypot(p.TX - p.SX, p.TZ - p.SZ), peak = dist * .24f + 1;
-                Vector3 At(float t) => new Vector3(Mathf.Lerp((float)p.SX, (float)p.TX, t), 1.35f * (1 - t) + peak * 4 * t * (1 - t), Mathf.Lerp((float)p.SZ, (float)p.TZ, t));
+                arrowPool[i].GetChild(0).gameObject.SetActive(!p.Boulder);
+                arrowPool[i].GetChild(1).gameObject.SetActive(p.Boulder);
+                // the prototype's arc: from the thrower's height down to the ground, with a peak that grows with the distance
+                float s = (float)p.Progress, sy = (float)p.SY, peak = (float)p.Peak;
+                Vector3 At(float t) => new Vector3(Mathf.Lerp((float)p.SX, (float)p.TX, t), sy * (1 - t) + peak * 4 * t * (1 - t), Mathf.Lerp((float)p.SZ, (float)p.TZ, t));
                 var pos = At(s);
                 arrowPool[i].position = pos;
                 var ahead = At(Mathf.Min(1, s + .02f)) - pos;
@@ -231,24 +262,37 @@ namespace BattleSim
         {
             var data = GameDataLoader.Data;
             int spent = army.Spent;
-            GUI.Label(new Rect(0, h * .2f, W, h), $"{level.Name}   золото {spent} / {level.Budget}", big);
-            GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), $"★★ если потратишь ≤ {level.Stars[0]} · ★★★ ≤ {level.Stars[1]}", small);
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Сменить уровень", button)) { LoadLevel((levelIdx + 1) % levels.Length); return; }
+            if (level.IsSandbox)
+            {
+                GUI.Label(new Rect(W * .33f, h * .2f, W * .34f, h), level.Name, big);
+                if (GUI.Button(new Rect(W * .67f, h * .2f, W * .3f, h * .8f), editTeam == 0 ? "<color=#3d6fd6><b>Ставлю синих</b></color>" : "<color=#d6463d><b>Ставлю красных</b></color>", button))
+                { editTeam = 1 - editTeam; ShowZone(); }
+                GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), level.Hint, small);
+            }
+            else
+            {
+                GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), $"{level.Name}   золото {spent} / {level.Budget}", big);
+                GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), $"★★ если потратишь ≤ {level.Stars[0]} · ★★★ ≤ {level.Stars[1]}", small);
+            }
 
             // the cards: one per fighter the level allows, then the eraser
             var cards = level.Unlock;
-            float cw = W / (cards.Length + 1.4f), top = H - h * 2.9f;
+            int perRow = Mathf.Min(cards.Length + 1, 5), rows = (cards.Length + 1 + perRow - 1) / perRow;
+            float cw = W / perRow, top = H - h * 1.6f - rows * h * 1.35f;
             for (int i = 0; i < cards.Length; i++)
             {
                 var d = data.Unit(cards[i]);
                 bool on = !erase && selected == cards[i];
                 string label = (on ? "<b>▶ " : "") + d.Name + (on ? "</b>" : "") + $"\n{d.Cost} зол.";
-                if (GUI.Button(new Rect(i * cw + 4, top, cw - 8, h * 1.3f), label, button)) { selected = cards[i]; erase = false; }
+                if (GUI.Button(new Rect(i % perRow * cw + 4, top + i / perRow * h * 1.35f, cw - 8, h * 1.3f), label, button)) { selected = cards[i]; erase = false; }
             }
-            if (GUI.Button(new Rect(cards.Length * cw + 4, top, W - cards.Length * cw - 8, h * 1.3f), erase ? "<b>▶ Стереть</b>" : "Стереть", button)) erase = !erase;
+            int ei = cards.Length;
+            if (GUI.Button(new Rect(ei % perRow * cw + 4, top + ei / perRow * h * 1.35f, cw - 8, h * 1.3f), erase ? "<b>▶ Стереть</b>" : "Стереть", button)) erase = !erase;
 
             float bw = W / 3.3f, y = H - h * 1.4f;
             if (GUI.Button(new Rect(W * .03f, y, bw * .8f, h), "Отменить", button)) Undo();
-            if (GUI.Button(new Rect(W * .03f + bw * .85f, y, bw * .8f, h), "Очистить", button)) { army.Units.RemoveAll(u => u.Team == 0); undo.Clear(); }
+            if (GUI.Button(new Rect(W * .03f + bw * .85f, y, bw * .8f, h), "Очистить", button)) { army.Units.RemoveAll(u => u.Team == editTeam); undo.Clear(); }
             if (GUI.Button(new Rect(W * .97f - bw * 1.2f, y, bw * 1.2f, h), "<b>В бой!</b>", button)) { StartBattle(); return; }
 
             // a press on the field, below the title and above the cards, places (or erases) fighters
@@ -273,8 +317,8 @@ namespace BattleSim
             {
                 bool won = b > 0 && r == 0;
                 int stars = level.StarsFor(won, army.Spent);
-                string text = won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
-                string starLine = won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
+                string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
+                string starLine = level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
                 GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
                 if (GUI.Button(new Rect(W * .5f - bw * .6f, y, bw * 1.2f, h), "<b>К расстановке</b>", button)) ToPlacement();

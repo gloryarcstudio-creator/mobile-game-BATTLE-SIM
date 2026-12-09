@@ -30,8 +30,12 @@ namespace BattleSim
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
-            Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-            Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(0xf1c9a0));
+            if (def.Kind == "boulder") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .08f, 0), new Vector3(r * 2.2f, .08f, r * 2.2f), team); // a machine: a coloured base
+            else
+            {
+                Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(0xf1c9a0));
+            }
             switch (def.Kind)
             {
                 case "melee" when def.Has("brace"):
@@ -42,6 +46,20 @@ namespace BattleSim
                     break;
                 case "arrow":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .3f), new Vector3(.06f, 1.1f, .06f), BattleView.Hex(0x8a5a2b));
+                    break;
+                case "boulder": // a catapult: a cart with a throwing arm
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, .35f, 0), new Vector3(r * 1.6f, .5f, r * 2f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, 1.1f, -r * .3f), new Vector3(.18f, .18f, r * 1.8f), BattleView.Hex(0x6b4423));
+                    break;
+                case "bomb": // a barrel on his back
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .55f, -r * .9f), new Vector3(r * 1.2f, r * .8f, r * 1.2f), BattleView.Hex(0x6b4423));
+                    break;
+                case "aura" when def.Id == "drummer":
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .45f, r * .9f), new Vector3(r * 1.2f, .25f, r * 1.2f), BattleView.Hex(0xc8a060));
+                    break;
+                case "aura": // a banner on a pole
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .8f, h * .9f, 0), new Vector3(.06f, h * 1.6f, .06f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .8f, h * 1.5f, -.35f), new Vector3(.04f, .5f, .7f), BattleView.Hex(0xf2c94c));
                     break;
                 case "heal":
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .7f, r * .4f), Vector3.one * .3f, BattleView.Hex(0x6ee07a));

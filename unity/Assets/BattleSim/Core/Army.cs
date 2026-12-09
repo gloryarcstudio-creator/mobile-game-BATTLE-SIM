@@ -24,9 +24,11 @@ namespace BattleSim.Core
         public int[] Stars;
         public string[] Unlock;
         public List<Placement> Enemy;
+        /// <summary>Both sides are the player's to set up; no stars.</summary>
+        public bool IsSandbox;
 
         /// <summary>Stars for a battle: 0 if lost, else 1 to 3 by the gold spent.</summary>
-        public int StarsFor(bool won, int spent) => !won ? 0 : spent <= Stars[1] ? 3 : spent <= Stars[0] ? 2 : 1;
+        public int StarsFor(bool won, int spent) => !won || IsSandbox ? 0 : spent <= Stars[1] ? 3 : spent <= Stars[0] ? 2 : 1;
 
         /// <summary>The prototype's formation helper F(type, cx, cz, n, cols, sp): rows extend away from the centre line.</summary>
         public static IEnumerable<Placement> F(GameData data, string type, int team, double cx, double cz, int n, int cols, double sp = 0)
@@ -39,6 +41,18 @@ namespace BattleSim.Core
                 yield return new Placement(type, team, cx + (c - (wide - 1) / 2.0) * sp, cz - (r - (rows - 1) / 2.0) * sp);
             }
         }
+
+        /// <summary>
+        /// The sandbox: both armies are set up by the player, with every fighter of the people ported so far and no budget.
+        /// </summary>
+        public static Level Sandbox(GameData data) => new Level
+        {
+            Name = "Песочница",
+            Hint = "Расставь обе армии сам.",
+            Budget = int.MaxValue, Stars = new[] { 0, 0 }, IsSandbox = true,
+            Unlock = data.FightersOf("people").Where(Battle.IsSupported).Select(u => u.Id).ToArray(),
+            Enemy = new List<Placement>(),
+        };
 
         /// <summary>The first level of the prototype, «Зелёная опушка» (LEVELS[0]).</summary>
         public static Level First(GameData data) => new Level

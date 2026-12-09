@@ -9,8 +9,8 @@
     ["brawler", 1, 10, 6]
    ],
    "prototype": {
-    "blueWins": 0.515,
-    "time": 8.3,
+    "blueWins": 0.545,
+    "time": 8.4,
     "runs": 200
    }
   },
@@ -22,7 +22,7 @@
    ],
    "prototype": {
     "blueWins": 1,
-    "time": 4.7,
+    "time": 4.8,
     "runs": 200
    }
   },
@@ -34,8 +34,8 @@
     ["brawler", 1, 11, 6]
    ],
    "prototype": {
-    "blueWins": 0.455,
-    "time": 9.6,
+    "blueWins": 0.425,
+    "time": 9.4,
     "runs": 200
    }
   },
@@ -46,7 +46,7 @@
     ["brawler", 1, 11, 6]
    ],
    "prototype": {
-    "blueWins": 0.045,
+    "blueWins": 0.06,
     "time": 7.9,
     "runs": 200
    }
@@ -59,7 +59,7 @@
    ],
    "prototype": {
     "blueWins": 1,
-    "time": 19.3,
+    "time": 19.1,
     "runs": 200
    }
   },
@@ -84,8 +84,8 @@
     ["healer", 1, 2, 10]
    ],
    "prototype": {
-    "blueWins": 1,
-    "time": 14.6,
+    "blueWins": 0.995,
+    "time": 14.8,
     "runs": 200
    }
   },
@@ -97,7 +97,7 @@
    ],
    "prototype": {
     "blueWins": 0,
-    "time": 9,
+    "time": 9.2,
     "runs": 200
    }
   },
@@ -110,8 +110,100 @@
     ["brawler", 1, 4, 6]
    ],
    "prototype": {
-    "blueWins": 0.995,
-    "time": 10.2,
+    "blueWins": 0.985,
+    "time": 10.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "catapult-crowd",
+   "groups": [
+    ["catapult", 0, 1, 13],
+    ["shield", 0, 2, 6],
+    ["brawler", 1, 16, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.005,
+    "time": 11.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "catapult-vs-archers",
+   "groups": [
+    ["catapult", 0, 2, 13],
+    ["archer", 1, 7, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.16,
+    "time": 12.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bombers",
+   "groups": [
+    ["bomber", 0, 4, 6],
+    ["brawler", 0, 4, 8],
+    ["brawler", 1, 14, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.36,
+    "time": 7.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bombers-vs-shields",
+   "groups": [
+    ["bomber", 0, 5, 6],
+    ["shield", 1, 4, 6],
+    ["archer", 1, 2, 10]
+   ],
+   "prototype": {
+    "blueWins": 0,
+    "time": 2.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "drummer",
+   "groups": [
+    ["brawler", 0, 10, 6],
+    ["drummer", 0, 1, 9],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.07,
+    "time": 8.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "banner",
+   "groups": [
+    ["brawler", 0, 10, 6],
+    ["banner", 0, 1, 9],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.085,
+    "time": 8.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "banner-vs-archers",
+   "groups": [
+    ["shield", 0, 3, 6],
+    ["brawler", 0, 4, 8],
+    ["banner", 0, 1, 10],
+    ["archer", 1, 6, 10],
+    ["brawler", 1, 4, 6]
+   ],
+   "prototype": {
+    "blueWins": 1,
+    "time": 28.2,
     "runs": 200
    }
   }
