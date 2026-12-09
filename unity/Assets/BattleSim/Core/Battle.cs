@@ -64,6 +64,7 @@ namespace BattleSim.Core
             "catapult", "bomber", "drummer", "banner",      // u5
             "beast", "spear", "hammer", "ballista",         // u6
             "hooker", "steppe", "chief", "rider",           // u7
+            "bee", "netter", "falcon", "houndsman", "hound", // u8
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -94,6 +95,7 @@ namespace BattleSim.Core
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) alive[u.Team].Add(u);
             Time += dt;
             Auras_(dt);
+            ReleasePacks();
             // every other step the fighters move in reverse order, so neither side always acts first (the prototype's flip)
             flip = !flip;
             int n = Fighters.Count;
@@ -102,6 +104,8 @@ namespace BattleSim.Core
             UpdateArrows(dt);
             UpdateBolts(dt);
             UpdateHooks(dt);
+            UpdateFalcons(dt);
+            UpdateSwarms(dt);
             Fighters.RemoveAll(u => u.Removed);
         }
 
@@ -178,19 +182,121 @@ namespace BattleSim.Core
             if (OnGround(nx, nz) || !OnGround(u.X, u.Z)) { u.X = nx; u.Z = nz; }
         }
 
-        /// <summary>An arrow or a boulder: it flies to where the target will be, give or take the aim (the prototype's shoot()).</summary>
-        internal void Shoot(Fighter from, Fighter t, bool boulder)
+        /// <summary>
+        /// An arrow, a boulder, a hive or a net: it flies to where the target will be, give or take the aim (the prototype's shoot()).
+        /// </summary>
+        internal void Shoot(Fighter from, Fighter t, string kind)
         {
-            double speed = boulder ? 13 : 20;
+            bool arrow = kind == "arrow";
+            double speed = arrow ? 20 : 13;
             double dist = Hypot(t.X - from.X, t.Z - from.Z), T = Math.Max(.25, dist / speed);
-            double err = boulder ? .8 + dist * .04 : .5 + dist * .03;
+            double err = arrow ? .5 + dist * .03 : .8 + dist * .04;
             double tx = t.X + t.MoveX * T + Rand(-err, err), tz = t.Z + t.MoveZ * T + Rand(-err, err);
             Arrows.Add(new Arrow
             {
-                Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Boulder = boulder,
-                SY = boulder ? 2.0 : 1.35, Peak = dist * (boulder ? .35 : .24) + 1,
-                Damage = from.Def.Damage, Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"),
+                Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Kind = kind,
+                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : 2.0, Peak = dist * (arrow ? .24 : .35) + 1,
+                Damage = from.Def.Damage, Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"), Dur = from.Def.Stat("dur"),
             });
+        }
+
+        /// <summary>A bee-keeper's swarm: twice a second it stings each foe inside (armour does not help) and keeps it slowed.</summary>
+        public sealed class Swarm
+        {
+            public int Team;
+            public Fighter Source;
+            public double X, Z, R, T, Dps, Tick;
+        }
+        public readonly List<Swarm> Swarms = new List<Swarm>();
+
+        internal bool InSwarm(Fighter u, int team) => Swarms.Exists(s => s.Team == team && Sq(u.X - s.X, u.Z - s.Z) < s.R * s.R);
+
+        void UpdateSwarms(double dt)
+        {
+            for (int i = Swarms.Count - 1; i >= 0; i--)
+            {
+                var s = Swarms[i];
+                s.T -= dt; s.Tick -= dt;
+                if (s.Tick <= 0 && s.T > 0)
+                {
+                    s.Tick += .5;
+                    foreach (var u in alive[1 - s.Team].ToList())
+                    {
+                        if (u.Dead || Sq(u.X - s.X, u.Z - s.Z) > (s.R + u.R) * (s.R + u.R)) continue;
+                        double dx = u.X - s.X;
+                        u.Hurt(s.Dps * .5, dx != 0 ? dx : .01, u.Z - s.Z, 0, 0, false, s.Source);
+                        u.Slow = Math.Max(u.Slow, .8);
+                    }
+                }
+                if (s.T <= 0) Swarms.RemoveAt(i);
+            }
+        }
+
+        /// <summary>A falcon on its way: a curve out to one side and a dive onto the mark where it stands now.</summary>
+        public sealed class Falcon
+        {
+            public Fighter Source, Target;
+            public double T, Time, X0, Y0, Z0;
+            public int Side;
+            public double Progress => Math.Min(1, Time / T);
+        }
+        public readonly List<Falcon> Falcons = new List<Falcon>();
+
+        internal void SendFalcon(Fighter from, Fighter t)
+        {
+            Falcons.Add(new Falcon
+            {
+                Source = from, Target = t, T = Math.Max(.35, Hypot(t.X - from.X, t.Z - from.Z) / 15),
+                X0 = from.X, Y0 = from.Y + 1.7, Z0 = from.Z, Side = Rand(0, 1) < .5 ? -1 : 1,
+            });
+        }
+
+        void UpdateFalcons(double dt)
+        {
+            for (int i = Falcons.Count - 1; i >= 0; i--)
+            {
+                var p = Falcons[i];
+                p.Time += dt;
+                if (p.Target.Dead || p.Target.Removed) { Falcons.RemoveAt(i); continue; } // its mark is gone: it wheels off
+                if (p.Time >= p.T) { FalconHit(p.Source, p.Target); Falcons.RemoveAt(i); }
+            }
+        }
+
+        /// <summary>
+        /// Claws count as a shot (armour turns most of it); the dive puts the mark and everyone close by off their stroke:
+        /// each one's next shot, heal or blow waits `blind` s longer. Armour stands firm.
+        /// </summary>
+        void FalconHit(Fighter s, Fighter t)
+        {
+            var d = s.Def;
+            double dx = t.X - s.X;
+            t.Hurt(d.Damage * Rand(.85, 1.15), dx != 0 ? dx : .01, t.Z - s.Z, 0, 0, true, s);
+            double B2 = d.Stat("baoe") * d.Stat("baoe"), blind = d.Stat("blind");
+            foreach (var u in alive[t.Team])
+                if (!u.Dead && !u.Def.Stats.ContainsKey("armor") && (u == t || Sq(u.X - t.X, u.Z - t.Z) < B2))
+                {
+                    u.Cd = Math.Min(Math.Max(u.Cd, 0) + blind, blind * 1.5 + u.Def.Cooldown);
+                    u.Blind = Math.Max(u.Blind, blind);
+                }
+        }
+
+        /// <summary>At the first moment of the fight a houndsman's hounds stand a step ahead of him and are off.</summary>
+        void ReleasePacks()
+        {
+            foreach (var u in Fighters.ToList())
+            {
+                if (u.Dead || u.Removed || u.Slipped || !u.Def.Stats.ContainsKey("pack")) continue;
+                u.Slipped = true;
+                int n = (int)u.Def.Stat("pack");
+                double dir = u.Team != 0 ? 1 : -1;
+                for (int i = 0; i < n; i++)
+                {
+                    double x = u.X + (i - (n - 1) / 2.0) * .6, z = u.Z + dir * .7;
+                    if (!OnGround(x, z)) { x = u.X; z = u.Z; }
+                    var h = Add(new Placement("hound", u.Team, x, z));
+                    h.Master = u;
+                }
+            }
         }
 
         /// <summary>A barrel-man blows up: foes near him are hurt and thrown, friends only pushed; he is gone.</summary>
@@ -222,7 +328,28 @@ namespace BattleSim.Core
                 p.Time += dt;
                 if (p.Time < p.T) continue;
                 Arrows.RemoveAt(i);
-                if (p.Boulder) { LandBoulder(p); continue; }
+                if (p.Kind == "boulder") { LandBoulder(p); continue; }
+                if (p.Kind == "hive")
+                {
+                    // the hive bursts where it lands (in the sea it is lost): a swarm for dur s
+                    if (OnGround(p.TX, p.TZ)) Swarms.Add(new Swarm { Team = p.Team, Source = p.Source, X = p.TX, Z = p.TZ, R = p.Aoe, T = p.Dur, Dps = p.Damage });
+                    continue;
+                }
+                if (p.Kind == "net")
+                {
+                    // the net falls over every foe within aoe: tangled for dur s (a beast tears it in half the time, a rider loses its run-up)
+                    if (!OnGround(p.TX, p.TZ)) continue;
+                    foreach (var u in alive[1 - p.Team].ToList())
+                    {
+                        if (u.Dead || Sq(u.X - p.TX, u.Z - p.TZ) > (p.Aoe + u.R) * (p.Aoe + u.R)) continue;
+                        double T = p.Dur * (u.Def.Id == "beast" || u.Def.Id == "mammoth" || u.Def.Id == "sandworm" ? .5 : 1);
+                        double dx = u.X - p.TX;
+                        u.Hurt(p.Damage, dx != 0 ? dx : .01, u.Z - p.TZ, 0, 0, true, p.Source);
+                        if (!(u.Net > T)) u.Net = T;
+                        if (u.Def.Id == "rider") u.LoseRunUp();
+                    }
+                    continue;
+                }
                 // volley: full damage to the one it lands on, 40% to everyone around; all but braced shields get pinned
                 var foes = alive[1 - p.Team];
                 Fighter hit = null; double hd = 1e9;
@@ -418,8 +545,10 @@ namespace BattleSim.Core
     {
         public int Team;
         public Fighter Source;
-        public bool Boulder;
-        public double SX, SY, SZ, TX, TZ, T, Time, Damage, Aoe, Pin, Peak;
+        /// <summary>arrow, boulder, hive or net.</summary>
+        public string Kind;
+        public bool Boulder => Kind == "boulder";
+        public double SX, SY, SZ, TX, TZ, T, Time, Damage, Aoe, Pin, Peak, Dur;
         /// <summary>0 at the bow, 1 where it lands (for drawing).</summary>
         public double Progress => Math.Min(1, Time / T);
     }
@@ -433,7 +562,13 @@ namespace BattleSim.Core
         public double X, Z, Y, KX, KZ, VY, MoveX, MoveZ, Face;
         public double Hp, MaxHp, R, Mass;
         public double Cd, Speed, Wake, Retarget, Slow, Unbrace, Beat, Daze;
-        public bool HookOut;
+        public bool HookOut, Slipped;
+        /// <summary>Seconds left tangled in a net: no step, blows at half speed.</summary>
+        public double Net;
+        /// <summary>Seconds left put off its stroke by a falcon (only for drawing feathers).</summary>
+        public double Blind;
+        /// <summary>A hound's houndsman.</summary>
+        public Fighter Master;
         /// <summary>A chief's war cry: seconds to the next one.</summary>
         double roarT = 2.5;
         /// <summary>A rider: metres of run-up, seconds of melee before wheeling away, of the wheel-away, of rearing; foes boxing him in.</summary>
@@ -513,6 +648,8 @@ namespace BattleSim.Core
             if (Y < Battle.WaterY + .3) { Removed = true; Dead = true; return; } // into the sea
             if (Dead) return;
             if (Slow > 0) Slow -= dt;
+            if (Net > 0) Net -= dt;
+            if (Blind > 0) Blind -= dt;
             if (Unbrace > 0)
             {
                 Unbrace -= dt;
@@ -521,7 +658,7 @@ namespace BattleSim.Core
             if (Attacking > 0) Attacking = Math.Max(0, Attacking - dt);
             if (Rear > 0) Rear -= dt;
             MoveX = MoveZ = 0;
-            Cd -= dt * (Haste ? 1.3 : 1);
+            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -575,7 +712,7 @@ namespace BattleSim.Core
                 }
             }
             double fx = tdx, fz = tdz, fd = dist;
-            if (d.Id == "archer")
+            if (d.Id == "archer" || d.Id == "falcon")
             {
                 // an archer steps back from whoever comes too close
                 var n = Near;
@@ -592,7 +729,9 @@ namespace BattleSim.Core
                 else kiteT = Math.Min(d.Stat("kite"), kiteT.Value + dt * .5);
             }
             else if (d.Id == "hooker" && dist < 2.5) { want = true; away = true; }
+            else if (d.Id == "netter" && dist < 3) { want = true; away = true; }
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
+            if (Net > 0) want = false; // a tangled fighter cannot take a step
             double mx, mz;
             if (away) { mx = -fx / fd; mz = -fz / fd; }
             else
@@ -633,6 +772,8 @@ namespace BattleSim.Core
             }
             if (!moving) rpx = null; // a rider that stops starts its run-up count afresh
         }
+
+        internal void LoseRunUp() { Run = 0; rpx = null; }
 
         static bool Roomy(double x, double z, double m) =>
             Battle.OnGround(x, z) && Battle.OnGround(x + m, z) && Battle.OnGround(x - m, z) && Battle.OnGround(x, z + m) && Battle.OnGround(x, z - m);
@@ -739,8 +880,14 @@ namespace BattleSim.Core
                     break;
                 case "arrow":
                 case "boulder":
+                case "hive":
+                case "net":
                     Attacking = .3;
-                    b.Shoot(this, t, d.Kind == "boulder");
+                    b.Shoot(this, t, d.Kind);
+                    break;
+                case "falcon":
+                    Attacking = .3;
+                    b.SendFalcon(this, t);
                     break;
                 case "bomb":
                     b.Explode(this);
@@ -836,6 +983,66 @@ namespace BattleSim.Core
                     if (score < bd) { bd = score; best = f; }
                 }
             }
+            else if (Def.Id == "hound")
+            {
+                // the back line anywhere first, armour and giants last; once two foes are at its throat it fights the nearest
+                Fighter near = null; double nd = 1e9; int close = 0;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    if (dd < nd) { nd = dd; near = f; }
+                    if (dd < R + f.R + .2) close++;
+                    double score = dd + b.Rand(0, .8) - .7 * Prey(RiderPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 4 : 0) + (f.Def.Id == "beast" || f.Def.Id == "chief" ? 6 : 0);
+                    if (score < bd) { bd = score; best = f; }
+                }
+                if (close >= 2) best = near;
+            }
+            else if (Def.Id == "bee")
+            {
+                // the densest group in range (armour does not matter to bees), not one already in a friendly swarm; else walk to the nearest foe
+                double R0 = Def.Range + R, A2 = (Def.Stat("aoe") + .3) * (Def.Stat("aoe") + .3);
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    double score = dd + b.Rand(0, .8) + 100;
+                    if (dd < R0 + f.R)
+                    {
+                        score = dd * .02;
+                        foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3;
+                        if (b.InSwarm(f, Team)) score += 6;
+                    }
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Id == "netter")
+            {
+                // chargers and heavy hitters within reach first, more for each other foe the net would also catch; not one already tangled
+                double R0 = Def.Range + R, A2 = (Def.Stat("aoe") + .4) * (Def.Stat("aoe") + .4);
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    double score = dd + b.Rand(0, .8) + 100;
+                    if (dd < R0 + f.R)
+                    {
+                        score = dd * .05 - Prey(NetPrey, f);
+                        foreach (var o in foes) if (o != f && Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 2;
+                        if (f.Net > 1) score += 8;
+                    }
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Id == "falcon")
+            {
+                // back-liners first (it walks up to reach them), not one already put off its stroke, armour last; notes the nearest foe to step back from
+                double R0 = Def.Range + R, nd = 1e9;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    if (dd < nd) { nd = dd; Near = f; }
+                    double score = dd + b.Rand(0, .8) - 1.5 * Prey(FalconPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 12 : 0) + (f.Cd > 1 ? 4 : 0) - (dd < R0 + f.R ? 3 : 0);
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
             else if (Def.Id == "hooker")
             {
                 // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
@@ -904,6 +1111,10 @@ namespace BattleSim.Core
             { ["catapult"] = 14, ["ballista"] = 14, ["healer"] = 12, ["drummer"] = 12, ["banner"] = 12, ["archer"] = 10, ["bee"] = 10, ["netter"] = 10, ["falcon"] = 10 };
         static readonly Dictionary<string, double> RiderPrey = new Dictionary<string, double>
             { ["catapult"] = 16, ["ballista"] = 16, ["archer"] = 14, ["healer"] = 14, ["drummer"] = 14, ["banner"] = 14, ["bee"] = 14, ["netter"] = 12, ["hooker"] = 8, ["steppe"] = 10, ["falcon"] = 12 };
+        static readonly Dictionary<string, double> NetPrey = new Dictionary<string, double>
+            { ["rider"] = 8, ["beast"] = 8, ["bomber"] = 8, ["chief"] = 6, ["hammer"] = 6, ["steppe"] = 5, ["spear"] = 3, ["brawler"] = 2 };
+        static readonly Dictionary<string, double> FalconPrey = new Dictionary<string, double>
+            { ["catapult"] = 9, ["ballista"] = 9, ["archer"] = 8, ["healer"] = 8, ["bee"] = 7, ["netter"] = 7, ["falcon"] = 7, ["hooker"] = 6, ["steppe"] = 6, ["drummer"] = 4, ["banner"] = 4 };
         static double Prey(Dictionary<string, double> table, Fighter f) => table.TryGetValue(f.Def.Id, out var v) ? v : 0;
 
         static double Clamp(double v, double lo, double hi) => v < lo ? lo : v > hi ? hi : v;

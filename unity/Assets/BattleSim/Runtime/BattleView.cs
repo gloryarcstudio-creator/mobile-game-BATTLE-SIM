@@ -41,7 +41,8 @@ namespace BattleSim
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
-        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>();
+        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -105,6 +106,8 @@ namespace BattleSim
             arrowPool.Clear();
             boltPool.Clear();
             hookPool.Clear();
+            swarmPool.Clear();
+            falconPool.Clear();
             battle = null;
         }
 
@@ -124,6 +127,64 @@ namespace BattleSim
             SyncArrows();
             SyncBolts();
             SyncHooks();
+            SyncSwarms();
+            SyncFalcons();
+        }
+
+        Transform Pooled(List<Transform> pool, int i, PrimitiveType shape, Vector3 scale, Color c, string name)
+        {
+            while (pool.Count <= i)
+            {
+                var g = GameObject.CreatePrimitive(shape);
+                Destroy(g.GetComponent<Collider>());
+                g.name = name;
+                g.transform.SetParent(root, false);
+                g.transform.localScale = scale;
+                g.GetComponent<Renderer>().sharedMaterial = Materials.Get(c);
+                pool.Add(g.transform);
+            }
+            return pool[i];
+        }
+
+        /// <summary>A swarm: a low golden disc where it stings, shrinking as it runs out.</summary>
+        void SyncSwarms()
+        {
+            var sw = battle.Swarms;
+            for (int i = 0; i < Mathf.Max(sw.Count, swarmPool.Count); i++)
+            {
+                bool on = i < sw.Count;
+                if (!on) { swarmPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(swarmPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xf2c14e), "Swarm");
+                t.gameObject.SetActive(true);
+                var s = sw[i];
+                float d = (float)s.R * 2 * Mathf.Clamp01((float)s.T * 2);
+                t.position = new Vector3((float)s.X, .05f + Mathf.Sin(Time.time * 20 + i) * .03f, (float)s.Z);
+                t.localScale = new Vector3(d, .03f, d);
+            }
+        }
+
+        /// <summary>A falcon: out to one side in a curve, then down onto its mark.</summary>
+        void SyncFalcons()
+        {
+            var fs = battle.Falcons;
+            for (int i = 0; i < Mathf.Max(fs.Count, falconPool.Count); i++)
+            {
+                bool on = i < fs.Count;
+                if (!on) { falconPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(falconPool, i, PrimitiveType.Cube, new Vector3(.9f, .08f, .35f), Hex(0x7a5a3a), "Falcon");
+                t.gameObject.SetActive(true);
+                var p = fs[i];
+                Vector3 At(float k)
+                {
+                    float dx = (float)(p.Target.X - p.X0), dz = (float)(p.Target.Z - p.Z0), L = Mathf.Max(1, Mathf.Sqrt(dx * dx + dz * dz));
+                    float arc = Mathf.Sin(k * Mathf.PI) * Mathf.Min(3, L * .25f) * p.Side;
+                    return new Vector3((float)p.X0 + dx * k - dz / L * arc, Mathf.Lerp((float)p.Y0, 1.6f, k) + Mathf.Sin(k * Mathf.PI) * 2.5f, (float)p.Z0 + dz * k + dx / L * arc);
+                }
+                float kk = (float)p.Progress;
+                t.position = At(kk);
+                var ahead = At(Mathf.Min(1, kk + .03f)) - t.position;
+                if (ahead.sqrMagnitude > 1e-6f) t.rotation = Quaternion.LookRotation(ahead) * Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 24) * 25);
+            }
         }
 
         /// <summary>A hook: a dark knot on a rope that runs back to the hooker's hand.</summary>
@@ -289,6 +350,16 @@ namespace BattleSim
                 stone.transform.SetParent(a, false);
                 stone.transform.localScale = Vector3.one * .9f;
                 stone.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8c8478));
+                var hive = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(hive.GetComponent<Collider>());
+                hive.transform.SetParent(a, false);
+                hive.transform.localScale = new Vector3(.45f, .55f, .45f);
+                hive.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xe0a83a));
+                var net = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(net.GetComponent<Collider>());
+                net.transform.SetParent(a, false);
+                net.transform.localScale = new Vector3(1.2f, .05f, 1.2f);
+                net.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xe9dcb4));
                 arrowPool.Add(a);
             }
             for (int i = 0; i < arrowPool.Count; i++)
@@ -297,8 +368,10 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(!p.Boulder);
-                arrowPool[i].GetChild(1).gameObject.SetActive(p.Boulder);
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow");
+                arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
+                arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive");
+                arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");
                 // the prototype's arc: from the thrower's height down to the ground, with a peak that grows with the distance
                 float s = (float)p.Progress, sy = (float)p.SY, peak = (float)p.Peak;
                 Vector3 At(float t) => new Vector3(Mathf.Lerp((float)p.SX, (float)p.TX, t), sy * (1 - t) + peak * 4 * t * (1 - t), Mathf.Lerp((float)p.SZ, (float)p.TZ, t));

@@ -30,7 +30,14 @@ namespace BattleSim
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
-            if (def.Has("mount"))
+            if (def.Has("pet"))
+            {
+                // a hound: a low body on four short legs, head forward
+                Part(PrimitiveType.Cube, fig.body, new Vector3(0, .45f, 0), new Vector3(.3f, .3f, .8f), BattleView.Hex(0x9a7a5a));
+                Part(PrimitiveType.Cube, fig.body, new Vector3(0, .6f, .45f), new Vector3(.25f, .25f, .3f), BattleView.Hex(0x9a7a5a));
+                Part(PrimitiveType.Cube, fig.body, new Vector3(0, .62f, 0), new Vector3(.32f, .06f, .3f), team);
+            }
+            else if (def.Has("mount"))
             {
                 // a horse under the rider
                 Part(PrimitiveType.Cube, fig.body, new Vector3(0, .75f, 0), new Vector3(.55f, .55f, r * 2.2f), BattleView.Hex(0x8a5a3a));
@@ -46,6 +53,8 @@ namespace BattleSim
             }
             switch (def.Kind)
             {
+                case "melee" when def.Has("pet"): // a hound needs no weapon
+                    break;
                 case "melee" when def.Has("brace"):
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .45f, r * .9f), new Vector3(r * 1.8f, h * .6f, .12f), BattleView.Hex(0xb8b8c8));
                     break;
@@ -56,6 +65,9 @@ namespace BattleSim
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.08f, 1.3f, .08f), BattleView.Hex(0x8a5a2b));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.2f, r * .5f), new Vector3(.1f, .5f, .45f), BattleView.Hex(0xd8d8e0));
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.15f, 0), new Vector3(r * .9f, .1f, r * .9f), BattleView.Hex(0xf2c94c));
+                    break;
+                case "melee" when def.Stats.ContainsKey("pack"): // a horn at the hip
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .45f, 0), new Vector3(.12f, .12f, .35f), BattleView.Hex(0xe8dcc0));
                     break;
                 case "melee":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xd8d8e0));
@@ -88,6 +100,15 @@ namespace BattleSim
                 case "smash": // a big hammer
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.08f, 1.1f, .08f), BattleView.Hex(0x8a5a2b));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.2f, r * .3f), new Vector3(.45f, .3f, .3f), BattleView.Hex(0x8c8c96));
+                    break;
+                case "hive": // a beehive in his hand
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .65f, r * .4f), new Vector3(.35f, .45f, .35f), BattleView.Hex(0xe0a83a));
+                    break;
+                case "net": // a rolled net over the shoulder
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .6f, h * .75f, -r * .3f), new Vector3(.5f, .2f, .2f), BattleView.Hex(0xe9dcb4));
+                    break;
+                case "falcon": // a falcon on his fist
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .95f, r * .4f), new Vector3(.18f, .25f, .3f), BattleView.Hex(0x7a5a3a));
                     break;
                 case "bomb": // a barrel on his back
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .55f, -r * .9f), new Vector3(r * 1.2f, r * .8f, r * 1.2f), BattleView.Hex(0x6b4423));

@@ -31,12 +31,12 @@ namespace BattleSim.Tests
         }
 
         [Test]
-        public void FirstPeopleFightersArePorted()
+        public void AllPeopleFightersArePorted()
         {
-            foreach (var id in new[] { "brawler", "shield", "archer", "healer", "catapult", "bomber", "drummer", "banner", "beast", "spear", "hammer", "ballista", "hooker", "steppe", "chief", "rider" })
-                Assert.That(Battle.IsSupported(data.Unit(id)), Is.True, id);
-            Assert.That(Battle.IsSupported(data.Unit("netter")), Is.False);
-            Assert.That(Battle.IsSupported(data.Unit("weaver")), Is.False, "an aura fighter not ported yet");
+            foreach (var u in data.FightersOf("people"))
+                Assert.That(Battle.IsSupported(u), Is.True, u.Id);
+            Assert.That(Battle.IsSupported(data.Unit("hound")), Is.True, "the houndsman's hounds");
+            Assert.That(Battle.IsSupported(data.Unit("weaver")), Is.False, "other races come later");
         }
 
         [Test]
