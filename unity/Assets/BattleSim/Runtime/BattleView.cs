@@ -41,7 +41,7 @@ namespace BattleSim
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
-        readonly List<Transform> arrowPool = new List<Transform>();
+        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -103,6 +103,7 @@ namespace BattleSim
             root = new GameObject("Battle").transform;
             figures.Clear();
             arrowPool.Clear();
+            boltPool.Clear();
             battle = null;
         }
 
@@ -120,6 +121,32 @@ namespace BattleSim
             else overFor += Time.deltaTime;
             SyncFighters();
             SyncArrows();
+            SyncBolts();
+        }
+
+        /// <summary>Ballista bolts fly flat at shoulder height.</summary>
+        void SyncBolts()
+        {
+            var bolts = battle.Bolts;
+            while (boltPool.Count < bolts.Count)
+            {
+                var a = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(a.GetComponent<Collider>());
+                a.name = "Bolt";
+                a.transform.SetParent(root, false);
+                a.transform.localScale = new Vector3(.1f, .1f, 1.4f);
+                a.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x5a3a1b));
+                boltPool.Add(a.transform);
+            }
+            for (int i = 0; i < boltPool.Count; i++)
+            {
+                bool on = i < bolts.Count;
+                boltPool[i].gameObject.SetActive(on);
+                if (!on) continue;
+                var p = bolts[i];
+                boltPool[i].position = new Vector3((float)p.X, 1.45f, (float)p.Z);
+                boltPool[i].rotation = Quaternion.LookRotation(new Vector3((float)p.UX, 0, (float)p.UZ));
+            }
         }
 
         /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>

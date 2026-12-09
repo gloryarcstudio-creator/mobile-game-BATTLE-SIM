@@ -41,8 +41,10 @@ namespace BattleSim.Core
         public readonly BattleDice Dice;
         public readonly List<Fighter> Fighters = new List<Fighter>();
         public readonly List<Arrow> Arrows = new List<Arrow>();
+        public readonly List<Bolt> Bolts = new List<Bolt>();
         public double Time { get; private set; }
 
+        bool flip;
         readonly List<Fighter>[] alive = { new List<Fighter>(), new List<Fighter>() };
 
         public Battle(GameData data, uint seed)
@@ -51,16 +53,18 @@ namespace BattleSim.Core
             Dice = new BattleDice(seed);
         }
 
-        /// <summary>The skill-free kinds this step knows. A fighter of another kind, or with a skill key, is not ported yet.</summary>
-        static readonly HashSet<string> Kinds = new HashSet<string> { "melee", "arrow", "heal", "boulder", "bomb", "aura" };
-        /// <summary>Skill keys this step handles, besides the common stats.</summary>
-        static readonly HashSet<string> Known = new HashSet<string> { "knock", "armor", "aoe", "pin", "heal", "lift", "aura", "guard" };
+        /// <summary>
+        /// Fighters already ported, by id. Their stats come from game-data.json; their skills are coded here,
+        /// so a fighter joins this list only once everything it does in the prototype is ported and checked.
+        /// </summary>
+        public static readonly HashSet<string> Ported = new HashSet<string>
+        {
+            "brawler", "shield", "archer", "healer",       // u2
+            "catapult", "bomber", "drummer", "banner",      // u5
+            "beast", "spear", "hammer", "ballista",         // u6
+        };
 
-        /// <summary>Aura fighters ported so far: the drummer (haste) and the banner (guard).</summary>
-        static readonly HashSet<string> Auras = new HashSet<string> { "drummer", "banner" };
-
-        public static bool IsSupported(UnitDef d) =>
-            Kinds.Contains(d.Kind) && (d.Kind != "aura" || Auras.Contains(d.Id)) && d.Stats.Keys.All(Known.Contains) && d.Flags.All(f => f == "brace") && d.Texts.Count == 0 && d.Versus.Count == 0;
+        public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
 
         internal double Rand(double a, double b) => a + (b - a) * Dice.Next();
 
@@ -88,9 +92,13 @@ namespace BattleSim.Core
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) alive[u.Team].Add(u);
             Time += dt;
             Auras_(dt);
-            for (int i = 0; i < Fighters.Count; i++) if (!Fighters[i].Removed) Fighters[i].Update(dt);
+            // every other step the fighters move in reverse order, so neither side always acts first (the prototype's flip)
+            flip = !flip;
+            int n = Fighters.Count;
+            for (int i = 0; i < n; i++) { var u = Fighters[flip ? n - 1 - i : i]; if (!u.Removed) u.Update(dt); }
             Separate();
             UpdateArrows(dt);
+            UpdateBolts(dt);
             Fighters.RemoveAll(u => u.Removed);
         }
 
@@ -234,6 +242,64 @@ namespace BattleSim.Core
             }
         }
 
+        /// <summary>A ballista's bolt: flat and fast along the line to the target and on past it (the prototype's shootBolt).</summary>
+        internal void ShootBolt(Fighter from, Fighter t)
+        {
+            double dx = t.X - from.X, dz = t.Z - from.Z, L = Hypot(dx, dz); if (L == 0) L = 1;
+            var d = from.Def;
+            Bolts.Add(new Bolt
+            {
+                Team = from.Team, Source = from, X = from.X + dx / L * 1.2, Z = from.Z + dz / L * 1.2, UX = dx / L, UZ = dz / L,
+                Left = d.Range + 5, Damage = d.Damage, Anti = d.Stat("anti", 1), Max = (int)d.Stat("pierce", 5), Fall = d.Stat("fall", .8),
+            });
+        }
+
+        /// <summary>Every foe the bolt touches is hit, weaker after each, shields harder (armour does not help); it stops after Max.</summary>
+        void UpdateBolts(double dt)
+        {
+            for (int i = Bolts.Count - 1; i >= 0; i--)
+            {
+                var p = Bolts[i];
+                double step = Math.Min(p.Left, 34 * dt), x0 = p.X, z0 = p.Z;
+                p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step;
+                bool done = false;
+                foreach (var u in alive[1 - p.Team].ToList())
+                {
+                    if (u.Dead || p.Hit.Contains(u)) continue;
+                    double ox = u.X - x0, oz = u.Z - z0, along = ox * p.UX + oz * p.UZ;
+                    if (along < -u.R || along > step + u.R) continue;
+                    if (Math.Abs(ox * p.UZ - oz * p.UX) > u.R + .3) continue;
+                    u.Hurt(p.Damage * Math.Pow(p.Fall, p.N) * (u.Def.Stats.ContainsKey("armor") ? p.Anti : 1) * Rand(.9, 1.1), p.UX, p.UZ, 3.5, .3, false, p.Source);
+                    p.Hit.Add(u); p.N++;
+                    if (p.N >= p.Max) { done = true; break; }
+                }
+                if (done || p.Left <= 0) Bolts.RemoveAt(i);
+            }
+        }
+
+        /// <summary>The hammer lands: the nearest foes (up to cleave) in a short arc in front, armour ignored, a shield's stance broken.</summary>
+        internal void Smash(Fighter u)
+        {
+            var d = u.Def;
+            double fx = Math.Sin(u.Face), fz = Math.Cos(u.Face);
+            var hits = new List<(double dd, Fighter v, double dx, double dz)>();
+            foreach (var v in alive[1 - u.Team])
+            {
+                if (v.Dead) continue;
+                double dx = v.X - u.X, dz = v.Z - u.Z, dd = Hypot(dx, dz); if (dd == 0) dd = .01;
+                if (dd > d.Range + u.R + v.R + .4 || (dx * fx + dz * fz) / dd < .4) continue;
+                hits.Add((dd, v, dx, dz));
+            }
+            hits.Sort((a, b) => a.dd.CompareTo(b.dd)); // the prototype's sort is stable too
+            int n = Math.Min(hits.Count, (int)d.Stat("cleave"));
+            for (int i = 0; i < n; i++)
+            {
+                var (_, v, dx, dz) = hits[i];
+                if (v.Def.Has("brace")) { v.Unbrace = d.Stat("breakT"); v.Daze = .2; }
+                v.Hurt(d.Damage * (i > 0 ? .75 : 1) * Rand(.85, 1.15), dx, dz, d.Stat("knock"), 1.5, false, u);
+            }
+        }
+
         /// <summary>A boulder hurts every foe where it lands, less towards the edge, and throws them (armour helps).</summary>
         void LandBoulder(Arrow p)
         {
@@ -251,6 +317,15 @@ namespace BattleSim.Core
         }
 
         internal static double Hypot(double x, double z) => Math.Sqrt(x * x + z * z);
+    }
+
+    /// <summary>A ballista bolt in flight.</summary>
+    public sealed class Bolt
+    {
+        public int Team, N, Max;
+        public Fighter Source;
+        public double X, Z, UX, UZ, Left, Damage, Anti, Fall;
+        public readonly List<Fighter> Hit = new List<Fighter>();
     }
 
     /// <summary>An arrow or a boulder in flight: it lands where the target was going to be, give or take the aim.</summary>
@@ -272,7 +347,9 @@ namespace BattleSim.Core
         public readonly int Team;
         public double X, Z, Y, KX, KZ, VY, MoveX, MoveZ, Face;
         public double Hp, MaxHp, R, Mass;
-        public double Cd, Speed, Wake, Retarget, Slow, Unbrace, Beat;
+        public double Cd, Speed, Wake, Retarget, Slow, Unbrace, Beat, Daze;
+        /// <summary>Seconds into a hammer swing, -1 when not swinging.</summary>
+        public double Swing = -1;
         /// <summary>Within a drummer's aura this step.</summary>
         public bool Haste;
         /// <summary>Share of harm a banner near him takes off this step.</summary>
@@ -339,10 +416,22 @@ namespace BattleSim.Core
             if (Y < Battle.WaterY + .3) { Removed = true; Dead = true; return; } // into the sea
             if (Dead) return;
             if (Slow > 0) Slow -= dt;
-            if (Unbrace > 0) Unbrace -= dt;
+            if (Unbrace > 0)
+            {
+                Unbrace -= dt;
+                if ((Daze -= dt) <= 0) { Daze = .5; b.Rand(-.2, .2); b.Rand(-.2, .2); } // sparks over the head (the same draws as the prototype)
+            }
             if (Attacking > 0) Attacking = Math.Max(0, Attacking - dt);
             MoveX = MoveZ = 0;
             Cd -= dt * (Haste ? 1.3 : 1);
+            if (Swing >= 0)
+            {
+                // the hammer goes up for windup s, lands, and is lifted back
+                double w = d.Stat("windup"), t0 = Swing;
+                Swing += dt * (Haste ? 1.3 : 1);
+                if (t0 < w && Swing >= w) b.Smash(this);
+                if (Swing > w + .55) Swing = -1;
+            }
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
             Retarget -= dt;
@@ -366,6 +455,7 @@ namespace BattleSim.Core
                 if (n != null && !n.Dead) { fx = n.X - X; fz = n.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; }
                 if (fd < 2.5) { want = true; away = true; }
             }
+            if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             double mx, mz;
             if (away) { mx = -fx / fd; mz = -fz / fd; }
             else
@@ -378,7 +468,7 @@ namespace BattleSim.Core
             double df = goalFace - Face;
             while (df > Math.PI) df -= Math.PI * 2;
             while (df < -Math.PI) df += Math.PI * 2;
-            double turn = d.Id == "catapult" ? 3 : 9;
+            double turn = d.Id == "catapult" || d.Id == "ballista" || d.Id == "beast" ? 3 : 9;
             Face += Clamp(df, -turn * dt, turn * dt);
             if (want)
             {
@@ -403,7 +493,26 @@ namespace BattleSim.Core
             {
                 case "melee":
                     Attacking = .3;
-                    t.Hurt(d.Damage * b.Rand(.85, 1.15), nx, nz, d.Stat("knock"), .8, false, this);
+                    t.Hurt(d.Damage * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1), nx, nz, d.Stat("knock"), .8, false, this);
+                    break;
+                case "stomp":
+                    // the horns throw every foe in reach in front of him
+                    Attacking = .3;
+                    foreach (var u in b.Alive(1 - Team).ToList())
+                    {
+                        double dx = u.X - X, dz = u.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = .01;
+                        if (dd > d.Range + R + u.R + .6) continue;
+                        if ((dx * Math.Sin(Face) + dz * Math.Cos(Face)) / dd < .2) continue;
+                        u.Hurt(d.Damage * b.Rand(.85, 1.15), dx, dz, d.Stat("knock"), d.Stat("lift") * b.Rand(.7, 1.3), false, this);
+                    }
+                    break;
+                case "smash":
+                    Attacking = .8;
+                    Swing = 0;
+                    break;
+                case "bolt":
+                    Attacking = .3;
+                    b.ShootBolt(this, t);
                     break;
                 case "arrow":
                 case "boulder":
@@ -475,6 +584,28 @@ namespace BattleSim.Core
                     {
                         score = dd * .02;
                         foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3 * o.Def.Stat("armor", 1);
+                    }
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Kind == "bolt")
+            {
+                // the foe whose line holds the most others (a column), armour counts more; else walk to the nearest foe
+                double R0 = Def.Range + R;
+                foreach (var f in foes)
+                {
+                    double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = .01;
+                    double score = dd + b.Rand(0, .8) + 100;
+                    if (dd < R0 + f.R)
+                    {
+                        double ux = dx / dd, uz = dz / dd;
+                        score = dd * .02;
+                        foreach (var o in foes)
+                        {
+                            double ox = o.X - X, oz = o.Z - Z, along = ox * ux + oz * uz;
+                            if (along < 0 || along > R0 + 4) continue;
+                            if (Math.Abs(ox * uz - oz * ux) < o.R + .35) score -= 3 * (o.Def.Stats.ContainsKey("armor") ? 1.5 : 1);
+                        }
                     }
                     if (score < bd) { bd = score; best = f; }
                 }

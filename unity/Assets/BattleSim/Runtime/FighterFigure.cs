@@ -30,7 +30,7 @@ namespace BattleSim
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
-            if (def.Kind == "boulder") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .08f, 0), new Vector3(r * 2.2f, .08f, r * 2.2f), team); // a machine: a coloured base
+            if (def.Kind == "boulder" || def.Kind == "bolt") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .08f, 0), new Vector3(r * 2.2f, .08f, r * 2.2f), team); // a machine: a coloured base
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
@@ -41,6 +41,9 @@ namespace BattleSim
                 case "melee" when def.Has("brace"):
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .45f, r * .9f), new Vector3(r * 1.8f, h * .6f, .12f), BattleView.Hex(0xb8b8c8));
                     break;
+                case "melee" when def.Has("pike"): // a long spear held forward
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .9f), new Vector3(.06f, .06f, 2.2f), BattleView.Hex(0xb89a6a));
+                    break;
                 case "melee":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xd8d8e0));
                     break;
@@ -50,6 +53,19 @@ namespace BattleSim
                 case "boulder": // a catapult: a cart with a throwing arm
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, .35f, 0), new Vector3(r * 1.6f, .5f, r * 2f), BattleView.Hex(0x8a5a2b));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, 1.1f, -r * .3f), new Vector3(.18f, .18f, r * 1.8f), BattleView.Hex(0x6b4423));
+                    break;
+                case "bolt": // a ballista: a frame with a great bow across it
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, .5f, 0), new Vector3(.5f, .5f, r * 1.8f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, .85f, r * .7f), new Vector3(r * 1.9f, .12f, .12f), BattleView.Hex(0x6b4423));
+                    break;
+                case "stomp": // a horned beast: a long hump and two horns
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .55f, 0), new Vector3(r * 1.3f, r * .9f, r * 1.9f), BattleView.Hex(0x7a5a3a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(-.35f, h * .75f, r * 1.05f), new Vector3(.12f, .12f, .7f), BattleView.Hex(0xf2ead8));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(.35f, h * .75f, r * 1.05f), new Vector3(.12f, .12f, .7f), BattleView.Hex(0xf2ead8));
+                    break;
+                case "smash": // a big hammer
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.08f, 1.1f, .08f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.2f, r * .3f), new Vector3(.45f, .3f, .3f), BattleView.Hex(0x8c8c96));
                     break;
                 case "bomb": // a barrel on his back
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .55f, -r * .9f), new Vector3(r * 1.2f, r * .8f, r * 1.2f), BattleView.Hex(0x6b4423));
