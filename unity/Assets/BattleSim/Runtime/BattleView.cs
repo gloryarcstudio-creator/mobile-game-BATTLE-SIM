@@ -368,7 +368,7 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow");
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe");
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive");
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");
@@ -379,6 +379,7 @@ namespace BattleSim
                 arrowPool[i].position = pos;
                 var ahead = At(Mathf.Min(1, s + .02f)) - pos;
                 if (ahead.sqrMagnitude > 1e-6f) arrowPool[i].rotation = Quaternion.LookRotation(ahead);
+                if (p.Kind == "axe") arrowPool[i].rotation *= Quaternion.Euler((float)p.Time * -900, 0, 0); // an axe turns end over end
             }
         }
 
@@ -416,7 +417,7 @@ namespace BattleSim
 
             // the cards: one per fighter the level allows, then the eraser
             var cards = level.Unlock;
-            int perRow = Mathf.Min(cards.Length + 1, 5), rows = (cards.Length + 1 + perRow - 1) / perRow;
+            int perRow = Mathf.Min(cards.Length + 1, cards.Length > 20 ? 7 : 5), rows = (cards.Length + 1 + perRow - 1) / perRow;
             float cw = W / perRow, top = H - h * 1.6f - rows * h * 1.35f;
             for (int i = 0; i < cards.Length; i++)
             {

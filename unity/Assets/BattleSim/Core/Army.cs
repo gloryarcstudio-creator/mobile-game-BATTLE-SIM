@@ -50,7 +50,7 @@ namespace BattleSim.Core
             Name = "Песочница",
             Hint = "Расставь обе армии сам.",
             Budget = int.MaxValue, Stars = new[] { 0, 0 }, IsSandbox = true,
-            Unlock = data.FightersOf("people").Where(Battle.IsSupported).Select(u => u.Id).ToArray(),
+            Unlock = data.Order.Select(data.Unit).Where(Battle.IsSupported).Select(u => u.Id).ToArray(),
             Enemy = new List<Placement>(),
         };
 

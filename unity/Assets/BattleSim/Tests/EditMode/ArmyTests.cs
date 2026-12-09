@@ -71,7 +71,7 @@ namespace BattleSim.Tests
         public void SandboxOffersEveryPortedFighter()
         {
             var L = Level.Sandbox(data);
-            Assert.That(L.Unlock.Length, Is.EqualTo(20), "all 20 fighters of the people");
+            Assert.That(L.Unlock.Length, Is.EqualTo(26), "all 20 fighters of the people and the 6 orcs");
             Assert.That(L.Unlock.All(id => Battle.IsSupported(data.Unit(id))));
             Assert.That(L.StarsFor(true, 10), Is.EqualTo(0));
             var a = new Army(data, L.Budget);
