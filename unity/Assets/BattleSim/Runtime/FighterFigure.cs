@@ -14,20 +14,27 @@ namespace BattleSim
 
         public static FighterFigure Make(Fighter f, Transform parent, Color team)
         {
-            var go = new GameObject(f.Def.Name);
+            var fig = Make(f.Def, parent, team);
+            fig.lastHp = f.Hp;
+            return fig;
+        }
+
+        /// <summary>A figure for a fighter that is only placed, before the battle.</summary>
+        public static FighterFigure Make(UnitDef def, Transform parent, Color team)
+        {
+            var go = new GameObject(def.Name);
             go.transform.SetParent(parent, false);
             var fig = go.AddComponent<FighterFigure>();
             fig.team = team;
-            fig.lastHp = f.Hp;
-            float r = (float)f.R, h = 1.2f + r;
+            float r = (float)def.Radius, h = 1.2f + r;
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
             Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
             Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(0xf1c9a0));
-            switch (f.Def.Kind)
+            switch (def.Kind)
             {
-                case "melee" when f.Def.Has("brace"):
+                case "melee" when def.Has("brace"):
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .45f, r * .9f), new Vector3(r * 1.8f, h * .6f, .12f), BattleView.Hex(0xb8b8c8));
                     break;
                 case "melee":
@@ -52,6 +59,12 @@ namespace BattleSim
             p.transform.localPosition = pos;
             p.transform.localScale = scale;
             p.GetComponent<Renderer>().sharedMaterial = Materials.Get(c);
+        }
+
+        public void Stand(double x, double z, double face)
+        {
+            transform.position = new Vector3((float)x, 0, (float)z);
+            transform.rotation = Quaternion.Euler(0, (float)face * Mathf.Rad2Deg, 0);
         }
 
         public void Sync(Fighter f, float dt, Color corpse)

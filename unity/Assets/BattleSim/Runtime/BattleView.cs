@@ -6,57 +6,88 @@ using UnityEngine;
 namespace BattleSim
 {
     /// <summary>
-    /// u3 demo: plays a battle of the C# core on screen. Builds everything it needs at start (island, sea, light, camera,
-    /// placeholder low-poly fighters), steps the battle at 60 steps a second and moves the figures to match.
-    /// Real models, the HUD and placing the army come in later steps.
+    /// The level screen: set up the army on your half of the island (tap or paint a line, within the gold budget),
+    /// press «В бой!», watch the battle of the C# core, get the stars, and go again with the same army.
+    /// Builds everything it needs at start (island, sea, light, camera, placeholder low-poly fighters).
+    /// Real models and the proper HUD come in later steps; the controls are IMGUI for now.
     /// </summary>
     public sealed class BattleView : MonoBehaviour
     {
-        [Tooltip("Seed of the first battle; each «Новый бой» takes the next one.")]
+        [Tooltip("Seed of the first battle; each new battle takes the next one.")]
         public uint seed = 1;
         [Range(0.25f, 4f)] public float speed = 1f;
 
         static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
+        static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
+
+        enum Mode { Place, Battle }
+        Mode mode;
+        Level level;
+        Army army;
+        string selected;
+        bool erase;
+        readonly Stack<List<Placement>> undo = new Stack<List<Placement>>();
+        List<Placement> stroke;
+        Vector2? lastPaint;
+        string toast; float toastFor;
 
         Battle battle;
         double acc;
         float overFor;
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
+        readonly List<FighterFigure> placed = new List<FighterFigure>();
+        int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>();
-        Transform root;
-        GUIStyle big;
+        Transform root, ghost, zoneMark;
+        GUIStyle big, small, button;
 
         void Start()
         {
             Application.targetFrameRate = 60;
+            var data = GameDataLoader.Data;
+            level = Level.First(data);
+            army = new Army(data, level.Budget);
+            army.Units.AddRange(level.Enemy);
+            selected = level.Unlock[0];
             BuildWorld();
-            NewBattle();
+            ToPlacement();
         }
 
-        /// <summary>The demo armies: blue brawlers and archers against red shields, brawlers and herbalists.</summary>
-        static IEnumerable<Placement> DemoSetup()
+        void ToPlacement()
         {
-            for (int i = 0; i < 8; i++) yield return new Placement("brawler", 0, -7 + i * 2, 6);
-            for (int i = 0; i < 4; i++) yield return new Placement("archer", 0, -3 + i * 2, 11);
-            for (int i = 0; i < 3; i++) yield return new Placement("shield", 1, -2 + i * 2, -6);
-            for (int i = 0; i < 5; i++) yield return new Placement("brawler", 1, -4 + i * 2, -8);
-            for (int i = 0; i < 2; i++) yield return new Placement("healer", 1, -1 + i * 2, -11);
+            mode = Mode.Place;
+            ClearBattle();
+            placedFor = -1;
+            zoneMark.gameObject.SetActive(true);
         }
 
-        void NewBattle()
+        void StartBattle()
+        {
+            if (army.Units.All(u => u.Team != 0)) { Toast("Поставь хотя бы одного бойца"); return; }
+            mode = Mode.Battle;
+            foreach (var f in placed) Destroy(f.gameObject);
+            placed.Clear();
+            ghost.gameObject.SetActive(false);
+            zoneMark.gameObject.SetActive(false);
+            ClearBattle();
+            battle = new Battle(GameDataLoader.Data, seed++);
+            foreach (var p in army.Units) battle.Add(p);
+            acc = 0; overFor = 0;
+        }
+
+        void ClearBattle()
         {
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
             figures.Clear();
             arrowPool.Clear();
-            battle = new Battle(GameDataLoader.Data, seed++);
-            foreach (var p in DemoSetup()) battle.Add(p);
-            acc = 0; overFor = 0;
+            battle = null;
         }
 
         void Update()
         {
-            if (battle == null) return;
+            if (toastFor > 0) toastFor -= Time.deltaTime;
+            if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
                 acc += Time.deltaTime * speed;
@@ -68,6 +99,76 @@ namespace BattleSim
             SyncFighters();
             SyncArrows();
         }
+
+        /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>
+        void SyncPlaced()
+        {
+            int version = army.Units.Count;
+            foreach (var u in army.Units) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode());
+            if (version == placedFor) return;
+            placedFor = version;
+            foreach (var f in placed) Destroy(f.gameObject);
+            placed.Clear();
+            var data = GameDataLoader.Data;
+            foreach (var u in army.Units)
+            {
+                var fig = FighterFigure.Make(data.Unit(u.Type), root, u.Team == 0 ? Blue : Red);
+                fig.Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0);
+                placed.Add(fig);
+            }
+        }
+
+        // ---- placing by tap or by painting a line (the prototype's paintAt) ----
+
+        /// <summary>Where a screen point (GUI coordinates) meets the ground, if it does.</summary>
+        bool Ground(Vector2 gui, out Vector2 at)
+        {
+            at = default;
+            var ray = Camera.main.ScreenPointToRay(new Vector3(gui.x, Screen.height - gui.y, 0));
+            if (ray.direction.y >= -1e-4f) return false;
+            float t = -ray.origin.y / ray.direction.y;
+            var p = ray.origin + ray.direction * t;
+            at = new Vector2(p.x, p.z);
+            return true;
+        }
+
+        void PaintAt(Vector2 at, bool first)
+        {
+            if (first) { stroke = new List<Placement>(); lastPaint = null; }
+            if (erase)
+            {
+                army.EraseAt(0, at.x, at.y);
+                return;
+            }
+            if (lastPaint.HasValue && Vector2.Distance(lastPaint.Value, at) < army.PaintGap(selected)) return;
+            var why = army.Place(0, selected, at.x, at.y);
+            if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; }
+            else if (first) Toast(why == PlaceCheck.Gold ? "Не хватает золота" : why == PlaceCheck.Busy ? "Тут уже кто-то стоит" : "Ставь бойцов на своей половине");
+        }
+
+        void EndPaint()
+        {
+            if (stroke != null && stroke.Count > 0) undo.Push(stroke);
+            stroke = null;
+        }
+
+        void Undo()
+        {
+            if (undo.Count == 0) return;
+            foreach (var p in undo.Pop()) army.Units.Remove(p);
+        }
+
+        void ShowGhost(Vector2 at)
+        {
+            var why = erase ? (army.InZone(0, at.x, at.y) ? PlaceCheck.Ok : PlaceCheck.Zone) : army.Check(0, selected, at.x, at.y);
+            float s = erase ? .7f : (float)GameDataLoader.Data.Unit(selected).Radius * 1.3f;
+            ghost.gameObject.SetActive(true);
+            ghost.position = new Vector3(at.x, .09f, at.y);
+            ghost.localScale = new Vector3(s * 2, .02f, s * 2);
+            ghost.GetComponent<Renderer>().sharedMaterial = Materials.Get(erase ? GhostErase : why == PlaceCheck.Ok ? GhostOk : GhostBad);
+        }
+
+        void Toast(string text) { toast = text; toastFor = 1.6f; }
 
         void SyncFighters()
         {
@@ -114,18 +215,73 @@ namespace BattleSim
 
         void OnGUI()
         {
-            if (big == null) big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height / 28f), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, richText = true };
-            float h = Screen.height / 14f, w = Screen.width / 3.2f;
+            if (big == null)
+            {
+                int fs = Mathf.RoundToInt(Mathf.Min(Screen.height, Screen.width * 1.6f) / 30f);
+                big = new GUIStyle(GUI.skin.label) { fontSize = fs, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, richText = true, wordWrap = true };
+                small = new GUIStyle(big) { fontSize = fs * 2 / 3, fontStyle = FontStyle.Normal };
+                button = new GUIStyle(GUI.skin.button) { fontSize = fs * 2 / 3, richText = true, wordWrap = true };
+            }
+            float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
+            if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
+            if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+        }
+
+        void PlaceGUI(float W, float H, float h)
+        {
+            var data = GameDataLoader.Data;
+            int spent = army.Spent;
+            GUI.Label(new Rect(0, h * .2f, W, h), $"{level.Name}   золото {spent} / {level.Budget}", big);
+            GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), $"★★ если потратишь ≤ {level.Stars[0]} · ★★★ ≤ {level.Stars[1]}", small);
+
+            // the cards: one per fighter the level allows, then the eraser
+            var cards = level.Unlock;
+            float cw = W / (cards.Length + 1.4f), top = H - h * 2.9f;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var d = data.Unit(cards[i]);
+                bool on = !erase && selected == cards[i];
+                string label = (on ? "<b>▶ " : "") + d.Name + (on ? "</b>" : "") + $"\n{d.Cost} зол.";
+                if (GUI.Button(new Rect(i * cw + 4, top, cw - 8, h * 1.3f), label, button)) { selected = cards[i]; erase = false; }
+            }
+            if (GUI.Button(new Rect(cards.Length * cw + 4, top, W - cards.Length * cw - 8, h * 1.3f), erase ? "<b>▶ Стереть</b>" : "Стереть", button)) erase = !erase;
+
+            float bw = W / 3.3f, y = H - h * 1.4f;
+            if (GUI.Button(new Rect(W * .03f, y, bw * .8f, h), "Отменить", button)) Undo();
+            if (GUI.Button(new Rect(W * .03f + bw * .85f, y, bw * .8f, h), "Очистить", button)) { army.Units.RemoveAll(u => u.Team == 0); undo.Clear(); }
+            if (GUI.Button(new Rect(W * .97f - bw * 1.2f, y, bw * 1.2f, h), "<b>В бой!</b>", button)) { StartBattle(); return; }
+
+            // a press on the field, below the title and above the cards, places (or erases) fighters
+            var e = Event.current;
+            bool field = e.mousePosition.y > h * 2 && e.mousePosition.y < top - 4;
+            if (!field) { if (e.type == EventType.MouseUp) EndPaint(); return; }
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseMove) && Ground(e.mousePosition, out var at))
+            {
+                ShowGhost(at);
+                if (e.type == EventType.MouseDown) { PaintAt(at, true); e.Use(); }
+                else if (e.type == EventType.MouseDrag && stroke != null) { PaintAt(at, false); e.Use(); }
+            }
+            if (e.type == EventType.MouseUp) { EndPaint(); ghost.gameObject.SetActive(false); }
+        }
+
+        void BattleGUI(float W, float H, float h)
+        {
             int b = battle.Alive(0).Count, r = battle.Alive(1).Count;
-            GUI.Label(new Rect(0, h * .3f, Screen.width, h), $"<color=#3d6fd6>{b}</color>  :  <color=#d6463d>{r}</color>   {battle.Time:F0} с", big);
+            GUI.Label(new Rect(0, h * .3f, W, h), $"<color=#3d6fd6>{b}</color>  :  <color=#d6463d>{r}</color>   {battle.Time:F0} с", big);
+            float bw = W / 3.2f, y = H - h * 1.3f;
             if (battle.Over && overFor > .5f)
             {
-                string text = b > 0 && r == 0 ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья";
-                GUI.Label(new Rect(0, Screen.height * .4f, Screen.width, h * 1.5f), text, big);
+                bool won = b > 0 && r == 0;
+                int stars = level.StarsFor(won, army.Spent);
+                string text = won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
+                string starLine = won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
+                GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
+                GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
+                if (GUI.Button(new Rect(W * .5f - bw * .6f, y, bw * 1.2f, h), "<b>К расстановке</b>", button)) ToPlacement();
+                return;
             }
-            var bs = new GUIStyle(GUI.skin.button) { fontSize = big.fontSize * 2 / 3 };
-            if (GUI.Button(new Rect(Screen.width * .05f, Screen.height - h * 1.3f, w, h), "Новый бой", bs)) NewBattle();
-            if (GUI.Button(new Rect(Screen.width * .95f - w, Screen.height - h * 1.3f, w, h), $"Скорость ×{speed:0.#}", bs)) speed = speed >= 2 ? 1 : 2;
+            if (GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement();
+            if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), $"Скорость ×{speed:0.#}", button)) speed = speed >= 2 ? 1 : 2;
         }
 
         void BuildWorld()
@@ -142,6 +298,20 @@ namespace BattleSim
             sea.transform.localScale = new Vector3(40, 1, 40);
             sea.transform.position = new Vector3(0, (float)Battle.WaterY, 0);
             sea.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x2f8fd0));
+
+            ghost = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            ghost.name = "Ghost";
+            Destroy(ghost.GetComponent<Collider>());
+            ghost.gameObject.SetActive(false);
+
+            // the blue set-up zone, a pale square on the grass
+            var z = Army.IslandZones[0];
+            zoneMark = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            zoneMark.name = "Zone";
+            Destroy(zoneMark.GetComponent<Collider>());
+            zoneMark.localScale = new Vector3((float)(z.X1 - z.X0), .02f, (float)(z.Z1 - z.Z0));
+            zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
+            zoneMark.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9bd67e));
 
             if (FindAnyObjectByType<Light>() == null)
             {

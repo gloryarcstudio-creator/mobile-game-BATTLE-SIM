@@ -4,12 +4,12 @@ using UnityEngine;
 
 namespace BattleSim.EditorTools
 {
-    /// <summary>Menu BattleSim → «Демо-бой»: makes (or opens) Scenes/DemoBattle.unity with a BattleView, then presses Play.</summary>
+    /// <summary>Menu BattleSim → «Играть»: makes (or opens) Scenes/DemoBattle.unity with a BattleView, then presses Play.</summary>
     static class DemoSceneMenu
     {
         const string Path = "Assets/BattleSim/Scenes/DemoBattle.unity";
 
-        [MenuItem("BattleSim/Демо-бой")]
+        [MenuItem("BattleSim/Играть")]
         static void Open()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
