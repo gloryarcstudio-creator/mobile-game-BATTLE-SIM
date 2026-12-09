@@ -704,6 +704,117 @@
     "time": 26.4,
     "runs": 200
    }
+  },
+  {
+   "name": "imps-vs-brawlers",
+   "groups": [
+    ["imp", 0, 14, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 1,
+    "time": 6.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "spitters-vs-shields",
+   "groups": [
+    ["spitter", 0, 5, 10],
+    ["brawler", 0, 4, 6],
+    ["shield", 1, 5, 6],
+    ["archer", 1, 3, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.045,
+    "time": 18.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "spitters-vs-brawlers",
+   "groups": [
+    ["spitter", 0, 6, 10],
+    ["brawler", 0, 3, 6],
+    ["brawler", 1, 13, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.665,
+    "time": 10.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "devourer-vs-brawlers",
+   "groups": [
+    ["devourer", 0, 1, 7],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.625,
+    "time": 26.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "kindlers-with-spitters",
+   "groups": [
+    ["kindler", 0, 4, 6],
+    ["spitter", 0, 3, 10],
+    ["brawler", 1, 16, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.875,
+    "time": 10.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "changelings-vs-archers",
+   "groups": [
+    ["changeling", 0, 4, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 6, 6],
+    ["archer", 1, 5, 12]
+   ],
+   "prototype": {
+    "blueWins": 0.76,
+    "time": 14.3,
+    "runs": 1000
+   }
+  },
+  {
+   "name": "lenders-vs-brawlers",
+   "groups": [
+    ["lender", 0, 5, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.46,
+    "time": 13.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "demons-vs-people",
+   "groups": [
+    ["imp", 0, 4, 6],
+    ["kindler", 0, 1, 6],
+    ["changeling", 0, 2, 6],
+    ["lender", 0, 1, 6],
+    ["spitter", 0, 2, 10],
+    ["brawler", 1, 6, 6],
+    ["shield", 1, 3, 6],
+    ["spear", 1, 1, 6],
+    ["archer", 1, 4, 10],
+    ["healer", 1, 1, 11],
+    ["drummer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.35,
+    "time": 18,
+    "runs": 200
+   }
   }
  ]
 }

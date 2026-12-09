@@ -66,6 +66,7 @@ namespace BattleSim.Core
             "hooker", "steppe", "chief", "rider",           // u7
             "bee", "netter", "falcon", "houndsman", "hound", // u8
             "brute", "shaman", "axer", "headsman", "heaver", "duelist", // u9 orcs
+            "imp", "spitter", "devourer", "kindler", "changeling", "lender", // u10 demons
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -196,15 +197,15 @@ namespace BattleSim.Core
         /// </summary>
         internal void Shoot(Fighter from, Fighter t, string kind)
         {
-            bool arrow = kind == "arrow", axe = kind == "axe";
-            double speed = arrow ? 20 : axe ? 15 : 13;
+            bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire";
+            double speed = arrow ? 20 : axe || fire ? 15 : 13;
             double dist = Hypot(t.X - from.X, t.Z - from.Z), T = Math.Max(.25, dist / speed);
-            double err = arrow ? .5 + dist * .03 : axe ? .25 + dist * .02 : .8 + dist * .04;
+            double err = arrow ? .5 + dist * .03 : axe ? .25 + dist * .02 : fire ? .35 + dist * .03 : .8 + dist * .04;
             double tx = t.X + t.MoveX * T + Rand(-err, err), tz = t.Z + t.MoveZ * T + Rand(-err, err);
             Arrows.Add(new Arrow
             {
                 Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Kind = kind,
-                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : axe ? 1.7 : 2.0, Peak = axe ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
+                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
                 Damage = from.Def.Damage, Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"), Dur = from.Def.Stat("dur"), Bounce = (int)from.Def.Stat("bounce"),
             });
         }
@@ -339,6 +340,24 @@ namespace BattleSim.Core
                 Arrows.RemoveAt(i);
                 if (p.Kind == "boulder") { LandBoulder(p); continue; }
                 if (p.Kind == "axe") { LandAxe(p); continue; }
+                if (p.Kind == "fire")
+                {
+                    // the ball of fire lands on a foe (a shot: armour turns the hit) and sets him alight; on the ground it just flares
+                    Fighter fh = null; double fd = 1e9;
+                    foreach (var u in alive[1 - p.Team])
+                    {
+                        if (u.Dead) continue;
+                        double dd = Hypot(u.X - p.TX, u.Z - p.TZ);
+                        if (dd < u.R + .5 && dd < fd) { fd = dd; fh = u; }
+                    }
+                    if (fh != null)
+                    {
+                        double sx = p.TX - p.SX;
+                        fh.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .6, .1, true, p.Source);
+                        if (!fh.Dead) fh.Ignite(p.Source, 0);
+                    }
+                    continue;
+                }
                 if (p.Kind == "hive")
                 {
                     // the hive bursts where it lands (in the sea it is lost): a swarm for dur s
@@ -590,7 +609,7 @@ namespace BattleSim.Core
     {
         public int Team;
         public Fighter Source;
-        /// <summary>arrow, boulder, hive, net or axe.</summary>
+        /// <summary>arrow, boulder, hive, net, axe or fire.</summary>
         public string Kind;
         public bool Boulder => Kind == "boulder";
         public double SX, SY, SZ, TX, TZ, T, Time, Damage, Aoe, Pin, Peak, Dur;
@@ -651,6 +670,16 @@ namespace BattleSim.Core
         public Fighter DuelW;
         public double DuelL;
         double? duelC;
+        /// <summary>On fire: seconds left and harm a second (armour does not help); the one who set it.</summary>
+        public double BurnT, BurnRate;
+        public Fighter BurnBy;
+        double burnK;
+        int? burnGen;
+        bool spread;
+        /// <summary>A devourer: foes devoured (each makes his blow stronger), up to feasts.</summary>
+        public int Feast;
+        double? swW, flW;
+        double lendC;
         public bool Dead, Removed, Fell;
         public Fighter Target, Near;
         /// <summary>Seconds since the last swing, shot or heal (for animation).</summary>
@@ -695,7 +724,11 @@ namespace BattleSim.Core
             }
             if (Hp <= 0)
             {
-                if (src != null && src.Team != Team) src.Kills++;
+                if (src != null && src.Team != Team)
+                {
+                    src.Kills++;
+                    if (src.Def.Stats.ContainsKey("devour") && !src.Dead) src.Devour();
+                }
                 Die();
             }
             return amount;
@@ -705,7 +738,42 @@ namespace BattleSim.Core
         {
             if (Dead) return;
             Dead = true; Hp = 0;
+            if (Def.Stats.ContainsKey("burst")) FireBurst();
             if (DuelW != null) DuelEnd();
+        }
+
+        /// <summary>A dying imp bursts into flame: every foe within burstR m is burned, less towards the edge (armour does not help).</summary>
+        void FireBurst()
+        {
+            double R0 = Def.Stat("burstR");
+            foreach (var v in b.Alive(1 - Team).ToList())
+            {
+                if (v.Dead) continue;
+                double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz);
+                if (dd > R0 + v.R) continue;
+                v.Hurt(Def.Stat("burst") * (1 - dd / (R0 + v.R) * .5) * (v.Def.Has("wood") ? 2 : 1), dd > .01 ? dx : .01, dz, 1.5, .6, false, this);
+            }
+        }
+
+        /// <summary>A devourer swallows the foe he has finished: health back and a stronger blow.</summary>
+        internal void Devour()
+        {
+            Hp = Math.Min(MaxHp, Hp + MaxHp * Def.Stat("devour"));
+            if (Feast < Def.Stat("feasts")) Feast++;
+        }
+
+        /// <summary>
+        /// Set alight by src: flames on a burning fighter add up (to twice one flame). A direct hit (gen 0) may leap once to the friends
+        /// standing close; a leapt fire (gen 1) is weaker and shorter and leaps no further. The dragonkin do not burn.
+        /// </summary>
+        internal void Ignite(Fighter src, int gen)
+        {
+            if (Def.Race == "drake") return;
+            var D = src.Def;
+            double T = D.Stat("dur") * (gen != 0 ? .6 : 1), add = D.Stat("dot") * (gen != 0 ? .6 : 1);
+            bool on = BurnT > 0;
+            BurnRate = Math.Min((on ? BurnRate : 0) + add, D.Stat("dot") * 2); BurnT = Math.Max(on ? BurnT : 0, T); BurnBy = src;
+            if (gen == 0) { burnGen = 0; spread = false; } else if (!on) burnGen = 1;
         }
 
         internal void Update(double dt)
@@ -727,6 +795,7 @@ namespace BattleSim.Core
             if (Slow > 0) Slow -= dt;
             if (Net > 0) Net -= dt;
             if (Blind > 0) Blind -= dt;
+            if (SwapT > 0) SwapT -= dt;
             if (Unbrace > 0)
             {
                 Unbrace -= dt;
@@ -735,7 +804,31 @@ namespace BattleSim.Core
             if (Attacking > 0) Attacking = Math.Max(0, Attacking - dt);
             if (Rear > 0) Rear -= dt;
             MoveX = MoveZ = 0;
+            if (BurnT > 0)
+            {
+                // a tick of fire every half second; the first tick passes the fire once to every friend close by
+                BurnT -= dt; burnK += dt;
+                if (BurnT <= 0) BurnRate = 0;
+                if (burnK >= .5)
+                {
+                    burnK -= .5;
+                    var s0 = BurnBy;
+                    Hurt(BurnRate * .5 * (d.Has("wood") ? 2 : d.Stat("melt", 1)), .01, 0, 0, 0, false, s0);
+                    if (!Dead && !spread && burnGen < 1)
+                    {
+                        spread = true;
+                        foreach (var a in b.Alive(Team)) if (a != this && !a.Dead && Battle.Sq(a.X - X, a.Z - Z) < 1.69) a.Ignite(s0, 1);
+                    }
+                }
+            }
+            if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
+            if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
+            if (d.Stats.ContainsKey("lend") && !Dead)
+            {
+                if (lendC > 0) lendC -= dt;
+                else if (Hp <= MaxHp * d.Stat("lendAt") && grounded) { var v = LendPick(); if (v != null) LendSwap(v); else lendC = .25; }
+            }
             if (d.Stats.ContainsKey("duel"))
             {
                 if (duelC == null) duelC = d.Stat("duel0"); else if (duelC > 0) duelC -= dt;
@@ -937,7 +1030,8 @@ namespace BattleSim.Core
                 case "melee":
                     Attacking = .3;
                     bool cull = d.Stats.ContainsKey("cull") && t.Hp < t.MaxHp * d.Stat("cull");
-                    t.Hurt(d.Damage * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1), nx, nz, d.Stat("knock"), .8, false, this);
+                    t.Hurt(d.Damage * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1), nx, nz, d.Stat("knock"), .8, false, this);
+                    if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     break;
                 case "charge":
                     RiderStrike(t, nx, nz);
@@ -970,6 +1064,7 @@ namespace BattleSim.Core
                 case "hive":
                 case "net":
                 case "axe":
+                case "fire":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
                     break;
@@ -1264,6 +1359,82 @@ namespace BattleSim.Core
             }
             Wake = Math.Max(Wake, .25); Retarget = 0;
             return false;
+        }
+
+        /// <summary>A changeling trades places with the dearest foe of the back line swapMin to swapR m off (else any foe there); the foe stands dazed.</summary>
+        bool SwapOne()
+        {
+            var d = Def;
+            Fighter best = null; double bs = 1e9;
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f.Dead || f.Removed || f.Arc != null || f.Y > .3 || f.Def.Mass > d.Stat("swapMass")) continue;
+                double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                if (dd < d.Stat("swapMin") || dd > d.Stat("swapR")) continue;
+                bool back = f.Def.Range >= 3 || f.Def.Kind == "heal" || f.Def.Kind == "aura";
+                double sc = (back ? 0 : 50) - f.Def.Cost * .05 + b.Rand(0, .5);
+                if (sc < bs) { bs = sc; best = f; }
+            }
+            if (best == null) return false;
+            double x = X, z = Z;
+            X = best.X; Z = best.Z; best.X = x; best.Z = z;
+            foreach (var v in new[] { this, best }) { v.KX = v.KZ = 0; v.VY = 0; v.Y = 0; }
+            best.Wake = Math.Max(best.Wake, d.Stat("swapDaze")); best.Target = null; best.Retarget = 0; best.SwapT = d.Stat("swapDaze");
+            Target = null; Retarget = 0; Attacking = .5;
+            return true;
+        }
+        /// <summary>Seconds left dazed after a changeling's swap (for drawing).</summary>
+        public double SwapT;
+
+        /// <summary>A kindler claps: every burning foe within flareR m (flareN at least) takes what is left of its fire at once and blows up.</summary>
+        bool FlareUp()
+        {
+            var d = Def;
+            double R2 = d.Stat("flareR") * d.Stat("flareR");
+            var hot = b.Alive(1 - Team).Where(f => !f.Dead && f.BurnT > 0 && f.BurnRate > 0 && Battle.Sq(f.X - X, f.Z - Z) < R2).ToList();
+            if (hot.Count < d.Stat("flareN")) return false;
+            Attacking = .6;
+            foreach (var f in hot)
+            {
+                if (f.Dead) continue;
+                double rest = f.BurnRate * f.BurnT * (f.Def.Has("wood") ? 2 : f.Def.Stat("melt", 1));
+                f.BurnT = 0; f.BurnRate = 0;
+                double L = Battle.Hypot(f.X - X, f.Z - Z); if (L == 0) L = 1;
+                f.Hurt(rest * d.Stat("flareK"), (f.X - X) / L, (f.Z - Z) / L, 1, .6, false, this);
+                foreach (var v in b.Alive(1 - Team).ToList())
+                {
+                    if (v == f || v.Dead || v.Y > 1.5) continue;
+                    double dx = v.X - f.X, dz = v.Z - f.Z, dd = Battle.Hypot(dx, dz);
+                    if (dd > 1.4 + v.R) continue;
+                    if (dd == 0) dd = 1;
+                    v.Hurt(d.Stat("flareDmg") * b.Rand(.9, 1.1), dx / dd, dz / dd, 1.5, .5, false, this);
+                }
+            }
+            return true;
+        }
+
+        /// <summary>A lender's partner: within lendR m, at least lendGap more whole than he is, the one with the most health.</summary>
+        Fighter LendPick()
+        {
+            var d = Def;
+            double fu = Hp / MaxHp, bs = 0;
+            Fighter best = null;
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Removed || v.Def.Stats.ContainsKey("lend") || v.DuelW != null || v.Hp < v.MaxHp * (fu + d.Stat("lendGap"))) continue;
+                double L = d.Stat("lendR") + R + v.R;
+                if (Battle.Sq(v.X - X, v.Z - Z) > L * L) continue;
+                if (v.Hp > bs) { bs = v.Hp; best = v; }
+            }
+            return best;
+        }
+
+        /// <summary>The bargain: each keeps his own greatest health, but they trade the share of it they have.</summary>
+        void LendSwap(Fighter v)
+        {
+            double fu = Hp / MaxHp, fv = v.Hp / v.MaxHp;
+            Hp = Math.Min(MaxHp, fv * MaxHp); v.Hp = Math.Max(1, fu * v.MaxHp);
+            lendC = Def.Stat("lend"); Attacking = .8;
         }
 
         bool DuelOk()

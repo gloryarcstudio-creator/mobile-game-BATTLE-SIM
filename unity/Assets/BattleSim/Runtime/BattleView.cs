@@ -360,6 +360,11 @@ namespace BattleSim
                 net.transform.SetParent(a, false);
                 net.transform.localScale = new Vector3(1.2f, .05f, 1.2f);
                 net.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xe9dcb4));
+                var fire = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(fire.GetComponent<Collider>());
+                fire.transform.SetParent(a, false);
+                fire.transform.localScale = Vector3.one * .5f;
+                fire.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xff8a2a));
                 arrowPool.Add(a);
             }
             for (int i = 0; i < arrowPool.Count; i++)
@@ -372,6 +377,7 @@ namespace BattleSim
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive");
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");
+                arrowPool[i].GetChild(4).gameObject.SetActive(p.Kind == "fire");
                 // the prototype's arc: from the thrower's height down to the ground, with a peak that grows with the distance
                 float s = (float)p.Progress, sy = (float)p.SY, peak = (float)p.Peak;
                 Vector3 At(float t) => new Vector3(Mathf.Lerp((float)p.SX, (float)p.TX, t), sy * (1 - t) + peak * 4 * t * (1 - t), Mathf.Lerp((float)p.SZ, (float)p.TZ, t));
