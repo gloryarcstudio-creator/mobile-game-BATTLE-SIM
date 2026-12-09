@@ -42,6 +42,7 @@ namespace BattleSim.Core
         public readonly List<Fighter> Fighters = new List<Fighter>();
         public readonly List<Arrow> Arrows = new List<Arrow>();
         public readonly List<Bolt> Bolts = new List<Bolt>();
+        public readonly List<Hook> Hooks = new List<Hook>();
         public double Time { get; private set; }
 
         bool flip;
@@ -62,6 +63,7 @@ namespace BattleSim.Core
             "brawler", "shield", "archer", "healer",       // u2
             "catapult", "bomber", "drummer", "banner",      // u5
             "beast", "spear", "hammer", "ballista",         // u6
+            "hooker", "steppe", "chief", "rider",           // u7
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -99,6 +101,7 @@ namespace BattleSim.Core
             Separate();
             UpdateArrows(dt);
             UpdateBolts(dt);
+            UpdateHooks(dt);
             Fighters.RemoveAll(u => u.Removed);
         }
 
@@ -242,6 +245,80 @@ namespace BattleSim.Core
             }
         }
 
+        /// <summary>A hook is out on this fighter (two hooks never go for one victim).</summary>
+        internal bool HookOn(Fighter u) => Hooks.Exists(h => h.Target == u);
+
+        internal void ThrowHook(Fighter from, Fighter t)
+        {
+            from.HookOut = true;
+            Hooks.Add(new Hook { Source = from, Target = t, T = Math.Max(.15, Hypot(t.X - from.X, t.Z - from.Z) / 24), X = from.X, Y = 1.3, Z = from.Z });
+        }
+
+        /// <summary>The hook flies out homing on the victim (phase 0), drags it through the air (1), reels back in (2).</summary>
+        void UpdateHooks(double dt)
+        {
+            for (int i = Hooks.Count - 1; i >= 0; i--)
+            {
+                var p = Hooks[i];
+                var s = p.Source; var t = p.Target;
+                p.Time += dt;
+                if (s.Dead || s.Removed) { s.HookOut = false; Hooks.RemoveAt(i); continue; }
+                double f = s.Face;
+                double hx = s.X + Math.Cos(f) * .28 + Math.Sin(f) * .3, hy = s.Y + 1.2, hz = s.Z - Math.Sin(f) * .28 + Math.Cos(f) * .3;
+                if (p.Phase == 0)
+                {
+                    if (t.Dead || t.Removed || Hypot(t.X - s.X, t.Z - s.Z) > s.Def.Range + s.R + t.R + 2) { p.Phase = 2; p.Time = 0; }
+                    else
+                    {
+                        double k = Math.Min(1, p.Time / p.T);
+                        p.X = hx + (t.X - hx) * k; p.Y = hy + (t.Y + 1 - hy) * k + Math.Sin(k * Math.PI) * .7; p.Z = hz + (t.Z - hz) * k;
+                        if (k >= 1) { p.Phase = HookLatch(s, t) ? 1 : 2; p.Time = 0; }
+                    }
+                }
+                if (p.Phase == 1)
+                {
+                    if (t.Removed || p.Time > 1.3 || (p.Time > .12 && t.Y <= .001)) { p.Phase = 2; p.Time = 0; }
+                    else { p.X = t.X; p.Y = t.Y + 1; p.Z = t.Z; }
+                }
+                if (p.Phase == 2)
+                {
+                    if (p.Time > .25) { s.HookOut = false; Hooks.RemoveAt(i); continue; }
+                    double k = Math.Min(1, dt * 14);
+                    p.X += (hx - p.X) * k; p.Y += (hy - p.Y) * k; p.Z += (hz - p.Z) * k;
+                }
+                p.HX = hx; p.HY = hy; p.HZ = hz;
+            }
+        }
+
+        /// <summary>The hook bites, then throws the victim to land just in front of the hooker (never into the sea); heavy beasts only get bitten.</summary>
+        bool HookLatch(Fighter s, Fighter t)
+        {
+            double dx = s.X - t.X, dz = s.Z - t.Z, dist = Hypot(dx, dz); if (dist == 0) dist = .01;
+            dx /= dist; dz /= dist;
+            t.Hurt(s.Def.Damage * Rand(.85, 1.15), dx, dz, 0, 0, false, s);
+            if (t.Dead || t.Def.Id == "beast" || t.Def.Id == "mammoth" || t.Def.Id == "sandworm" || t.Def.Id == "dragon") return false;
+            double D = Math.Max(0, dist - s.R - t.R - 1.4) * (t.Braced ? .5 : 1), vy = Math.Min(8, Math.Max(4, 3.5 + D * .4));
+            double a = Math.Exp(-.3 * 2 * vy / 24), air = (1 - a) / .3, kk = D / (air + a / 6);
+            for (double f = D, f0 = Math.Max(0, kk * air - .6); f >= f0; f -= .3)
+                if (!OnGround(t.X + dx * f, t.Z + dz * f)) return false;
+            t.KX = dx * kk; t.KZ = dz * kk; t.VY = vy; t.Wake = 1;
+            return true;
+        }
+
+        /// <summary>The chief's war cry: every close foe is hurt and thrown straight away from him, harder the closer.</summary>
+        internal void Roar(Fighter u, List<Fighter> near)
+        {
+            var d = u.Def;
+            double R0 = d.Stat("roarR");
+            u.Attacking = .7;
+            foreach (var f in near)
+            {
+                double dx = f.X - u.X, dz = f.Z - u.Z, dd = Hypot(dx, dz); if (dd == 0) dd = .01;
+                double k = 1.25 - .5 * Math.Min(1, dd / R0);
+                f.Hurt(d.Stat("roarDmg") * Rand(.85, 1.15), dx, dz, d.Stat("roarKnock") * k, d.Stat("roarLift") * k * Rand(.8, 1.2), false, u);
+            }
+        }
+
         /// <summary>A ballista's bolt: flat and fast along the line to the target and on past it (the prototype's shootBolt).</summary>
         internal void ShootBolt(Fighter from, Fighter t)
         {
@@ -319,6 +396,14 @@ namespace BattleSim.Core
         internal static double Hypot(double x, double z) => Math.Sqrt(x * x + z * z);
     }
 
+    /// <summary>A hooker's hook: where it is (X, Y, Z), the hand it hangs from (HX, HY, HZ), and its phase.</summary>
+    public sealed class Hook
+    {
+        public Fighter Source, Target;
+        public int Phase;
+        public double T, Time, X, Y, Z, HX, HY, HZ;
+    }
+
     /// <summary>A ballista bolt in flight.</summary>
     public sealed class Bolt
     {
@@ -348,6 +433,16 @@ namespace BattleSim.Core
         public double X, Z, Y, KX, KZ, VY, MoveX, MoveZ, Face;
         public double Hp, MaxHp, R, Mass;
         public double Cd, Speed, Wake, Retarget, Slow, Unbrace, Beat, Daze;
+        public bool HookOut;
+        /// <summary>A chief's war cry: seconds to the next one.</summary>
+        double roarT = 2.5;
+        /// <summary>A rider: metres of run-up, seconds of melee before wheeling away, of the wheel-away, of rearing; foes boxing him in.</summary>
+        public double Run, Rc, Peel, Rear;
+        int boxed, peelS, flank;
+        double flankT;
+        double? rpx, rpz;
+        /// <summary>A horse archer's wind for riding away from the infantry.</summary>
+        double? kiteT;
         /// <summary>Seconds into a hammer swing, -1 when not swinging.</summary>
         public double Swing = -1;
         /// <summary>Within a drummer's aura this step.</summary>
@@ -405,6 +500,8 @@ namespace BattleSim.Core
         internal void Update(double dt)
         {
             var d = Def;
+            // a mount keeps its footing at the shore: a push under 3.2 m/s never steps a living rider into the sea
+            if (d.Has("mount") && !Dead && Y > -.05 && KX * KX + KZ * KZ < 10.24 && Battle.OnGround(X, Z) && !Battle.OnGround(X + KX * dt, Z + KZ * dt)) KX = KZ = 0;
             X += KX * dt; Z += KZ * dt;
             bool g = Y > -1 && Battle.OnGround(X, Z);
             if (Y > 0 || VY > 0 || !g) { VY -= 24 * dt; Y += VY * dt; }
@@ -422,6 +519,7 @@ namespace BattleSim.Core
                 if ((Daze -= dt) <= 0) { Daze = .5; b.Rand(-.2, .2); b.Rand(-.2, .2); } // sparks over the head (the same draws as the prototype)
             }
             if (Attacking > 0) Attacking = Math.Max(0, Attacking - dt);
+            if (Rear > 0) Rear -= dt;
             MoveX = MoveZ = 0;
             Cd -= dt * (Haste ? 1.3 : 1);
             if (Swing >= 0)
@@ -431,6 +529,17 @@ namespace BattleSim.Core
                 Swing += dt * (Haste ? 1.3 : 1);
                 if (t0 < w && Swing >= w) b.Smash(this);
                 if (Swing > w + .55) Swing = -1;
+            }
+            if (d.Stats.ContainsKey("roar") && grounded)
+            {
+                // the war cry waits until three foes are close, then rests roar s
+                roarT -= dt;
+                if (roarT <= 0)
+                {
+                    double R0 = d.Stat("roarR");
+                    var near = b.Alive(1 - Team).Where(f => Battle.Sq(f.X - X, f.Z - Z) < (R0 + f.R) * (R0 + f.R)).ToList();
+                    if (near.Count >= 3) { b.Roar(this, near); roarT = d.Stat("roar"); } else roarT = .3;
+                }
             }
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
@@ -447,14 +556,42 @@ namespace BattleSim.Core
                 if (t.Team != Team) { want = dist < 7; away = true; canAct = false; }
                 else if (d.Kind == "aura" || t.Hp >= t.MaxHp * .97) { reach = d.Kind == "aura" ? 2.5 : 3; want = dist > reach; canAct = false; }
             }
+            bool rider = d.Id == "rider";
+            if (rider)
+            {
+                // hit and run: after rc s of melee it wheels away (peel) for a new run-up, unless two foes box it in or it faces a braced shield
+                Rc -= dt; boxed = 0;
+                foreach (var f in b.Alive(1 - Team)) if (Battle.Sq(f.X - X, f.Z - Z) < (R + f.R + .35) * (R + f.R + .35)) boxed++;
+                if (Run >= d.Stat("run")) Cd = Math.Min(Cd, 0); // a ready charge strikes on arrival
+                if (Peel > 0)
+                {
+                    Peel -= dt;
+                    if (boxed >= 2 || dist > reach + d.Stat("run") * .6) Peel = 0; else want = true;
+                    if (Peel <= 0) Rc = d.Stat("rc");
+                }
+                else if (!want && Rc <= 0 && boxed < 2 && !t.Braced && Run < d.Stat("run"))
+                {
+                    Peel = d.Stat("peel"); Rc = d.Stat("rc"); peelS = flank != 0 ? flank : (b.Rand(0, 1) < .5 ? -1 : 1); want = true;
+                }
+            }
             double fx = tdx, fz = tdz, fd = dist;
-            if (d.Kind == "arrow")
+            if (d.Id == "archer")
             {
                 // an archer steps back from whoever comes too close
                 var n = Near;
                 if (n != null && !n.Dead) { fx = n.X - X; fz = n.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; }
                 if (fd < 2.5) { want = true; away = true; }
             }
+            else if (d.Stats.ContainsKey("kite"))
+            {
+                // a horse archer rides off from the infantry while the horse has wind
+                var n = Near;
+                if (n != null && !n.Dead) { fx = n.X - X; fz = n.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; }
+                if (kiteT == null) kiteT = d.Stat("kite");
+                if (n != null && !n.Dead && fd < 3.4 && n.Def.Range < 3 && kiteT > 0) { want = true; away = true; kiteT -= dt; }
+                else kiteT = Math.Min(d.Stat("kite"), kiteT.Value + dt * .5);
+            }
+            else if (d.Id == "hooker" && dist < 2.5) { want = true; away = true; }
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             double mx, mz;
             if (away) { mx = -fx / fd; mz = -fz / fd; }
@@ -463,27 +600,106 @@ namespace BattleSim.Core
                 mx = t.X - X; mz = t.Z - Z;
                 double ml = Battle.Hypot(mx, mz); if (ml == 0) ml = .001;
                 mx /= ml; mz /= ml;
+                if (rider) RiderSteer(t, tdx, tdz, dist, ref mx, ref mz, dt);
             }
             double goalFace = want && !away ? Math.Atan2(mx, mz) : Math.Atan2(tdx, tdz);
             double df = goalFace - Face;
             while (df > Math.PI) df -= Math.PI * 2;
             while (df < -Math.PI) df += Math.PI * 2;
-            double turn = d.Id == "catapult" || d.Id == "ballista" || d.Id == "beast" ? 3 : 9;
+            double turn = d.Id == "catapult" || d.Id == "ballista" || d.Id == "beast" ? 3 : rider ? 5 : 9;
             Face += Clamp(df, -turn * dt, turn * dt);
+            bool moving = false;
             if (want)
             {
-                double s = Speed * (Haste ? 1.15 : 1) * (away ? .35 : 1) * (Slow > 0 ? .65 : 1);
-                double nx = X + mx * s * dt, nz = Z + mz * s * dt;
+                double k = 1;
+                if (rider) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
+                double s = Speed * k * (Haste ? 1.15 : 1) * (away ? (d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1);
+                double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
                 else if (Battle.OnGround(nx, Z)) X = nx;
                 else if (Battle.OnGround(X, nz)) Z = nz;
-                MoveX = mx * s; MoveZ = mz * s;
+                MoveX = mx * s; MoveZ = mz * s; moving = true;
+                if (rider)
+                {
+                    // run-up: the ground really covered since the last step (after crowding pushed it back)
+                    if (rpx != null) Run += Battle.Hypot(ox - rpx.Value, oz - rpz.Value);
+                    rpx = ox; rpz = oz;
+                }
             }
             else if (canAct && Cd <= 0 && Math.Abs(df) < .6)
             {
                 Cd = d.Cooldown * b.Rand(.9, 1.1);
                 Attack(t, tdx / dist, tdz / dist);
             }
+            if (!moving) rpx = null; // a rider that stops starts its run-up count afresh
+        }
+
+        static bool Roomy(double x, double z, double m) =>
+            Battle.OnGround(x, z) && Battle.OnGround(x + m, z) && Battle.OnGround(x - m, z) && Battle.OnGround(x, z + m) && Battle.OnGround(x, z - m);
+
+        /// <summary>
+        /// A rider's path: wheeling away it turns aside from the target; charging it swings round the foes in its way,
+        /// to the side where they are fewer (the prototype's riderSteer; the island has no bridges).
+        /// </summary>
+        void RiderSteer(Fighter t, double dx, double dz, double dist, ref double mx, ref double mz, double dt)
+        {
+            flankT -= dt;
+            if (Peel > 0)
+            {
+                double ax = -dx / dist, az = -dz / dist;
+                foreach (var a in new[] { .7 * peelS, -.7 * peelS, 0 })
+                {
+                    double c = Math.Cos(a), sn = Math.Sin(a);
+                    mx = ax * c - az * sn; mz = ax * sn + az * c;
+                    if (a == 0 || Roomy(X + mx * 2.5, Z + mz * 2.5, 1.3)) { if (a != 0) peelS = Math.Sign(a); break; }
+                }
+                return;
+            }
+            if (dist < 3.5) { if (flankT <= 0) flank = 0; return; }
+            double px = -mz, pz = mx, lat = 0; int n = 0;
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f == t) continue;
+                double ox = f.X - X, oz = f.Z - Z, a = ox * mx + oz * mz;
+                if (a < -.5 || a > Math.Min(dist - 1, 9)) continue;
+                double sd = ox * px + oz * pz;
+                if (Math.Abs(sd) > 2.2 + f.R + R) continue;
+                lat += sd; n++;
+            }
+            if (n == 0) { if (flankT <= 0) flank = 0; return; }
+            if (flank == 0 || flankT <= 0)
+            {
+                flank = Math.Abs(lat / n) > .6 ? (lat > 0 ? -1 : 1) : flank != 0 ? flank : (b.Rand(0, 1) < .5 ? -1 : 1);
+                flankT = 1.2;
+            }
+            for (int k = 0; k < 2; k++)
+            {
+                double sx = mx + px * flank * 1.3, sz = mz + pz * flank * 1.3, L = Battle.Hypot(sx, sz);
+                sx /= L; sz /= L;
+                if (Roomy(X + sx * 2.5, Z + sz * 2.5, 1.6)) { mx = sx; mz = sz; return; }
+                flank = -flank; flankT = 1.2; // no room that way: try the other side, else ride straight
+            }
+        }
+
+        /// <summary>After a run of `run` metres the rider's next hit is a charge, unless a braced shield or a pike takes it.</summary>
+        void RiderStrike(Fighter t, double nx, double nz)
+        {
+            var d = Def;
+            bool charged = Run >= d.Stat("run");
+            Attacking = .3; Run = 0;
+            if (charged && (t.Braced || t.Def.Has("pike")))
+            {
+                // stopped cold: plain damage, no push; the rider is thrown back and dazed (and runs onto a pike's point)
+                t.Hurt(d.Damage * b.Rand(.85, 1.15), nx, nz, 0, 0, false, this);
+                if (t.Def.Has("pike") && !t.Dead) Hurt(t.Def.Damage * (t.Def.Versus.TryGetValue("rider", out var v) ? v : 1), -nx, -nz, 0, 0, false, t);
+                KX -= nx * 2; KZ -= nz * 2; Wake = d.Stat("stun"); Rear = d.Stat("stun"); Peel = 0; Rc = d.Stat("rc");
+            }
+            else if (charged)
+            {
+                t.Hurt(d.Stat("charge") * b.Rand(.9, 1.1), nx, nz, d.Stat("cknock"), d.Stat("clift"), false, this);
+                Rc = d.Stat("rc");
+            }
+            else t.Hurt(d.Damage * b.Rand(.85, 1.15), nx, nz, d.Stat("knock"), .8, false, this);
         }
 
         void Attack(Fighter t, double nx, double nz)
@@ -494,6 +710,13 @@ namespace BattleSim.Core
                 case "melee":
                     Attacking = .3;
                     t.Hurt(d.Damage * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1), nx, nz, d.Stat("knock"), .8, false, this);
+                    break;
+                case "charge":
+                    RiderStrike(t, nx, nz);
+                    break;
+                case "hook":
+                    if (b.HookOn(t)) { Cd = .3; Retarget = 0; }
+                    else { Attacking = .3; b.ThrowHook(this, t); }
                     break;
                 case "stomp":
                     // the horns throw every foe in reach in front of him
@@ -588,6 +811,43 @@ namespace BattleSim.Core
                     if (score < bd) { bd = score; best = f; }
                 }
             }
+            else if (Def.Id == "rider")
+            {
+                // back-liners anywhere first, braced shields and beasts last; boxed in by two foes, it fights the nearest
+                Fighter near = null; double nd = 1e9;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    if (dd < nd) { nd = dd; near = f; }
+                    double score = dd + b.Rand(0, .8) - Prey(RiderPrey, f) + (f.Braced || f.Def.Has("pike") ? 6 : f.Def.Id == "beast" ? 4 : 0);
+                    if (score < bd) { bd = score; best = f; }
+                }
+                if (boxed >= 2) best = near;
+            }
+            else if (Def.Id == "steppe")
+            {
+                // foes in reach first, back-liners before others, armour last; notes the nearest foe to ride away from
+                double R0 = Def.Range + R, nd = 1e9;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    if (dd < nd) { nd = dd; Near = f; }
+                    double score = dd + b.Rand(0, .8) - (dd < R0 + f.R ? 6 : 0) - (RiderPrey.ContainsKey(f.Def.Id) ? 3 : 0) + (f.Def.Stats.ContainsKey("armor") ? 5 : 0);
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Id == "hooker")
+            {
+                // back-liners within reach first; braced shields and beasts last; never two hooks on one victim
+                double R0 = Def.Range + 2;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    double score = dd + b.Rand(0, .8) - (HookPrey.ContainsKey(f.Def.Id) && dd < R0 + f.R ? HookPrey[f.Def.Id] : 0)
+                                   + (f.Def.Id == "beast" ? 6 : f.Braced ? 4 : 0) + (b.HookOn(f) ? 100 : 0);
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
             else if (Def.Kind == "bolt")
             {
                 // the foe whose line holds the most others (a column), armour counts more; else walk to the nearest foe
@@ -638,6 +898,13 @@ namespace BattleSim.Core
             }
             Target = best;
         }
+
+        /// <summary>Whom the hook goes for first, and the rider (the prototype's HOOK_PREY, RIDER_PREY).</summary>
+        static readonly Dictionary<string, double> HookPrey = new Dictionary<string, double>
+            { ["catapult"] = 14, ["ballista"] = 14, ["healer"] = 12, ["drummer"] = 12, ["banner"] = 12, ["archer"] = 10, ["bee"] = 10, ["netter"] = 10, ["falcon"] = 10 };
+        static readonly Dictionary<string, double> RiderPrey = new Dictionary<string, double>
+            { ["catapult"] = 16, ["ballista"] = 16, ["archer"] = 14, ["healer"] = 14, ["drummer"] = 14, ["banner"] = 14, ["bee"] = 14, ["netter"] = 12, ["hooker"] = 8, ["steppe"] = 10, ["falcon"] = 12 };
+        static double Prey(Dictionary<string, double> table, Fighter f) => table.TryGetValue(f.Def.Id, out var v) ? v : 0;
 
         static double Clamp(double v, double lo, double hi) => v < lo ? lo : v > hi ? hi : v;
     }

@@ -71,7 +71,7 @@ namespace BattleSim.Tests
         public void SandboxOffersEveryPortedFighter()
         {
             var L = Level.Sandbox(data);
-            Assert.That(L.Unlock, Is.SupersetOf(new[] { "brawler", "shield", "archer", "healer", "catapult", "bomber", "drummer", "banner", "beast", "spear", "hammer", "ballista" }));
+            Assert.That(L.Unlock, Is.SupersetOf(new[] { "brawler", "shield", "archer", "healer", "catapult", "bomber", "drummer", "banner", "beast", "spear", "hammer", "ballista", "hooker", "steppe", "chief", "rider" }));
             Assert.That(L.Unlock.All(id => Battle.IsSupported(data.Unit(id))));
             Assert.That(L.StarsFor(true, 10), Is.EqualTo(0));
             var a = new Army(data, L.Budget);

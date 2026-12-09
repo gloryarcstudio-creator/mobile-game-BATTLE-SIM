@@ -41,7 +41,7 @@ namespace BattleSim
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
-        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>();
+        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -104,6 +104,7 @@ namespace BattleSim
             figures.Clear();
             arrowPool.Clear();
             boltPool.Clear();
+            hookPool.Clear();
             battle = null;
         }
 
@@ -122,6 +123,43 @@ namespace BattleSim
             SyncFighters();
             SyncArrows();
             SyncBolts();
+            SyncHooks();
+        }
+
+        /// <summary>A hook: a dark knot on a rope that runs back to the hooker's hand.</summary>
+        void SyncHooks()
+        {
+            var hooks = battle.Hooks;
+            while (hookPool.Count < hooks.Count)
+            {
+                var h = new GameObject("Hook").transform;
+                h.SetParent(root, false);
+                var knot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(knot.GetComponent<Collider>());
+                knot.transform.SetParent(h, false);
+                knot.transform.localScale = Vector3.one * .22f;
+                knot.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x4a4a52));
+                var rope = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(rope.GetComponent<Collider>());
+                rope.transform.SetParent(h, false);
+                rope.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xb89a6a));
+                hookPool.Add(h);
+            }
+            for (int i = 0; i < hookPool.Count; i++)
+            {
+                bool on = i < hooks.Count;
+                hookPool[i].gameObject.SetActive(on);
+                if (!on) continue;
+                var p = hooks[i];
+                Vector3 at = new Vector3((float)p.X, (float)p.Y, (float)p.Z), hand = new Vector3((float)p.HX, (float)p.HY, (float)p.HZ);
+                hookPool[i].position = at;
+                var back = hand - at;
+                float len = back.magnitude;
+                if (len > 1e-3f) hookPool[i].rotation = Quaternion.LookRotation(back);
+                var rope = hookPool[i].GetChild(1);
+                rope.localScale = new Vector3(.04f, .04f, Mathf.Max(.01f, len));
+                rope.localPosition = new Vector3(0, 0, len / 2);
+            }
         }
 
         /// <summary>Ballista bolts fly flat at shoulder height.</summary>

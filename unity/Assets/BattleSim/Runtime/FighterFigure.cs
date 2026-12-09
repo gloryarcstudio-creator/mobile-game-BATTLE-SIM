@@ -30,7 +30,15 @@ namespace BattleSim
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
-            if (def.Kind == "boulder" || def.Kind == "bolt") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .08f, 0), new Vector3(r * 2.2f, .08f, r * 2.2f), team); // a machine: a coloured base
+            if (def.Has("mount"))
+            {
+                // a horse under the rider
+                Part(PrimitiveType.Cube, fig.body, new Vector3(0, .75f, 0), new Vector3(.55f, .55f, r * 2.2f), BattleView.Hex(0x8a5a3a));
+                Part(PrimitiveType.Cube, fig.body, new Vector3(0, 1.15f, r * 1.1f), new Vector3(.3f, .45f, .45f), BattleView.Hex(0x8a5a3a));
+                Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, 1.45f, 0), new Vector3(.5f, .35f, .5f), team);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, 1.95f, 0), Vector3.one * .4f, BattleView.Hex(0xf1c9a0));
+            }
+            else if (def.Kind == "boulder" || def.Kind == "bolt") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .08f, 0), new Vector3(r * 2.2f, .08f, r * 2.2f), team); // a machine: a coloured base
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
@@ -44,8 +52,16 @@ namespace BattleSim
                 case "melee" when def.Has("pike"): // a long spear held forward
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .9f), new Vector3(.06f, .06f, 2.2f), BattleView.Hex(0xb89a6a));
                     break;
+                case "melee" when def.Stats.ContainsKey("roar"): // a chief: a big axe and a golden crown
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.08f, 1.3f, .08f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.2f, r * .5f), new Vector3(.1f, .5f, .45f), BattleView.Hex(0xd8d8e0));
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.15f, 0), new Vector3(r * .9f, .1f, r * .9f), BattleView.Hex(0xf2c94c));
+                    break;
                 case "melee":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xd8d8e0));
+                    break;
+                case "arrow" when def.Has("mount"):
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(.3f, 1.6f, .1f), new Vector3(.06f, .9f, .06f), BattleView.Hex(0x8a5a2b));
                     break;
                 case "arrow":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .3f), new Vector3(.06f, 1.1f, .06f), BattleView.Hex(0x8a5a2b));
@@ -53,6 +69,12 @@ namespace BattleSim
                 case "boulder": // a catapult: a cart with a throwing arm
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, .35f, 0), new Vector3(r * 1.6f, .5f, r * 2f), BattleView.Hex(0x8a5a2b));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, 1.1f, -r * .3f), new Vector3(.18f, .18f, r * 1.8f), BattleView.Hex(0x6b4423));
+                    break;
+                case "charge": // a lance held forward
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(.3f, 1.55f, r * .8f), new Vector3(.07f, .07f, 2.4f), BattleView.Hex(0xb89a6a));
+                    break;
+                case "hook": // a coil of rope with a hook
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), new Vector3(.2f, .2f, .2f), BattleView.Hex(0x4a4a52));
                     break;
                 case "bolt": // a ballista: a frame with a great bow across it
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, .5f, 0), new Vector3(.5f, .5f, r * 1.8f), BattleView.Hex(0x8a5a2b));
