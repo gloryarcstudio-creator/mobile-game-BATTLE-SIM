@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -108,6 +108,7 @@ namespace BattleSim
             hookPool.Clear();
             swarmPool.Clear();
             falconPool.Clear();
+            shotPool.Clear();
             battle = null;
         }
 
@@ -126,6 +127,7 @@ namespace BattleSim
             SyncFighters();
             SyncArrows();
             SyncBolts();
+            SyncShots();
             SyncHooks();
             SyncSwarms();
             SyncFalcons();
@@ -144,6 +146,21 @@ namespace BattleSim
                 pool.Add(g.transform);
             }
             return pool[i];
+        }
+
+        /// <summary>A thunderer's iron ball, flat and fast, dropping a little towards the end of its reach.</summary>
+        void SyncShots()
+        {
+            var sh = battle.Shots;
+            for (int i = 0; i < Mathf.Max(sh.Count, shotPool.Count); i++)
+            {
+                bool on = i < sh.Count;
+                if (!on) { shotPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(shotPool, i, PrimitiveType.Sphere, Vector3.one * .26f, Hex(0x3a3a42), "Shot");
+                t.gameObject.SetActive(true);
+                var p = sh[i];
+                t.position = new Vector3((float)p.X, 1f - (1 - (float)(p.Left / p.Far)) * .35f, (float)p.Z);
+            }
         }
 
         /// <summary>A swarm: a low golden disc where it stings, shrinking as it runs out.</summary>

@@ -69,6 +69,7 @@ namespace BattleSim.Core
             "imp", "spitter", "devourer", "kindler", "changeling", "lender", // u10 demons
             "ranger", "dancer", "treant", "dawn", "hawkeye", "harpist", // u11 elves
             "skeleton", "necro", "ghost", "blackknight", "reaper", "plague", "bones", // u12 undead
+            "thunder", "miner", "iron", "smith", "warden", "winch", // u13 dwarves
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -89,14 +90,17 @@ namespace BattleSim.Core
         public static bool OnGround(double x, double z) => x * x + z * z < IslandRadius * IslandRadius;
 
         /// <summary>Healers, drummers and banners alone cannot hurt anyone: a side with only them has lost.</summary>
-        bool Armed(int team) => alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "aura");
+        bool Armed(int team) => deep[team] > 0 || alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "decoy" && (u.Def.Kind != "aura" || u.Def.Has("brood")));
+
+        /// <summary>Fighters out of sight underground, per side: not in Alive, but the side still stands.</summary>
+        readonly int[] deep = new int[2];
 
         /// <summary>One fixed step of the whole battle (the prototype's step()).</summary>
         public void Tick()
         {
             const double dt = Step;
-            alive[0].Clear(); alive[1].Clear();
-            foreach (var u in Fighters) if (!u.Dead && !u.Removed) alive[u.Team].Add(u);
+            alive[0].Clear(); alive[1].Clear(); deep[0] = deep[1] = 0;
+            foreach (var u in Fighters) if (!u.Dead && !u.Removed) { if (u.Under) deep[u.Team]++; else alive[u.Team].Add(u); }
             Time += dt;
             Auras_(dt);
             Revives(dt);
@@ -110,6 +114,7 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { var u = Fighters[flip ? n - 1 - i : i]; if (!u.Removed) u.Update(dt); }
             Separate();
             UpdateArrows(dt);
+            UpdateShots(dt);
             UpdateBolts(dt);
             UpdateHooks(dt);
             UpdateFalcons(dt);
@@ -242,9 +247,25 @@ namespace BattleSim.Core
             if (best != null) best.Souls++;
         }
 
+        static readonly Dictionary<string, double> DigPrey = new Dictionary<string, double>
+            { ["arrow"] = 4, ["heal"] = 4, ["aura"] = 3, ["boulder"] = 5, ["bolt"] = 5, ["shot"] = 4, ["fire"] = 3, ["axe"] = 3, ["net"] = 3, ["hive"] = 3, ["falcon"] = 3 };
+
+        /// <summary>A miner's mark: the foe furthest back, shooters, healers and engines first; only one on land.</summary>
+        internal Fighter PickDig(Fighter u)
+        {
+            Fighter best = null; double bs = -1e9;
+            foreach (var f in alive[1 - u.Team])
+            {
+                if (f.Dead || !OnGround(f.X, f.Z)) continue;
+                double sc = (u.Team != 0 ? f.Z : -f.Z) + (DigPrey.TryGetValue(f.Def.Kind, out var v) ? v : 0);
+                if (sc > bs) { bs = sc; best = f; }
+            }
+            return best;
+        }
+
         internal static double Sq(double x, double z) => x * x + z * z;
 
-        public bool Over => !(alive[0].Count > 0 && alive[1].Count > 0 && Armed(0) && Armed(1));
+        public bool Over => !(alive[0].Count + deep[0] > 0 && alive[1].Count + deep[1] > 0 && Armed(0) && Armed(1));
 
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
         public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150)
@@ -258,7 +279,7 @@ namespace BattleSim.Core
                 b.Tick(); t += Step;
                 if (b.Over) break;
             }
-            int n0 = b.alive[0].Count, n1 = b.alive[1].Count;
+            int n0 = b.alive[0].Count + b.deep[0], n1 = b.alive[1].Count + b.deep[1];
             bool a0 = b.Armed(0), a1 = b.Armed(1);
             int w = n1 == 0 && n0 > 0 ? 0 : n0 == 0 && n1 > 0 ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1;
             return new BattleResult { Winner = w, Time = Math.Round(t, 1), BlueLeft = n0, RedLeft = n1 };
@@ -431,12 +452,80 @@ namespace BattleSim.Core
             u.Hp = 0; u.Dead = true; u.Removed = true;
         }
 
+        readonly List<Fighter> wardens = new List<Fighter>();
+        static readonly HashSet<string> BulwarkKinds = new HashSet<string> { "arrow", "dart", "axe", "ice", "shard", "seed", "glob", "spore" };
+
+        /// <summary>
+        /// A light missile passing low within bulwark m of a foe's warden, at his front, and not meant for him, sticks in his shield.
+        /// </summary>
+        static bool BulwarkCatch(Arrow p, List<Fighter> ws)
+        {
+            if (!BulwarkKinds.Contains(p.Kind)) return false;
+            double s = p.Progress, px = p.SX + (p.TX - p.SX) * s, pz = p.SZ + (p.TZ - p.SZ) * s, py = p.SY * (1 - s) + p.Peak * 4 * s * (1 - s);
+            if (py > 4) return false;
+            foreach (var w in ws)
+            {
+                if (w.Team == p.Team) continue;
+                double R0 = w.Def.Stat("bulwark");
+                if (Sq(px - w.X, pz - w.Z) > R0 * R0) continue;
+                if (Sq(p.TX - w.X, p.TZ - w.Z) < (w.R + .3) * (w.R + .3)) continue; // meant for him: it lands as usual
+                if ((p.TX - p.SX) * Math.Sin(w.Face) + (p.TZ - p.SZ) * Math.Cos(w.Face) > 0) continue; // from behind or the side it gets past
+                w.Attacking = .25;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A thunderer's ball: flat and very fast toward where the foe will be, a little scatter.</summary>
+        public sealed class Shot
+        {
+            public int Team;
+            public Fighter Source;
+            public double X, Z, UX, UZ, Left, Far;
+        }
+        public readonly List<Shot> Shots = new List<Shot>();
+
+        internal void FireShot(Fighter from, Fighter t)
+        {
+            double dist = Hypot(t.X - from.X, t.Z - from.Z), T = dist / 40, err = .25 + dist * .02;
+            double ax = t.X + t.MoveX * T + Rand(-err, err) - from.X, az = t.Z + t.MoveZ * T + Rand(-err, err) - from.Z, L = Hypot(ax, az);
+            if (L == 0) L = 1;
+            Shots.Add(new Shot { Team = from.Team, Source = from, X = from.X + ax / L * .95, Z = from.Z + az / L * .95, UX = ax / L, UZ = az / L, Left = from.Def.Range + 3, Far = from.Def.Range + 3 });
+        }
+
+        /// <summary>The ball strikes the first foe on its line (a dancer may slip it, a ghost lets it through; armour turns it anti times less) or drops past its reach.</summary>
+        void UpdateShots(double dt)
+        {
+            for (int i = Shots.Count - 1; i >= 0; i--)
+            {
+                var p = Shots[i];
+                double step = Math.Min(p.Left, 40 * dt), x0 = p.X, z0 = p.Z;
+                var d = p.Source.Def;
+                p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step;
+                bool done = false;
+                foreach (var u in alive[1 - p.Team])
+                {
+                    if (u.Dead || u.Def.Has("ethereal")) continue;
+                    double ox = u.X - x0, oz = u.Z - z0, along = ox * p.UX + oz * p.UZ;
+                    if (along < -u.R || along > step + u.R) continue;
+                    if (Math.Abs(ox * p.UZ - oz * p.UX) > u.R + .15 || u.Dodged()) continue;
+                    u.Hurt(d.Damage * (u.Def.Stats.ContainsKey("armor") ? d.Stat("anti") : 1) * Rand(.9, 1.1), p.UX, p.UZ, d.Stat("knock"), .5, true, p.Source);
+                    done = true;
+                    break;
+                }
+                if (done || p.Left <= 0) Shots.RemoveAt(i);
+            }
+        }
+
         void UpdateArrows(double dt)
         {
+            wardens.Clear();
+            foreach (var u in Fighters) if (u.Def.Stats.ContainsKey("bulwark") && !u.Dead && !u.Removed && !u.Under && !(u.SleepT > 0) && !(u.Net > 0)) wardens.Add(u);
             for (int i = Arrows.Count - 1; i >= 0; i--)
             {
                 var p = Arrows[i];
                 p.Time += dt;
+                if (wardens.Count > 0 && p.Progress > .15 && BulwarkCatch(p, wardens)) { Arrows.RemoveAt(i); continue; }
                 if (p.Time < p.T) continue;
                 Arrows.RemoveAt(i);
                 if (p.Kind == "boulder") { LandBoulder(p); continue; }
@@ -727,6 +816,8 @@ namespace BattleSim.Core
     {
         public double X0, Y0, Z0, X1, Z1, T, Time, H;
         public Fighter By;
+        /// <summary>Pulled out by a winchman (lands softly and drinks) rather than hurled by a heaver.</summary>
+        public bool Resc;
         public double Progress => Math.Min(1, Time / T);
     }
 
@@ -796,6 +887,18 @@ namespace BattleSim.Core
         /// <summary>A reaper's souls gathered.</summary>
         public int Souls;
         double pestC;
+        /// <summary>A miner underground: out of sight and reach (not in Alive), tunnelling to his mark.</summary>
+        public bool Under;
+        bool dug;
+        double digT;
+        Fighter dmark;
+        double? ventW, fgW;
+        /// <summary>Reforged by a smith: his blows strike ForgeK times as hard.</summary>
+        public double ForgeK = 1;
+        bool forged;
+        double rsC;
+        /// <summary>Pulled out of the fight once by a winchman.</summary>
+        public bool Rescued;
         internal double? RvT;
         /// <summary>Asleep (no step, no blow; a blow or a shot wakes him and lands twice as hard); held by roots.</summary>
         public double SleepT, RootT;
@@ -833,11 +936,12 @@ namespace BattleSim.Core
 
         public double Hurt(double amount, double dx, double dz, double knock, double lift, bool ranged, Fighter src)
         {
-            if (Dead) return 0;
+            if (Dead || Under) return 0;
             if (ranged && Def.Has("ethereal")) return 0; // a shot or a stone passes through a ghost
             // no one comes between two in a duel; the duelist strikes duelK times as hard in his
             if (src != null && src != this && ((DuelW != null && src != DuelW) || (src.DuelW != null && src.DuelW != this))) return 0;
             if (src != null && src.DuelW == this && src.Def.Stats.ContainsKey("duelK") && amount > 0) amount *= src.Def.Stat("duelK");
+            if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
             if (ranged && Def.Stats.TryGetValue("armor", out var armor)) amount *= armor;
             if (Braced) { knock *= .35; lift *= .35; if (src != null && src.Def.Id == "beast") amount *= .75; }
             if (Guard > 0) { amount *= 1 - Guard; knock *= .6; lift *= .6; }
@@ -975,6 +1079,11 @@ namespace BattleSim.Core
         {
             var d = Def;
             if (Arc != null && ArcTick(dt)) return;
+            if (d.Stats.ContainsKey("dig") && !Dead)
+            {
+                if (!dug) { dug = true; DigIn(); }
+                if (Under) { Burrow(dt); return; }
+            }
             // a mount keeps its footing at the shore: a push under 3.2 m/s never steps a living rider into the sea
             if (d.Has("mount") && !Dead && Y > -.05 && KX * KX + KZ * KZ < 10.24 && Battle.OnGround(X, Z) && !Battle.OnGround(X + KX * dt, Z + KZ * dt)) KX = KZ = 0;
             X += KX * dt; Z += KZ * dt;
@@ -1031,10 +1140,16 @@ namespace BattleSim.Core
                 if (SleepT > 0) return;
                 Wake = Math.Max(Wake, .25);
             }
+            if (d.Stats.ContainsKey("forge") && grounded && !(Net > 0) && (fgW = (fgW ?? 1.5) - dt) <= 0) fgW = ForgeOne() ? d.Stat("forge") : .4;
             if (d.Stats.ContainsKey("soul") && grounded && Souls >= d.Stat("soulN") && !(Net > 0)) SoulNova();
             if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
             if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
+            if (d.Stats.ContainsKey("resc") && !Dead)
+            {
+                if (rsC > 0) rsC -= dt;
+                else if (grounded && !(Net > 0)) { var a = RescPick(); rsC = a != null && RescPull(a) ? d.Stat("resc") : .3; }
+            }
             if (d.Stats.ContainsKey("pest") && !Dead)
             {
                 if (pestC > 0) pestC -= dt;
@@ -1073,6 +1188,26 @@ namespace BattleSim.Core
                     if (near.Count >= 3) { b.Roar(this, near); roarT = d.Stat("roar"); } else roarT = .3;
                 }
             }
+            if (d.Stats.ContainsKey("vent") && grounded)
+            {
+                // a steam suit vents when two foes are close, then builds pressure for ventCd s
+                ventW = (ventW ?? 1.5) - dt;
+                if (ventW <= 0)
+                {
+                    double R0 = d.Stat("vent");
+                    var near = b.Alive(1 - Team).Where(f => !f.Dead && Battle.Sq(f.X - X, f.Z - Z) < (R0 + f.R) * (R0 + f.R)).ToList();
+                    if (near.Count >= 2)
+                    {
+                        foreach (var f in near)
+                        {
+                            double dx = f.X - X, dz = f.Z - Z;
+                            f.Hurt(d.Stat("ventDmg") * b.Rand(.85, 1.15), dx != 0 ? dx : .01, dz, d.Stat("ventKnock"), 1.2, false, this);
+                        }
+                        Attacking = .8; ventW = d.Stat("ventCd");
+                    }
+                    else ventW = .3;
+                }
+            }
             if (d.Stats.ContainsKey("rootR") && grounded)
             {
                 // a treant's roots wait until two foes are close, then rest rootCd s
@@ -1088,7 +1223,7 @@ namespace BattleSim.Core
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
             Retarget -= dt;
-            if (Retarget <= 0 || Target == null || Target.Dead || (Target.Arc != null && d.Kind == "melee")) { PickTarget(); Retarget = b.Rand(.35, .6); }
+            if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Arc != null && d.Kind == "melee")) { PickTarget(); Retarget = b.Rand(.35, .6); }
             var t = Target;
             if (t == null) return;
 
@@ -1307,6 +1442,10 @@ namespace BattleSim.Core
                 case "fire":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
+                    break;
+                case "shot":
+                    Attacking = .3;
+                    b.FireShot(this, t);
                     break;
                 case "falcon":
                     Attacking = .3;
@@ -1594,7 +1733,7 @@ namespace BattleSim.Core
         bool ArcTick(double dt)
         {
             var a = Arc;
-            if (Dead || Removed) { Arc = null; return false; }
+            if (Dead || Removed || Under) { Arc = null; return false; }
             a.Time += dt;
             double s = Math.Min(1, a.Time / a.T);
             X = a.X0 + (a.X1 - a.X0) * s; Z = a.Z0 + (a.Z1 - a.Z0) * s; Y = a.Y0 * (1 - s) + a.H * 4 * s * (1 - s);
@@ -1602,6 +1741,13 @@ namespace BattleSim.Core
             if (s < 1) return true;
             Arc = null; Y = 0;
             var by = a.By;
+            if (a.Resc)
+            {
+                // a swig from the winchman's flask
+                double hh = Math.Min(MaxHp - Hp, MaxHp * by.Def.Stat("rescHeal"));
+                Hp += hh; by.Healed += hh; Retarget = 0;
+                return false;
+            }
             const double R0 = 1.6;
             foreach (var f in b.Alive(1 - Team).ToList())
             {
@@ -1750,6 +1896,96 @@ namespace BattleSim.Core
                 v.SleepT = Math.Max(v.SleepT, d.Stat("lullSleep")); v.MoveX = v.MoveZ = 0;
             }
             LulT = 0; lulW = d.Stat("lullGap"); Attacking = .9;
+        }
+
+        /// <summary>Down he goes: out of sight, out of reach, out of the way.</summary>
+        void DigIn()
+        {
+            Under = true; digT = 0; dmark = b.PickDig(this); Y = -.6; VY = 0; KX = KZ = 0; Target = null;
+        }
+
+        /// <summary>Underground: straight for the mark at dig speed; up beside it, at a shore, or after digMax s.</summary>
+        void Burrow(double dt)
+        {
+            var d = Def;
+            digT += dt;
+            var m = dmark;
+            if (m == null || m.Dead || m.Removed || m.Under) m = dmark = b.PickDig(this);
+            if (m == null || digT >= d.Stat("digMax")) { DigOut(); return; }
+            double dx = m.X - X, dz = m.Z - Z, L = Battle.Hypot(dx, dz);
+            if (L == 0) L = .01;
+            if (L < m.R + R + .6) { DigOut(); return; }
+            double st = Math.Min(L, d.Stat("dig") * dt), nx = X + dx / L * st, nz = Z + dz / L * st;
+            if (!Battle.OnGround(nx, nz)) { DigOut(); return; }
+            X = nx; Z = nz; Face = Math.Atan2(dx, dz);
+        }
+
+        /// <summary>Up through the ground: a burst of earth hurts, throws back and dazes the foes right around.</summary>
+        void DigOut()
+        {
+            var d = Def;
+            Under = false; Y = 0; VY = 5; Wake = .3; dmark = null;
+            foreach (var f in b.Alive(1 - Team).ToList())
+            {
+                double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz);
+                if (f.Dead || dd > d.Stat("burstR") + f.R) continue;
+                f.Hurt(d.Stat("burst") * b.Rand(.85, 1.15), dx != 0 ? dx : .01, dz, 2.5, 2, false, this);
+                f.Wake = Math.Max(f.Wake, .8);
+            }
+        }
+
+        /// <summary>A smith reforges the weapon of the dearest friend within forgeR m not yet reforged: he strikes forgeK harder to the end.</summary>
+        bool ForgeOne()
+        {
+            var d = Def;
+            double R2 = d.Stat("forgeR") * d.Stat("forgeR"), bs = -1e9;
+            Fighter best = null;
+            foreach (var f in b.Fighters)
+            {
+                if (f == this || f.Dead || f.Removed || f.forged || f.Under || f.Team != Team || !(f.Def.Damage > 0) || f.Def.Stats.ContainsKey("forge") ||
+                    f.Master != null || f.From != null || f.Def.Cost <= 0) continue;
+                double dd = Battle.Sq(f.X - X, f.Z - Z);
+                if (dd > R2) continue;
+                double sc = f.Def.Cost - dd * .5;
+                if (sc > bs) { bs = sc; best = f; }
+            }
+            if (best == null) return false;
+            best.forged = true; best.ForgeK = 1 + d.Stat("forgeK");
+            Attacking = .5; Face = Math.Atan2(best.X - X, best.Z - Z);
+            return true;
+        }
+
+        /// <summary>A winchman's friend to pull out: within rescR m (2 m at least), down to rescAt of his health with a foe at his side; the dearest.</summary>
+        Fighter RescPick()
+        {
+            var d = Def;
+            double R2 = d.Stat("rescR") * d.Stat("rescR"), bs = -1;
+            Fighter best = null;
+            foreach (var a in b.Alive(Team))
+            {
+                if (a == this || a.Dead || a.Removed || a.Rescued || a.Arc != null || a.Def.Mass > d.Stat("rescMass") || a.Y > .2 || a.Hp > a.MaxHp * d.Stat("rescAt")) continue;
+                double dd = Battle.Sq(a.X - X, a.Z - Z);
+                if (dd > R2 || dd < 4) continue;
+                bool near = false;
+                foreach (var f in b.Alive(1 - Team)) if (!f.Dead && Battle.Sq(f.X - a.X, f.Z - a.Z) < (2.2 + a.R + f.R) * (2.2 + a.R + f.R)) { near = true; break; }
+                if (!near) continue;
+                double sc = a.Def.Cost * 100 - Math.Sqrt(dd);
+                if (sc > bs) { bs = sc; best = a; }
+            }
+            return best;
+        }
+
+        /// <summary>The friend flies up over the winchman's head on the chain and lands just behind him.</summary>
+        bool RescPull(Fighter a)
+        {
+            double dx = X - a.X, dz = Z - a.Z, L = Battle.Hypot(dx, dz);
+            if (L == 0) L = 1;
+            double x1 = X + dx / L * 1.3, z1 = Z + dz / L * 1.3;
+            if (!Battle.OnGround(x1, z1)) { x1 = X + dx / L * .6; z1 = Z + dz / L * .6; if (!Battle.OnGround(x1, z1)) return false; }
+            a.Arc = new HeaveArc { X0 = a.X, Z0 = a.Z, Y0 = a.Y, X1 = x1, Z1 = z1, T = .45 + L * .04, H = 1.4 + L * .1, By = this, Resc = true };
+            a.VY = 0; a.KX = a.KZ = 0; a.Target = null; a.Retarget = .3; a.Rescued = true;
+            Attacking = .8; Face = Math.Atan2(-dx, -dz);
+            return true;
         }
 
         bool DuelOk()

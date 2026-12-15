@@ -56,7 +56,8 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white
+                if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Race == "demon") // little black horns
                 {
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .4f, h * 1.12f, 0), new Vector3(.07f, .25f, .07f), BattleView.Hex(0x2a2226));
@@ -133,6 +134,26 @@ namespace BattleSim
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .92f, r * .6f), new Vector3(.12f, .12f, .4f), BattleView.Hex(0xe8dcc0));
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .45f, r * .3f), Vector3.one * .22f, BattleView.Hex(0x9fd84a));
                     break;
+                case "melee" when def.Stats.ContainsKey("dig"): // a miner: a pick
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.06f, .9f, .06f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.1f, r * .3f), new Vector3(.08f, .08f, .6f), BattleView.Hex(0x8c8c96));
+                    break;
+                case "melee" when def.Stats.ContainsKey("vent"): // an iron guard: a riveted steam suit with a chimney
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .5f, 0), new Vector3(r * 1.75f, h * .45f, r * 1.75f), BattleView.Hex(0x8c8c96));
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.05f, -r * .6f), new Vector3(.2f, .35f, .2f), BattleView.Hex(0x3a3a42));
+                    break;
+                case "melee" when def.Stats.ContainsKey("forge"): // a smith: a hammer and an anvil on his back
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.06f, .7f, .06f), BattleView.Hex(0x8a5a2b));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.0f, r * .3f), new Vector3(.25f, .18f, .18f), BattleView.Hex(0x5a5a62));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .6f, -r * .9f), new Vector3(.4f, .25f, .2f), BattleView.Hex(0x3a3a42));
+                    break;
+                case "melee" when def.Stats.ContainsKey("bulwark"): // a warden: a great tower shield
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .55f, r * 1f), new Vector3(r * 2.2f, h * .9f, .14f), BattleView.Hex(0x8a6a3a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("resc"): // a winchman: a winch on his back and a hook on a chain
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .6f, -r * .9f), new Vector3(.4f, .15f, .4f), BattleView.Hex(0x5a5a62)).localRotation = Quaternion.Euler(0, 0, 90);
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .5f, r * .3f), new Vector3(.18f, .18f, .18f), BattleView.Hex(0x4a4a52));
+                    break;
                 case "melee" when def.Id == "treant":
                     break;
                 case "melee" when def.Stats.ContainsKey("dodge"): // a blade dancer: two short curved blades
@@ -189,6 +210,9 @@ namespace BattleSim
                     break;
                 case "net": // a rolled net over the shoulder
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .6f, h * .75f, -r * .3f), new Vector3(.5f, .2f, .2f), BattleView.Hex(0xe9dcb4));
+                    break;
+                case "shot": // a thunderer: a hand cannon
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(r * .9f, h * .65f, r * .5f), new Vector3(.18f, .45f, .18f), BattleView.Hex(0x3a3a42)).localRotation = Quaternion.Euler(90, 0, 0);
                     break;
                 case "falcon": // a falcon on his fist
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .95f, r * .4f), new Vector3(.18f, .25f, .3f), BattleView.Hex(0x7a5a3a));
@@ -263,6 +287,7 @@ namespace BattleSim
             float rage = (f.Raged ? 1.1f : 1) * (1 + .05f * f.Feast); // a raging orc swells up and shakes; a devourer grows with each foe he eats
             body.localScale = new Vector3(1 + flash, 1 - flash * 1.5f + atk * .08f, 1 + flash) * rage;
             body.localRotation = Quaternion.Euler(-atk * 12, 0, f.Raged ? Mathf.Sin(Time.time * 30) * 4 : 0);
+            body.gameObject.SetActive(!f.Under); // a miner underground is out of sight
             if (f.SleepT > 0) body.localRotation = Quaternion.Euler(0, 0, 14); // asleep: leaning a little
             if (f.DodgeT > 0) body.localPosition = new Vector3(Mathf.Sin((float)f.DodgeT / .3f * Mathf.PI) * .35f, 0, 0); else body.localPosition = Vector3.zero; // a dancer's slip aside
             if (f.Arc != null) body.localRotation = Quaternion.Euler(-90 * (float)f.Arc.Progress, 0, 0); // hurled: tumbling head first through the air

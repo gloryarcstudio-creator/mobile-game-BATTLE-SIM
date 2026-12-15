@@ -36,7 +36,7 @@ namespace BattleSim.Tests
             foreach (var u in data.FightersOf("people"))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
             Assert.That(Battle.IsSupported(data.Unit("hound")), Is.True, "the houndsman's hounds");
-            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")))
+            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")).Concat(data.FightersOf("dwarf")))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
             Assert.That(Battle.IsSupported(data.Unit("weaver")), Is.False, "other races come later");
         }
