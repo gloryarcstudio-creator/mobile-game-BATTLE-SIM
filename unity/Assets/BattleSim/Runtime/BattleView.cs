@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -107,6 +107,7 @@ namespace BattleSim
             boltPool.Clear();
             hookPool.Clear();
             swarmPool.Clear();
+            cloudPool.Clear();
             falconPool.Clear();
             shotPool.Clear();
             battle = null;
@@ -130,6 +131,7 @@ namespace BattleSim
             SyncShots();
             SyncHooks();
             SyncSwarms();
+            SyncClouds();
             SyncFalcons();
         }
 
@@ -177,6 +179,23 @@ namespace BattleSim
                 float d = (float)s.R * 2 * Mathf.Clamp01((float)s.T * 2);
                 t.position = new Vector3((float)s.X, .05f + Mathf.Sin(Time.time * 20 + i) * .03f, (float)s.Z);
                 t.localScale = new Vector3(d, .03f, d);
+            }
+        }
+
+        /// <summary>A spore cloud: a low pale dome where the foe coughs, shrinking as it runs out.</summary>
+        void SyncClouds()
+        {
+            var cs = battle.Clouds;
+            for (int i = 0; i < Mathf.Max(cs.Count, cloudPool.Count); i++)
+            {
+                bool on = i < cs.Count;
+                if (!on) { cloudPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(cloudPool, i, PrimitiveType.Sphere, Vector3.one, Hex(0xe6d8b0), "Cloud");
+                t.gameObject.SetActive(true);
+                var c = cs[i];
+                float d = (float)c.R * 2 * Mathf.Clamp01((float)c.T * 2);
+                t.position = new Vector3((float)c.X, .1f, (float)c.Z);
+                t.localScale = new Vector3(d, .9f * Mathf.Clamp01((float)c.T * 2), d);
             }
         }
 
@@ -393,7 +412,7 @@ namespace BattleSim
                 arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart");
                 arrowPool[i].GetChild(0).localScale = p.Kind == "dart" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
-                arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive");
+                arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive" || p.Kind == "spore"); // a hive or a puffball's spore ball
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");
                 arrowPool[i].GetChild(4).gameObject.SetActive(p.Kind == "fire");
                 // the prototype's arc: from the thrower's height down to the ground, with a peak that grows with the distance

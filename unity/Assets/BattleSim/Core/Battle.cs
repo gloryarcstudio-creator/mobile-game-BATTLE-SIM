@@ -76,6 +76,7 @@ namespace BattleSim.Core
             "goblin", "trapper", "walker", "headhunter", "huckster", "sharper", // u17 goblins
             "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", // u18 giants // u13 dwarves
             "beetle", "wasp", "queen", "ant", "cicada", "mosquito", "sprayer", // u19 insects
+            "amanita", "puffball", "bolete", "sprout", "deathcap", "dizzycap", "tinder", // u20 mushroom folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -107,6 +108,8 @@ namespace BattleSim.Core
             const double dt = Step;
             // a wrecked walker bursts and its driver jumps out
             foreach (var u in Fighters.Where(u => u.Dead && u.Def.Texts.ContainsKey("pilot") && !u.Ejected && !u.Removed).ToList()) u.Eject();
+            // a fallen bolete breaks up into mushroomlings
+            foreach (var u in Fighters.Where(u => u.Dead && u.Def.Stats.ContainsKey("spawnN") && !u.Sprouted && !u.Removed).ToList()) Sprout(u);
             // a charm wears off, or ends with the siren, or when its own side has no other fighter left
             if (Fighters.Any(u => u.Team0 != null))
                 foreach (var u in Fighters.ToList())
@@ -138,6 +141,7 @@ namespace BattleSim.Core
             UpdateHooks(dt);
             UpdateFalcons(dt);
             UpdateSwarms(dt);
+            UpdateClouds(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -583,6 +587,45 @@ namespace BattleSim.Core
             q.BroodT = q.Def.Stat("brood");
         }
 
+        /// <summary>spawnN mushroomlings pop up round a fallen bolete, each facing away from him; none if he went into the sea.</summary>
+        void Sprout(Fighter u)
+        {
+            u.Sprouted = true;
+            if (u.Y < -.2 || !OnGround(u.X, u.Z)) return;
+            int n = (int)u.Def.Stat("spawnN");
+            for (int i = 0; i < n; i++)
+            {
+                double a = u.Face + .6 + Math.PI * 2 * i / n, x = u.X + Math.Sin(a) * 1.1, z = u.Z + Math.Cos(a) * 1.1;
+                if (!OnGround(x, z)) { x = u.X; z = u.Z; }
+                var g = Add(new Placement(u.Def.Texts["spawnOf"], u.Team, x, z));
+                g.Master = u; g.Face = a; g.VY = 4;
+            }
+        }
+
+        /// <summary>A puffball's spore cloud: twice a second every foe on foot inside coughs (half-speed blows, a slow step).</summary>
+        public sealed class Cloud { public int Team; public Fighter Src; public double X, Z, R, T, Tick; }
+        public readonly List<Cloud> Clouds = new List<Cloud>();
+        internal bool InCloud(Fighter u, int team) => Clouds.Exists(c => c.Team == team && Sq(u.X - c.X, u.Z - c.Z) < c.R * c.R);
+
+        void UpdateClouds(double dt)
+        {
+            for (int i = Clouds.Count - 1; i >= 0; i--)
+            {
+                var c = Clouds[i];
+                c.T -= dt; c.Tick -= dt;
+                if (c.Tick <= 0 && c.T > 0)
+                {
+                    c.Tick += .5;
+                    foreach (var u in alive[1 - c.Team])
+                    {
+                        if (u.Dead || u.Under || u.Def.Has("fly") || u.Def.Race == "undead" || u.Def.Race == "shroom" || Sq(u.X - c.X, u.Z - c.Z) > (c.R + u.R) * (c.R + u.R)) continue;
+                        u.Cough = .6; u.Slow = Math.Max(u.Slow, .6);
+                    }
+                }
+                if (c.T <= 0) Clouds.RemoveAt(i);
+            }
+        }
+
         void ReleasePacks()
         {
             foreach (var u in Fighters.ToList())
@@ -741,6 +784,19 @@ namespace BattleSim.Core
                 {
                     // a trap stays set where it lands (in the sea it is lost)
                     if (OnGround(p.TX, p.TZ)) Traps.Add(new Trap { Team = p.Team, Src = p.Source, X = p.TX, Z = p.TZ, T = 30 });
+                    continue;
+                }
+                if (p.Kind == "spore")
+                {
+                    // the ball bursts where it lands: a little harm round it, then a spore cloud for dur s (in the sea it is lost)
+                    if (!OnGround(p.TX, p.TZ)) continue;
+                    foreach (var u in alive[1 - p.Team].ToList())
+                    {
+                        if (u.Dead) continue;
+                        double dx = u.X - p.TX, dz = u.Z - p.TZ;
+                        if (dx * dx + dz * dz < (p.Aoe + u.R) * (p.Aoe + u.R)) u.Hurt(p.Damage * Rand(.85, 1.15), dx != 0 ? dx : .01, dz, .4, 0, true, p.Source);
+                    }
+                    Clouds.Add(new Cloud { Team = p.Team, Src = p.Source, X = p.TX, Z = p.TZ, R = p.Aoe, T = p.Dur });
                     continue;
                 }
                 if (p.Kind == "hive")
@@ -1107,6 +1163,15 @@ namespace BattleSim.Core
         internal double? RvT;
         /// <summary>Asleep (no step, no blow; a blow or a shot wakes him and lands twice as hard); held by roots.</summary>
         public double SleepT, RootT;
+        /// <summary>Coughing in a spore cloud; befuddled by a dizzycap (and by whom); a death cap's poison (wait, harm, whose).</summary>
+        public double Cough, ConfT, DoomT, DoomD;
+        public Fighter ConfBy, DoomBy;
+        /// <summary>Tinder smouldering on him: seconds left, harm a metre, harm a second, harm stored, where he was, whose.</summary>
+        public double TdT;
+        double tdK, tdI, tdA, tdX, tdZ;
+        Fighter tdBy;
+        double? fogCdT;
+        public bool Sprouted;
         double? rootW;
         /// <summary>A harpist: seconds of her tune so far, and of rest before the next.</summary>
         public double LulT;
@@ -1240,7 +1305,8 @@ namespace BattleSim.Core
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
             if (src != null)
             {
-                if ((src.Team0 == null && Team0 == null) || src.HomeTeam != HomeTeam) src.Dealt += amount; else if (src.CharmBy != null) src.CharmBy.Dealt += amount;
+                if (src.ConfT > 0 && src.ConfBy != null && src != this && src.Team == Team) src.ConfBy.Dealt += amount;
+                else if ((src.Team0 == null && Team0 == null) || src.HomeTeam != HomeTeam) src.Dealt += amount; else if (src.CharmBy != null) src.CharmBy.Dealt += amount;
                 if (src.HomeTeam != HomeTeam) LastBy = src;
             }
             if (src != null && src.Lust != null && !ranged && src.Team != Team && !src.Dead && src.Def.Range < 2 && !(src.VenomT > 0))
@@ -1263,6 +1329,7 @@ namespace BattleSim.Core
                     if (src.Def.Stats.ContainsKey("devour") && !src.Dead) src.Devour();
                 }
                 else if (src != null && src.CharmBy != null && src.HomeTeam == HomeTeam) src.CharmBy.Kills++;
+                else if (src != null && src.ConfT > 0 && src.ConfBy != null && src != this && src.Team == Team) src.ConfBy.Kills++;
                 Die();
             }
             return amount;
@@ -1278,7 +1345,88 @@ namespace BattleSim.Core
             if (Net > .02) Net = .02;
             if (RootT > .02) RootT = .02;
             if (MarkT > .02) MarkT = .02;
+            if (DoomD > .02) DoomD = .02;
             KX += dx * 4; KZ += dz * 4; VY += 4;
+        }
+
+        /// <summary>A fallen amanita's cap bursts into sleep spores: every foe within spores m sleeps for sleep s (not the undead, fliers, mushrooms, stone, anyone underground).</summary>
+        void SporeBurst()
+        {
+            double R0 = Def.Stat("spores");
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Under || v.StoneT > 0 || v.Def.Has("fly") || v.Def.Race == "undead" || v.Def.Race == "shroom") continue;
+                double dx = v.X - X, dz = v.Z - Z;
+                if (dx * dx + dz * dz > (R0 + v.R) * (R0 + v.R)) continue;
+                v.SleepT = Math.Max(v.SleepT, Def.Stat("sleep")); v.MoveX = v.MoveZ = 0;
+            }
+        }
+
+        /// <summary>One more bite's worth of a death cap's poison; the first bite starts the wait, later ones only add to what will strike.</summary>
+        void DoomBite(Fighter v)
+        {
+            var d = Def;
+            if (v.Removed || v.Def.Has("decoy") || v.Def.Race == "shroom" || Battle.NoBlood.Contains(v.Def.Race)) return;
+            if (!(v.DoomT > 0)) { v.DoomT = d.Stat("doomDelay"); v.DoomD = 0; }
+            v.DoomD = Math.Min(d.Stat("doomMax"), v.DoomD + d.Stat("doom")); v.DoomBy = this;
+        }
+
+        /// <summary>If fogN foes or more who fight hand to hand stand within fogR, a cloud of spores: each of them strikes his own side for fogT s.</summary>
+        bool Befuddle()
+        {
+            var d = Def;
+            double R0 = d.Stat("fogR");
+            var vs = new List<Fighter>();
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Removed || v.Under || v.Def.Has("decoy") || v.Def.Kind != "melee" || NoFogRace(v.Def.Race)) continue;
+                double dx = v.X - X, dz = v.Z - Z;
+                if (dx * dx + dz * dz < (R0 + v.R) * (R0 + v.R)) vs.Add(v);
+            }
+            if (vs.Count < d.Stat("fogN")) return false;
+            foreach (var v in vs) { v.ConfT = d.Stat("fogT"); v.ConfBy = this; v.Target = null; v.Retarget = 0; }
+            Attacking = .3;
+            return true;
+        }
+        /// <summary>The folk a dizzycap's spores do not reach.</summary>
+        static bool NoFogRace(string race) => race == "undead" || race == "gear" || race == "shroom";
+
+        /// <summary>The nearest of his own side within 5 m that a blade can reach (none: he fights on as before).</summary>
+        Fighter ConfusedPick()
+        {
+            Fighter best = null; double bd = 25;
+            foreach (var f in b.Alive(Team))
+            {
+                if (f == this || f.Dead || f.Removed || f.Under || f.Def.Has("decoy") || f.Hidden || f.Aloft) continue;
+                double dd = Battle.Sq(f.X - X, f.Z - Z);
+                if (dd < bd) { bd = dd; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>A tinder fungus's blow shakes tinder dust onto the foe and every foe within tinderR of it.</summary>
+        void TinderShake(Fighter t)
+        {
+            double R2 = Def.Stat("tinderR") * Def.Stat("tinderR");
+            foreach (var v in b.Fighters.ToList()) if (v.Team != Team && (v == t || Battle.Sq(v.X - t.X, v.Z - t.Z) < R2)) v.TinderOn(this);
+        }
+
+        void TinderOn(Fighter u)
+        {
+            if (Dead || Removed || Def.Race == "drake" || Def.Has("decoy")) return;
+            if (!(TdT > 0)) { tdX = X; tdZ = Z; tdA = 0; tdK = 0; tdI = 0; }
+            TdT = u.Def.Stat("tinderT"); tdK = Math.Max(tdK, u.Def.Stat("tinder")); tdI = Math.Max(tdI, u.Def.Stat("tinderIdle")); tdBy = u;
+        }
+
+        /// <summary>Tinder smoulders for tdI a second, and every metre he moves fans it into tdK more; dealt in bursts of 3 or when it burns out.</summary>
+        void TinderTick(double dt)
+        {
+            TdT -= dt;
+            double m = Battle.Hypot(X - tdX, Z - tdZ);
+            tdX = X; tdZ = Z;
+            if (m < 2) tdA += m * tdK;
+            tdA += dt * tdI;
+            if (tdA >= 3 || (TdT <= 0 && tdA > 0)) { double a = tdA; tdA = 0; Hurt(a, .01, 0, 0, 0, false, tdBy); }
         }
 
         /// <summary>A wasp's sting marks the foe for markDur s (the strongest mark holds).</summary>
@@ -1325,6 +1473,7 @@ namespace BattleSim.Core
             Hidden = false;
             if (Def.Stats.ContainsKey("topple") && Y > -.5) Topple(); // the colossus falls on his foes
             if (Def.Stats.ContainsKey("burst")) FireBurst();
+            if (Def.Stats.ContainsKey("spores") && Y > -.5) SporeBurst();
             if (DuelW != null) DuelEnd();
             if (Def.Has("curse")) CurseKiller();
             b.SoulFeed(this);
@@ -1459,6 +1608,7 @@ namespace BattleSim.Core
             if (Net > 0) Net -= dt;
             if (Blind > 0) Blind -= dt;
             if (SwapT > 0) SwapT -= dt;
+            if (Cough > 0) Cough -= dt;
             if (RootT > 0) { RootT -= dt; if (GrabT > 0) GrabT -= dt; } // held by a treant's roots or a kraken's tentacles
             if (DodgeT > 0) DodgeT -= dt;
             if (FearT > 0) { FearT -= dt; if (Fearer != null && Fearer.Dead) FearT = Math.Min(FearT, .3); }
@@ -1496,6 +1646,24 @@ namespace BattleSim.Core
             }
             if (MarkT > 0) MarkT -= dt; // a wasp's mark wears off
             if (d.Stats.ContainsKey("toss") && tsT > 0) tsT -= dt; // a beetle's horn rests
+            if (d.Stats.ContainsKey("fogR") && !Under && !(SleepT > 0) && !(Net > 0) && !(StoneT > 0))
+            {
+                // the dizzycap's cloud comes round every fogCd s
+                fogCdT = (fogCdT ?? d.Stat("fogCd") * .4) - dt;
+                if (fogCdT <= 0) fogCdT = Befuddle() ? d.Stat("fogCd") : .4;
+            }
+            if (ConfT > 0)
+            {
+                // befuddled: when it wears off he looks for a foe again
+                ConfT -= dt;
+                if (ConfT <= 0) { ConfT = 0; ConfBy = null; Target = null; Retarget = 0; }
+            }
+            if (DoomT > 0)
+            {
+                // the death cap's poison waits, then strikes all at once (armour does not help)
+                DoomT -= dt;
+                if (DoomT <= 0) { double g0 = DoomD; var by = DoomBy; DoomD = 0; DoomBy = null; if (g0 > 1) Hurt(g0, .01, 0, 0, 0, false, by); }
+            }
             if (VenomT > 0)
             {
                 // a tick of venom every half second for each dose (armour does not help)
@@ -1572,6 +1740,7 @@ namespace BattleSim.Core
             if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
             if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
+            if (TdT > 0 && !Dead) TinderTick(dt); // tinder smoulders on him; moving fans it
             if (d.Stats.ContainsKey("fence") && !Dead)
             {
                 // the summer-lightning maiden links her friends at the front
@@ -1610,7 +1779,7 @@ namespace BattleSim.Core
             if (d.Stats.ContainsKey("duel"))
             {
                 if (duelC == null) duelC = d.Stat("duel0"); else if (duelC > 0) duelC -= dt;
-                if (duelC <= 0 && DuelW == null && grounded && !Dead && !(FearT > 0)) { var v = DuelPick(); if (v != null) DuelStart(v); else duelC = .4; }
+                if (duelC <= 0 && DuelW == null && grounded && !Dead && !(FearT > 0) && !(ConfT > 0)) { var v = DuelPick(); if (v != null) DuelStart(v); else duelC = .4; }
             }
             if (DuelW != null) DuelTick(dt);
             if (d.Stats.ContainsKey("charm") && grounded && (songT = (songT ?? 2) - dt) <= 0)
@@ -1620,7 +1789,7 @@ namespace BattleSim.Core
                 if (v != null) { b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
             }
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) Raged = true;
-            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1);
+            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -1907,10 +2076,12 @@ namespace BattleSim.Core
                         * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
                         nx, nz, d.Stat("knock") * (amb > 1 ? 2 : 1) * (d.Stats.ContainsKey("jack") ? (dc6 ? 2.5 : dc1 ? 0 : 1) : 1), .8, false, this);
                     if (d.Stats.ContainsKey("transfuse") && hp0 > t.Hp) Transfuse(t);
+                    if (d.Stats.ContainsKey("doom") && hp0 > t.Hp && !t.Dead) DoomBite(t);
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
                     if (d.Stats.ContainsKey("fell") && t.Dead && hp0 > 0) FellChain(t, nx, nz, null, 0);
                     if (d.Stats.ContainsKey("mark") && !t.Dead) MarkFoe(t);
+                    if (d.Stats.ContainsKey("tinder")) TinderShake(t);
                     break;
                 case "charge":
                     RiderStrike(t, nx, nz);
@@ -1949,6 +2120,7 @@ namespace BattleSim.Core
                     if (d.Stats.ContainsKey("twin")) TwinShots(t);
                     break;
                 case "boulder":
+                case "spore":
                 case "hive":
                 case "net":
                 case "axe":
@@ -1994,6 +2166,7 @@ namespace BattleSim.Core
         void PickTarget()
         {
             if (DuelW != null && DuelOk()) { Target = DuelW; return; } // in a duel there is no one else
+            if (ConfT > 0) { var cf = ConfusedPick(); if (cf != null) { Target = cf; return; } } // befuddled by a dizzycap's spores: he turns on his own side
             Fighter best = null; double bd = 1e9;
             IReadOnlyList<Fighter> foes = b.Alive(1 - Team);
             // the rest of the field leaves two in a duel be; a blade does not go for one in the air
@@ -2088,7 +2261,7 @@ namespace BattleSim.Core
                 }
                 if (close >= 2) best = near;
             }
-            else if (Def.Id == "bee")
+            else if (Def.Id == "bee" || Def.Id == "puffball")
             {
                 // the densest group in range (armour does not matter to bees), not one already in a friendly swarm; else walk to the nearest foe
                 double R0 = Def.Range + R, A2 = (Def.Stat("aoe") + .3) * (Def.Stat("aoe") + .3);
@@ -2100,7 +2273,7 @@ namespace BattleSim.Core
                     {
                         score = dd * .02;
                         foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3;
-                        if (b.InSwarm(f, Team)) score += 6;
+                        if (Def.Id == "bee" ? b.InSwarm(f, Team) : b.InCloud(f, Team)) score += 6;
                     }
                     if (score < bd) { bd = score; best = f; }
                 }
@@ -2687,7 +2860,7 @@ namespace BattleSim.Core
 
         /// <summary>Under some harm the cloud maiden's rain washes away (the timers run out on the next step).</summary>
         static bool Baned(Fighter f) =>
-            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03;
+            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03;
 
         /// <summary>If a friend within rainR is harmed, or three are hurt below 70%, rain on all of them: every harm ends, each is healed rainHeal.</summary>
         bool RainOn()
@@ -2707,6 +2880,9 @@ namespace BattleSim.Core
                 if (f.Blind > 0) f.Blind = Math.Min(f.Blind, .02);
                 if (f.DisarmT > 0) f.DisarmT = Math.Min(f.DisarmT, .02);
                 if (f.FearT > 0) f.FearT = Math.Min(f.FearT, .02);
+                if (f.MarkT > 0) f.MarkT = Math.Min(f.MarkT, .02);
+                if (f.DoomD > 0) f.DoomD = Math.Min(f.DoomD, .02);
+                if (f.ConfT > 0) f.ConfT = Math.Min(f.ConfT, .02);
                 if (f.CurseK < 1 || f.CurseS < 1) { f.CurseK = 1; f.CurseS = 1; }
                 if (f.Hp < f.MaxHp) f.Hp = Math.Min(f.MaxHp, f.Hp + d.Stat("rainHeal"));
             }
