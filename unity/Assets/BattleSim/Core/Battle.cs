@@ -68,6 +68,7 @@ namespace BattleSim.Core
             "brute", "shaman", "axer", "headsman", "heaver", "duelist", // u9 orcs
             "imp", "spitter", "devourer", "kindler", "changeling", "lender", // u10 demons
             "ranger", "dancer", "treant", "dawn", "hawkeye", "harpist", // u11 elves
+            "skeleton", "necro", "ghost", "blackknight", "reaper", "plague", "bones", // u12 undead
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -99,6 +100,9 @@ namespace BattleSim.Core
             Time += dt;
             Auras_(dt);
             Revives(dt);
+            // fallen skeletons stand up again as bones; necromancers raise bodies near them
+            foreach (var u in Fighters.Where(u => u.Dead && u.Def.Stats.ContainsKey("rise") && !u.Rose && !u.Removed && u.DeadT >= u.Def.Stat("rise")).ToList()) RiseBones(u);
+            foreach (var nc in Fighters.Where(u => u.Def.Id == "necro" && !u.Dead && !u.Removed).ToList()) Raise(nc, dt);
             ReleasePacks();
             // every other step the fighters move in reverse order, so neither side always acts first (the prototype's flip)
             flip = !flip;
@@ -164,7 +168,7 @@ namespace BattleSim.Core
             var cs = new List<(double score, Fighter c)>();
             foreach (var c in Fighters)
             {
-                if (!c.Dead || c.Removed || c.Team != rv.Team || c.Raised || c.Revived || c.Master != null || c.Def.Has("pet") || c.Def.Cost > d.Stat("reviveMax") ||
+                if (!c.Dead || c.Removed || c.Team != rv.Team || c.Raised || c.Revived || c.Master != null || c.Def.Has("pet") || (c.Def.Stats.ContainsKey("rise") && !c.Rose) || c.Def.Cost > d.Stat("reviveMax") ||
                     c.Def.Stats.ContainsKey("revive") || c.DeadT < .5 || c.DeadT > 10 || c.Y < -.2 || c.Y > .5 || !OnGround(c.X, c.Z)) continue;
                 double dd = Sq(c.X - rv.X, c.Z - rv.Z);
                 if (dd <= R2) cs.Add((c.Def.Cost - dd * .1, c));
@@ -178,6 +182,64 @@ namespace BattleSim.Core
             }
             rv.Attacking = .8;
             return true;
+        }
+
+        /// <summary>A skeleton's bones stand up where it fell (once): not from the sea, nor when a hammer or a stomp crushed them.</summary>
+        void RiseBones(Fighter u)
+        {
+            u.Rose = true;
+            var by = u.LastBy?.Def.Kind;
+            if (u.Y < -.2 || !OnGround(u.X, u.Z) || by == "smash" || by == "stomp") return;
+            var b = Add(new Placement("bones", u.Team, u.X, u.Z));
+            b.Face = u.Face; b.From = u;
+            u.Removed = true;
+        }
+
+        /// <summary>Fighters with a human build (the prototype's rigOf(type) === 'human'): only they can be raised as bones.</summary>
+        internal static bool HumanRig(string id) => !NotHuman.Contains(id);
+        static readonly HashSet<string> NotHuman = new HashSet<string>
+        {
+            "catapult", "beast", "rider", "steppe", "ballista", "mammoth", "sandworm", "hound", "basilisk", "kraken", "griffin", "beetle", "wasp", "ant", "queen",
+            "cicada", "mosquito", "sprayer", "drakeling", "dragon", "stag", "slime", "slimelet", "jking", "droplet", "mimic", "studen", "pdragon",
+        };
+
+        /// <summary>Every raiseCd s a necromancer raises the nearest body (friend or foe, on foot, on land) within aura m as bones of his side, while fewer than raiseMax stand.</summary>
+        void Raise(Fighter nc, double dt)
+        {
+            if (nc.SleepT > 0) return;
+            nc.RaiseT = (nc.RaiseT ?? 1.5) - dt;
+            if (nc.RaiseT > 0) return;
+            nc.RaiseT = .3;
+            if (Fighters.Count(f => f.Master == nc && f.Def.Id == "bones" && !f.Dead && !f.Removed) >= nc.Def.Stat("raiseMax")) return;
+            double bd = nc.Def.Stat("aura") * nc.Def.Stat("aura");
+            Fighter best = null;
+            foreach (var c in Fighters)
+            {
+                if (!c.Dead || c.Removed || c.Raised || c.Def.Has("pet") || (c.Def.Stats.ContainsKey("rise") && !c.Rose) || !HumanRig(c.Def.Id) || c.Def.Radius > .9 ||
+                    c.DeadT < .4 || c.Y < -.2 || !OnGround(c.X, c.Z)) continue;
+                double dd = Sq(c.X - nc.X, c.Z - nc.Z);
+                if (dd < bd) { bd = dd; best = c; }
+            }
+            if (best == null) return;
+            best.Raised = true;
+            var b = Add(new Placement("bones", nc.Team, best.X, best.Z));
+            b.Master = nc; b.Face = nc.Face;
+            best.Removed = true;
+            nc.Attacking = .8;
+            nc.RaiseT = nc.Def.Stat("raiseCd");
+        }
+
+        /// <summary>A foe's death within soul m of a living reaper gives a soul to the nearest one not yet full.</summary>
+        internal void SoulFeed(Fighter c)
+        {
+            Fighter best = null; double bd = 1e9;
+            foreach (var u in Fighters)
+            {
+                if (!u.Def.Stats.ContainsKey("soul") || u.Dead || u.Removed || u == c || u.Team == c.Team || u.Souls >= u.Def.Stat("soulN")) continue;
+                double dd = Sq(u.X - c.X, u.Z - c.Z), R0 = u.Def.Stat("soul");
+                if (dd <= R0 * R0 && dd < bd) { bd = dd; best = u; }
+            }
+            if (best != null) best.Souls++;
         }
 
         internal static double Sq(double x, double z) => x * x + z * z;
@@ -436,7 +498,7 @@ namespace BattleSim.Core
                     u.Hurt(p.Damage * (side ? .4 : 1) * Rand(.85, 1.15),
                         side ? u.X - p.TX : p.TX - p.SX, side ? u.Z - p.TZ : p.TZ - p.SZ,
                         side ? .6 : 1.2, side ? .1 : .3, true, p.Source);
-                    if (!u.Braced) u.Slow = Math.Max(u.Slow, p.Pin);
+                    if (!u.Braced && !u.Def.Has("ethereal")) u.Slow = Math.Max(u.Slow, p.Pin);
                 }
             }
         }
@@ -723,6 +785,17 @@ namespace BattleSim.Core
         /// <summary>Seconds since he fell (a body lies 9 s, sinking from the 6th); raised by a dawn-maiden, or a revived one.</summary>
         public double DeadT;
         public bool Raised, Revived;
+        /// <summary>A skeleton that has stood up again (or was crushed); the skeleton bones rose from; a necromancer's raise timer.</summary>
+        public bool Rose;
+        public Fighter From;
+        internal double? RaiseT;
+        /// <summary>The foe who struck him last.</summary>
+        public Fighter LastBy;
+        /// <summary>Cursed by a black knight he finished: blows at CurseK of his pace, steps at CurseS of his speed.</summary>
+        public double CurseK = 1, CurseS = 1;
+        /// <summary>A reaper's souls gathered.</summary>
+        public int Souls;
+        double pestC;
         internal double? RvT;
         /// <summary>Asleep (no step, no blow; a blow or a shot wakes him and lands twice as hard); held by roots.</summary>
         public double SleepT, RootT;
@@ -761,6 +834,7 @@ namespace BattleSim.Core
         public double Hurt(double amount, double dx, double dz, double knock, double lift, bool ranged, Fighter src)
         {
             if (Dead) return 0;
+            if (ranged && Def.Has("ethereal")) return 0; // a shot or a stone passes through a ghost
             // no one comes between two in a duel; the duelist strikes duelK times as hard in his
             if (src != null && src != this && ((DuelW != null && src != DuelW) || (src.DuelW != null && src.DuelW != this))) return 0;
             if (src != null && src.DuelW == this && src.Def.Stats.ContainsKey("duelK") && amount > 0) amount *= src.Def.Stat("duelK");
@@ -774,7 +848,7 @@ namespace BattleSim.Core
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
             dx /= L; dz /= L;
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
-            if (src != null && src.Team != Team) src.Dealt += amount;
+            if (src != null && src.Team != Team) { src.Dealt += amount; LastBy = src; }
             if (src != null && src.Lust != null && !ranged && src.Team != Team && !src.Dead && src.Def.Range < 2)
             {
                 double h = Math.Min(src.MaxHp - src.Hp, amount * src.Lust.Def.Stat("lust"));
@@ -798,6 +872,69 @@ namespace BattleSim.Core
             Dead = true; Hp = 0;
             if (Def.Stats.ContainsKey("burst")) FireBurst();
             if (DuelW != null) DuelEnd();
+            if (Def.Has("curse")) CurseKiller();
+            b.SoulFeed(this);
+        }
+
+        /// <summary>The foe who struck the black knight down is cursed to the end of the battle.</summary>
+        void CurseKiller()
+        {
+            var v = LastBy;
+            if (v == null || v.Dead || v.Removed || v.Team == Team) return;
+            v.CurseK = Math.Min(v.CurseK, Def.Stat("curseK")); v.CurseS = Math.Min(v.CurseS, Def.Stat("curseS"));
+        }
+
+        /// <summary>With soulN souls and a foe within novaR m, a reaper lets them all go: novaDmg to the novaMax nearest foes around.</summary>
+        bool SoulNova()
+        {
+            var d = Def;
+            double R0 = d.Stat("novaR");
+            var hit = new List<(double dd, Fighter v, double dx, double dz)>();
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead) continue;
+                double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz);
+                if (dd <= R0 + v.R) hit.Add((dd, v, dx, dz));
+            }
+            if (hit.Count == 0) return false;
+            foreach (var (dd, v, dx, dz) in hit.OrderBy(h => h.dd).Take((int)d.Stat("novaMax")).ToList())
+                v.Hurt(d.Stat("novaDmg"), dd > .01 ? dx : .01, dz, 2, .4, false, this);
+            Souls = 0; Attacking = .6;
+            return true;
+        }
+
+        /// <summary>A plague-bearer's body: of the fallen within pestR m (foes or friends), the one with the most living foes within pestB m of it.</summary>
+        Fighter PestPick()
+        {
+            var d = Def;
+            double R2 = d.Stat("pestR") * d.Stat("pestR"), B = d.Stat("pestB"), bd = 1e9;
+            Fighter best = null; int bn = 0;
+            foreach (var c in b.Fighters)
+            {
+                if (!c.Dead || c.Removed || c.Raised || c.Def.Has("pet") || (c.Def.Stats.ContainsKey("rise") && !c.Rose) || c.DeadT < .4 || c.DeadT > 8 || c.Y < -.2 || !Battle.OnGround(c.X, c.Z)) continue;
+                double dd = Battle.Sq(c.X - X, c.Z - Z);
+                if (dd > R2) continue;
+                int n = 0;
+                foreach (var v in b.Alive(1 - Team)) if (!v.Dead && Battle.Sq(v.X - c.X, v.Z - c.Z) < (B + v.R) * (B + v.R)) n++;
+                if (n > bn || (n == bn && n > 0 && dd < bd)) { bn = n; bd = dd; best = c; }
+            }
+            return bn > 0 ? best : null;
+        }
+
+        /// <summary>The body bursts in a cloud of plague: every foe near it is hurt (less towards the edge) and thrown back; the body is gone.</summary>
+        void PestBurst(Fighter c)
+        {
+            var d = Def;
+            double B = d.Stat("pestB"), x = c.X, z = c.Z;
+            c.Removed = true;
+            foreach (var v in b.Alive(1 - Team).ToList())
+            {
+                if (v.Dead) continue;
+                double dx = v.X - x, dz = v.Z - z, dd = Battle.Hypot(dx, dz);
+                if (dd > B + v.R) continue;
+                v.Hurt(d.Stat("pestDmg") * (1 - dd / (B + v.R) * .4), dd > .01 ? dx : .01, dz, 1.5, .3, false, this);
+            }
+            Attacking = .7;
         }
 
         /// <summary>A dying imp bursts into flame: every foe within burstR m is burned, less towards the edge (armour does not help).</summary>
@@ -847,7 +984,7 @@ namespace BattleSim.Core
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-6 * dt) : Math.Exp(-.3 * dt);
             KX *= fr; KZ *= fr;
-            if (!Fell && Y < -2.5 && !g) { Fell = true; Die(); }
+            if (!Fell && Y < -2.5 && !g) { Fell = true; if (LastBy != null && !Dead) LastBy.Kills++; Die(); }
             if (Y < Battle.WaterY + .3) { Removed = true; Dead = true; return; } // into the sea
             if (Dead)
             {
@@ -894,9 +1031,15 @@ namespace BattleSim.Core
                 if (SleepT > 0) return;
                 Wake = Math.Max(Wake, .25);
             }
+            if (d.Stats.ContainsKey("soul") && grounded && Souls >= d.Stat("soulN") && !(Net > 0)) SoulNova();
             if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
             if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
+            if (d.Stats.ContainsKey("pest") && !Dead)
+            {
+                if (pestC > 0) pestC -= dt;
+                else if (grounded && !(Net > 0)) { var c = PestPick(); if (c != null) { PestBurst(c); pestC = d.Stat("pest"); } else pestC = .3; }
+            }
             if (d.Stats.ContainsKey("lull") && !Dead) LulTick(dt, grounded);
             if (d.Stats.ContainsKey("lend") && !Dead)
             {
@@ -910,7 +1053,7 @@ namespace BattleSim.Core
             }
             if (DuelW != null) DuelTick(dt);
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) Raged = true;
-            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1);
+            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK;
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -1017,7 +1160,7 @@ namespace BattleSim.Core
             {
                 double k = 1;
                 if (rider) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
-                double s = Speed * k * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1);
+                double s = Speed * k * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS;
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
                 else if (Battle.OnGround(nx, Z)) X = nx;
@@ -1116,6 +1259,7 @@ namespace BattleSim.Core
                 case "melee":
                     Attacking = .3;
                     if (t.Dodged()) break;
+                    if (d.Stats.ContainsKey("chill")) t.Slow = Math.Max(t.Slow, d.Stat("chill")); // a ghost's icy touch
                     bool cull = d.Stats.ContainsKey("cull") && t.Hp < t.MaxHp * d.Stat("cull");
                     t.Hurt(d.Damage * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1), nx, nz, d.Stat("knock"), .8, false, this);
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
@@ -1194,6 +1338,8 @@ namespace BattleSim.Core
             // the rest of the field leaves two in a duel be; a blade does not go for one in the air
             if (foes.Any(f => f.DuelW != null) && foes.Any(f => f.DuelW == null)) foes = foes.Where(f => f.DuelW == null).ToList();
             if (Def.Kind == "melee" && foes.Any(f => f.Arc != null) && foes.Any(f => f.Arc == null)) foes = foes.Where(f => f.Arc == null).ToList();
+            // shooters whose shots pass through a ghost aim at someone else while they can
+            if (ThruKind.Contains(Def.Kind) && foes.Any(f => f.Def.Has("ethereal")) && foes.Any(f => !f.Def.Has("ethereal"))) foes = foes.Where(f => !f.Def.Has("ethereal")).ToList();
             if (Def.Kind == "heal" || Def.Kind == "aura")
             {
                 // a herbalist: the most wounded friend near her; a drummer or a banner: the friend with the most friends round him
@@ -1628,6 +1774,7 @@ namespace BattleSim.Core
             }
             return best;
         }
+        static readonly HashSet<string> ThruKind = new HashSet<string> { "arrow", "axe", "net", "boulder", "falcon", "shot", "dart", "roll" };
         static readonly HashSet<string> DuelNo = new HashSet<string> { "heal", "aura", "decoy", "hive", "net", "hook", "gum", "hush", "falcon", "bomb" };
 
         void DuelStart(Fighter v)

@@ -56,7 +56,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : 0xf1c9a0)); // orcs are green, demons red, elves pale
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white
                 if (def.Race == "demon") // little black horns
                 {
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .4f, h * 1.12f, 0), new Vector3(.07f, .25f, .07f), BattleView.Hex(0x2a2226));
@@ -117,6 +117,21 @@ namespace BattleSim
                 case "melee" when def.Stats.ContainsKey("lend"): // a lender: a tall black hat and golden scales
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.25f, 0), new Vector3(r * .9f, .3f, r * .9f), BattleView.Hex(0x1e1a22));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * 1f, h * .6f, r * .3f), new Vector3(.45f, .05f, .12f), BattleView.Hex(0xf2c94c));
+                    break;
+                case "melee" when def.Has("ethereal"): // a ghost: a pale shroud, no weapon
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .5f, 0), new Vector3(r * 2f, h * .7f, r * 2f), BattleView.Hex(0xd9ecf7));
+                    break;
+                case "melee" when def.Has("curse"): // a black knight: a broad sword and a rusty crown
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .5f), new Vector3(.1f, .1f, 1.1f), BattleView.Hex(0x3a3a42));
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.15f, 0), new Vector3(r * .9f, .1f, r * .9f), BattleView.Hex(0x8a6a3a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("soul"): // a reaper: a scythe
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.5f, .06f), BattleView.Hex(0x5a4a3a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.5f, r * .5f), new Vector3(.05f, .12f, .7f), BattleView.Hex(0xc8ccd4));
+                    break;
+                case "melee" when def.Stats.ContainsKey("pest"): // a plague-bearer: a beaked mask and a censer
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .92f, r * .6f), new Vector3(.12f, .12f, .4f), BattleView.Hex(0xe8dcc0));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .45f, r * .3f), Vector3.one * .22f, BattleView.Hex(0x9fd84a));
                     break;
                 case "melee" when def.Id == "treant":
                     break;
@@ -190,6 +205,10 @@ namespace BattleSim
                     break;
                 case "aura" when def.Stats.ContainsKey("lull"): // a harpist: a golden harp
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .8f, h * .7f, r * .4f), new Vector3(.08f, .6f, .4f), BattleView.Hex(0xf2c94c));
+                    break;
+                case "aura" when def.Id == "necro": // a necromancer: a staff with a green light
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0x2a2226));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), Vector3.one * .25f, BattleView.Hex(0x9dffcf));
                     break;
                 case "aura" when def.Id == "shaman": // a shaman: a bone staff with a skull on top
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0xe8dcc0));
