@@ -12,6 +12,7 @@ namespace BattleSim
         double lastHp;
         float flash, fall;
         Material[] own;
+        Transform shell, heart;
         bool stone;
 
         public static FighterFigure Make(Fighter f, Transform parent, Color team)
@@ -58,7 +59,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Race == "demon") // little black horns
                 {
@@ -161,6 +162,32 @@ namespace BattleSim
                 case "melee" when def.Stats.ContainsKey("dodge"): // a blade dancer: two short curved blades
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
+                    break;
+                case "melee" when def.Stats.ContainsKey("grab"): // a kraken: tentacles all round
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * Mathf.PI / 3;
+                        Part(PrimitiveType.Cube, fig.body, new Vector3(Mathf.Sin(a) * r * 1.1f, .2f, Mathf.Cos(a) * r * 1.1f), new Vector3(.18f, .18f, r * 1.2f), BattleView.Hex(0x8e3f86)).localRotation = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0);
+                    }
+                    break;
+                case "melee" when def.Stats.ContainsKey("wave"): // a triton: a long trident held forward
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .6f), new Vector3(.05f, .05f, 1.6f), BattleView.Hex(0xd8c070));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .6f + .8f), new Vector3(.35f, .05f, .08f), BattleView.Hex(0xd8c070));
+                    break;
+                case "melee" when def.Stats.ContainsKey("hideIn"): // a turtle: a great shell on his back and a coral mace
+                    fig.shell = Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .55f, -r * .45f), new Vector3(r * 2.1f, h * .8f, r * 1.6f), BattleView.Hex(0x6b8a3a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.12f, .12f, .6f), BattleView.Hex(0xe07a6a));
+                    break;
+                case "aura" when def.Stats.ContainsKey("charm"): // a siren: a pink shell
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .75f, r * .4f), new Vector3(.35f, .3f, .2f), BattleView.Hex(0xff8fc8));
+                    break;
+                case "aura" when def.Stats.ContainsKey("vortex"): // a whirlpool priestess: a staff topped by a blue shell
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0xe8dcc0));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), Vector3.one * .3f, BattleView.Hex(0x2fa8e8));
+                    break;
+                case "dart" when def.Stats.ContainsKey("ride"): // a remora: a sucker disc on her crown and a bundle of little harpoons
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.12f, 0), new Vector3(r * .9f, .04f, r * .9f), BattleView.Hex(0xc07a8a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .8f, h * .7f, r * .2f), new Vector3(.12f, .12f, .5f), BattleView.Hex(0xd8d8e0));
                     break;
                 case "melee" when def.Has("stealth"): // a chameleon: a tall casque over the head and a curved dagger
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * 1.15f, -r * .2f), new Vector3(r * .5f, .3f, r * 1.1f), BattleView.Hex(0x5c8a2e));
@@ -299,6 +326,7 @@ namespace BattleSim
             lastHp = f.Hp;
             if (f.Dead)
             {
+                if (heart != null) heart.gameObject.SetActive(false);
                 if (fall == 0) foreach (var r in renderers) if (r.sharedMaterial.color == team) r.sharedMaterial = Materials.Get(corpse);
                 fall = Mathf.Min(90, fall + dt * 300);
                 body.localRotation = Quaternion.Euler(fall, 0, 0);
@@ -320,6 +348,9 @@ namespace BattleSim
                 for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = stone ? Materials.Get(BattleView.Hex(0xb4b6bd)) : own[i];
             }
             if (stone) return; // the pose held
+            if (shell != null) body.localScale = f.InShT > 0 ? new Vector3(1.1f, .55f, 1.1f) : body.localScale; // a turtle sinks down under his shell
+            if (f.Team0 != null && heart == null) heart = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.6f, 0), Vector3.one * .3f, BattleView.Hex(0xff8fc8)); // charmed by a siren
+            if (heart != null) heart.gameObject.SetActive(f.Team0 != null);
             if (f.SleepT > 0) body.localRotation = Quaternion.Euler(0, 0, 14); // asleep: leaning a little
             if (f.DodgeT > 0) body.localPosition = new Vector3(Mathf.Sin((float)f.DodgeT / .3f * Mathf.PI) * .35f, 0, 0); else body.localPosition = Vector3.zero; // a dancer's slip aside
             if (f.Arc != null) body.localRotation = Quaternion.Euler(-90 * (float)f.Arc.Progress, 0, 0); // hurled: tumbling head first through the air

@@ -1290,6 +1290,103 @@
     "time": 26.3,
     "runs": 200
    }
+  },
+  {
+   "name": "sirens-vs-brawlers",
+   "groups": [
+    ["siren", 0, 2, 10],
+    ["brawler", 0, 10, 6],
+    ["brawler", 1, 13, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.79,
+    "time": 9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "tritons-vs-brawlers",
+   "groups": [
+    ["triton", 0, 4, 6],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.43,
+    "time": 11.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "kraken-vs-archers",
+   "groups": [
+    ["kraken", 0, 1, 6],
+    ["brawler", 0, 6, 6],
+    ["archer", 1, 6, 10],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.55,
+    "time": 26.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "turtles-vs-brawlers",
+   "groups": [
+    ["turtle", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.695,
+    "time": 21.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "tidepriests-vs-brawlers",
+   "groups": [
+    ["tidepriest", 0, 2, 10],
+    ["brawler", 0, 10, 6],
+    ["brawler", 1, 14, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.7,
+    "time": 8.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "remoras-on-turtles",
+   "groups": [
+    ["remora", 0, 3, 10],
+    ["turtle", 0, 3, 6],
+    ["brawler", 1, 15, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.16,
+    "time": 21.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "sea-vs-people",
+   "groups": [
+    ["siren", 0, 1, 10],
+    ["triton", 0, 1, 6],
+    ["kraken", 0, 1, 6],
+    ["turtle", 0, 1, 6],
+    ["tidepriest", 0, 1, 10],
+    ["remora", 0, 1, 10],
+    ["brawler", 1, 12, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 4, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.895,
+    "time": 26.6,
+    "runs": 200
+   }
   }
  ]
 }

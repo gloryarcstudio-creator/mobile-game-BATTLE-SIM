@@ -70,7 +70,8 @@ namespace BattleSim.Core
             "ranger", "dancer", "treant", "dawn", "hawkeye", "harpist", // u11 elves
             "skeleton", "necro", "ghost", "blackknight", "reaper", "plague", "bones", // u12 undead
             "thunder", "miner", "iron", "smith", "warden", "winch",
-            "darter", "chameleon", "basilisk", "varan", "snaketooth", "boa", // u14 lizards // u13 dwarves
+            "darter", "chameleon", "basilisk", "varan", "snaketooth", "boa", // u14 lizards
+            "siren", "triton", "kraken", "turtle", "tidepriest", "remora", // u15 sea folk // u13 dwarves
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -100,6 +101,15 @@ namespace BattleSim.Core
         public void Tick()
         {
             const double dt = Step;
+            // a charm wears off, or ends with the siren, or when its own side has no other fighter left
+            if (Fighters.Any(u => u.Team0 != null))
+                foreach (var u in Fighters.ToList())
+                {
+                    if (u.Team0 == null) continue;
+                    u.CharmT -= dt;
+                    if (u.CharmT <= 0 || u.Dead || u.Removed || u.CharmBy == null || u.CharmBy.Dead ||
+                        !Fighters.Any(f => f.Team == u.Team0 && !f.Dead && !f.Removed && (f.Under || (f.Def.Kind != "heal" && f.Def.Kind != "aura" && f.Def.Kind != "decoy")))) Uncharm(u);
+                }
             alive[0].Clear(); alive[1].Clear(); deep[0] = deep[1] = 0;
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) { if (u.Under) deep[u.Team]++; else alive[u.Team].Add(u); }
             Time += dt;
@@ -120,6 +130,8 @@ namespace BattleSim.Core
             UpdateHooks(dt);
             UpdateFalcons(dt);
             UpdateSwarms(dt);
+            foreach (var w in Waves) w.T += dt;
+            Waves.RemoveAll(w => w.T > .6);
             Fighters.RemoveAll(u => u.Removed);
         }
 
@@ -161,7 +173,7 @@ namespace BattleSim.Core
         {
             foreach (var rv in Fighters.ToList())
             {
-                if (!rv.Def.Stats.ContainsKey("revive") || rv.Dead || rv.Removed || rv.SleepT > 0 || rv.StoneT > 0 || rv.Net > 0) continue;
+                if (!rv.Def.Stats.ContainsKey("revive") || rv.Dead || rv.Removed || rv.SleepT > 0 || rv.StoneT > 0 || rv.Net > 0 || rv.Team0 != null) continue;
                 rv.RvT = (rv.RvT ?? 1.5) - dt;
                 if (rv.RvT <= 0) rv.RvT = ReviveOne(rv) ? rv.Def.Stat("revive") : .4;
             }
@@ -241,7 +253,7 @@ namespace BattleSim.Core
             Fighter best = null; double bd = 1e9;
             foreach (var u in Fighters)
             {
-                if (!u.Def.Stats.ContainsKey("soul") || u.Dead || u.Removed || u == c || u.Team == c.Team || u.Souls >= u.Def.Stat("soulN")) continue;
+                if (!u.Def.Stats.ContainsKey("soul") || u.Dead || u.Removed || u == c || u.HomeTeam == c.HomeTeam || u.Souls >= u.Def.Stat("soulN")) continue;
                 double dd = Sq(u.X - c.X, u.Z - c.Z), R0 = u.Def.Stat("soul");
                 if (dd <= R0 * R0 && dd < bd) { bd = dd; best = u; }
             }
@@ -343,6 +355,27 @@ namespace BattleSim.Core
         public readonly List<Swarm> Swarms = new List<Swarm>();
         /// <summary>A blow a boa passes on to his captive is not passed on again.</summary>
         internal bool boaShield;
+
+        /// <summary>A triton's wave rolling out (for drawing).</summary>
+        public sealed class WaveFx { public double X, Z, DX, DZ, T; }
+        public readonly List<WaveFx> Waves = new List<WaveFx>();
+
+        /// <summary>The siren's song: the foe fights for her side for `charm` s; it changes side at once, and everyone who had it as a target looks again.</summary>
+        internal void Charm(Fighter v, Fighter s)
+        {
+            alive[v.Team].Remove(v);
+            v.Team0 = v.Team; v.Team = s.Team; alive[v.Team].Add(v);
+            v.CharmT = s.Def.Stat("charm"); v.CharmBy = s; v.Target = null; v.Near = null; v.Retarget = 0;
+            foreach (var o in Fighters) if (o.Target == v) o.Retarget = 0;
+            s.Attacking = 1;
+        }
+
+        /// <summary>Back to its own side.</summary>
+        internal void Uncharm(Fighter u)
+        {
+            u.Team = u.Team0.Value; u.Team0 = null; u.CharmT = 0; u.CharmBy = null; u.Target = null; u.Near = null; u.Retarget = 0;
+            foreach (var o in Fighters) if (o.Target == u) o.Retarget = 0;
+        }
 
         internal bool InSwarm(Fighter u, int team) => Swarms.Exists(s => s.Team == team && Sq(u.X - s.X, u.Z - s.Z) < s.R * s.R);
 
@@ -839,6 +872,8 @@ namespace BattleSim.Core
         public Fighter By;
         /// <summary>Pulled out by a winchman (lands softly and drinks) rather than hurled by a heaver.</summary>
         public bool Resc;
+        /// <summary>A remora leaping onto her host's back.</summary>
+        public bool Ride;
         public double Progress => Math.Min(1, Time / T);
     }
 
@@ -847,7 +882,14 @@ namespace BattleSim.Core
     {
         readonly Battle b;
         public readonly UnitDef Def;
-        public readonly int Team;
+        /// <summary>The side he fights for now (a siren's charm changes it for a while; HomeTeam is his own).</summary>
+        public int Team { get; internal set; }
+        /// <summary>Charmed by a siren: his own side, seconds left and the siren.</summary>
+        public int? Team0;
+        public double CharmT;
+        public Fighter CharmBy;
+        public int HomeTeam => Team0 ?? Team;
+        double? songT;
         public double X, Z, Y, KX, KZ, VY, MoveX, MoveZ, Face;
         public double Hp, MaxHp, R, Mass;
         public double Cd, Speed, Wake, Retarget, Slow, Unbrace, Beat, Daze;
@@ -950,6 +992,20 @@ namespace BattleSim.Core
         /// <summary>A boa's captive in his coils, and the boa holding this one.</summary>
         public Fighter BcV, BcBy;
         double bcT, bcS, bcC;
+        /// <summary>Held by a kraken's tentacles (while held by roots).</summary>
+        public double GrabT;
+        double? grabW, waveT, vcT;
+        /// <summary>A whirlpool priestess: seconds of her whirlpool left, and its middle.</summary>
+        public double VxT, VX, VZ;
+        double vxTk;
+        /// <summary>A turtle in his shell (nothing gets through, he neither walks nor strikes), and his rest before the next time.</summary>
+        public double InShT;
+        double hidCd;
+        /// <summary>A remora on her host's back, and the remora riding this one.</summary>
+        public Fighter RideH, RidR;
+        double ridC;
+        /// <summary>Up where no blade reaches: hurled through the air, or riding on a friend's back.</summary>
+        public bool Aloft => Arc != null || RideH != null;
         public bool Dead, Removed, Fell;
         public Fighter Target, Near;
         /// <summary>Seconds since the last swing, shot or heal (for animation).</summary>
@@ -975,6 +1031,7 @@ namespace BattleSim.Core
         public double Hurt(double amount, double dx, double dz, double knock, double lift, bool ranged, Fighter src)
         {
             if (Dead || Under) return 0;
+            if (InShT > 0) return 0; // in his shell nothing gets through
             if (ranged && Def.Has("ethereal")) return 0; // a shot or a stone passes through a ghost
             if (BcV != null && src != null && src != this && src != BcV && src.Team != Team && amount > 0 && !b.boaShield && BoaOk())
             {
@@ -987,6 +1044,7 @@ namespace BattleSim.Core
             if (src != null && src != this && ((DuelW != null && src != DuelW) || (src.DuelW != null && src.DuelW != this))) return 0;
             if (src != null && src.DuelW == this && src.Def.Stats.ContainsKey("duelK") && amount > 0) amount *= src.Def.Stat("duelK");
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
+            if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (StoneT > 0) { amount *= .5; knock = lift = 0; } // stone takes half and does not budge
             if (ranged && Def.Stats.TryGetValue("armor", out var armor)) amount *= armor;
             if (Braced) { knock *= .35; lift *= .35; if (src != null && src.Def.Id == "beast") amount *= .75; }
@@ -998,20 +1056,30 @@ namespace BattleSim.Core
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
             dx /= L; dz /= L;
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
-            if (src != null && src.Team != Team) { src.Dealt += amount; LastBy = src; }
+            if (src != null)
+            {
+                if ((src.Team0 == null && Team0 == null) || src.HomeTeam != HomeTeam) src.Dealt += amount; else if (src.CharmBy != null) src.CharmBy.Dealt += amount;
+                if (src.HomeTeam != HomeTeam) LastBy = src;
+            }
             if (src != null && src.Lust != null && !ranged && src.Team != Team && !src.Dead && src.Def.Range < 2 && !(src.VenomT > 0))
             {
                 double h = Math.Min(src.MaxHp - src.Hp, amount * src.Lust.Def.Stat("lust"));
                 if (h > 0) { src.Hp += h; src.Lust.Healed += h; }
             }
+            if (Def.Stats.ContainsKey("hideIn") && Hp > 0 && Hp < MaxHp * Def.Stat("hideAt") && !(hidCd > 0))
+            {
+                // hurt below hideAt, the turtle pulls into his shell
+                InShT = Def.Stat("hideIn"); hidCd = Def.Stat("hideCd"); Wake = Math.Max(Wake, Def.Stat("hideIn"));
+            }
             if (Hp <= 0)
             {
-                if (src != null && src.Team != Team)
+                if (src != null && (src.Team0 == null && Team0 == null ? src.Team != Team : src.HomeTeam != HomeTeam))
                 {
                     src.Kills++;
                     if (src.Def.Has("stealth") && !src.Dead) src.hideT = .5; // a kill, and the chameleon fades again
                     if (src.Def.Stats.ContainsKey("devour") && !src.Dead) src.Devour();
                 }
+                else if (src != null && src.CharmBy != null && src.HomeTeam == HomeTeam) src.CharmBy.Kills++;
                 Die();
             }
             return amount;
@@ -1020,6 +1088,7 @@ namespace BattleSim.Core
         void Die()
         {
             if (Dead) return;
+            if (Team0 != null) b.Uncharm(this); // a charmed fighter falls on its own side
             Dead = true; Hp = 0;
             Hidden = false;
             if (Def.Stats.ContainsKey("burst")) FireBurst();
@@ -1027,13 +1096,14 @@ namespace BattleSim.Core
             if (Def.Has("curse")) CurseKiller();
             b.SoulFeed(this);
             if (BcV != null) BoaEnd(); // a fallen boa lets go
+            if (RideH != null || (Arc != null && Arc.Ride)) RideOff(); // a fallen remora frees her seat
         }
 
         /// <summary>The foe who struck the black knight down is cursed to the end of the battle.</summary>
         void CurseKiller()
         {
             var v = LastBy;
-            if (v == null || v.Dead || v.Removed || v.Team == Team) return;
+            if (v == null || v.Dead || v.Removed || v.HomeTeam == HomeTeam) return;
             v.CurseK = Math.Min(v.CurseK, Def.Stat("curseK")); v.CurseS = Math.Min(v.CurseS, Def.Stat("curseS"));
         }
 
@@ -1137,13 +1207,13 @@ namespace BattleSim.Core
             if (d.Has("mount") && !Dead && Y > -.05 && KX * KX + KZ * KZ < 10.24 && Battle.OnGround(X, Z) && !Battle.OnGround(X + KX * dt, Z + KZ * dt)) KX = KZ = 0;
             X += KX * dt; Z += KZ * dt;
             bool g = Y > -1 && Battle.OnGround(X, Z), sinking = Dead && DeadT > 6;
-            if (Y > 0 || VY > 0 || !g) { VY -= 24 * dt; Y += VY * dt; }
+            if (RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; }
             if (g && !sinking && Y < 0) { Y = 0; VY = 0; }
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-6 * dt) : Math.Exp(-.3 * dt);
             KX *= fr; KZ *= fr;
             if (!Fell && Y < -2.5 && !g) { Fell = true; if (LastBy != null && !Dead) LastBy.Kills++; Die(); }
-            if (Y < Battle.WaterY + .3) { Removed = true; Dead = true; return; } // into the sea
+            if (Y < Battle.WaterY + .3) { if (Team0 != null) b.Uncharm(this); Removed = true; Dead = true; return; } // into the sea
             if (Dead)
             {
                 // a body lies where it fell, sinks into the ground after 6 s and is gone after 9
@@ -1156,7 +1226,7 @@ namespace BattleSim.Core
             if (Net > 0) Net -= dt;
             if (Blind > 0) Blind -= dt;
             if (SwapT > 0) SwapT -= dt;
-            if (RootT > 0) RootT -= dt;
+            if (RootT > 0) { RootT -= dt; if (GrabT > 0) GrabT -= dt; } // held by a treant's roots or a kraken's tentacles
             if (DodgeT > 0) DodgeT -= dt;
             if (Unbrace > 0)
             {
@@ -1196,6 +1266,7 @@ namespace BattleSim.Core
                 if (!cloaked) { cloaked = true; Hidden = true; hideT = 0; }
                 if (hideT > 0 && (hideT -= dt) <= 0 && !Hidden) { Hidden = true; hideT = 0; }
             }
+            if (RideH != null) { if (RideOk()) { RemRide(dt); return; } RideOff(); }
             if (StoneT > 0)
             {
                 StoneT -= dt; MoveX = MoveZ = 0;
@@ -1208,6 +1279,12 @@ namespace BattleSim.Core
                 if (SleepT > 0) return;
                 Wake = Math.Max(Wake, .25);
             }
+            if (d.Stats.ContainsKey("grab") && grounded && (grabW = (grabW ?? 2) - dt) <= 0)
+            {
+                // a kraken's tentacles seize the grabN most valuable foes in reach and haul them in
+                var vs = PickGrab();
+                if (vs.Count > 0) { foreach (var v in vs) Grab(v); grabW = d.Stat("grabCd"); } else grabW = .3;
+            }
             if (d.Stats.ContainsKey("gaze") && grounded && (gazeT = (gazeT ?? 1.5) - dt) <= 0)
             {
                 // a basilisk's gaze turns the gazeN most valuable foes in sight to stone
@@ -1215,12 +1292,30 @@ namespace BattleSim.Core
                 if (vs.Count > 0) { foreach (var v in vs) { v.StoneT = d.Stat("stone"); v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; } gazeT = d.Stat("gazeCd"); }
                 else gazeT = .3;
             }
+            if (d.Stats.ContainsKey("vortex"))
+            {
+                // a priestess's whirlpool drags the foes in it while it turns; then she waits vortexCd s and picks the next crowd
+                if (VxT > 0) { VxT -= dt; VortexPull(dt); }
+                else if (grounded && !(Net > 0) && !(SleepT > 0) && (vcT = (vcT ?? 2.5) - dt) <= 0)
+                {
+                    var c = PickVortex();
+                    if (c != null) { VxT = d.Stat("vortex"); VX = c.X; VZ = c.Z; vxTk = .5; Attacking = .7; Face = Math.Atan2(c.X - X, c.Z - Z); }
+                    vcT = c != null ? d.Stat("vortexCd") : .4;
+                }
+            }
+            if (d.Stats.ContainsKey("hideIn")) { if (InShT > 0) InShT -= dt; if (hidCd > 0) hidCd -= dt; } // the turtle's time in his shell and his rest
             if (d.Stats.ContainsKey("warm")) wmT += dt; // a varan warms up
             if (d.Stats.ContainsKey("forge") && grounded && !(Net > 0) && (fgW = (fgW ?? 1.5) - dt) <= 0) fgW = ForgeOne() ? d.Stat("forge") : .4;
             if (d.Stats.ContainsKey("soul") && grounded && Souls >= d.Stat("soulN") && !(Net > 0)) SoulNova();
             if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
             if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
+            if (d.Stats.ContainsKey("ride") && !Dead && RideH == null && Arc == null)
+            {
+                // a remora looks for a big friend to ride
+                if (ridC > 0) ridC -= dt;
+                else if (grounded && !(Net > 0) && !(SleepT > 0) && !(GrabT > 0) && !b.HookOn(this)) { var h = RidePick(); ridC = h != null && RideLeap(h) ? 1 : .4; }
+            }
             if (d.Stats.ContainsKey("coil") && !Dead)
             {
                 // a boa coils round a foe
@@ -1250,6 +1345,12 @@ namespace BattleSim.Core
                 if (duelC <= 0 && DuelW == null && grounded && !Dead) { var v = DuelPick(); if (v != null) DuelStart(v); else duelC = .4; }
             }
             if (DuelW != null) DuelTick(dt);
+            if (d.Stats.ContainsKey("charm") && grounded && (songT = (songT ?? 2) - dt) <= 0)
+            {
+                // a siren's song: the foe fights for her side for a while
+                var v = PickCharm();
+                if (v != null) { b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
+            }
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) Raged = true;
             Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1);
             if (Swing >= 0)
@@ -1291,6 +1392,12 @@ namespace BattleSim.Core
                     else ventW = .3;
                 }
             }
+            if (d.Stats.ContainsKey("wave") && grounded)
+            {
+                // a triton's wave waits until two foes stand in its path, then rests waveCd s
+                waveT = (waveT ?? 1.5) - dt;
+                if (waveT <= 0) { if (PickWave(out var wx, out var wz, out var hit)) { WaveRoll(wx, wz, hit); waveT = d.Stat("waveCd"); } else waveT = .3; }
+            }
             if (d.Stats.ContainsKey("rootR") && grounded)
             {
                 // a treant's roots wait until two foes are close, then rest rootCd s
@@ -1306,14 +1413,14 @@ namespace BattleSim.Core
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
             Retarget -= dt;
-            if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Hidden && !Hidden) || (Target.Arc != null && d.Kind == "melee")) { PickTarget(); Retarget = b.Rand(.35, .6); }
+            if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Hidden && !Hidden) || (Target.Aloft && d.Kind == "melee")) { PickTarget(); Retarget = b.Rand(.35, .6); }
             var t = Target;
             if (t == null) return;
 
             double tdx = t.X - X, tdz = t.Z - Z, dist = Battle.Hypot(tdx, tdz); if (dist == 0) dist = .001;
             double reach = d.Range + R + t.R;
             bool want = dist > reach, away = false, canAct = true;
-            if (t.Arc != null && d.Kind == "melee") { want = dist > reach + 1; canAct = false; } // no blade reaches one in the air
+            if (t.Aloft && d.Kind == "melee") { want = dist > reach + 1; canAct = false; } // no blade reaches one in the air
             if (d.Kind == "heal" || d.Kind == "aura")
             {
                 if (t.Team != Team) { want = dist < 7; away = true; canAct = false; }
@@ -1565,7 +1672,7 @@ namespace BattleSim.Core
             // the rest of the field leaves two in a duel be; a blade does not go for one in the air
             if (foes.Any(f => f.DuelW != null) && foes.Any(f => f.DuelW == null)) foes = foes.Where(f => f.DuelW == null).ToList();
             if (foes.Any(f => f.Hidden) && foes.Any(f => !f.Hidden)) foes = foes.Where(f => !f.Hidden).ToList(); // the hidden are looked past while anyone else is in sight
-            if (Def.Kind == "melee" && foes.Any(f => f.Arc != null) && foes.Any(f => f.Arc == null)) foes = foes.Where(f => f.Arc == null).ToList();
+            if (Def.Kind == "melee" && foes.Any(f => f.Aloft) && foes.Any(f => !f.Aloft)) foes = foes.Where(f => !f.Aloft).ToList();
             // shooters whose shots pass through a ghost aim at someone else while they can
             if (ThruKind.Contains(Def.Kind) && foes.Any(f => f.Def.Has("ethereal")) && foes.Any(f => !f.Def.Has("ethereal"))) foes = foes.Where(f => !f.Def.Has("ethereal")).ToList();
             if (Def.Kind == "heal" || Def.Kind == "aura")
@@ -1868,7 +1975,7 @@ namespace BattleSim.Core
             foreach (var f in b.Alive(1 - Team))
             {
                 if (f.Dead || f.Removed || f.Under || f.Hidden || f.Arc != null || f.BcBy != null || f.BcV != null || f.DuelW != null || f.Def.Has("fly") || f.Def.Has("decoy") ||
-                    f.Def.Has("ethereal") || f.Def.Mass > d.Stat("coilMass") || f.Y > .3 || f.StoneT > 0) continue;
+                    f.Def.Has("ethereal") || f.Def.Mass > d.Stat("coilMass") || f.Y > .3 || f.StoneT > 0 || f.InShT > 0) continue;
                 double dd = Battle.Hypot(f.X - X, f.Z - Z);
                 if (dd > d.Range + R + f.R + .5) continue;
                 double sc = f.Def.Cost - dd * 5;
@@ -1906,6 +2013,265 @@ namespace BattleSim.Core
             if (Battle.OnGround(x, z)) { v.X = x; v.Z = z; }
             v.KX = v.KZ = 0; v.Face = Face + Math.PI; v.Wake = Math.Max(v.Wake, .15); Wake = Math.Max(Wake, .1); KX *= .5; KZ *= .5;
             if ((bcS -= dt) <= 0) { bcS = .5; v.Hurt(d.Stat("coilDmg") * .5, fx, fz, 0, 0, false, this); }
+        }
+
+        /// <summary>Up to grabN foes within the tentacles' reach but not already at its side, the most valuable first, archers and healers above all.</summary>
+        List<Fighter> PickGrab()
+        {
+            var d = Def;
+            var c = new List<(double s, Fighter f)>();
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f.Dead || f.Hidden || f.Def.Has("ethereal") || f.Def.Mass >= 5 || f.GrabT > 0 || f.Y > .3 || f.Y < -.3) continue;
+                double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                if (dd > d.Stat("grab") + f.R || dd < R + f.R + 1) continue;
+                c.Add((f.Def.Cost + (f.Def.Range > 3 || f.Def.Kind == "heal" || f.Def.Kind == "aura" ? 40 : 0) - dd * 3, f));
+            }
+            return c.Select((e, i) => (e, i)).OrderByDescending(x => x.e.s).ThenBy(x => x.i).Take((int)d.Stat("grabN")).Select(x => x.e.f).ToList();
+        }
+
+        /// <summary>A tentacle seizes the foe and hauls it to the kraken's side (it lands on land, else it is only held where it stands), then holds it `hold` s.</summary>
+        void Grab(Fighter t)
+        {
+            double dx = X - t.X, dz = Z - t.Z, dist = Battle.Hypot(dx, dz); if (dist == 0) dist = .01;
+            dx /= dist; dz /= dist;
+            t.Hurt(Def.Stat("grabDmg") * b.Rand(.85, 1.15), dx, dz, 0, 0, false, this);
+            if (t.Dead) return;
+            double D = Math.Max(0, dist - R - t.R - .5) * (t.Braced ? .5 : 1), vy = Clamp(3 + D * .4, 3.5, 7), a = Math.Exp(-.3 * 2 * vy / 24), air = (1 - a) / .3, k = D / (air + a / 6);
+            bool ok = D > .3;
+            if (ok) for (double f = D, f0 = Math.Max(0, k * air - .6); f >= f0; f -= .3) if (!Battle.OnGround(t.X + dx * f, t.Z + dz * f)) { ok = false; break; }
+            if (ok) { t.KX = dx * k; t.KZ = dz * k; t.VY = vy; }
+            if (t.Def.Id == "rider") t.LoseRunUp();
+            t.RootT = Math.Max(t.RootT, Def.Stat("hold") + (ok ? air : 0)); t.GrabT = t.RootT;
+            Attacking = .7;
+        }
+
+        /// <summary>The strip from the triton toward his target (within reach of the wave); the foes in it, if two or more.</summary>
+        bool PickWave(out double dx, out double dz, out List<Fighter> hit)
+        {
+            var t = Target; var d = Def; dx = dz = 0; hit = null;
+            if (t == null || t.Dead || t.Team == Team) return false;
+            dx = t.X - X; dz = t.Z - Z;
+            double L = Battle.Hypot(dx, dz); if (L == 0) L = .001;
+            if (L > d.Stat("wave")) return false;
+            dx /= L; dz /= L;
+            hit = new List<Fighter>();
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f.Dead) continue;
+                double px = f.X - X, pz = f.Z - Z, a = px * dx + pz * dz;
+                if (a < -.3 || a > d.Stat("wave") + f.R) continue;
+                if (Math.Abs(px * dz - pz * dx) < d.Stat("waveW") + f.R) hit.Add(f);
+            }
+            return hit.Count >= 2;
+        }
+
+        /// <summary>The trident strikes the ground and a wave rolls down the strip: each foe in it is hurt and thrown back along it.</summary>
+        void WaveRoll(double dx, double dz, List<Fighter> hit)
+        {
+            var d = Def; Attacking = .6; Face = Math.Atan2(dx, dz);
+            foreach (var f in hit) f.Hurt(d.Stat("waveDmg") * b.Rand(.85, 1.15), dx, dz, d.Stat("waveKnock"), d.Stat("waveLift"), false, this);
+            b.Waves.Add(new Battle.WaveFx { X = X, Z = Z, DX = dx, DZ = dz });
+        }
+
+        /// <summary>The foe with the most foes within vortexR of it (at least vortexN, itself counted), within 10 m of the priestess; ties to the nearer.</summary>
+        Fighter PickVortex()
+        {
+            var d = Def;
+            double R2 = d.Stat("vortexR") * d.Stat("vortexR");
+            var fs = b.Alive(1 - Team).Where(f => !f.Dead && !f.Under && !f.Removed && !f.Hidden && f.Y > -.3 && !f.Aloft && !(f.Def.Mass > 6)).ToList();
+            Fighter best = null; double bn = d.Stat("vortexN") - 1, bd = 1e9;
+            foreach (var f in fs)
+            {
+                double dd = Battle.Sq(f.X - X, f.Z - Z);
+                if (dd > 100) continue;
+                int n = 0;
+                foreach (var g in fs) if (Battle.Sq(g.X - f.X, g.Z - f.Z) < R2) n++;
+                if (n > bn || (n == bn && best != null && dd < bd)) { best = f; bn = n; bd = dd; }
+            }
+            return best;
+        }
+
+        /// <summary>Every foe within vortexR of the whirlpool's middle is dragged toward it (the heavy less), never off the land; a little hurt each half second.</summary>
+        void VortexPull(double dt)
+        {
+            var d = Def;
+            double R0 = d.Stat("vortexR"), cx = VX, cz = VZ;
+            bool tick = (vxTk -= dt) <= 0; if (tick) vxTk += .5;
+            foreach (var f in b.Alive(1 - Team).ToList())
+            {
+                if (f.Dead || f.Under || f.Removed || f.Y < -.3 || f.Aloft) continue;
+                double dx = cx - f.X, dz = cz - f.Z, L = Battle.Hypot(dx, dz);
+                if (L > R0 + f.R) continue;
+                if (L > .35 && Battle.OnGround(f.X + dx / L * .5, f.Z + dz / L * .5))
+                {
+                    double k = d.Stat("vortexPull") * Math.Min(1, L / 1.2) / Math.Max(1, f.Def.Mass / 2);
+                    f.KX += dx / L * k * 6 * dt; f.KZ += dz / L * k * 6 * dt;
+                }
+                if (tick) f.Hurt(d.Stat("vortexDmg"), 0, 0, 0, 0, false, this);
+            }
+        }
+
+        /// <summary>The most valuable foe within the song, up to charmMax gold, close ones first; not the undead, the hidden or stone; only from a side of four or more.</summary>
+        Fighter PickCharm()
+        {
+            var d = Def;
+            var foes = b.Alive(1 - Team);
+            int n = 0;
+            foreach (var f in foes) if (!f.Dead) n++;
+            if (n < 4) return null;
+            Fighter best = null; double bs = -1e9;
+            foreach (var f in foes)
+            {
+                if (f.Dead || f.Team0 != null || f.Def.Cost > d.Stat("charmMax") || f.Def.Race == "undead" || f.Hidden || f.StoneT > 0 || f.Y < -.3) continue;
+                double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                if (dd > d.Stat("aura") + f.R) continue;
+                double sc = f.Def.Cost - dd * 3;
+                if (sc > bs) { bs = sc; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>How high a fighter's head stands (a remora sits at .55 of it on her host's back).</summary>
+        internal static double HeadH(Fighter u)
+        {
+            switch (u.Def.Id)
+            {
+                case "beast": return 4.2;
+                case "mammoth": return 4.6;
+                case "sandworm": return 3.7;
+                case "catapult": case "ballista": case "bomber": return 2.8;
+                case "hammer": return 3;
+                case "chief": return 3.9;
+                case "stag": return 3.5;
+                case "slime": return 1.55;
+                case "jking": return 3.4;
+                case "pdragon": return 2.6;
+                case "slimelet": return 1;
+                case "droplet": return .95;
+                case "mimic": return 1.7;
+                case "studen": return 1.75;
+            }
+            if (u.Def.Has("mount")) return 3.1;
+            switch (u.Def.Id)
+            {
+                case "hound": return 1.2;
+                case "brute": case "heaver": return 2.75;
+                case "imp": return 1.75;
+                case "pixie": return 2.45;
+                case "devourer": return 3.6;
+                case "treant": return 3.9;
+                case "basilisk": return 2.3;
+                case "kraken": return 3.1;
+                case "griffin": return 3.3;
+                case "beetle": return 2.2;
+                case "sprayer": return 1.4;
+                case "mosquito": return 2.4;
+                case "wasp": return 2.5;
+                case "drakeling": return 2.75;
+                case "dragon": return 4.5;
+                case "cicada": return 1.5;
+                case "ant": return 1.15;
+                case "queen": return 1.9;
+                case "bolete": return 3;
+                case "ginger": return 3.6;
+                case "icegolem": return 3.1;
+                case "sprout": return 1.4;
+                case "harpy": case "storm": case "owl": return 3.15;
+                default: return 2.25;
+            }
+        }
+
+        static bool RideTaken(Fighter h)
+        {
+            var r = h.RidR;
+            return r != null && !r.Dead && !r.Removed && (r.RideH == h || (r.Arc != null && r.Arc.Ride && r.Arc.By == h));
+        }
+
+        /// <summary>The nearest big friend on foot within `ride` m with no remora on his back.</summary>
+        Fighter RidePick()
+        {
+            var d = Def;
+            Fighter best = null; double bd = 1e9;
+            foreach (var h in b.Alive(Team))
+            {
+                if (h == this || h.Dead || h.Removed || h.Under || h.Arc != null || h.Hidden || h.Def.Has("fly") || h.Def.Has("decoy") || h.Def.Mass < d.Stat("rideMass") ||
+                    h.Y > .3 || h.Y < -.2 || RideTaken(h)) continue;
+                double dd = Battle.Hypot(h.X - X, h.Z - Z);
+                if (dd > d.Stat("ride") + h.R) continue;
+                if (dd < bd) { bd = dd; best = h; }
+            }
+            return best;
+        }
+
+        bool RideLeap(Fighter h)
+        {
+            double L = Battle.Hypot(h.X - X, h.Z - Z);
+            Arc = new HeaveArc { X0 = X, Z0 = Z, Y0 = Y, X1 = h.X, Z1 = h.Z, T = .3 + L * .05, H = 1.4 + L * .12, By = h, Ride = true };
+            VY = 0; KX = KZ = 0; Target = null; h.RidR = this;
+            return true;
+        }
+
+        /// <summary>On his back if he is still there to ride, else on her feet.</summary>
+        void RideLand(Fighter h)
+        {
+            if (!Dead && h != null && !h.Dead && !h.Removed && !h.Under && h.Arc == null && h.RidR == this) { RideH = h; Y = h.Y + HeadH(h) * .55; Target = null; }
+            else { if (h != null && h.RidR == this) h.RidR = null; Retarget = 0; }
+        }
+
+        bool RideOk()
+        {
+            var h = RideH;
+            return h != null && h.RidR == this && !h.Dead && !h.Removed && !h.Under && h.Arc == null &&
+                !Dead && !Removed && !Under && Arc == null && !(Net > 0) && !(GrabT > 0) && !(StoneT > 0) && !(SleepT > 0) && !b.HookOn(this);
+        }
+
+        void RideOff()
+        {
+            var h = RideH ?? (Arc != null && Arc.Ride ? Arc.By : null);
+            RideH = null;
+            if (h != null && h.RidR == this) h.RidR = null;
+            Retarget = 0; Target = null; ridC = Math.Max(ridC, .8);
+            if (Y > .05) VY = Math.Max(VY, 1);
+        }
+
+        /// <summary>The nearest foe in reach from the host's back.</summary>
+        Fighter RidePrey()
+        {
+            double R0 = Def.Range + Def.Stat("rideK") + R, bd = 1e9;
+            Fighter best = null;
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f.Dead || f.Removed || f.Under || f.Hidden) continue;
+                double dd = Battle.Hypot(f.X - X, f.Z - Z) - f.R;
+                if (dd < R0 && dd < bd) { bd = dd; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>On her host's back, facing his way, she picks him clean (he mends) and throws at the nearest foe in reach.</summary>
+        void RemRide(double dt)
+        {
+            var h = RideH; var d = Def;
+            double o = h.R * .35, f = h.Face;
+            X = h.X - Math.Sin(f) * o; Z = h.Z - Math.Cos(f) * o; KX = KZ = 0; VY = 0; MoveX = h.MoveX; MoveZ = h.MoveZ;
+            Y += (h.Y + HeadH(h) * .55 - Y) * Math.Min(1, dt * 12);
+            if (d.Stats.ContainsKey("rideHeal") && h.Hp < h.MaxHp && !(h.Slow > 0) && !(h.VenomT > 0))
+            {
+                double h0 = h.Hp; h.Hp = Math.Min(h.MaxHp, h.Hp + d.Stat("rideHeal") * dt); Healed += h.Hp - h0;
+            }
+            Cd -= dt * (Haste ? 1.3 : 1);
+            if (Cd <= 0)
+            {
+                var t = RidePrey();
+                if (t != null)
+                {
+                    double dx = t.X - X, dz = t.Z - Z, L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
+                    Cd = d.Cooldown * b.Rand(.9, 1.1); Face = Math.Atan2(dx, dz); Target = t;
+                    Attack(t, dx / L, dz / L);
+                }
+                else { Cd = .2; Face = f; }
+            }
         }
 
         bool HeaveOne()
@@ -1952,6 +2318,7 @@ namespace BattleSim.Core
             if (s < 1) return true;
             Arc = null; Y = 0;
             var by = a.By;
+            if (a.Ride) { RideLand(by); return false; }
             if (a.Resc)
             {
                 // a swig from the winchman's flask
@@ -2032,7 +2399,7 @@ namespace BattleSim.Core
             Fighter best = null;
             foreach (var v in b.Alive(1 - Team))
             {
-                if (v.Dead || v.Removed || v.Def.Stats.ContainsKey("lend") || v.Hidden || v.DuelW != null || v.Hp < v.MaxHp * (fu + d.Stat("lendGap"))) continue;
+                if (v.Dead || v.Removed || v.Def.Stats.ContainsKey("lend") || v.Hidden || v.InShT > 0 || v.DuelW != null || v.Hp < v.MaxHp * (fu + d.Stat("lendGap"))) continue;
                 double L = d.Stat("lendR") + R + v.R;
                 if (Battle.Sq(v.X - X, v.Z - Z) > L * L) continue;
                 if (v.Hp > bs) { bs = v.Hp; best = v; }
@@ -2153,7 +2520,7 @@ namespace BattleSim.Core
             Fighter best = null;
             foreach (var f in b.Fighters)
             {
-                if (f == this || f.Dead || f.Removed || f.forged || f.Under || f.Team != Team || !(f.Def.Damage > 0) || f.Def.Stats.ContainsKey("forge") ||
+                if (f == this || f.Dead || f.Removed || f.forged || f.Under || f.HomeTeam != HomeTeam || !(f.Def.Damage > 0) || f.Def.Stats.ContainsKey("forge") ||
                     f.Master != null || f.From != null || f.Def.Cost <= 0) continue;
                 double dd = Battle.Sq(f.X - X, f.Z - Z);
                 if (dd > R2) continue;
