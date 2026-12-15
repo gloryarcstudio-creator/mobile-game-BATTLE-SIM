@@ -59,7 +59,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Has("fly")) // wings: the sky folk fly
                 {
@@ -167,6 +167,23 @@ namespace BattleSim
                 case "melee" when def.Stats.ContainsKey("dodge"): // a blade dancer: two short curved blades
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
+                    break;
+                case "melee" when def.Texts.ContainsKey("pilot"): // a walker: a tin box on legs with a great saw in front
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .7f, 0), new Vector3(r * 1.7f, h * .6f, r * 1.5f), BattleView.Hex(0x8a9096));
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .6f, r * 1.1f), new Vector3(r * 1.4f, .04f, r * 1.4f), BattleView.Hex(0xd8d8e0)).localRotation = Quaternion.Euler(90, 0, 0);
+                    break;
+                case "melee" when def.Stats.ContainsKey("trap"): // a trapper: an iron trap on his back
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .6f, -r * .8f), new Vector3(r * 1.2f, .06f, r * 1.2f), BattleView.Hex(0x8a8f98)).localRotation = Quaternion.Euler(90, 0, 0);
+                    break;
+                case "melee" when def.Stats.ContainsKey("bribe"): // a huckster: a fat purse of gold
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * .5f, r * .3f), Vector3.one * .3f, BattleView.Hex(0xffd23a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("jack"): // a card-sharp: a big white die
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), Vector3.one * .22f, BattleView.Hex(0xf6f2ea));
+                    break;
+                case "melee" when def.Stats.ContainsKey("bounty"): // a bounty hunter: a net bag and a long knife
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .5f), BattleView.Hex(0xd8d8e0));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(-r * .8f, h * .45f, -r * .3f), Vector3.one * .3f, BattleView.Hex(0xc8a060));
                     break;
                 case "melee" when def.Stats.ContainsKey("snatch"): // a griffin: a golden beak
                     Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .9f, r * .65f), new Vector3(.18f, .14f, .35f), BattleView.Hex(0xf2c94c));
