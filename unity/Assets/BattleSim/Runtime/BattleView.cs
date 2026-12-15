@@ -390,7 +390,8 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe");
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart");
+                arrowPool[i].GetChild(0).localScale = p.Kind == "dart" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive");
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");

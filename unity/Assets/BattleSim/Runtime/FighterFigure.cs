@@ -11,6 +11,8 @@ namespace BattleSim
         Color team;
         double lastHp;
         float flash, fall;
+        Material[] own;
+        bool stone;
 
         public static FighterFigure Make(Fighter f, Transform parent, Color team)
         {
@@ -56,7 +58,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Race == "demon") // little black horns
                 {
@@ -159,6 +161,28 @@ namespace BattleSim
                 case "melee" when def.Stats.ContainsKey("dodge"): // a blade dancer: two short curved blades
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
+                    break;
+                case "melee" when def.Has("stealth"): // a chameleon: a tall casque over the head and a curved dagger
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * 1.15f, -r * .2f), new Vector3(r * .5f, .3f, r * 1.1f), BattleView.Hex(0x5c8a2e));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .45f), BattleView.Hex(0xd8d8e0));
+                    break;
+                case "melee" when def.Stats.ContainsKey("gaze"): // a basilisk: a crest of spikes and yellow eyes
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * 1.12f, -r * .3f), new Vector3(.12f, .35f, r * 1.4f), BattleView.Hex(0x3e5a1e));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * 1f, r * .5f), new Vector3(r * .8f, .08f, .06f), BattleView.Hex(0xe0f26a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("warm"): // a varan: a sail along the back
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .9f, -r * .8f), new Vector3(.06f, h * .6f, r * 1.2f), BattleView.Hex(0xe0702a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("backstab"): // a snaketooth: a dark-red scarf and a dagger in each hand
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .85f, r * .5f), new Vector3(r * 1f, .15f, .08f), BattleView.Hex(0x8a1a20));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .4f), BattleView.Hex(0xd8d8e0));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .4f), BattleView.Hex(0xd8d8e0));
+                    break;
+                case "melee" when def.Stats.ContainsKey("coil"): // a boa: a thick coil round his middle
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .45f, 0), new Vector3(r * 2.1f, .12f, r * 2.1f), BattleView.Hex(0x9a8a4a));
+                    break;
+                case "dart": // a darter: a blowpipe
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .6f, h * .9f, r * .6f), new Vector3(.05f, .05f, .7f), BattleView.Hex(0x6b8a3a));
                     break;
                 case "melee" when def.Race == "demon": // an imp: a little trident
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), new Vector3(.05f, .05f, .8f), BattleView.Hex(0x2a2226));
@@ -287,7 +311,15 @@ namespace BattleSim
             float rage = (f.Raged ? 1.1f : 1) * (1 + .05f * f.Feast); // a raging orc swells up and shakes; a devourer grows with each foe he eats
             body.localScale = new Vector3(1 + flash, 1 - flash * 1.5f + atk * .08f, 1 + flash) * rage;
             body.localRotation = Quaternion.Euler(-atk * 12, 0, f.Raged ? Mathf.Sin(Time.time * 30) * 4 : 0);
-            body.gameObject.SetActive(!f.Under); // a miner underground is out of sight
+            body.gameObject.SetActive(!f.Under && !f.Hidden); // a miner underground or a chameleon in hiding is out of sight
+            if ((f.StoneT > 0) != stone)
+            {
+                // turned to stone by a basilisk: grey all over until it cracks off
+                stone = f.StoneT > 0;
+                if (own == null) { own = new Material[renderers.Length]; for (int i = 0; i < renderers.Length; i++) own[i] = renderers[i].sharedMaterial; }
+                for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = stone ? Materials.Get(BattleView.Hex(0xb4b6bd)) : own[i];
+            }
+            if (stone) return; // the pose held
             if (f.SleepT > 0) body.localRotation = Quaternion.Euler(0, 0, 14); // asleep: leaning a little
             if (f.DodgeT > 0) body.localPosition = new Vector3(Mathf.Sin((float)f.DodgeT / .3f * Mathf.PI) * .35f, 0, 0); else body.localPosition = Vector3.zero; // a dancer's slip aside
             if (f.Arc != null) body.localRotation = Quaternion.Euler(-90 * (float)f.Arc.Progress, 0, 0); // hurled: tumbling head first through the air

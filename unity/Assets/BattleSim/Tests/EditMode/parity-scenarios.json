@@ -1177,6 +1177,119 @@
     "time": 30.8,
     "runs": 200
    }
+  },
+  {
+   "name": "darters-vs-brawlers",
+   "groups": [
+    ["darter", 0, 8, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.66,
+    "time": 12.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "darters-vs-skeletons",
+   "groups": [
+    ["darter", 0, 6, 10],
+    ["brawler", 0, 5, 6],
+    ["skeleton", 1, 4, 6],
+    ["brawler", 1, 4, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.105,
+    "time": 20.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "chameleons-vs-archers",
+   "groups": [
+    ["chameleon", 0, 6, 6],
+    ["archer", 1, 6, 10],
+    ["brawler", 1, 6, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.68,
+    "time": 8.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "basilisk-vs-beasts",
+   "groups": [
+    ["basilisk", 0, 1, 6],
+    ["brawler", 0, 6, 6],
+    ["beast", 1, 1, 6],
+    ["brawler", 1, 6, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.995,
+    "time": 69.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "varans-vs-brawlers",
+   "groups": [
+    ["varan", 0, 5, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.275,
+    "time": 12.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "snaketeeth-vs-shields",
+   "groups": [
+    ["snaketooth", 0, 6, 6],
+    ["brawler", 0, 4, 6],
+    ["shield", 1, 4, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.485,
+    "time": 13.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "boas-vs-brawlers",
+   "groups": [
+    ["boa", 0, 4, 6],
+    ["archer", 0, 3, 10],
+    ["brawler", 1, 16, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.735,
+    "time": 14.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "lizards-vs-people",
+   "groups": [
+    ["darter", 0, 2, 10],
+    ["chameleon", 0, 1, 6],
+    ["basilisk", 0, 1, 6],
+    ["varan", 0, 1, 6],
+    ["snaketooth", 0, 1, 6],
+    ["boa", 0, 1, 6],
+    ["brawler", 1, 8, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 3, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.99,
+    "time": 26.3,
+    "runs": 200
+   }
   }
  ]
 }
