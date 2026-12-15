@@ -61,6 +61,11 @@ namespace BattleSim
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
                 Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
+                if (def.Has("fly")) // wings: the sky folk fly
+                {
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(-r * 1.3f, h * .75f, -r * .3f), new Vector3(r * 1.4f, .06f, r * .9f), BattleView.Hex(0xf2ead8)).localRotation = Quaternion.Euler(0, 0, 20);
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * 1.3f, h * .75f, -r * .3f), new Vector3(r * 1.4f, .06f, r * .9f), BattleView.Hex(0xf2ead8)).localRotation = Quaternion.Euler(0, 0, -20);
+                }
                 if (def.Race == "demon") // little black horns
                 {
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .4f, h * 1.12f, 0), new Vector3(.07f, .25f, .07f), BattleView.Hex(0x2a2226));
@@ -162,6 +167,20 @@ namespace BattleSim
                 case "melee" when def.Stats.ContainsKey("dodge"): // a blade dancer: two short curved blades
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .9f, h * .55f, r * .4f), new Vector3(.05f, .05f, .55f), BattleView.Hex(0xe8f0f8));
+                    break;
+                case "melee" when def.Stats.ContainsKey("snatch"): // a griffin: a golden beak
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .9f, r * .65f), new Vector3(.18f, .14f, .35f), BattleView.Hex(0xf2c94c));
+                    break;
+                case "melee" when def.Stats.ContainsKey("disarm"): // a gust-lasher: a long whip of wind
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .6f), new Vector3(.04f, .04f, 1.3f), BattleView.Hex(0xeef4fa));
+                    break;
+                case "zap": // a stormcaller: a staff with a crackling ball
+                case "aura" when def.Stats.ContainsKey("fence"): // a summer-lightning maiden: the same, smaller
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0x8a6a4a));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), Vector3.one * (def.Kind == "zap" ? .35f : .25f), BattleView.Hex(0xfff3a0));
+                    break;
+                case "aura" when def.Stats.ContainsKey("rain"): // a cloud maiden: a little rain cloud over her head
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.6f, 0), new Vector3(.8f, .3f, .6f), BattleView.Hex(0xdde6ee));
                     break;
                 case "melee" when def.Stats.ContainsKey("grab"): // a kraken: tentacles all round
                     for (int i = 0; i < 6; i++)
@@ -320,7 +339,7 @@ namespace BattleSim
 
         public void Sync(Fighter f, float dt, Color corpse)
         {
-            transform.position = new Vector3((float)f.X, (float)f.Y, (float)f.Z);
+            transform.position = new Vector3((float)f.X, (float)f.Y + (f.Def.Has("fly") && !f.Dead ? .5f + Mathf.Sin(Time.time * 4 + f.GetHashCode()) * .08f : 0), (float)f.Z); // a flier hovers
             transform.rotation = Quaternion.Euler(0, (float)f.Face * Mathf.Rad2Deg, 0);
             if (f.Hp < lastHp) flash = .12f;
             lastHp = f.Hp;

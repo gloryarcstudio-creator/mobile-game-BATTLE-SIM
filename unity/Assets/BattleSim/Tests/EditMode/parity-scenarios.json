@@ -1387,6 +1387,106 @@
     "time": 26.6,
     "runs": 200
    }
+  },
+  {
+   "name": "harpies-vs-archers",
+   "groups": [
+    ["harpy", 0, 6, 6],
+    ["archer", 1, 5, 10],
+    ["brawler", 1, 4, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.125,
+    "time": 9.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "storms-vs-brawlers",
+   "groups": [
+    ["storm", 0, 5, 10],
+    ["brawler", 0, 5, 6],
+    ["brawler", 1, 20, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.585,
+    "time": 10.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "griffin-vs-brawlers",
+   "groups": [
+    ["griffin", 0, 1, 6],
+    ["brawler", 0, 6, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.76,
+    "time": 16.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "cloudmaids-vs-kindlers",
+   "groups": [
+    ["cloudmaid", 0, 2, 10],
+    ["brawler", 0, 12, 6],
+    ["kindler", 1, 4, 6],
+    ["brawler", 1, 4, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.57,
+    "time": 11.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "gustlash-vs-beasts",
+   "groups": [
+    ["gustlash", 0, 3, 6],
+    ["brawler", 0, 6, 6],
+    ["beast", 1, 1, 6],
+    ["brawler", 1, 6, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.205,
+    "time": 36.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "zarnicas-vs-brawlers",
+   "groups": [
+    ["zarnica", 0, 2, 10],
+    ["brawler", 0, 10, 6],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.39,
+    "time": 8.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "sky-vs-people",
+   "groups": [
+    ["harpy", 0, 1, 6],
+    ["storm", 0, 1, 10],
+    ["griffin", 0, 1, 6],
+    ["cloudmaid", 0, 1, 10],
+    ["gustlash", 0, 1, 6],
+    ["zarnica", 0, 1, 10],
+    ["brawler", 1, 6, 6],
+    ["shield", 1, 1, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.955,
+    "time": 16.3,
+    "runs": 200
+   }
   }
  ]
 }
