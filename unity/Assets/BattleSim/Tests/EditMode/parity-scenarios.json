@@ -1681,6 +1681,116 @@
     "time": 32.9,
     "runs": 200
    }
+  },
+  {
+   "name": "beetles-vs-brawlers",
+   "groups": [
+    ["beetle", 0, 2, 6],
+    ["brawler", 1, 6, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.465,
+    "time": 19.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "beetle-vs-archers",
+   "groups": [
+    ["beetle", 0, 2, 6],
+    ["brawler", 0, 2, 6],
+    ["brawler", 1, 3, 6],
+    ["archer", 1, 5, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.785,
+    "time": 30.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "wasps-vs-brawlers",
+   "groups": [
+    ["wasp", 0, 4, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.64,
+    "time": 8.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "queen-vs-brawlers",
+   "groups": [
+    ["queen", 0, 1, 11],
+    ["brawler", 0, 3, 6],
+    ["brawler", 1, 4, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.71,
+    "time": 16.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "cicadas-vs-brawlers",
+   "groups": [
+    ["cicada", 0, 5, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.67,
+    "time": 15.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "mosquitoes-vs-brawlers",
+   "groups": [
+    ["mosquito", 0, 3, 6],
+    ["brawler", 0, 5, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.355,
+    "time": 10,
+    "runs": 200
+   }
+  },
+  {
+   "name": "sprayers-vs-brawlers",
+   "groups": [
+    ["sprayer", 0, 3, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.26,
+    "time": 11.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "insects-vs-people",
+   "groups": [
+    ["beetle", 0, 1, 6],
+    ["wasp", 0, 1, 6],
+    ["queen", 0, 1, 11],
+    ["cicada", 0, 1, 6],
+    ["mosquito", 0, 1, 6],
+    ["sprayer", 0, 1, 10],
+    ["brawler", 1, 6, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 3, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.25,
+    "time": 35.9,
+    "runs": 200
+   }
   }
  ]
 }

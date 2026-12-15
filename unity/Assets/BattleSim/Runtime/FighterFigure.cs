@@ -12,7 +12,7 @@ namespace BattleSim
         double lastHp;
         float flash, fall;
         Material[] own;
-        Transform shell, heart;
+        Transform shell, heart, wings, mark;
         bool stone;
 
         public static FighterFigure Make(Fighter f, Transform parent, Color team)
@@ -33,7 +33,31 @@ namespace BattleSim
 
             fig.body = new GameObject("Body").transform;
             fig.body.SetParent(go.transform, false);
-            if (def.Has("pet"))
+            if (def.Race == "insect")
+            {
+                // an insect: a head, a thorax and a big abdomen in the army's colour, low to the ground
+                string id = def.Id;
+                Color shellC = BattleView.Hex(id == "beetle" ? 0x3a3040 : id == "wasp" ? 0xf2c21a : id == "cicada" ? 0x8a6a3a : id == "mosquito" ? 0x5a5048 : id == "sprayer" ? 0x1e1a22 : 0x7a4a2a);
+                float L = r * (id == "queen" ? 2.6f : 2f);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, r * .9f, -L * .3f), new Vector3(r * 1.5f, r * 1.2f, L * .8f), team);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, r * 1f, L * .1f), new Vector3(r * 1.2f, r * 1.1f, r * 1.1f), shellC);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, r * 1.1f, L * .1f + r * .8f), Vector3.one * r * .8f, shellC);
+                Part(PrimitiveType.Cube, fig.body, new Vector3(-r * .25f, r * 1.6f, L * .1f + r * 1.1f), new Vector3(.03f, .03f, r * .9f), BattleView.Hex(0x2a2226)).localRotation = Quaternion.Euler(-35, -15, 0);
+                Part(PrimitiveType.Cube, fig.body, new Vector3(r * .25f, r * 1.6f, L * .1f + r * 1.1f), new Vector3(.03f, .03f, r * .9f), BattleView.Hex(0x2a2226)).localRotation = Quaternion.Euler(-35, 15, 0);
+                if (id == "beetle") Part(PrimitiveType.Cube, fig.body, new Vector3(0, r * 1.5f, L * .1f + r * 1.2f), new Vector3(.14f, .14f, r * 1.3f), BattleView.Hex(0x2a2226)).localRotation = Quaternion.Euler(-40, 0, 0); // the horn
+                if (id == "wasp") Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, r * .9f, -L * .3f), new Vector3(r * 1.55f, .06f, r * 1.55f), BattleView.Hex(0x2a2226)).localRotation = Quaternion.Euler(90, 0, 0); // a black stripe
+                if (id == "mosquito") Part(PrimitiveType.Cube, fig.body, new Vector3(0, r * .9f, L * .1f + r * 1.5f), new Vector3(.03f, .03f, r * 1.4f), BattleView.Hex(0x2a2226)); // the proboscis
+                if (id == "sprayer") Part(PrimitiveType.Sphere, fig.body, new Vector3(0, r * 1.15f, -L * .2f), new Vector3(r * 1.6f, r * .8f, L * .7f), team); // wing cases in the army's colour
+                if (def.Has("fly") || def.Stats.ContainsKey("molt"))
+                {
+                    // clear wings (a cicada's show only once she has molted)
+                    var w = new GameObject("Wings").transform; w.SetParent(fig.body, false);
+                    Part(PrimitiveType.Cube, w, new Vector3(-r * .9f, r * 1.7f, -L * .15f), new Vector3(r * 1.3f, .04f, L * .6f), BattleView.Hex(0xe8f0f6)).localRotation = Quaternion.Euler(0, 0, 18);
+                    Part(PrimitiveType.Cube, w, new Vector3(r * .9f, r * 1.7f, -L * .15f), new Vector3(r * 1.3f, .04f, L * .6f), BattleView.Hex(0xe8f0f6)).localRotation = Quaternion.Euler(0, 0, -18);
+                    if (!def.Has("fly")) { fig.wings = w; w.gameObject.SetActive(false); }
+                }
+            }
+            else if (def.Has("pet"))
             {
                 // a hound: a low body on four short legs, head forward
                 Part(PrimitiveType.Cube, fig.body, new Vector3(0, .45f, 0), new Vector3(.3f, .3f, .8f), BattleView.Hex(0x9a7a5a));
@@ -74,6 +98,10 @@ namespace BattleSim
             }
             switch (def.Kind)
             {
+                case "melee" when def.Race == "insect": // an insect has its weapons on it
+                case "aura" when def.Race == "insect":
+                case "dart" when def.Race == "insect":
+                    break;
                 case "melee" when def.Has("pet"): // a hound needs no weapon
                     break;
                 case "melee" when def.Has("brace"):
@@ -381,6 +409,7 @@ namespace BattleSim
             if (f.Dead)
             {
                 if (heart != null) heart.gameObject.SetActive(false);
+                if (mark != null) mark.gameObject.SetActive(false);
                 if (fall == 0) foreach (var r in renderers) if (r.sharedMaterial.color == team) r.sharedMaterial = Materials.Get(corpse);
                 fall = Mathf.Min(90, fall + dt * 300);
                 body.localRotation = Quaternion.Euler(fall, 0, 0);
@@ -405,6 +434,9 @@ namespace BattleSim
             if (shell != null) body.localScale = f.InShT > 0 ? new Vector3(1.1f, .55f, 1.1f) : body.localScale; // a turtle sinks down under his shell
             if (f.Team0 != null && heart == null) heart = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.6f, 0), Vector3.one * .3f, BattleView.Hex(0xff8fc8)); // charmed by a siren
             if (heart != null) heart.gameObject.SetActive(f.Team0 != null);
+            if (wings != null) wings.gameObject.SetActive(f.Molted); // a cicada out of her old skin has wings
+            if (f.MarkT > 0 && mark == null) mark = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.4f, 0), Vector3.one * .22f, BattleView.Hex(0xffd21a)); // a wasp's mark over the head
+            if (mark != null) mark.gameObject.SetActive(f.MarkT > 0);
             if (f.SleepT > 0) body.localRotation = Quaternion.Euler(0, 0, 14); // asleep: leaning a little
             if (f.DodgeT > 0) body.localPosition = new Vector3(Mathf.Sin((float)f.DodgeT / .3f * Mathf.PI) * .35f, 0, 0); else body.localPosition = Vector3.zero; // a dancer's slip aside
             if (f.Arc != null) body.localRotation = Quaternion.Euler(-90 * (float)f.Arc.Progress, 0, 0); // hurled: tumbling head first through the air

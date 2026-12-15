@@ -75,6 +75,7 @@ namespace BattleSim.Core
             "harpy", "storm", "griffin", "cloudmaid", "gustlash", "zarnica", // u16 sky folk
             "goblin", "trapper", "walker", "headhunter", "huckster", "sharper", // u17 goblins
             "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", // u18 giants // u13 dwarves
+            "beetle", "wasp", "queen", "ant", "cicada", "mosquito", "sprayer", // u19 insects
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -95,7 +96,7 @@ namespace BattleSim.Core
         public static bool OnGround(double x, double z) => x * x + z * z < IslandRadius * IslandRadius;
 
         /// <summary>Healers, drummers and banners alone cannot hurt anyone: a side with only them has lost.</summary>
-        bool Armed(int team) => deep[team] > 0 || alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "decoy" && (u.Def.Kind != "aura" || u.Def.Has("brood")));
+        bool Armed(int team) => deep[team] > 0 || alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "decoy" && (u.Def.Kind != "aura" || u.Def.Stats.ContainsKey("brood")));
 
         /// <summary>Fighters out of sight underground, per side: not in Alive, but the side still stands.</summary>
         readonly int[] deep = new int[2];
@@ -124,6 +125,7 @@ namespace BattleSim.Core
             foreach (var u in Fighters.Where(u => u.Dead && u.Def.Stats.ContainsKey("rise") && !u.Rose && !u.Removed && u.DeadT >= u.Def.Stat("rise")).ToList()) RiseBones(u);
             foreach (var nc in Fighters.Where(u => u.Def.Id == "necro" && !u.Dead && !u.Removed).ToList()) Raise(nc, dt);
             ReleasePacks();
+            foreach (var q in Fighters.Where(u => u.Def.Stats.ContainsKey("brood") && !u.Dead && !u.Removed).ToList()) Brood(q, dt);
             // every other step the fighters move in reverse order, so neither side always acts first (the prototype's flip)
             flip = !flip;
             int n = Fighters.Count;
@@ -562,6 +564,25 @@ namespace BattleSim.Core
         }
 
         /// <summary>At the first moment of the fight a houndsman's hounds stand a step ahead of him and are off.</summary>
+        /// <summary>The folk a mosquito gets no blood from.</summary>
+        internal static readonly HashSet<string> NoBlood = new HashSet<string> { "undead", "gear", "gem", "paper" };
+
+        /// <summary>A queen hatches an ant at her head every brood s while fewer than broodMax of hers live.</summary>
+        void Brood(Fighter q, double dt)
+        {
+            if (q.SleepT > 0) return;
+            q.BroodT = (q.BroodT ?? 1) - dt;
+            if (q.BroodT > 0) return;
+            q.BroodT = .3;
+            if (q.Y < -.2 || !OnGround(q.X, q.Z) || Fighters.Count(a => a.Master == q && !a.Dead && !a.Removed) >= q.Def.Stat("broodMax")) return;
+            double x = q.X + Math.Sin(q.Face) * 1.4, z = q.Z + Math.Cos(q.Face) * 1.4;
+            if (!OnGround(x, z)) { x = q.X; z = q.Z; }
+            var a0 = Add(new Placement("ant", q.Team, x, z));
+            a0.Master = q; a0.Face = q.Face;
+            q.Attacking = .8; q.Hatched++;
+            q.BroodT = q.Def.Stat("brood");
+        }
+
         void ReleasePacks()
         {
             foreach (var u in Fighters.ToList())
@@ -712,6 +733,7 @@ namespace BattleSim.Core
                         double sx = p.TX - p.SX;
                         dh.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .2, 0, true, p.Source);
                         if (!dh.Dead && p.Source.Def.Stats.ContainsKey("venom")) dh.Envenom(p.Source);
+                        if (!dh.Dead && p.Source.Def.Stats.ContainsKey("acid")) dh.AcidOn(p.Source);
                     }
                     continue;
                 }
@@ -1135,6 +1157,15 @@ namespace BattleSim.Core
         public double FearT, BribeT;
         public Fighter Fearer;
         double? tossT, bbT;
+        /// <summary>A queen's time to her next ant, and how many she hatched.</summary>
+        internal double? BroodT;
+        public int Hatched;
+        /// <summary>A wasp's mark (seconds left, extra harm) and a sprayer's acid (doses, extra harm a dose).</summary>
+        public double MarkT, MarkK, AcK;
+        public int AcN;
+        /// <summary>A beetle's horn rest; a cicada out of her old skin.</summary>
+        double tsT;
+        public bool Molted;
         double purse = -1;
         bool ejected;
         /// <summary>A card-sharp's last die: a six (a crushing blow) or a one (a fumble).</summary>
@@ -1183,9 +1214,17 @@ namespace BattleSim.Core
             // no one comes between two in a duel; the duelist strikes duelK times as hard in his
             if (src != null && src != this && ((DuelW != null && src != DuelW) || (src.DuelW != null && src.DuelW != this))) return 0;
             if (src != null && src.DuelW == this && src.Def.Stats.ContainsKey("duelK") && amount > 0) amount *= src.Def.Stat("duelK");
+            if (MarkT > 0) amount *= 1 + MarkK; // a wasp's mark
+            if (AcN > 0 && amount > 0) amount *= 1 + AcN * AcK; // armour eaten by a beetle's acid
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (StoneT > 0) { amount *= .5; knock = lift = 0; } // stone takes half and does not budge
+            if (Def.Stats.ContainsKey("shell") && src != null && src != this && (ranged || knock > 0))
+            {
+                // a beetle: a blow or a shot from within 60 degrees of his front
+                double ox = src.X - X, oz = src.Z - Z, L0 = Battle.Hypot(ox, oz);
+                if (L0 > .01 && ox * Math.Sin(Face) + oz * Math.Cos(Face) > L0 * .5) { amount *= Def.Stat("shell"); knock *= .5; lift *= .5; }
+            }
             if (ranged && Def.Stats.TryGetValue("armor", out var armor)) amount *= armor;
             if (ranged && Def.Has("fly")) amount *= 1.5; // a flier is an easy mark for shots and stones
             if (Braced) { knock *= .35; lift *= .35; if (src != null && src.Def.Id == "beast") amount *= .75; }
@@ -1214,6 +1253,7 @@ namespace BattleSim.Core
                 // hurt below hideAt, the turtle pulls into his shell
                 InShT = Def.Stat("hideIn"); hidCd = Def.Stat("hideCd"); Wake = Math.Max(Wake, Def.Stat("hideIn"));
             }
+            if (Hp <= 0 && Def.Stats.ContainsKey("molt") && !Molted && Y > -.5) { Molt(dx, dz); return amount; } // the first death only splits the cicada's skin
             if (Hp <= 0)
             {
                 if (src != null && (src.Team0 == null && Team0 == null ? src.Team != Team : src.HomeTeam != HomeTeam))
@@ -1226,6 +1266,55 @@ namespace BattleSim.Core
                 Die();
             }
             return amount;
+        }
+
+        /// <summary>The old skin splits: she leaps out of it away from the blow, winged and quicker, with molt of her health and her banes shaken off.</summary>
+        void Molt(double dx, double dz)
+        {
+            var d = Def;
+            Molted = true; Hp = MaxHp * d.Stat("molt"); Speed *= d.Stat("moltSpd"); Attacking = 0; Target = null;
+            if (BurnT > .02) BurnT = .02;
+            if (VenomT > .02) VenomT = .02;
+            if (Net > .02) Net = .02;
+            if (RootT > .02) RootT = .02;
+            if (MarkT > .02) MarkT = .02;
+            KX += dx * 4; KZ += dz * 4; VY += 4;
+        }
+
+        /// <summary>A wasp's sting marks the foe for markDur s (the strongest mark holds).</summary>
+        void MarkFoe(Fighter t)
+        {
+            t.MarkK = t.MarkT > 0 ? Math.Max(t.MarkK, Def.Stat("mark")) : Def.Stat("mark");
+            t.MarkT = Def.Stat("markDur");
+        }
+
+        /// <summary>A mosquito's bite: the friend within transR worst hurt by share (himself only if nobody else is) gets dmg*transfuse back.</summary>
+        void Transfuse(Fighter t)
+        {
+            var d = Def;
+            if (t.Def.Has("decoy") || Battle.NoBlood.Contains(t.Def.Race)) return;
+            double R2 = d.Stat("transR") * d.Stat("transR"), bs = 1;
+            Fighter best = null;
+            foreach (var f in b.Alive(Team))
+            {
+                if (f == this || f.Dead || f.Removed || f.Def.Has("decoy") || f.Under || f.Hp >= f.MaxHp || Battle.Sq(f.X - X, f.Z - Z) > R2) continue;
+                double sh = f.Hp / f.MaxHp;
+                if (sh < bs) { bs = sh; best = f; }
+            }
+            if (best == null && Hp < MaxHp) best = this;
+            if (best == null) return;
+            double h = Math.Min(best.MaxHp - best.Hp, d.Damage * d.Stat("transfuse"));
+            if (h <= 0) return;
+            best.Hp += h; Healed += h;
+        }
+
+        /// <summary>A beetle's acid eats into the foe's armour: one more dose, up to acidMax, to the end of the battle.</summary>
+        internal void AcidOn(Fighter src)
+        {
+            var d = src.Def;
+            if (Def.Has("decoy")) return;
+            if (AcN < d.Stat("acidMax")) AcN++;
+            AcK = Math.Max(AcK, d.Stat("acid"));
         }
 
         void Die()
@@ -1405,6 +1494,8 @@ namespace BattleSim.Core
                     }
                 }
             }
+            if (MarkT > 0) MarkT -= dt; // a wasp's mark wears off
+            if (d.Stats.ContainsKey("toss") && tsT > 0) tsT -= dt; // a beetle's horn rests
             if (VenomT > 0)
             {
                 // a tick of venom every half second for each dose (armour does not help)
@@ -1634,7 +1725,7 @@ namespace BattleSim.Core
             if (d.Kind == "heal" || d.Kind == "aura")
             {
                 if (t.Team != Team) { want = dist < 7; away = true; canAct = false; }
-                else if (d.Kind == "aura" || t.Hp >= t.MaxHp * .97) { reach = d.Kind == "aura" ? (d.Stats.ContainsKey("fence") ? 4 : 2.5) : 3; want = dist > reach; canAct = false; }
+                else if (d.Kind == "aura" || t.Hp >= t.MaxHp * .97) { reach = d.Kind == "aura" ? (d.Stats.ContainsKey("brood") ? 5 : d.Stats.ContainsKey("fence") ? 4 : 2.5) : 3; want = dist > reach; canAct = false; }
             }
             bool rider = d.Id == "rider";
             if (rider)
@@ -1791,6 +1882,15 @@ namespace BattleSim.Core
         void Attack(Fighter t, double nx, double nz)
         {
             var d = Def;
+            if (d.Stats.ContainsKey("toss") && !(tsT > 0) && !t.Def.Has("fly") && !t.Def.Has("ethereal") && t.Def.Mass <= 2.5 && t.Y < .3)
+            {
+                // a beetle's horn throws the foe high into the air
+                Attacking = .3; tsT = d.Stat("toss");
+                if (t.Dodged()) return;
+                t.Hurt(d.Damage * d.Stat("tossF") * b.Rand(.9, 1.1), nx, nz, d.Stat("tossKnock"), d.Stat("tossLift"), false, this);
+                if (!t.Dead) t.Wake = Math.Max(t.Wake, .8);
+                return;
+            }
             switch (d.Kind)
             {
                 case "melee":
@@ -1806,9 +1906,11 @@ namespace BattleSim.Core
                     t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1)
                         * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
                         nx, nz, d.Stat("knock") * (amb > 1 ? 2 : 1) * (d.Stats.ContainsKey("jack") ? (dc6 ? 2.5 : dc1 ? 0 : 1) : 1), .8, false, this);
+                    if (d.Stats.ContainsKey("transfuse") && hp0 > t.Hp) Transfuse(t);
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
                     if (d.Stats.ContainsKey("fell") && t.Dead && hp0 > 0) FellChain(t, nx, nz, null, 0);
+                    if (d.Stats.ContainsKey("mark") && !t.Dead) MarkFoe(t);
                     break;
                 case "charge":
                     RiderStrike(t, nx, nz);
@@ -1907,7 +2009,7 @@ namespace BattleSim.Core
                 double A2 = Def.Stat("aura") * Def.Stat("aura");
                 foreach (var u in friends)
                 {
-                    if (u == this || u.Def.Kind == "heal" || u.Def.Kind == "aura") continue;
+                    if (u == this || u.Def.Kind == "heal" || u.Def.Kind == "aura" || (Def.Stats.ContainsKey("brood") && u.Def.Has("pet")) || u.Def.Has("decoy")) continue; // a queen does not follow her ants into the fight
                     double dd = Battle.Hypot(u.X - X, u.Z - Z), need = 1 - u.Hp / u.MaxHp;
                     double score = Def.Kind == "heal" && need > .03 ? dd - need * 20 : dd + 40;
                     if (Def.Kind == "aura")
@@ -2135,6 +2237,15 @@ namespace BattleSim.Core
                     double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8);
                     double sc = dd > 7 ? dd : dd - (1 - f.Hp / f.MaxHp) * 6 - (f.Hp < f.MaxHp * Def.Stat("cull") ? 4 : 0);
                     if (sc < bd) { bd = sc; best = f; }
+                }
+            }
+            else if (Def.Id == "wasp")
+            {
+                // the nearest foe not yet marked (a fresh mark counts as 3 m further)
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8) + (f.MarkT > 1.5 ? 3 : 0);
+                    if (dd < bd) { bd = dd; best = f; }
                 }
             }
             else
