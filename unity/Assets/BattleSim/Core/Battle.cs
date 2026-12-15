@@ -73,7 +73,8 @@ namespace BattleSim.Core
             "darter", "chameleon", "basilisk", "varan", "snaketooth", "boa", // u14 lizards
             "siren", "triton", "kraken", "turtle", "tidepriest", "remora", // u15 sea folk
             "harpy", "storm", "griffin", "cloudmaid", "gustlash", "zarnica", // u16 sky folk
-            "goblin", "trapper", "walker", "headhunter", "huckster", "sharper", // u17 goblins // u13 dwarves
+            "goblin", "trapper", "walker", "headhunter", "huckster", "sharper", // u17 goblins
+            "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", // u18 giants // u13 dwarves
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -129,6 +130,7 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { var u = Fighters[flip ? n - 1 - i : i]; if (!u.Removed) u.Update(dt); }
             Separate();
             UpdateArrows(dt);
+            UpdateRolls(dt);
             UpdateShots(dt);
             UpdateBolts(dt);
             UpdateHooks(dt);
@@ -366,6 +368,50 @@ namespace BattleSim.Core
                     break;
                 }
             }
+        }
+
+        internal double fellOver;
+
+        /// <summary>A giant's boulder rolling along the ground: it strikes up to rollN foes in its track (each less), stops at a heavy one or at the edge.</summary>
+        public sealed class Roll { public int Team; public Fighter Src; public double X, Z, UX, UZ, Left, V, Dmg, Fall, Knock, Ang; public int N, Max; public readonly List<Fighter> Hit = new List<Fighter>(); public double Stop = -1; }
+        public readonly List<Roll> Rolls = new List<Roll>();
+
+        internal void RollBoulder(Fighter from, Fighter t)
+        {
+            double dx = t.X - from.X, dz = t.Z - from.Z, L = Hypot(dx, dz); if (L == 0) L = 1;
+            var d = from.Def;
+            Rolls.Add(new Roll { Team = from.Team, Src = from, X = from.X + dx / L * 1.1, Z = from.Z + dz / L * 1.1, UX = dx / L, UZ = dz / L, Left = d.Stat("roll"), V = d.Stat("rollV"), Dmg = d.Damage, Max = (int)d.Stat("rollN"), Fall = d.Stat("rollFall"), Knock = d.Stat("knock") });
+        }
+
+        void UpdateRolls(double dt)
+        {
+            for (int i = Rolls.Count - 1; i >= 0; i--)
+            {
+                var p = Rolls[i];
+                if (p.Stop >= 0) { if ((p.Stop -= dt) <= 0) Rolls.RemoveAt(i); continue; } // it lies where it stopped for a moment
+                if (RollStep(p, dt)) { if (OnGround(p.X, p.Z)) p.Stop = 2; else Rolls.RemoveAt(i); }
+            }
+        }
+
+        bool RollStep(Roll p, double dt)
+        {
+            double step = Math.Min(p.Left, p.V * dt), x0 = p.X, z0 = p.Z;
+            p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step; p.V = Math.Max(5, p.V - dt * 2);
+            if (!OnGround(p.X, p.Z)) return true;
+            foreach (var u in alive[1 - p.Team].ToList())
+            {
+                if (u.Dead || u.Def.Has("fly") || u.Def.Has("ethereal") || u.Under || u.Y > .6 || p.Hit.Contains(u)) continue;
+                double ox = u.X - x0, oz = u.Z - z0, along = ox * p.UX + oz * p.UZ;
+                if (along < -u.R || along > step + u.R) continue;
+                double side = ox * p.UZ - oz * p.UX;
+                if (Math.Abs(side) > u.R + .5) continue;
+                double sd = side >= 0 ? 1 : -1, f = Math.Pow(p.Fall, p.N);
+                u.Hurt(p.Dmg * f * Rand(.9, 1.1), p.UX + p.UZ * sd * .9, p.UZ - p.UX * sd * .9, p.Knock * f, 3 * f, false, p.Src);
+                p.Hit.Add(u); p.N++;
+                if (u.Def.Mass >= 5 || p.N >= p.Max) { p.Left = 0; return true; }
+            }
+            p.Ang += step / .6;
+            return p.Left <= 0;
         }
 
         internal void Shoot(Fighter from, Fighter t, string kind)
@@ -1093,6 +1139,12 @@ namespace BattleSim.Core
         bool ejected;
         /// <summary>A card-sharp's last die: a six (a crushing blow) or a one (a fumble).</summary>
         bool dc6, dc1;
+        bool skinUsed, selfStone;
+        /// <summary>Hurled by a bouncer: he crashes down on his own side.</summary>
+        internal Fighter Flung;
+        double? flT;
+        /// <summary>An avenger's grudge: a share of every hurt, all spent on his next blow.</summary>
+        public double Grudge;
         public bool Dead, Removed, Fell;
         public Fighter Target, Near;
         /// <summary>Seconds since the last swing, shot or heal (for animation).</summary>
@@ -1140,8 +1192,10 @@ namespace BattleSim.Core
             if (Guard > 0) { amount *= 1 - Guard; knock *= .6; lift *= .6; }
             if (Def.Stats.ContainsKey("lull") && LulT > 0 && amount > 0 && (knock > 0 || lift > 0 || ranged)) { LulT = 0; lulW = Math.Max(lulW, .4); } // a blow or a shot breaks the harpist's tune
             if (SleepT > 0 && (knock > 0 || lift > 0 || ranged)) { amount *= 2; SleepT = 0; Wake = Math.Max(Wake, .3); } // a blow or a shot wakes a sleeper and lands twice as hard
+            if (src != null && src.Def.Stats.ContainsKey("fell") && amount > Hp) b.fellOver = amount - Hp; // what is left of a woodcutter's blow
             amount = Math.Min(amount, Hp);
             Hp -= amount;
+            if (Def.Stats.ContainsKey("grudge") && amount > 0 && src != null && src != this && src.Team != Team) Grudge = Math.Min(Def.Stat("grudgeMax"), Grudge + amount * Def.Stat("grudge")); // the avenger remembers
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
             dx /= L; dz /= L;
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
@@ -1180,6 +1234,7 @@ namespace BattleSim.Core
             if (Team0 != null) b.Uncharm(this); // a charmed fighter falls on its own side
             Dead = true; Hp = 0;
             Hidden = false;
+            if (Def.Stats.ContainsKey("topple") && Y > -.5) Topple(); // the colossus falls on his foes
             if (Def.Stats.ContainsKey("burst")) FireBurst();
             if (DuelW != null) DuelEnd();
             if (Def.Has("curse")) CurseKiller();
@@ -1297,7 +1352,7 @@ namespace BattleSim.Core
             X += KX * dt; Z += KZ * dt;
             bool g = Y > -1 && (Battle.OnGround(X, Z) || (d.Has("fly") && !Dead)), sinking = Dead && DeadT > 6;
             if (RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; }
-            if (g && !sinking && Y < 0) { Y = 0; VY = 0; }
+            if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); Y = 0; VY = 0; } // a flung foe crashes down
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-6 * dt) : Math.Exp(-.3 * dt);
             KX *= fr; KZ *= fr;
@@ -1363,6 +1418,12 @@ namespace BattleSim.Core
                 if (!cloaked) { cloaked = true; Hidden = true; hideT = 0; }
                 if (hideT > 0 && (hideT -= dt) <= 0 && !Hidden) { Hidden = true; hideT = 0; }
             }
+            if (d.Stats.ContainsKey("stoneskin") && !Dead && !skinUsed && !(StoneT > 0) && Hp < MaxHp * d.Stat("stoneAt") && Y > -.2)
+            {
+                // the troll, badly hurt, turns to stone of his own will (once a fight) and heals inside it
+                skinUsed = selfStone = true; StoneT = d.Stat("stoneDur"); KX = KZ = 0; MoveX = MoveZ = 0;
+            }
+            if (StoneT > 0 && selfStone) { Hp = Math.Min(MaxHp, Hp + MaxHp * d.Stat("stoneHeal") / d.Stat("stoneDur") * dt); if (StoneT <= dt) selfStone = false; }
             if (RideH != null) { if (RideOk()) { RemRide(dt); return; } RideOff(); }
             if (StoneT > 0)
             {
@@ -1527,6 +1588,12 @@ namespace BattleSim.Core
                     }
                     tossT = ok ? d.Stat("trapCd") : .3;
                 }
+            }
+            if (d.Stats.ContainsKey("fling") && grounded)
+            {
+                // a bouncer waits for a light foe in reach, then rests `fling` s
+                flT = (flT ?? 1.5) - dt;
+                if (flT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Fling(t0, PickFling(t0)); flT = d.Stat("fling"); } else flT = .3; }
             }
             if (d.Stats.ContainsKey("snatch") && grounded)
             {
@@ -1734,12 +1801,14 @@ namespace BattleSim.Core
                     if (t.Dodged()) break;
                     if (d.Stats.ContainsKey("chill")) t.Slow = Math.Max(t.Slow, d.Stat("chill")); // a ghost's icy touch
                     bool cull = d.Stats.ContainsKey("cull") && t.Hp < t.MaxHp * d.Stat("cull");
+                    double hp0 = t.Hp; b.fellOver = 0;
                     bool bst = d.Stats.ContainsKey("backstab") && BackOf(t, this);
                     t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1)
-                        * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1),
+                        * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
                         nx, nz, d.Stat("knock") * (amb > 1 ? 2 : 1) * (d.Stats.ContainsKey("jack") ? (dc6 ? 2.5 : dc1 ? 0 : 1) : 1), .8, false, this);
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
+                    if (d.Stats.ContainsKey("fell") && t.Dead && hp0 > 0) FellChain(t, nx, nz, null, 0);
                     break;
                 case "charge":
                     RiderStrike(t, nx, nz);
@@ -1785,6 +1854,10 @@ namespace BattleSim.Core
                 case "dart":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
+                    break;
+                case "roll":
+                    Attacking = .3;
+                    b.RollBoulder(this, t);
                     break;
                 case "zap":
                     Attacking = .3;
@@ -2636,6 +2709,104 @@ namespace BattleSim.Core
             g.From = this; g.Face = Face; g.VY = 6;
         }
         internal bool Ejected => ejected;
+
+        double SpendGrudge() { double g = Grudge; Grudge = 0; return g; }
+
+        /// <summary>Where to throw t: the foe within flingR m of the bouncer with the most of its side within 2 m; with none, 5 m back over his shoulder.</summary>
+        (double x, double z) PickFling(Fighter t)
+        {
+            var d = Def; double R2 = d.Stat("flingR") * d.Stat("flingR"); Fighter best = null; int bn = 0;
+            foreach (var f in b.Alive(t.Team))
+            {
+                if (f == t || f.Dead || f.Def.Has("fly") || f.Def.Has("ethereal") || f.Under || Battle.Sq(f.X - X, f.Z - Z) > R2 || Battle.Sq(f.X - t.X, f.Z - t.Z) < 6.25) continue;
+                int n = 0;
+                foreach (var o in b.Alive(t.Team)) if (o != t && !o.Dead && Battle.Sq(o.X - f.X, o.Z - f.Z) < 4) n++;
+                if (n > bn) { bn = n; best = f; }
+            }
+            if (best != null) return (best.X, best.Z);
+            double bx = X - t.X, bz = Z - t.Z, L = Battle.Hypot(bx, bz); if (L == 0) L = .01;
+            return (X + bx / L * 5, Z + bz / L * 5);
+        }
+
+        /// <summary>The bouncer heaves the foe up and hurls it in an arc onto the spot; a braced shield flies only part of the way.</summary>
+        void Fling(Fighter t, (double x, double z) to)
+        {
+            double bx = to.x - t.X, bz = to.z - t.Z, D = Battle.Hypot(bx, bz); if (D == 0) D = .01;
+            bx /= D; bz /= D;
+            double vy = 7.5, a = Math.Exp(-.3 * 2 * vy / 24), air = (1 - a) / .3, k = D * (t.Braced ? .6 : 1) / (air + a / 6);
+            t.KX = bx * k; t.KZ = bz * k; t.VY = vy; t.Wake = 1.3; t.Flung = this;
+            if (t.Def.Id == "rider") t.LoseRunUp();
+            Attacking = .6; Face = Math.Atan2(t.X - X, t.Z - Z);
+        }
+
+        /// <summary>The flung foe crashes down: it and every one of its side within flingAoe m are hurt (less towards the edge) and knocked flat, outward.</summary>
+        void FlingLand()
+        {
+            var u = Flung; var d = u.Def; double R0 = d.Stat("flingAoe"); Flung = null;
+            foreach (var f in b.Alive(Team).ToList())
+            {
+                if (f == this || f.Dead || f.Def.Has("fly") || f.Def.Has("ethereal") || f.Under) continue;
+                double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz);
+                if (dd > R0 + f.R) continue;
+                double k = 1 - dd / (R0 + f.R) * .5;
+                f.Hurt(d.Stat("flingDmg") * k, dd > .01 ? dx : .01, dz, 3 * k, 2 * k, false, u);
+            }
+            if (!Dead) Hurt(d.Stat("flingDmg"), .01, 0, 0, 0, false, u);
+        }
+
+        /// <summary>The felled one topples like a cut tree onto every foe in a line behind it, who takes what was left of the blow; whoever falls under it topples on.</summary>
+        void FellChain(Fighter t, double nx, double nz, double? over, int depth)
+        {
+            var d = Def;
+            double L = Battle.Hypot(nx, nz); if (L == 0) L = 1;
+            double dx = nx / L, dz = nz / L;
+            if (over == null) { over = b.fellOver; depth = 1; }
+            b.fellOver = 0;
+            var hit = new List<Fighter>();
+            foreach (var v in b.Fighters)
+            {
+                if (v == t || v.Dead || v.Removed || v.Team == Team || v.Under || v.Hidden || v.Def.Has("fly") || v.Def.Has("decoy") || v.Y > .6) continue;
+                double ox = v.X - t.X, oz = v.Z - t.Z, al = ox * dx + oz * dz, sd = Math.Abs(ox * dz - oz * dx);
+                if (al <= 0 || al > t.R + d.Stat("fellL") + v.R || sd > d.Stat("fellW") + v.R) continue;
+                hit.Add(v);
+            }
+            if (hit.Count == 0) return;
+            double dmg = Math.Max(d.Stat("fellMin"), over.Value) * d.Stat("fellK");
+            var next = new List<(Fighter v, double o)>();
+            foreach (var v in hit)
+            {
+                b.fellOver = 0;
+                v.Hurt(dmg, dx, dz, d.Stat("fellKnock"), .4, false, this);
+                if (!v.Dead) v.Wake = Math.Max(v.Wake, d.Stat("fellStun"));
+                else if (depth < d.Stat("fell")) next.Add((v, b.fellOver));
+            }
+            b.fellOver = 0;
+            foreach (var (v, o) in next) FellChain(v, v.X - t.X, v.Z - t.Z, o, depth + 1);
+        }
+
+        /// <summary>Of 16 ways round, the strip (topple m long, toppleW wide) holding the most worth of foes; all in it are crushed.</summary>
+        void Topple()
+        {
+            var d = Def; double L = d.Stat("topple"), W2 = d.Stat("toppleW") / 2;
+            var foes = b.Alive(1 - Team).Where(f => !f.Dead && !f.Removed && !f.Under && !f.Def.Has("fly") && !f.Def.Has("decoy") && f.Y > -.3 && f.Y < 1.2).ToList();
+            bool InStrip(Fighter f, double cx, double cz)
+            {
+                double ox = f.X - X, oz = f.Z - Z, al = ox * cx + oz * cz;
+                return al > -f.R && al < L + f.R && Math.Abs(ox * cz - oz * cx) < W2 + f.R;
+            }
+            double bw = 0, bcx = 0, bcz = 0; bool any = false;
+            for (int k = 0; k < 16; k++)
+            {
+                double a = k * Math.PI / 8, cx = Math.Sin(a), cz = Math.Cos(a), w = 0;
+                foreach (var f in foes) if (InStrip(f, cx, cz)) w += f.Def.Cost != 0 ? f.Def.Cost : 1;
+                if (w > bw) { bw = w; bcx = cx; bcz = cz; any = true; }
+            }
+            if (!any) return;
+            foreach (var f in foes) if (InStrip(f, bcx, bcz)) f.Hurt(d.Stat("toppleDmg"), bcx, bcz, d.Stat("toppleKnock"), 2.5, false, this);
+            FallX = bcx; FallZ = bcz;
+        }
+        /// <summary>The way a toppled colossus fell (for drawing).</summary>
+        public double FallX, FallZ;
 
         bool HeaveOne()
         {

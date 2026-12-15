@@ -1586,6 +1586,101 @@
     "time": 14.4,
     "runs": 200
    }
+  },
+  {
+   "name": "trolls-vs-brawlers",
+   "groups": [
+    ["troll", 0, 3, 6],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.92,
+    "time": 18.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "hurlers-vs-brawlers",
+   "groups": [
+    ["hurler", 0, 2, 10],
+    ["brawler", 0, 6, 6],
+    ["brawler", 1, 22, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.285,
+    "time": 15.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bouncer-vs-brawlers",
+   "groups": [
+    ["bouncer", 0, 1, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.675,
+    "time": 17.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "avengers-vs-brawlers",
+   "groups": [
+    ["avenger", 0, 2, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.915,
+    "time": 12.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "colossus-vs-brawlers",
+   "groups": [
+    ["colossus", 0, 1, 6],
+    ["brawler", 0, 7, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.63,
+    "time": 19,
+    "runs": 200
+   }
+  },
+  {
+   "name": "lumber-vs-brawlers",
+   "groups": [
+    ["lumber", 0, 2, 6],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.135,
+    "time": 10.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "giants-vs-people",
+   "groups": [
+    ["troll", 0, 1, 6],
+    ["hurler", 0, 1, 10],
+    ["bouncer", 0, 1, 6],
+    ["avenger", 0, 1, 6],
+    ["colossus", 0, 1, 6],
+    ["lumber", 0, 1, 6],
+    ["brawler", 1, 20, 6],
+    ["shield", 1, 4, 6],
+    ["archer", 1, 6, 10],
+    ["healer", 1, 2, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.3,
+    "time": 32.9,
+    "runs": 200
+   }
   }
  ]
 }
