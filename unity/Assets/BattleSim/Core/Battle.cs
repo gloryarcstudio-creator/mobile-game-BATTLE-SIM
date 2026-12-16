@@ -54,6 +54,9 @@ namespace BattleSim.Core
             Loose = new Random((int)seed);
             Blockers.AddRange(Map.RuinBlockers()); // the field's colonnades are solid
             FieldClock = 0;
+            kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
+            pits = Map.Traps.Select(p => new Pit { X = p.x, Z = p.z }).ToArray();
+            crys = Map.Crys.Select(c => new Crystal { X = c.x, Z = c.z }).ToArray();
         }
 
         /// <summary>Choices the prototype makes with Math.random (not its battle dice), such as which way a firetail darts round a foe.</summary>
@@ -207,6 +210,10 @@ namespace BattleSim.Core
             if (Map.Springs.Length > 0) TickSpring(dt);
             if (Map.Pads.Length > 0) TickPads(dt);
             if (Map.Meteor) TickStars(dt);
+            if (Map.Twister) TickTwisters(dt);
+            if (kegs.Length > 0) TickKegs(dt);
+            if (pits.Length > 0) TickPits();
+            if (crys.Length > 0) TickCrys();
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -915,6 +922,95 @@ namespace BattleSim.Core
         }
         /// <summary>Stars aimed and not fallen yet: where, and when they strike (for drawing the warning).</summary>
         public IEnumerable<(double x, double z, double t)> StarsFalling => stars.Select(s => (s.X, s.Z, s.Th));
+
+        static bool Footloose(Fighter u) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && !u.Def.Stats.ContainsKey("segN") && u.Arc == null && u.ClingTo == null && u.RideH == null && !u.Hidden && !(u.Y > .3);
+
+        /// <summary>A whirlwind throws a light fighter it touches TwL m outward and round; a heavy one (or one rooted) is shoved.</summary>
+        void TickTwisters(double dt)
+        {
+            foreach (var u in Fighters) if (u.TwC > 0) u.TwC -= dt;
+            for (int k = 0; k < 2; k++)
+            {
+                var (px, pz) = Field.TwPos(k, Time);
+                foreach (var u in Fighters.ToList())
+                {
+                    double dx = u.X - px, dz = u.Z - pz, d = Hypot(dx, dz); if (d > Field.TwR + u.R || !Footloose(u) || u.TwC > 0) continue;
+                    double ox = d > .01 ? dx / d : (k != 0 ? -1 : 1), oz = d > .01 ? dz / d : 0, a = .9, cx = ox * Math.Cos(a) - oz * Math.Sin(a), cz = ox * Math.Sin(a) + oz * Math.Cos(a);
+                    u.TwC = Field.TwCd;
+                    if ((u.Def.Mass != 0 ? u.Def.Mass : 1) >= Field.TwHeavy || u.Rooted) { u.Hurt(Field.TwDmg * .5, cx, cz, 3, .2, false, null); continue; }
+                    u.Arc = new HeaveArc { X0 = u.X, Z0 = u.Z, Y0 = u.Y, X1 = u.X + cx * Field.TwL, Z1 = u.Z + cz * Field.TwL, T = .95, H = 3.4, Tw = true };
+                    u.VY = 0; u.KX = u.KZ = 0; u.Target = null;
+                }
+            }
+        }
+
+        sealed class Keg { public double X, Z, T; public bool Gone; }
+        sealed class Pit { public double X, Z; public bool Open; }
+        sealed class Crystal { public double X, Z; public Fighter By; }
+        Keg[] kegs = new Keg[0]; Pit[] pits = new Pit[0]; Crystal[] crys = new Crystal[0];
+        /// <summary>For drawing: the keg stacks (gone once blown, lit while T &gt;= 0), the pits (open once stepped on), the crystals (taken).</summary>
+        public IEnumerable<(double x, double z, bool lit, bool gone)> KegStacks => kegs.Select(k => (k.X, k.Z, k.T >= 0, k.Gone));
+        public IEnumerable<(double x, double z, bool open)> PitCovers => pits.Select(p => (p.X, p.Z, p.Open));
+        public IEnumerable<(double x, double z, bool taken)> Crystals => crys.Select(c => (c.X, c.Z, c.By != null));
+
+        /// <summary>Light the stacks someone on foot walks up to; blow those whose fuse is out.</summary>
+        void TickKegs(double dt)
+        {
+            foreach (var k in kegs)
+            {
+                if (k.Gone) continue;
+                if (k.T < 0) { foreach (var u in Fighters) if (Footloose(u) && !u.Def.Has("fly") && Sq(u.X - k.X, u.Z - k.Z) < (Field.KegTouch + u.R) * (Field.KegTouch + u.R)) { k.T = Field.KegFuse; break; } }
+                else if ((k.T -= dt) <= 0) KegBlast(k);
+            }
+        }
+
+        /// <summary>A stack blows: everyone on the ground near it loses a share of his full health and is thrown; the next stacks catch.</summary>
+        void KegBlast(Keg k)
+        {
+            k.Gone = true;
+            foreach (var v in Fighters.ToList())
+            {
+                if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("fly") || v.Hidden) continue;
+                double dx = v.X - k.X, dz = v.Z - k.Z, dd = Hypot(dx, dz), R = Field.KegR + v.R; if (dd > R) continue;
+                double f = 1 - dd / R * .6;
+                v.Hurt(Field.KegPct * v.MaxHp * f, dd > .01 ? dx : .01, dd > .01 ? dz : 0, Field.KegKnock * f, Field.KegLift * f, false, null);
+            }
+            foreach (var q in kegs) if (!q.Gone && q != k && (q.T < 0 || q.T > Field.KegChainF) && Sq(q.X - k.X, q.Z - k.Z) < Field.KegChain * Field.KegChain) q.T = Field.KegChainF;
+        }
+
+        /// <summary>Whoever on foot steps on a cover goes through and is out; one PitBig m across or more stumbles. Either way the pit is spent.</summary>
+        void TickPits()
+        {
+            foreach (var p in pits)
+            {
+                if (p.Open) continue;
+                foreach (var u in Fighters.ToList())
+                {
+                    if (!Footloose(u) || u.Def.Has("fly") || Sq(u.X - p.X, u.Z - p.Z) > Field.PitR * Field.PitR) continue;
+                    p.Open = true;
+                    if (2 * u.R >= Field.PitBig) { u.Hurt(Field.PitBigK * u.MaxHp, .01, 0, 0, 0, false, null); u.Wake = Math.Max(u.Wake, Field.PitStun); u.Retarget = 0; }
+                    else { u.X = p.X; u.Z = p.Z; u.KX = u.KZ = 0; u.Hurt(u.Hp + 1e4, .01, 0, 0, 0, false, null); if (u.Dead) u.InPit = true; else u.Wake = Math.Max(u.Wake, Field.PitStun); }
+                    break;
+                }
+            }
+        }
+
+        /// <summary>The first to reach a crystal (the nearer of two) takes it: more health, healed in full, CrysK times the blow; one each.</summary>
+        void TickCrys()
+        {
+            foreach (var c in crys)
+            {
+                if (c.By != null) continue;
+                Fighter best = null; double bd = 1e9;
+                foreach (var u in Fighters)
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("decoy") || u.Def.Stats.ContainsKey("segN") || u.ClingTo != null || u.RideH != null || u.Hidden || u.CrysK != 0) continue;
+                    double q = Sq(u.X - c.X, u.Z - c.Z), R = Field.CrysR + u.R; if (q < R * R && q < bd) { bd = q; best = u; }
+                }
+                if (best == null) continue;
+                c.By = best; best.CrysK = Field.CrysK; best.MaxHp *= 1 + Field.CrysHp; best.Hp = Math.Max(best.Hp, Math.Min(best.MaxHp, best.Hp + Field.CrysHeal * best.MaxHp));
+            }
+        }
 
         void TickFloes(double dt)
         {
@@ -1953,6 +2049,8 @@ namespace BattleSim.Core
         public bool Resc;
         /// <summary>Flung by a mushroom of «Прыгучие грибы»: a soft landing.</summary>
         public bool Pad;
+        /// <summary>Thrown by a whirlwind of «Смерчи»: dropped hard, stunned.</summary>
+        public bool Tw;
         /// <summary>A remora leaping onto her host's back.</summary>
         public bool Ride;
         public double Progress => Math.Min(1, Time / T);
@@ -2004,7 +2102,9 @@ namespace BattleSim.Core
         /// <summary>Flying through the air, hurled by a heaver.</summary>
         public HeaveArc Arc;
         /// <summary>Time in the lava toward its next burn; time in the spring toward its next heal.</summary>
-        internal double LavaK, PadC;
+        internal double LavaK, PadC, TwC, CrysK;
+        /// <summary>Fell into a pit of «Волчьи ямы» (drawn sunk in it).</summary>
+        public bool InPit;
         double? hvW;
         /// <summary>The one he fights in single combat (a duelist and the foe he called out), and its seconds left.</summary>
         public Fighter DuelW;
@@ -2300,6 +2400,7 @@ namespace BattleSim.Core
             if (src != null && src.ShrT > 0 && src != this) amount *= src.ShrK; // a shrunk one strikes softer
             if (src != null && src.MrgK > 0 && src != this) amount *= src.MrgK; // a merged drop strikes harder
             if (src != null && src.FsT > 0 && src != this) amount *= src.FsK; // the strength of a fortune
+            if (src != null && src.CrysK != 0 && src != this) amount *= src.CrysK; // the strength of a crystal
             if (src != null && src.Def.Stats.ContainsKey("mimic") && src != this && !ranged && src.Team != Team && Def.Damage > 0 && amount > 0) { double m = Def.Damage * src.Def.Stat("mimic") * (src.ShrT > 0 ? src.ShrK : 1); if (m > amount) amount = m; } // the copycat strikes as hard as his foe
             if (Def.Stats.ContainsKey("jcK") && ranged && amount > 0 && src != null && src != this && src.Team != Team) amount = JellyCatch(amount); // a shot sinks into the aspic
             if (Def.Stats.ContainsKey("nameK") && src != null && src != this && src.Team != Team && amount > 0 && NmSet != null && NmSet.Contains(src)) amount *= Def.Stat("nameK"); // a foe whose name the whisperer knows
@@ -4840,6 +4941,7 @@ namespace BattleSim.Core
             var by = a.By;
             if (a.Ride) { RideLand(by); return false; }
             if (a.Pad) { Wake = Math.Max(Wake, .2); Retarget = 0; return false; } // a soft landing off a mushroom
+            if (a.Tw) { Hurt(Field.TwDmg, .01, 0, .3, 0, false, null); Wake = Math.Max(Wake, Field.TwStun); Retarget = 0; return false; } // dropped by a whirlwind
             if (a.Resc)
             {
                 // a swig from the winchman's flask

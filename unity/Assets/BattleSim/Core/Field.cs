@@ -98,6 +98,25 @@ namespace BattleSim.Core
             }
             return 0;
         }
+        /// <summary>«Смерчи»: two whirlwinds on a slow loop (TwPos); a light fighter they touch flies off, a heavy one is shoved.</summary>
+        public bool Twister => Flag("twister");
+        /// <summary>«Бочки с порохом»: stacks of kegs a fighter on foot lights by walking up; they blow, and set off the next ones.</summary>
+        public (double x, double z)[] Kegs = new (double, double)[0];
+        /// <summary>«Волчьи ямы»: covered pits; whoever steps on one falls in and is out (a big one stumbles).</summary>
+        public (double x, double z)[] Traps = new (double, double)[0];
+        /// <summary>«Камни силы»: crystals; the first to reach one grows stronger for the rest of the battle.</summary>
+        public (double x, double z)[] Crys = new (double, double)[0];
+        public const double TwR = 2, TwL = 10, TwDmg = 40, TwHeavy = 3, TwStun = 1, TwCd = 2.5, TwX = 10, TwZ = 5, TwW1 = .38, TwW2 = .3;
+        public const double KegR = 3, KegPct = .3, KegKnock = 2.4, KegLift = 1.3, KegFuse = .6, KegTouch = 1, KegChain = 3, KegChainF = .18;
+        public const double PitR = .85, PitBig = 2, PitBigK = .25, PitStun = 1.5;
+        public const double CrysR = .8, CrysK = 2, CrysHeal = 1, CrysHp = .5;
+
+        /// <summary>Where whirlwind k stands t s into the battle; the second is the first turned half round.</summary>
+        public static (double x, double z) TwPos(int k, double t)
+        {
+            double x = -TwX * Math.Cos(t * TwW1), z = TwZ * Math.Sin(t * TwW2);
+            return k != 0 ? (-x, -z) : (x, z);
+        }
         bool Flag(string k) => Raw.TryGetValue(k, out var v) && v is bool on && on;
 
         public const double FordSlow = .6, BushK = .5, BushSlow = .8, IceKnock = 1.8;
@@ -119,7 +138,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -237,6 +256,10 @@ namespace BattleSim.Core
                 if (m.TryGetValue("rings", out var rg)) f.Rings = ((List<object>)rg).Cast<Dictionary<string, object>>().Select(g => ((double)g["r0"], (double)g["r1"], (double)g["t"], (double)g["off"])).ToArray();
                 if (m.TryGetValue("pads", out var pd)) f.Pads = ((List<object>)pd).Select(C).ToArray();
                 if (m.TryGetValue("hills", out var hl)) f.Hills = ((List<object>)hl).Cast<Dictionary<string, object>>().Select(q => ((double)q["x"], (double)q["z"], (double)q["rb"], (double)q["rm"], (double)q["rt"], (double)q["h1"], (double)q["h"])).ToArray();
+                static (double, double)[] Pts(object o) => ((List<object>)o).Cast<List<object>>().Select(p => ((double)p[0], (double)p[1])).ToArray();
+                if (m.TryGetValue("kegs", out var kg)) f.Kegs = Pts(kg);
+                if (m.TryGetValue("traps", out var tp)) f.Traps = Pts(tp);
+                if (m.TryGetValue("crys", out var cy)) f.Crys = Pts(cy);
                 if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
                 foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush", "ice", "geysers" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;

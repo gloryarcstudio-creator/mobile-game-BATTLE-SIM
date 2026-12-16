@@ -8090,6 +8090,146 @@
     "time": 19.6,
     "runs": 200
    }
+  },
+  {
+   "name": "twister-people",
+   "map": "twister",
+   "groups": [
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.68,
+    "time": 14.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "kegs-people",
+   "map": "kegs",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.75,
+    "time": 16.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "pits-people",
+   "map": "pits",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.625,
+    "time": 17.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "crys-people",
+   "map": "crys",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.515,
+    "time": 14.5,
+    "runs": 200
+   }
   }
  ]
 }
