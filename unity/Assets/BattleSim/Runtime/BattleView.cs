@@ -122,7 +122,10 @@ namespace BattleSim
             floePool.Clear();
             falconPool.Clear();
             shotPool.Clear();
+            starPool.Clear();
             battle = null;
+            Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
+            SyncField();
         }
 
         void Update()
@@ -153,6 +156,7 @@ namespace BattleSim
             SyncThreads();
             SyncWalls();
             SyncFalcons();
+            SyncField();
         }
 
         Transform Pooled(List<Transform> pool, int i, PrimitiveType shape, Vector3 scale, Color c, string name)
@@ -709,9 +713,58 @@ namespace BattleSim
             Toast(gone > 0 ? $"{next.Name}: убрано не влезших {gone}" : next.Name);
         }
 
+        // the field's moving parts: crumbling arcs (with the time they fall), whirlwinds, kegs, pits, crystals, towers, stars
+        readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
+        readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
+
+        /// <summary>Shows what the field's moving parts are doing now (whole and still while placing).</summary>
+        void SyncField()
+        {
+            double clock = Battle.FieldClock;
+            foreach (var (t, at) in crumbleBits) if (t) t.gameObject.SetActive(clock < 0 || clock < at);
+            for (int k = 0; k < twisterBits.Count; k++)
+            {
+                var (x, z) = Field.TwPos(k, Math.Max(0, clock));
+                twisterBits[k].position = new Vector3((float)x, 1.6f, (float)z);
+                twisterBits[k].rotation = Quaternion.Euler(0, (float)(clock * 400 % 360), 0);
+            }
+            if (battle == null)
+            {
+                foreach (var b in kegBits) { b.gameObject.SetActive(true); SetCol(b, 0x8a5a2b); }
+                foreach (var b in pitBits) SetCol(b, 0xa68a4e);
+                foreach (var b in crysBits) b.gameObject.SetActive(true);
+                for (int i = 0; i < towerBits.Count; i++) SetCol(towerBits[i], Battle.Map.Towers[i].team == 0 ? 0x4a7fd4 : 0xd44a4a);
+                foreach (var s in starPool) s.gameObject.SetActive(false);
+                return;
+            }
+            int j = 0;
+            foreach (var k in battle.KegStacks) { if (j < kegBits.Count) { kegBits[j].gameObject.SetActive(!k.gone); SetCol(kegBits[j], k.lit ? 0xff7a2a : 0x8a5a2b); } j++; }
+            j = 0;
+            foreach (var p in battle.PitCovers) { if (j < pitBits.Count) SetCol(pitBits[j], p.open ? 0x2a1e12 : 0xa68a4e); j++; }
+            j = 0;
+            foreach (var c in battle.Crystals) { if (j < crysBits.Count) crysBits[j].gameObject.SetActive(!c.taken); j++; }
+            j = 0;
+            foreach (var t in battle.FieldTowers) { if (j < towerBits.Count) SetCol(towerBits[j], t.team == 0 ? 0x4a7fd4 : 0xd44a4a); j++; }
+            j = 0;
+            foreach (var s in battle.StarsFalling) // a glowing ring that closes in on where the star will strike
+            {
+                var t = Pooled(starPool, j++, PrimitiveType.Cylinder, Vector3.one, Hex(0xffd84a), "StarWarn");
+                t.gameObject.SetActive(true);
+                float k = Mathf.Clamp01((float)((s.t - battle.Time) / Field.StarWarn)), d = (float)Field.StarR * 2 * (.4f + .6f * k);
+                t.position = new Vector3((float)s.x, .06f, (float)s.z); t.localScale = new Vector3(d, .02f, d);
+            }
+            for (; j < starPool.Count; j++) starPool[j].gameObject.SetActive(false);
+        }
+        static void SetCol(Transform t, int col)
+        {
+            var r = t.GetComponent<Renderer>() ?? t.GetComponentInChildren<Renderer>();
+            if (r) r.sharedMaterial = Materials.Get(Hex(col));
+        }
+
         void SetField(Field f)
         {
             Battle.Map = f;
+            crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
             var grass = Materials.Get(Hex(0x7cc35a));
@@ -782,6 +835,45 @@ namespace BattleSim
                 Flat(PrimitiveType.Cylinder, "Moss", c + Vector3.up * .01f, new Vector3((float)(sp.R + 1) * 2, .02f, (float)(sp.R + 1) * 2), 0x4f8a3a);
                 Flat(PrimitiveType.Cylinder, "Spring", c + Vector3.up * .03f, new Vector3((float)sp.R * 2, .03f, (float)sp.R * 2), 0x2b93a0);
             }
+            foreach (var g in f.Rings) // crumbling rings round the firm core, drawn arc by arc in the order they fall
+            {
+                int pieces = Field.CrN * 4;
+                for (int p = 0; p < pieces; p++)
+                {
+                    double a = g.off + (p + .5) * 6.2832 / pieces, rm = (g.r0 + g.r1) / 2, len = rm * 6.2832 / pieces + .05;
+                    int arc = p / 4;
+                    var blk = Flat(PrimitiveType.Cube, "Crumble", new Vector3((float)(Math.Cos(a) * rm), -.75f, (float)(Math.Sin(a) * rm)), new Vector3((float)(g.r1 - g.r0), 1.5f, (float)len), arc % 2 == 0 ? 0x8fb86a : 0x85ad60);
+                    blk.rotation = Quaternion.Euler(0, -(float)a * Mathf.Rad2Deg, 0);
+                    crumbleBits.Add((blk, g.t + arc * Field.CrStep));
+                }
+            }
+            foreach (var p in f.Pads) // a big springy mushroom: a pale stem under a spotted cap
+            {
+                Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
+                Flat(PrimitiveType.Cylinder, "Stem", c + Vector3.up * .1f, new Vector3((float)p.R * .8f, .1f, (float)p.R * .8f), 0xf2e6cc);
+                Flat(PrimitiveType.Cylinder, "Cap", c + Vector3.up * .22f, new Vector3((float)p.R * 2, .05f, (float)p.R * 2), 0xd94a6a);
+            }
+            foreach (var q in f.Hills) // terraced hills: a lower tier, a slope, a flat top
+            {
+                Vector3 c = new Vector3((float)q.x, 0, (float)q.z);
+                Flat(PrimitiveType.Cylinder, "Hill", c + Vector3.up * (float)q.h1 / 2, new Vector3((float)q.rb * 2, (float)q.h1 / 2, (float)q.rb * 2), 0x8fbf5e);
+                Flat(PrimitiveType.Cylinder, "HillTop", c + Vector3.up * (float)q.h / 2, new Vector3((float)q.rm * 2, (float)q.h / 2, (float)q.rm * 2), 0x9fcc6a);
+            }
+            if (f.Twister) for (int k = 0; k < 2; k++) twisterBits.Add(Flat(PrimitiveType.Cylinder, "Twister", Vector3.zero, new Vector3((float)Field.TwR * 1.4f, 1.6f, (float)Field.TwR * 1.4f), 0xcdd6dc));
+            foreach (var k in f.Kegs) kegBits.Add(Flat(PrimitiveType.Cylinder, "Kegs", new Vector3((float)k.x, .45f, (float)k.z), new Vector3(.9f, .45f, .9f), 0x8a5a2b));
+            foreach (var p in f.Traps) pitBits.Add(Flat(PrimitiveType.Cylinder, "Pit", new Vector3((float)p.x, .02f, (float)p.z), new Vector3((float)Field.PitR * 2, .02f, (float)Field.PitR * 2), 0xa68a4e));
+            foreach (var c in f.Crys) crysBits.Add(Flat(PrimitiveType.Cube, "Crystal", new Vector3((float)c.x, .7f, (float)c.z), new Vector3(.5f, 1.1f, .5f), 0xb46ee6));
+            foreach (var t in f.Towers) // a round watchtower in its owner's colour
+            {
+                Flat(PrimitiveType.Cylinder, "Tower", new Vector3((float)t.x, 1.3f, (float)t.z), new Vector3(1.1f, 1.3f, 1.1f), 0xb8ad98);
+                towerBits.Add(Flat(PrimitiveType.Cylinder, "TowerTop", new Vector3((float)t.x, 2.75f, (float)t.z), new Vector3(1.3f, .15f, 1.3f), t.team == 0 ? 0x4a7fd4 : 0xd44a4a));
+            }
+            foreach (var p in f.Poppies) // a field of red poppies
+            {
+                Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
+                Flat(PrimitiveType.Cylinder, "Poppies", c + Vector3.up * .02f, new Vector3((float)p.R * 2, .02f, (float)p.R * 2), 0xd8443a);
+            }
+            if (f.Blizzard || f.Storm) { RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Hex(f.Blizzard ? 0xe4eef4 : 0x6c7480); RenderSettings.fogStartDistance = 40; RenderSettings.fogEndDistance = 140; }
             foreach (var q in f.Quick) // swirling quicksand
             {
                 Vector3 c = new Vector3((float)q.X, 0, (float)q.Z);
