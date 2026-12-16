@@ -56,7 +56,8 @@ namespace BattleSim.Core
             Blockers.AddRange(Map.TowerBlockers()); // and its towers
             Blockers.AddRange(Map.LairBlockers()); // and the dragon's rock
             towers = Map.Towers.Select((t, i) => new Tower { X = t.x, Z = t.z, Team = t.team, Cd = Field.WtCd * (.5 + .1 * i) }).ToArray();
-            FieldClock = 0;
+            FieldClock = 0; ThinHoles = Map.Thin ? new HashSet<int>() : null; DrawOpen = false;
+            if (Map.Altar) Blockers.Add((0, 0)); // the altar stone is solid
             kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
             pits = Map.Traps.Select(p => new Pit { X = p.x, Z = p.z }).ToArray();
             crys = Map.Crys.Select(c => new Crystal { X = c.x, Z = c.z }).ToArray();
@@ -121,6 +122,9 @@ namespace BattleSim.Core
         public static Field Map = Field.Island;
         /// <summary>The battle clock as the field sees it (crumbling rings); -1 while placing, when the field is whole.</summary>
         public static double FieldClock = -1;
+        /// <summary>The broken floes of «Хрупкий лёд» in the battle under way (null off it), and whether the drawbridge of «Цепной мост» is down.</summary>
+        public static HashSet<int> ThinHoles;
+        public static bool DrawOpen;
         public static bool OnGround(double x, double z) => Map.OnGround(x, z);
 
         const double NavCrowdK = .35, NavCrowdMax = 4.5, NavStick = 1.5, NavTurn = 7;
@@ -224,6 +228,10 @@ namespace BattleSim.Core
             if (Map.Grave) TickGrave();
             if (Map.Lair) TickDragon(dt);
             if (Map.Quake) TickQuake();
+            if (Map.Rocks) TickRocks(dt);
+            if (Map.Draw) TickDraw();
+            if (Map.Thin) TickThin(dt);
+            if (Map.Altar) TickAltar(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -302,6 +310,7 @@ namespace BattleSim.Core
                 foreach (var a in alive[dr.Team]) if (a != dr && Sq(a.X - dr.X, a.Z - dr.Z) < A2) a.Haste = true;
                 if ((dr.Beat -= dt) <= 0) { dr.Beat = 1.2; dr.Attacking = .3; }
             }
+            if (alOwn >= 0) foreach (var a in alive[alOwn]) a.Haste = true; // the altar's side is hasted
             foreach (var bn in Fighters)
             {
                 if (bn.Dead || bn.Removed || bn.Def.Id != "banner" || bn.SleepT > 0 || bn.FrogT > 0 || bn.IceT > 0 || bn.SilT > 0) continue;
@@ -734,7 +743,7 @@ namespace BattleSim.Core
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
         public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null)
         {
-            var prev = Map; var prevClock = FieldClock; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
+            var prev = Map; var prevClock = FieldClock; var prevHoles = ThinHoles; var prevOpen = DrawOpen; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
             try
             {
                 var b = new Battle(data, seed);
@@ -751,7 +760,7 @@ namespace BattleSim.Core
                 int w = n1 == 0 && n0 > 0 ? 0 : n0 == 0 && n1 > 0 ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1;
                 return new BattleResult { Winner = w, Time = Math.Round(t, 1), BlueLeft = n0, RedLeft = n1 };
             }
-            finally { Map = prev; FieldClock = prevClock; }
+            finally { Map = prev; FieldClock = prevClock; ThinHoles = prevHoles; DrawOpen = prevOpen; }
         }
 
         /// <summary>Fighters push each other apart, the heavier one moving less (the prototype's separate()).</summary>
@@ -1166,6 +1175,73 @@ namespace BattleSim.Core
                     if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Y >= .3 || u.Def.Mass >= Field.QkMass || u.Def.Has("decoy") || u.IceT > 0 || u.StoneT > 0) continue;
                     u.QkT = Field.QkT; u.MoveX = u.MoveZ = 0; u.QkSd = Math.Sin(u.X * 12.9 + u.Z * 78.2) > 0 ? 1 : -1;
                 }
+        }
+
+        // the boulders of «Камнепад»
+        sealed class Boulder { public double X, Z; public readonly HashSet<Fighter> Hit = new HashSet<Fighter>(); }
+        readonly List<Boulder> boulders = new List<Boulder>();
+        double rkNext = Field.RkOff; int rkK;
+        /// <summary>Boulders rolling now, and the lanes of the next ones once they show on their chutes (for drawing).</summary>
+        public IEnumerable<(double x, double z)> Boulders => boulders.Select(o => (o.X, o.Z))
+            .Concat(Time >= rkNext - Field.RkWarn ? (rkK % 2 != 0 ? new[] { -Field.RkL, Field.RkL } : new[] { 0.0 }).Select(z => (Field.RkX0 + 1.5, z)) : Enumerable.Empty<(double, double)>());
+        void TickRocks(double dt)
+        {
+            if (Time >= rkNext) { foreach (var z in rkK % 2 != 0 ? new[] { -Field.RkL, Field.RkL } : new[] { 0.0 }) boulders.Add(new Boulder { X = Field.RkX0, Z = z }); rkK++; rkNext += Field.RkCd; }
+            for (int i = boulders.Count - 1; i >= 0; i--)
+            {
+                var o = boulders[i]; o.X += Field.RkV * dt;
+                if (o.X > Field.RkX1) { boulders.RemoveAt(i); continue; }
+                foreach (var side in alive) foreach (var u in side.ToList())
+                    {
+                        if (o.Hit.Contains(u) || u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Y >= 1.2) continue;
+                        double dx = u.X - o.X, dz = u.Z - o.Z, Rr = Field.RkR + u.R; if (dx * dx + dz * dz > Rr * Rr) continue;
+                        o.Hit.Add(u); if (u.Hidden) u.Hidden = false;
+                        u.Hurt(Field.RkDmg, .6, .8 * (dz >= 0 ? 1 : -1), Field.RkKnock, Field.RkLift, false, null);
+                    }
+            }
+        }
+
+        /// <summary>The drawbridge goes down and up on the battle's clock; as it rises whoever is on a leaf slides back to that leaf's bank.</summary>
+        void TickDraw()
+        {
+            bool open = Field.DbLift(Time) == 0;
+            if (DrawOpen && !open)
+                foreach (var u in Fighters)
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Def.Has("decoy") || u.Def.Stats.ContainsKey("segN") || u.Arc != null || u.ClingTo != null || u.RideH != null || u.Y > .6
+                        || !(u.X > -2.6 && u.X < 2.6 && Math.Abs(u.Z) < Field.DbGap + .05)) continue;
+                    double sd = u.Z > .01 ? 1 : u.Z < -.01 ? -1 : (u.Team != 0 ? -1 : 1), z1 = sd * (Field.DbGap + 1.2);
+                    u.Arc = new HeaveArc { X0 = u.X, Z0 = u.Z, Y0 = u.Y, X1 = Math.Max(-1.8, Math.Min(1.8, u.X)), Z1 = z1, T = .4 + Math.Abs(z1 - u.Z) * .06, H = .9, Pad = true };
+                    u.VY = 0; u.KX = u.KZ = 0; u.Target = null;
+                }
+            DrawOpen = open;
+        }
+
+        // the floes of «Хрупкий лёд»
+        readonly double[] thW = new double[Field.ThNX * Field.ThNZ];
+        /// <summary>How worn each floe is: 0 whole, 1 cracked, 2 broken (for drawing).</summary>
+        public int ThinState(int i) => ThinHoles != null && ThinHoles.Contains(i) ? 2 : thW[i] >= Field.ThHp * Field.ThCrack ? 1 : 0;
+        void TickThin(double dt)
+        {
+            foreach (var side in alive) foreach (var u in side)
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Def.Has("decoy") || u.Arc != null || u.ClingTo != null || u.RideH != null || !(u.Y > -.05 && u.Y < .3)) continue;
+                    int i = Field.ThTile(u.X, u.Z); if (i >= 0 && !ThinHoles.Contains(i)) thW[i] += (u.Mass != 0 ? u.Mass : 1) * dt;
+                }
+            foreach (int i in Field.ThTiles) if (!ThinHoles.Contains(i) && thW[i] >= Field.ThHp) ThinHoles.Add(i);
+        }
+
+        // the altar of «Алтарь силы»
+        double alP; int alOwn = -1;
+        /// <summary>The altar's mark (+1 blue's .. -1 red's) and its owner (-1 none).</summary>
+        public (double p, int own) AltarState => (alP, alOwn);
+        void TickAltar(double dt)
+        {
+            int n0 = 0, n1 = 0;
+            foreach (var side in alive) foreach (var u in side)
+                    if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && u.X * u.X + u.Z * u.Z < Field.AltR * Field.AltR) { if (u.Team != 0) n1++; else n0++; }
+            if (n0 > n1) alP = Math.Min(1, alP + dt / Field.AltT); else if (n1 > n0) alP = Math.Max(-1, alP - dt / Field.AltT);
+            if (alP >= 1) alOwn = 0; else if (alP <= -1) alOwn = 1; else if ((alOwn == 0 && alP <= 0) || (alOwn == 1 && alP >= 0)) alOwn = -1;
         }
 
         void TickPoppy(double dt)

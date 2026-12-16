@@ -123,6 +123,7 @@ namespace BattleSim
             falconPool.Clear();
             shotPool.Clear();
             starPool.Clear();
+            boulderPool.Clear();
             battle = null;
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
             SyncField();
@@ -715,7 +716,8 @@ namespace BattleSim
 
         // the field's moving parts: crumbling arcs (with the time they fall), whirlwinds, kegs, pits, crystals, towers, stars
         readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
-        Transform tideWater, dragon, dragonFire, quakeDust;
+        Transform tideWater, dragon, dragonFire, quakeDust, altarRing;
+        readonly List<Transform> drawLeaves = new List<Transform>(), thinBits = new List<Transform>(), boulderPool = new List<Transform>();
         readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
 
         /// <summary>Shows what the field's moving parts are doing now (whole and still while placing).</summary>
@@ -745,6 +747,26 @@ namespace BattleSim
                 dragonFire.position = new Vector3((float)dr.fx * 4, .3f, (float)dr.fz * 4);
                 dragonFire.rotation = dragon.rotation;
             }
+            for (int k = 0; k < drawLeaves.Count; k++) // the drawbridge's leaves swing up on their hinges and down again
+                drawLeaves[k].localRotation = Quaternion.Euler((k == 0 ? 1 : -1) * 70 * (float)(clock < 0 ? 1 : Field.DbLift(clock)), 0, 0);
+            for (int k = 0; k < thinBits.Count; k++) // a floe cracks dark, then breaks into open water
+            {
+                int st = battle == null ? 0 : battle.ThinState(Field.ThTiles[k]);
+                thinBits[k].gameObject.SetActive(st < 2); SetCol(thinBits[k], st == 1 ? 0x9fc4d8 : 0xdff2fb);
+            }
+            if (altarRing) // the altar glows in the colour of the side that holds it, faintly while its mark leans that way
+            {
+                var (p, own) = battle != null ? battle.AltarState : (0, -1);
+                SetCol(altarRing, own == 0 ? 0x4a7fd4 : own == 1 ? 0xd44a4a : p > .3 ? 0x9ab8e4 : p < -.3 ? 0xe4a0a0 : 0xd8d2c4);
+            }
+            int bi = 0;
+            if (battle != null && Battle.Map.Rocks) foreach (var (x, z) in battle.Boulders)
+                {
+                    var t = Pooled(boulderPool, bi++, PrimitiveType.Sphere, Vector3.one * (float)Field.RkR * 2, Hex(0x8a7d6a), "Boulder");
+                    t.gameObject.SetActive(true); t.position = new Vector3((float)x, (float)Field.RkR, (float)z);
+                    t.rotation = Quaternion.Euler(0, 0, -(float)x * 45);
+                }
+            for (; bi < boulderPool.Count; bi++) boulderPool[bi].gameObject.SetActive(false);
             if (quakeDust) // a ring of dust as the ground heaves
             {
                 float a = battle == null ? 9 : (float)(battle.Time - battle.QuakeAt);
@@ -787,7 +809,7 @@ namespace BattleSim
         void SetField(Field f)
         {
             Battle.Map = f;
-            tideWater = dragon = dragonFire = quakeDust = null;
+            tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear();
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
@@ -803,6 +825,7 @@ namespace BattleSim
             }
             foreach (var b in f.Bridges)
             {
+                if (f.Draw) continue; // the drawbridge is drawn below, leaf by leaf
                 // planks between the islands, a little below the grass
                 var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 deck.name = "Bridge"; deck.transform.SetParent(land);
@@ -891,6 +914,34 @@ namespace BattleSim
             {
                 Flat(PrimitiveType.Cylinder, "Tower", new Vector3((float)t.x, 1.3f, (float)t.z), new Vector3(1.1f, 1.3f, 1.1f), 0xb8ad98);
                 towerBits.Add(Flat(PrimitiveType.Cylinder, "TowerTop", new Vector3((float)t.x, 2.75f, (float)t.z), new Vector3(1.3f, .15f, 1.3f), t.team == 0 ? 0x4a7fd4 : 0xd44a4a));
+            }
+            if (f.Rocks) // the ridge on the west edge with its three chutes
+            {
+                Flat(PrimitiveType.Cube, "Ridge", new Vector3(-23, 1.5f, 0), new Vector3(3, 3, 30), 0x8a7d6a);
+                foreach (var z in new[] { -Field.RkL, 0, Field.RkL }) Flat(PrimitiveType.Cube, "Lane", new Vector3(2, .015f, (float)z), new Vector3(46, .01f, (float)Field.RkR * 2), 0x9c8c6a);
+            }
+            if (f.Draw) // the fixed ends of the bridge and its two leaves on hinges
+            {
+                foreach (var sd in new[] { 1, -1 })
+                {
+                    Flat(PrimitiveType.Cube, "Bridge", new Vector3(0, -.15f, sd * 3.25f), new Vector3(4.8f, .3f, 1.5f), 0x9a6a40);
+                    var hinge = new GameObject("Leaf").transform; hinge.SetParent(land); hinge.position = new Vector3(0, -.15f, sd * (float)Field.DbGap);
+                    var leaf = Flat(PrimitiveType.Cube, "LeafDeck", Vector3.zero, new Vector3(4.8f, .3f, (float)Field.DbGap), 0x8a5a34);
+                    leaf.SetParent(hinge, false); leaf.localPosition = new Vector3(0, 0, -sd * (float)Field.DbGap / 2);
+                    drawLeaves.Add(hinge);
+                }
+            }
+            if (f.Thin) // the frozen pond, floe by floe
+            {
+                Flat(PrimitiveType.Cube, "Pond", new Vector3(0, -.3f, 0), new Vector3(26, .1f, 8), 0x2f7fb8);
+                foreach (int i in Field.ThTiles)
+                    thinBits.Add(Flat(PrimitiveType.Cube, "Floe", new Vector3((float)(Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS), .02f, (float)(Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS)), new Vector3((float)Field.ThS - .06f, .06f, (float)Field.ThS - .06f), 0xdff2fb));
+            }
+            if (f.Altar) // the altar stone and the ring round it that one stands in to take it
+            {
+                Flat(PrimitiveType.Cylinder, "AltarRing", new Vector3(0, .015f, 0), new Vector3((float)Field.AltR * 2, .01f, (float)Field.AltR * 2), 0xb8ad98);
+                Flat(PrimitiveType.Cube, "Altar", new Vector3(0, .5f, 0), new Vector3(1.2f, 1, 1.2f), 0x8f877a);
+                altarRing = Flat(PrimitiveType.Cylinder, "AltarGlow", new Vector3(0, 1.05f, 0), new Vector3(.9f, .05f, .9f), 0xd8d2c4);
             }
             if (f.Tide) // a sandy channel across the middle that the sea floods and leaves
             {

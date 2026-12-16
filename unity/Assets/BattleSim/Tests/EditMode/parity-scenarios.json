@@ -8545,6 +8545,152 @@
     "time": 34.2,
     "runs": 200
    }
+  },
+  {
+   "name": "rocks-people",
+   "map": "rocks",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.595,
+    "time": 12.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "draw-people",
+   "map": "draw",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     11
+    ],
+    [
+     "archer",
+     0,
+     4,
+     14
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     11
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.685,
+    "time": 17.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "thin-big",
+   "map": "thin",
+   "groups": [
+    [
+     "hammer",
+     0,
+     2,
+     7
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     7
+    ],
+    [
+     "archer",
+     0,
+     3,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     7
+    ],
+    [
+     "archer",
+     1,
+     4,
+     11
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.28,
+    "time": 21,
+    "runs": 200
+   }
+  },
+  {
+   "name": "altar-people",
+   "map": "altar",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.685,
+    "time": 14.8,
+    "runs": 200
+   }
   }
  ]
 }

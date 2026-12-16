@@ -139,6 +139,34 @@ namespace BattleSim.Core
         public bool Quake => Flag("quake");
         public const double TdW = 3.6, TdDry = 5, TdUp = 1.5, TdHi = 5, TdOff = 2, TdSlow = .45, TdDmg = .6, TdSeaSpd = 1.25, TdSeaDmg = 1.3, TdP = TdDry + 2 * TdUp + TdHi;
         public const double GvT = 1.2;
+        /// <summary>«Камнепад»: from RkOff s, every RkCd s, boulders roll across the island (+x): down the middle lane, then both side lanes, by turns.</summary>
+        public bool Rocks => Flag("rocks");
+        /// <summary>«Цепной мост»: a drawbridge (|z| &lt; DbGap) that is ground only while all the way down; whoever is on it as it rises slides back to his bank.</summary>
+        public bool Draw => Flag("draw");
+        /// <summary>«Хрупкий лёд»: a pond of ThS×ThS floes across the middle; the fighters on them wear them by their mass, and at ThHp a floe breaks.</summary>
+        public bool Thin => Flag("thin");
+        /// <summary>«Алтарь силы»: a stone altar in the middle; the side that holds it (by standing round it) has haste.</summary>
+        public bool Altar => Flag("altar");
+        public const double RkL = 9, RkR = 1.25, RkV = 10, RkOff = 3, RkWarn = 1.4, RkCd = 4, RkDmg = 50, RkKnock = 7, RkLift = 2.5, RkX0 = -22, RkX1 = 32;
+        public const double DbGap = 2.5, DbUp0 = 6, DbDown = 9, DbUp = 5, DbMove = .8, DbWarn = 1.2, DbP = 2 * DbMove + DbDown + DbUp;
+        public const double ThS = 2, ThX0 = -13, ThZ0 = -4, ThHp = 20, ThCrack = .45;
+        public const int ThNX = 13, ThNZ = 4;
+        public const double AltR = 4.5, AltT = 2.5;
+        /// <summary>The floes of the pond (the outer rows a floe shorter at each end), as tile numbers.</summary>
+        public static readonly int[] ThTiles = MakeTiles();
+        static int[] MakeTiles() { var l = new List<int>(); for (int iz = 0; iz < ThNZ; iz++) for (int ix = iz % 3 != 0 ? 0 : 1; ix < ThNX - (iz % 3 != 0 ? 0 : 1); ix++) l.Add(iz * ThNX + ix); return l.ToArray(); }
+        /// <summary>The floe under (x, z), or -1.</summary>
+        public static int ThTile(double x, double z)
+        {
+            int ix = (int)Math.Floor((x - ThX0) / ThS), iz = (int)Math.Floor((z - ThZ0) / ThS);
+            if (ix < 0 || ix >= ThNX || iz < 0 || iz >= ThNZ || (iz % 3 == 0 && (ix == 0 || ix == ThNX - 1))) return -1; return iz * ThNX + ix;
+        }
+        /// <summary>How far the drawbridge is raised at battle time t: 1 up, 0 down.</summary>
+        public static double DbLift(double t)
+        {
+            double a = t - DbUp0; if (a < 0) return 1; double m = a % DbP;
+            return m < DbMove ? 1 - m / DbMove : m < DbMove + DbDown ? 0 : m < 2 * DbMove + DbDown ? (m - DbMove - DbDown) / DbMove : 1;
+        }
         public const double DrR = 7, DrCone = .8, DrCd = 2.6, DrWind = .6, DrUp = 1, DrDmg = 40, DrSleep = 6, DrRock = 1.1;
         public const double QkOff = 2.5, QkWarn = 1, QkCd = 5.5, QkT = 2, QkMass = 3;
         /// <summary>How high the tide stands at battle time t: 0 dry .. 1 full.</summary>
@@ -180,7 +208,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake", "rocks", "draw", "thin", "altar" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -244,10 +272,11 @@ namespace BattleSim.Core
 
         public bool OnGround(double x, double z)
         {
+            if (Battle.ThinHoles != null && Battle.ThinHoles.Count > 0) { int i = ThTile(x, z); if (i >= 0 && Battle.ThinHoles.Contains(i)) return false; } // a broken floe of «Хрупкий лёд»
             if (InLake(x, z)) return false;
             foreach (var c in Circles) { double dx = x - c.X, dz = z - c.Z; if (dx * dx + dz * dz < c.R * c.R) return true; }
             if (Rings.Length > 0 && CrumbleUp(x, z)) return true; // the rings round the core, till they fall
-            foreach (var b in Bridges) if (b.Contains(x, z)) return true;
+            if (!(Draw && !Battle.DrawOpen && Math.Abs(z) < DbGap)) foreach (var b in Bridges) if (b.Contains(x, z)) return true; // a raised drawbridge is no ground
             foreach (var f in Fords) if (f.Contains(x, z)) return true;
             foreach (var f in Ice) if (f.Contains(x, z)) return true;
             return false;
