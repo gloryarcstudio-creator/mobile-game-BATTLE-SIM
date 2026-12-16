@@ -2162,6 +2162,7 @@ namespace BattleSim.Core
                 if (Def.Stats.ContainsKey("screenK")) { double ox = src.X - X, oz = src.Z - Z, Lf = Battle.Hypot(ox, oz); if (Lf > .01 && ox * Math.Sin(Face) + oz * Math.Cos(Face) > Lf * .5) { amount *= Def.Stat("screenK"); knock *= .5; } }
             }
             if (src != null && src != this && src.DzT > 0 && src.Team != Team && amount > 0 && b.Rand(0, 1) < src.DzK) return 0; // a dazzled one's blow or shot goes astray
+            if (ranged && Battle.Map.Bush.Length > 0 && !Def.Has("fly") && Y < .6 && amount > 0 && Battle.Map.InBush(X, Z)) amount *= Field.BushK; // a shot or a stone catches in the bushes
             if (MarkT > 0) amount *= 1 + MarkK; // a wasp's mark
             if (AcN > 0 && amount > 0) amount *= 1 + AcN * AcK; // armour eaten by a beetle's acid
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
@@ -3238,7 +3239,11 @@ namespace BattleSim.Core
             else
             {
                 double gx = t.X, gz = t.Z;
-                if (!d.Has("fly") && Battle.Map.Bridges.Length > 0) BridgeWaypoint(t, ref gx, ref gz); // over the bridge, not into the sea
+                var map = Battle.Map;
+                if (d.Has("fly")) { }
+                else if (map.Bridges.Length > 0) BridgeWaypoint(t, ref gx, ref gz); // over the bridge, not into the sea
+                else if (map.Fords.Length > 0 && Math.Sign(Z) != Math.Sign(t.Z)) gx = Clamp(gx, map.Fords[0].X0 + .9, map.Fords[0].X1 - .9); // crossing a ford: between its banks, not at the cliff beside it
+                else if (map.Lakes.Length > 0) LakeWaypoint(ref gx, ref gz); // round the lake, not into it
                 mx = gx - X; mz = gz - Z;
                 double ml = Battle.Hypot(mx, mz); if (ml == 0) ml = .001;
                 mx /= ml; mz /= ml;
@@ -3276,10 +3281,11 @@ namespace BattleSim.Core
             {
                 double k = 1;
                 if (rider || d.Stats.ContainsKey("segN")) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
-                double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1);
+                double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1)
+                    * (!d.Has("fly") && Battle.Map.Wading(X, Z) ? Field.FordSlow : 1) * (!d.Has("fly") && Battle.Map.Bush.Length > 0 && Battle.Map.InBush(X, Z) ? Field.BushSlow : 1); // wading, or pushing through bushes
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (d.Has("fly") || Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
-                else if (Battle.Map.Lanes) LaneSlide(mx * s * dt, mz * s * dt); // slide along the edge, round notches
+                else if (Battle.Map.Lanes || Battle.Map.Lakes.Length > 0) LaneSlide(mx * s * dt, mz * s * dt); // slide along the edge, round notches
                 else if (Battle.OnGround(nx, Z)) X = nx;
                 else if (Battle.OnGround(X, nz)) Z = nz;
                 MoveX = mx * s; MoveZ = mz * s; moving = true;
@@ -3303,6 +3309,22 @@ namespace BattleSim.Core
         }
 
         internal void LoseRunUp() { Run = 0; rpx = null; }
+
+        /// <summary>
+        /// Round a lake: nothing when the straight way stays dry; else a point on the shore, the tangent from afar, a step round it
+        /// near, on the side the goal lies (the prototype's lakeWaypoint).
+        /// </summary>
+        void LakeWaypoint(ref double gx, ref double gz)
+        {
+            var l = Battle.Map.Lakes[0]; double Rl = l.r + R + .8, ux = X - l.x, uz = Z - l.z, dx = gx - X, dz = gz - Z, len2 = dx * dx + dz * dz;
+            if (len2 == 0) len2 = 1e-6;
+            double t = Clamp(-(ux * dx + uz * dz) / len2, 0, 1), px = ux + dx * t, pz = uz + dz * t; if (px * px + pz * pz >= Rl * Rl) return;
+            double au = Math.Atan2(uz, ux), da = Math.Atan2(gz - l.z, gx - l.x) - au;
+            while (da > Math.PI) da -= 2 * Math.PI;
+            while (da < -Math.PI) da += 2 * Math.PI;
+            double sd = da >= 0 ? 1 : -1, dd = Battle.Hypot(ux, uz), a = au + sd * (dd > Rl + .5 ? Math.Acos(Rl / dd) : .7), rr = Rl + .3;
+            gx = l.x + Math.Cos(a) * rr; gz = l.z + Math.Sin(a) * rr;
+        }
 
         /// <summary>The portal this fighter chose to go into a bridge by (lanes fields), -1 for none yet.</summary>
         internal int NavIn = -1;

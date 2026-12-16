@@ -73,6 +73,13 @@ namespace BattleSim.Tests
             Assert.That(bridge.OnGround(0, 0), Is.True, "on the bridge");
             Assert.That(bridge.OnGround(4, 0), Is.False, "beside it, in the sea");
             Assert.That(fields["ruins"].RuinBlockers().Count(), Is.EqualTo(12), "four colonnades of three circles");
+            var ford = fields["ford"];
+            Assert.That(ford.OnGround(0, 0) && ford.InFord(0, 0) && ford.Wading(0, 0), "the ford between the islands is slow ground");
+            Assert.That(ford.InFord(0, 13.5), Is.False, "the island beside it is dry");
+            var lake = fields["lake"];
+            Assert.That(lake.OnGround(0, 0), Is.False, "the deep middle drowns");
+            Assert.That(lake.OnGround(5.5, 0) && lake.Wading(5.5, 0), "the rim is shallow");
+            Assert.That(fields["swamp"].Wading(0, 0) && fields["thicket"].InBush(0, 0));
         }
 
         [Test]

@@ -33,10 +33,20 @@ namespace BattleSim.Core
         public Zone[] Zones;
         /// <summary>Colonnades: centre and turn; each is three solid circles along its base.</summary>
         public (double x, double z, double yaw)[] Ruins = new (double, double, double)[0];
+        /// <summary>Flooded saddles between islands («Брод»): ground, slow to wade, with waterfalls off their open sides.</summary>
+        public Area[] Fords = new Area[0];
+        /// <summary>Lakes («Озеро»): a shallow rim to wade (r), a deep middle (deep) that is no ground, so a push there drowns.</summary>
+        public (double x, double z, double r, double deep)[] Lakes = new (double, double, double, double)[0];
+        /// <summary>Murky pools («Болото»): shallow, slow to wade.</summary>
+        public Circle[] Marsh = new Circle[0];
+        /// <summary>Thickets («Заросли»): a shot at one standing in them catches in the branches; slow to push through.</summary>
+        public Circle[] Bush = new Circle[0];
+
+        public const double FordSlow = .6, BushK = .5, BushSlow = .8;
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -100,10 +110,24 @@ namespace BattleSim.Core
 
         public bool OnGround(double x, double z)
         {
+            if (InLake(x, z)) return false;
             foreach (var c in Circles) { double dx = x - c.X, dz = z - c.Z; if (dx * dx + dz * dz < c.R * c.R) return true; }
             foreach (var b in Bridges) if (b.Contains(x, z)) return true;
+            foreach (var f in Fords) if (f.Contains(x, z)) return true;
             return false;
         }
+
+        static bool InCircle(double x, double z, double cx, double cz, double r) => (x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r;
+        /// <summary>In the deep middle of a lake.</summary>
+        public bool InLake(double x, double z) => Lakes.Any(l => InCircle(x, z, l.x, l.z, l.deep));
+        /// <summary>In the shallow water of a ford, not on an island.</summary>
+        public bool InFord(double x, double z) => Fords.Any(f => f.Contains(x, z)) && !Circles.Any(c => InCircle(x, z, c.X, c.Z, c.R));
+        /// <summary>Wading at a lake's rim.</summary>
+        public bool InShallow(double x, double z) => Lakes.Any(l => InCircle(x, z, l.x, l.z, l.r) && !InCircle(x, z, l.x, l.z, l.deep));
+        public bool InMarsh(double x, double z) => Marsh.Any(p => InCircle(x, z, p.X, p.Z, p.R));
+        public bool InBush(double x, double z) => Bush.Any(p => InCircle(x, z, p.X, p.Z, p.R));
+        /// <summary>Slow water underfoot: a ford, a lake's rim, a pool.</summary>
+        public bool Wading(double x, double z) => (Fords.Length > 0 && InFord(x, z)) || (Lakes.Length > 0 && InShallow(x, z)) || (Marsh.Length > 0 && InMarsh(x, z));
 
         /// <summary>Within 2 m of a bridge (2.5 m along it): riders neither flank nor wheel there (the prototype's byBridge).</summary>
         public bool ByBridge(double x, double z) => Bridges.Any(b => x > b.X0 - 2 && x < b.X1 + 2 && z > b.Z0 - 2.5 && z < b.Z1 + 2.5);
@@ -126,8 +150,13 @@ namespace BattleSim.Core
                     Zones = ((List<object>)m["zones"]).Select(R).Select(a => new Zone(a.X0, a.X1, a.Z0, a.Z1)).ToArray(),
                 };
                 if (m.TryGetValue("bridges", out var bs)) f.Bridges = ((List<object>)bs).Select(R).ToArray();
+                static Circle C(object o) { var d = (Dictionary<string, object>)o; return new Circle((double)d["x"], (double)d["z"], (double)d["r"]); }
+                if (m.TryGetValue("fords", out var fs)) f.Fords = ((List<object>)fs).Select(R).ToArray();
+                if (m.TryGetValue("lakes", out var ls)) f.Lakes = ((List<object>)ls).Cast<Dictionary<string, object>>().Select(l => ((double)l["x"], (double)l["z"], (double)l["r"], (double)l["deep"])).ToArray();
+                if (m.TryGetValue("marsh", out var ms)) f.Marsh = ((List<object>)ms).Select(C).ToArray();
+                if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
-                foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;
+                foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;
                 all[f.Id] = f;
             }
             return all;

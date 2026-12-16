@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BattleSim.Core;
@@ -731,6 +732,45 @@ namespace BattleSim
                 deck.transform.localScale = new Vector3((float)(b.X1 - b.X0), .3f, (float)(b.Z1 - b.Z0));
                 deck.transform.position = new Vector3((float)(b.X0 + b.X1) / 2, -.15f, (float)(b.Z0 + b.Z1) / 2);
                 deck.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9a6a40));
+            }
+            Transform Flat(PrimitiveType t, string name, Vector3 pos, Vector3 scale, int col)
+            {
+                var o = GameObject.CreatePrimitive(t).transform; o.name = name; o.SetParent(land);
+                Destroy(o.GetComponent<Collider>());
+                o.position = pos; o.localScale = scale; o.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(col));
+                return o;
+            }
+            foreach (var fd in f.Fords) // shallow water over sand between the islands
+            {
+                Vector3 c = new Vector3((float)(fd.X0 + fd.X1) / 2, 0, (float)(fd.Z0 + fd.Z1) / 2), sz = new Vector3((float)(fd.X1 - fd.X0), 1, (float)(fd.Z1 - fd.Z0));
+                Flat(PrimitiveType.Cube, "Ford", c + Vector3.down * 7.2f, new Vector3(sz.x, 13.4f, sz.z), 0x8a7a64);
+                Flat(PrimitiveType.Cube, "Water", c + Vector3.down * .12f, new Vector3(sz.x + .3f, .06f, sz.z), 0x3cb6cc);
+            }
+            foreach (var l in f.Lakes) // the beach, the shallow rim, the deep middle
+            {
+                Vector3 c = new Vector3((float)l.x, 0, (float)l.z);
+                Flat(PrimitiveType.Cylinder, "Beach", c + Vector3.up * .01f, new Vector3((float)(l.r + 1.5) * 2, .02f, (float)(l.r + 1.5) * 2), 0xe2cf98);
+                Flat(PrimitiveType.Cylinder, "Lake", c + Vector3.up * .03f, new Vector3((float)l.r * 2, .03f, (float)l.r * 2), 0x5aaedc);
+                Flat(PrimitiveType.Cylinder, "Deep", c + Vector3.up * .05f, new Vector3((float)l.deep * 2, .03f, (float)l.deep * 2), 0x2f7fb8);
+            }
+            foreach (var m in f.Marsh) // murky pools with a muddy edge
+            {
+                Vector3 c = new Vector3((float)m.X, 0, (float)m.Z);
+                Flat(PrimitiveType.Cylinder, "Mud", c + Vector3.up * .01f, new Vector3((float)(m.R + .65) * 2, .02f, (float)(m.R + .65) * 2), 0x5e4e34);
+                Flat(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)m.R * 2, .03f, (float)m.R * 2), 0x4f8a70);
+            }
+            foreach (var bu in f.Bush) // waist-high bushes on darker ground
+            {
+                Vector3 c = new Vector3((float)bu.X, 0, (float)bu.Z);
+                Flat(PrimitiveType.Cylinder, "Thicket", c + Vector3.up * .01f, new Vector3((float)(bu.R + .35) * 2, .02f, (float)(bu.R + .35) * 2), 0x5f9a3c);
+                var rnd = new System.Random(bu.X.GetHashCode() ^ bu.Z.GetHashCode());
+                int n = Mathf.RoundToInt((float)(bu.R * bu.R * 1.2));
+                for (int k = 0; k < n; k++)
+                {
+                    double a = rnd.NextDouble() * Mathf.PI * 2, rr = Math.Sqrt(rnd.NextDouble()) * (bu.R - .4);
+                    float s = .7f + (float)rnd.NextDouble() * .5f;
+                    Flat(PrimitiveType.Sphere, "Bush", c + new Vector3((float)(Math.Cos(a) * rr), s * .45f, (float)(Math.Sin(a) * rr)), new Vector3(s * 1.2f, s, s * 1.2f), k % 3 == 0 ? 0x4f8a3a : 0x6aa84a);
+                }
             }
             foreach (var r in f.Ruins)
             {
