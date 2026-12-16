@@ -2671,6 +2671,101 @@
     "time": 28.3,
     "runs": 200
    }
+  },
+  {
+   "name": "pixies-vs-brawlers",
+   "groups": [
+    ["pixie", 0, 8, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.63,
+    "time": 8.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "enchants-vs-brawlers",
+   "groups": [
+    ["enchant", 0, 2, 11],
+    ["brawler", 0, 8, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.59,
+    "time": 9.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "stag-vs-brawlers",
+   "groups": [
+    ["stag", 0, 1, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.415,
+    "time": 13.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "shrinkers-vs-brawlers",
+   "groups": [
+    ["shrinker", 0, 4, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.435,
+    "time": 16.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "gatekeepers-vs-brawlers",
+   "groups": [
+    ["gatekeeper", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.63,
+    "time": 16.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "whispers-vs-brawlers",
+   "groups": [
+    ["whisper", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.365,
+    "time": 15.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "fae-vs-people",
+   "groups": [
+    ["pixie", 0, 2, 6],
+    ["enchant", 0, 1, 11],
+    ["stag", 0, 1, 6],
+    ["shrinker", 0, 1, 10],
+    ["gatekeeper", 0, 1, 6],
+    ["whisper", 0, 1, 6],
+    ["brawler", 1, 9, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.475,
+    "time": 30.5,
+    "runs": 200
+   }
   }
  ]
 }

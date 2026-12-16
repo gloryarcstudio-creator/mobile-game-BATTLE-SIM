@@ -12,7 +12,7 @@ namespace BattleSim
         double lastHp;
         float flash, fall;
         Material[] own;
-        Transform shell, heart, wings, mark, daze, hush, stink, bow, tail, ward, moon, star, lag, alarm, key, roots, burr, rash, shards, lnk, crystals;
+        Transform shell, heart, wings, mark, daze, hush, stink, bow, tail, ward, moon, star, lag, alarm, key, roots, burr, rash, shards, lnk, crystals, frog, moonlit, dust;
         bool wolf;
         int coat; // 0 own colours, 1 stone, 2 ice
 
@@ -372,6 +372,30 @@ namespace BattleSim
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(r * .9f, h * .6f, r * .4f), new Vector3(.08f, .35f, .08f), BattleView.Hex(0xfff4c0));
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(-r * .9f, h * .7f, r * .3f), Vector3.one * .3f, BattleView.Hex(0xdfe8ff));
                     break;
+                case "melee" when def.Stats.ContainsKey("dazzle"): // a pixie: a glowing wand
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), new Vector3(.04f, .04f, .35f), BattleView.Hex(0xfff2a0));
+                    break;
+                case "aura" when def.Stats.ContainsKey("hex"): // an enchantress: a staff with a pink crystal
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.05f, h * 1.4f, .05f), BattleView.Hex(0x8a5a8a));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), Vector3.one * .25f, BattleView.Hex(0xff7ad0));
+                    break;
+                case "melee" when def.Stats.ContainsKey("moon"): // a moon stag: a white body, silver antlers, a golden crescent
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .55f, 0), new Vector3(r * 1.3f, h * .6f, r * 2.2f), BattleView.Hex(0xf4f6ff));
+                    for (int k = -1; k <= 1; k += 2) Part(PrimitiveType.Cube, fig.body, new Vector3(k * r * .35f, h * 1.3f, r * .7f), new Vector3(.06f, .7f, .06f), BattleView.Hex(0xc8d0e0)).localRotation = Quaternion.Euler(0, 0, -k * 25);
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.05f, r * 1.05f), Vector3.one * .18f, BattleView.Hex(0xffe27a));
+                    break;
+                case "ice" when def.Stats.ContainsKey("shrT"): // a shrinker: a pink toadstool hat and a wand
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.1f, 0), new Vector3(r * 2.4f, .25f, r * 2.4f), BattleView.Hex(0xff8ac8));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), new Vector3(.04f, .04f, .35f), BattleView.Hex(0xffb3ea));
+                    break;
+                case "melee" when def.Stats.ContainsKey("gate"): // a gatekeeper: a staff crowned by a ring of flowers
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.05f, h * 1.4f, .05f), BattleView.Hex(0x7a5a3a));
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), new Vector3(.45f, .03f, .45f), BattleView.Hex(0x9ef0c8)).localRotation = Quaternion.Euler(90, 0, 0);
+                    break;
+                case "melee" when def.Stats.ContainsKey("nameK"): // a whisperer: a lilac hood and a silver sickle
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.0f, -r * .1f), new Vector3(r * 1.6f, r * 1.4f, r * 1.6f), BattleView.Hex(0xa874ff));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .5f), new Vector3(.04f, .3f, .4f), BattleView.Hex(0xe0e4ec));
+                    break;
                 case "shard": // a shard-thrower: crystal pauldrons and a shard in his hand
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(-r * .8f, h * .85f, 0), Vector3.one * .25f, BattleView.Hex(0xa66cf0));
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .8f, h * .85f, 0), Vector3.one * .25f, BattleView.Hex(0xa66cf0));
@@ -622,6 +646,7 @@ namespace BattleSim
                 if (alarm != null) alarm.gameObject.SetActive(false);
                 if (moon != null) moon.gameObject.SetActive(false);
                 if (star != null) star.gameObject.SetActive(false);
+                if (frog != null) { frog.gameObject.SetActive(false); body.gameObject.SetActive(true); } // one who falls under the spell is himself again as he falls
                 if (fall == 0) foreach (var r in renderers) if (r.sharedMaterial.color == team) r.sharedMaterial = Materials.Get(corpse);
                 fall = Mathf.Min(90, fall + dt * 300);
                 body.localRotation = Quaternion.Euler(fall, 0, 0);
@@ -688,6 +713,14 @@ namespace BattleSim
             if (lnk != null) lnk.gameObject.SetActive(f.Lnk != null);
             if (f.gN > 0 && crystals == null) crystals = Part(PrimitiveType.Cube, transform, new Vector3(0, 1.9f, 0), Vector3.one * .3f, BattleView.Hex(0xb98cff)); // a druse's grown crystals
             if (crystals != null) { crystals.gameObject.SetActive(f.gN > 0); float gk = .25f + .12f * f.gN; crystals.localScale = new Vector3(gk, gk * 1.6f, gk); }
+            if (f.FrogT > 0 && frog == null) frog = Part(PrimitiveType.Sphere, transform, new Vector3(0, .35f, 0), new Vector3(.8f, .5f, .9f), BattleView.Hex(0x5fbf4a)); // an enchantress's frog
+            if (frog != null) { frog.gameObject.SetActive(f.FrogT > 0); frog.localPosition = new Vector3(0, .3f + Mathf.Abs(Mathf.Sin(Time.time * 4.2f)) * .35f, 0); }
+            body.gameObject.SetActive(!(f.FrogT > 0));
+            if (f.MoonT > 0 && moonlit == null) moonlit = Part(PrimitiveType.Cylinder, transform, new Vector3(0, .05f, 0), new Vector3((float)f.R * 2 + .8f, .03f, (float)f.R * 2 + .8f), BattleView.Hex(0xdfe8ff)); // moonlit: shots pass through
+            if (moonlit != null) moonlit.gameObject.SetActive(f.MoonT > 0);
+            if (f.DzT > 0 && dust == null) dust = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.4f, 0), Vector3.one * .2f, BattleView.Hex(0xfff2a0)); // fairy dust round his head
+            if (dust != null) { dust.gameObject.SetActive(f.DzT > 0); dust.localPosition = new Vector3(Mathf.Sin(Time.time * 6) * .3f, 2.4f, Mathf.Cos(Time.time * 6) * .3f); }
+            if (f.ShrT > 0) body.localScale *= (float)f.ShrS; // shrunk by a fairy spark
             if (f.TallN > 0) body.localScale *= 1 + .045f * f.TallN; // a bamboo man grows taller
             if (f.LagT > 0 && lag == null) lag = Part(PrimitiveType.Cylinder, transform, new Vector3(0, .04f, 0), new Vector3((float)f.R * 2 + .8f, .02f, (float)f.R * 2 + .8f), BattleView.Hex(0xe8c878)); // time slowed by a bell: an amber ring under him
             if (lag != null) lag.gameObject.SetActive(f.LagT > 0);
