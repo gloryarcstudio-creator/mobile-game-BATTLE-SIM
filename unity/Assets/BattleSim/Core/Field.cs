@@ -52,6 +52,16 @@ namespace BattleSim.Core
         public bool Wind => Flag("wind");
         /// <summary>«Туманная низина»: a shooter sees a foe no farther than FogSee m.</summary>
         public bool Fog => Flag("fog");
+        /// <summary>«Огненная река»: a river of lava; wading it is slow and burns (not the dragonkin).</summary>
+        public Area[] Lava = new Area[0];
+        /// <summary>«Живой родник»: the living spring heals the side with more fighters standing in it.</summary>
+        public Circle[] Springs = new Circle[0];
+        /// <summary>«Зыбучие пески»: quicksand pits where a heavy fighter lives slower (steps, blows, everything).</summary>
+        public Circle[] Quick = new Circle[0];
+        public const double LavaD = 10, SpringH = 20, SandK = 1;
+        public bool InLava(double x, double z) => Lava.Any(f => f.Contains(x, z));
+        public bool InSpring(double x, double z) => Springs.Any(p => InCircle(x, z, p.X, p.Z, p.R));
+        public bool InQuick(double x, double z) => Quick.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         bool Flag(string k) => Raw.TryGetValue(k, out var v) && v is bool on && on;
 
         public const double FordSlow = .6, BushK = .5, BushSlow = .8, IceKnock = 1.8;
@@ -73,7 +83,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -155,7 +165,7 @@ namespace BattleSim.Core
         public bool InMarsh(double x, double z) => Marsh.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         public bool InBush(double x, double z) => Bush.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         /// <summary>Slow water underfoot: a ford, a lake's rim, a pool.</summary>
-        public bool Wading(double x, double z) => (Fords.Length > 0 && InFord(x, z)) || (Lakes.Length > 0 && InShallow(x, z)) || (Marsh.Length > 0 && InMarsh(x, z));
+        public bool Wading(double x, double z) => (Fords.Length > 0 && InFord(x, z)) || (Lakes.Length > 0 && InShallow(x, z)) || (Marsh.Length > 0 && InMarsh(x, z)) || (Lava.Length > 0 && InLava(x, z));
 
         /// <summary>Within 2 m of a bridge (2.5 m along it): riders neither flank nor wheel there (the prototype's byBridge).</summary>
         public bool ByBridge(double x, double z) => Bridges.Any(b => x > b.X0 - 2 && x < b.X1 + 2 && z > b.Z0 - 2.5 && z < b.Z1 + 2.5);
@@ -184,6 +194,9 @@ namespace BattleSim.Core
                 if (m.TryGetValue("marsh", out var ms)) f.Marsh = ((List<object>)ms).Select(C).ToArray();
                 if (m.TryGetValue("ice", out var ic)) f.Ice = ((List<object>)ic).Select(R).ToArray();
                 if (m.TryGetValue("geysers", out var gs)) f.Geysers = ((List<object>)gs).Cast<Dictionary<string, object>>().Select(g => ((double)g["x"], (double)g["z"], (double)g["r"], (double)g["ph"])).ToArray();
+                if (m.TryGetValue("lava", out var lv)) f.Lava = ((List<object>)lv).Select(R).ToArray();
+                if (m.TryGetValue("springs", out var sp)) f.Springs = ((List<object>)sp).Select(C).ToArray();
+                if (m.TryGetValue("quick", out var qk)) f.Quick = ((List<object>)qk).Select(C).ToArray();
                 if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
                 foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush", "ice", "geysers" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;

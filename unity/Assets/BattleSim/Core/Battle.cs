@@ -200,6 +200,8 @@ namespace BattleSim.Core
             if (Floes.Count > 0) TickFloes(dt);
             if (Map.Geysers.Length > 0) TickGeysers(dt);
             if (Map.Wind) TickWind(dt);
+            if (Map.Lava.Length > 0) TickLava(dt);
+            if (Map.Springs.Length > 0) TickSpring(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -815,6 +817,44 @@ namespace BattleSim.Core
             foreach (var u in Fighters)
                 if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.TortBy == null && u.Arc == null && u.ClingTo == null && !u.Def.Has("fly") && !(u.StoneT > 0))
                     u.KX += dir * Field.WindA * s * dt / u.Mass * (u.Rooted ? .15 : 1);
+        }
+
+        /// <summary>The lava burns whoever wades it on foot (not a flyer, not one of the dragonkin), in half-second ticks; it melts ice.</summary>
+        void TickLava(double dt)
+        {
+            foreach (var u in Fighters.ToList())
+            {
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Y > .6 || u.Def.Race == "drake" || u.Arc != null || u.ClingTo != null || !Map.InLava(u.X, u.Z)) continue;
+                if (u.IceT > 0) u.IceT = 0;
+                u.LavaK += dt;
+                if (u.LavaK >= .5) { u.LavaK -= .5; u.Hurt(Field.LavaD * .5 * (u.Def.Has("wood") ? 2 : u.Def.Stat("melt", 1)), .01, 0, 0, 0, false, null); }
+            }
+        }
+
+        /// <summary>
+        /// The living spring heals, a half-second at a time, the side with more fighters standing in its water.
+        /// Like the prototype (v367) it counts the half-second in SprK, the same field a clockwork fighter's spring sets as its
+        /// cooldown rate: so while a fighter of the side holding the spring stands in it, his blows come slower (rate SprK, 0..0.5).
+        /// Kept for parity; to be fixed in both together.
+        /// </summary>
+        void TickSpring(double dt)
+        {
+            var n = new int[2]; var inW = new List<Fighter>();
+            foreach (var u in Fighters)
+            {
+                if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("fly") && !(u.Y > .6) && u.Arc == null && u.ClingTo == null && Map.InSpring(u.X, u.Z)) { n[u.Team]++; inW.Add(u); }
+                else u.SprK = 0;
+            }
+            int own = n[0] > n[1] ? 0 : n[1] > n[0] ? 1 : -1;
+            if (own < 0) return;
+            foreach (var u in inW)
+            {
+                if (u.Team != own) { u.SprK = 0; continue; }
+                u.SprK += dt;
+                if (u.SprK < .5) continue;
+                u.SprK -= .5;
+                if (u.Hp < u.MaxHp && !(u.BurnT > 0) && !(u.VenomT > 0)) u.Hp = Math.Min(u.MaxHp, u.Hp + Field.SpringH * .5);
+            }
         }
 
         void TickFloes(double dt)
@@ -1902,6 +1942,8 @@ namespace BattleSim.Core
         public bool Raged;
         /// <summary>Flying through the air, hurled by a heaver.</summary>
         public HeaveArc Arc;
+        /// <summary>Time in the lava toward its next burn; time in the spring toward its next heal.</summary>
+        internal double LavaK;
         double? hvW;
         /// <summary>The one he fights in single combat (a duelist and the foe he called out), and its seconds left.</summary>
         public Fighter DuelW;
@@ -2065,7 +2107,7 @@ namespace BattleSim.Core
         /// <summary>Time slowed by a clock-giant's bell: he lives at LagK of the speed for LagT s, then cannot be slowed again for a while.</summary>
         public double LagT, LagK = 1, lagDur, lagImm;
         /// <summary>A wind-up soldier's spring (1 wound, 0 run down) and his rewinding.</summary>
-        public double Spr = 1, RwT, SprK = 1, SprV = 1;
+        public double Spr = 1, RwT, SprK, SprV = 1; // SprK 0 counts as 1 (the prototype's `sprK || 1`)
         /// <summary>Health noted every half second (the last 3.5 s), for the clockmaker.</summary>
         public readonly List<double> HpH = new List<double>();
         internal double? turnT;
@@ -2766,6 +2808,7 @@ namespace BattleSim.Core
                 if (Dead || LagT <= 0) { LagT = 0; lagImm = Dead ? 0 : lagDur; } else dt *= LagK;
             }
             else if (lagImm > 0) lagImm -= dt;
+            if (Battle.Map.Quick.Length > 0 && !Dead && !(Y > .6) && !d.Has("fly") && Battle.Map.InQuick(X, Z)) dt *= 1 / (1 + Field.SandK * Math.Max(0, (d.Mass != 0 ? d.Mass : 1) - 1)); // stuck in quicksand, a heavy one lives slower
             if (d.Has("decoy") && !Dead && MirageTick(dt)) return;
             if (d.Texts.ContainsKey("shift") && !Dead && ShiftDue()) { Shapeshift(); return; } // a werewolf turns
             if (d.Stats.ContainsKey("dig") && !Dead)
@@ -3049,7 +3092,7 @@ namespace BattleSim.Core
                 if (RwT > 0) { RwT -= dt; MoveX = MoveZ = 0; if (RwT > 0) return; Spr = 1; }
                 SprK = d.Stat("slowK") + (d.Stat("fastK") - d.Stat("slowK")) * Spr; SprV = .8 + .4 * Spr;
             }
-            Cd -= dt * SprK * (Rooted ? d.Stat("plantK") : 1) * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
+            Cd -= dt * (SprK != 0 ? SprK : 1) * (Rooted ? d.Stat("plantK") : 1) * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back

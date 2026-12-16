@@ -86,6 +86,8 @@ namespace BattleSim.Tests
             Assert.That(Field.WindAt(3).s, Is.EqualTo(0), "no wind before the first gust");
             Assert.That(Field.WindAt(5.25).dir, Is.EqualTo(1)); Assert.That(Field.WindAt(5.25).s, Is.EqualTo(1).Within(1e-9), "the first gust at its height, toward +x");
             Assert.That(Field.WindAt(13.25).dir, Is.EqualTo(-1), "the next one the other way");
+            Assert.That(fields["lava"].InLava(0, 0) && fields["lava"].Wading(0, 0), "the lava river is slow to wade");
+            Assert.That(fields["spring"].InSpring(0, 0) && fields["quick"].InQuick(0, 0));
         }
 
         [Test]

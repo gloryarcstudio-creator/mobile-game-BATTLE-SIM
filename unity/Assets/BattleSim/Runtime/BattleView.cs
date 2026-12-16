@@ -770,6 +770,24 @@ namespace BattleSim
             }
             RenderSettings.fog = f.Fog; // «Туманная низина»: thick haze
             if (f.Fog) { RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Hex(0xc9d3d6); RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 120; }
+            foreach (var lv in f.Lava) // a river of molten rock with crusted dark banks
+            {
+                Vector3 c = new Vector3((float)(lv.X0 + lv.X1) / 2, 0, (float)(lv.Z0 + lv.Z1) / 2);
+                Flat(PrimitiveType.Cube, "Banks", c + Vector3.up * .01f, new Vector3((float)(lv.X1 - lv.X0), .02f, (float)(lv.Z1 - lv.Z0) + 1.4f), 0x3b302c);
+                Flat(PrimitiveType.Cube, "Lava", c + Vector3.up * .04f, new Vector3((float)(lv.X1 - lv.X0), .03f, (float)(lv.Z1 - lv.Z0)), 0xff5a14);
+            }
+            foreach (var sp in f.Springs) // clear living water with a mossy rim
+            {
+                Vector3 c = new Vector3((float)sp.X, 0, (float)sp.Z);
+                Flat(PrimitiveType.Cylinder, "Moss", c + Vector3.up * .01f, new Vector3((float)(sp.R + 1) * 2, .02f, (float)(sp.R + 1) * 2), 0x4f8a3a);
+                Flat(PrimitiveType.Cylinder, "Spring", c + Vector3.up * .03f, new Vector3((float)sp.R * 2, .03f, (float)sp.R * 2), 0x2b93a0);
+            }
+            foreach (var q in f.Quick) // swirling quicksand
+            {
+                Vector3 c = new Vector3((float)q.X, 0, (float)q.Z);
+                Flat(PrimitiveType.Cylinder, "Quicksand", c + Vector3.up * .02f, new Vector3((float)q.R * 2, .03f, (float)q.R * 2), 0xc9a466);
+                Flat(PrimitiveType.Cylinder, "Throat", c + Vector3.up * .035f, new Vector3((float)q.R * .7f, .03f, (float)q.R * .7f), 0x8a6a3a);
+            }
             foreach (var l in f.Lakes) // the beach, the shallow rim, the deep middle
             {
                 Vector3 c = new Vector3((float)l.x, 0, (float)l.z);
