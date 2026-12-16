@@ -2091,6 +2091,103 @@
     "time": 32.9,
     "runs": 200
    }
+  },
+  {
+   "name": "weres-vs-brawlers",
+   "groups": [
+    ["were", 0, 6, 10],
+    ["brawler", 1, 12, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.56,
+    "time": 12.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "alphas-vs-brawlers",
+   "groups": [
+    ["alpha", 0, 3, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.495,
+    "time": 21.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "owls-vs-healers",
+   "groups": [
+    ["owl", 0, 3, 10],
+    ["brawler", 0, 5, 6],
+    ["brawler", 1, 6, 6],
+    ["healer", 1, 2, 11],
+    ["drummer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.65,
+    "time": 12.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bears-vs-netters",
+   "groups": [
+    ["bear", 0, 2, 6],
+    ["brawler", 1, 6, 6],
+    ["netter", 1, 3, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.47,
+    "time": 21.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "skunks-vs-shields",
+   "groups": [
+    ["skunk", 0, 6, 6],
+    ["shield", 1, 3, 6],
+    ["archer", 1, 3, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.46,
+    "time": 24,
+    "runs": 200
+   }
+  },
+  {
+   "name": "wolverines-vs-brawlers",
+   "groups": [
+    ["wolverine", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.415,
+    "time": 12,
+    "runs": 200
+   }
+  },
+  {
+   "name": "wild-vs-people",
+   "groups": [
+    ["were", 0, 1, 10],
+    ["alpha", 0, 1, 6],
+    ["owl", 0, 1, 10],
+    ["bear", 0, 1, 6],
+    ["skunk", 0, 1, 6],
+    ["wolverine", 0, 1, 6],
+    ["brawler", 1, 8, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 3, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.37,
+    "time": 25.8,
+    "runs": 200
+   }
   }
  ]
 }

@@ -79,6 +79,7 @@ namespace BattleSim.Core
             "amanita", "puffball", "bolete", "sprout", "deathcap", "dizzycap", "tinder", // u20 mushroom folk
             "icewitch", "icegolem", "mammoth", "skater", "frostmason", "angler", // u21 ice folk
             "weaver", "mirage", "whirl", "sandworm", "genie", "duster", "sunpriest", // u22 sand folk
+            "were", "werewolf", "alpha", "owl", "bear", "skunk", "wolverine", // u23 wild folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -175,21 +176,21 @@ namespace BattleSim.Core
             // a shaman's bloodlust (the first shaman in the list wins an overlap)
             foreach (var sh in Fighters)
             {
-                if (sh.Dead || sh.Removed || sh.Def.Id != "shaman" || sh.SleepT > 0 || sh.IceT > 0) continue;
+                if (sh.Dead || sh.Removed || sh.Def.Id != "shaman" || sh.SleepT > 0 || sh.IceT > 0 || sh.SilT > 0) continue;
                 double A2 = sh.Def.Stat("aura") * sh.Def.Stat("aura");
                 foreach (var a in alive[sh.Team]) if (a != sh && a.Lust == null && Sq(a.X - sh.X, a.Z - sh.Z) < A2) a.Lust = sh;
                 if ((sh.Beat -= dt) <= 0) { sh.Beat = 1.6; sh.Attacking = .3; }
             }
             foreach (var dr in Fighters)
             {
-                if (dr.Dead || dr.Removed || dr.Def.Id != "drummer" || dr.SleepT > 0 || dr.IceT > 0) continue;
+                if (dr.Dead || dr.Removed || dr.Def.Id != "drummer" || dr.SleepT > 0 || dr.IceT > 0 || dr.SilT > 0) continue;
                 double A2 = dr.Def.Stat("aura") * dr.Def.Stat("aura");
                 foreach (var a in alive[dr.Team]) if (a != dr && Sq(a.X - dr.X, a.Z - dr.Z) < A2) a.Haste = true;
                 if ((dr.Beat -= dt) <= 0) { dr.Beat = 1.2; dr.Attacking = .3; }
             }
             foreach (var bn in Fighters)
             {
-                if (bn.Dead || bn.Removed || bn.Def.Id != "banner" || bn.SleepT > 0 || bn.IceT > 0) continue;
+                if (bn.Dead || bn.Removed || bn.Def.Id != "banner" || bn.SleepT > 0 || bn.IceT > 0 || bn.SilT > 0) continue;
                 double A2 = bn.Def.Stat("aura") * bn.Def.Stat("aura");
                 foreach (var a in alive[bn.Team]) if (a != bn && Sq(a.X - bn.X, a.Z - bn.Z) < A2) a.Guard = Math.Max(a.Guard, bn.Def.Stat("guard"));
             }
@@ -203,7 +204,7 @@ namespace BattleSim.Core
         {
             foreach (var rv in Fighters.ToList())
             {
-                if (!rv.Def.Stats.ContainsKey("revive") || rv.Dead || rv.Removed || rv.SleepT > 0 || rv.IceT > 0 || rv.StoneT > 0 || rv.Net > 0 || rv.Team0 != null) continue;
+                if (!rv.Def.Stats.ContainsKey("revive") || rv.Dead || rv.Removed || rv.SleepT > 0 || rv.IceT > 0 || rv.StoneT > 0 || rv.SilT > 0 || rv.Net > 0 || rv.Team0 != null) continue;
                 rv.RvT = (rv.RvT ?? 1.5) - dt;
                 if (rv.RvT <= 0) rv.RvT = ReviveOne(rv) ? rv.Def.Stat("revive") : .4;
             }
@@ -254,7 +255,7 @@ namespace BattleSim.Core
         /// <summary>Every raiseCd s a necromancer raises the nearest body (friend or foe, on foot, on land) within aura m as bones of his side, while fewer than raiseMax stand.</summary>
         void Raise(Fighter nc, double dt)
         {
-            if (nc.SleepT > 0 || nc.IceT > 0) return;
+            if (nc.SleepT > 0 || nc.IceT > 0 || nc.SilT > 0) return;
             nc.RaiseT = (nc.RaiseT ?? 1.5) - dt;
             if (nc.RaiseT > 0) return;
             nc.RaiseT = .3;
@@ -408,7 +409,7 @@ namespace BattleSim.Core
             }
         }
 
-        static void MoveIfGround(Fighter u, double dx, double dz)
+        internal static void MoveIfGround(Fighter u, double dx, double dz)
         {
             double nx = u.X + dx, nz = u.Z + dz;
             if (OnGround(nx, nz) || !OnGround(u.X, u.Z)) { u.X = nx; u.Z = nz; }
@@ -645,7 +646,7 @@ namespace BattleSim.Core
         /// <summary>A weaver weaves a mirage every mirageCd s while fewer than mirageMax of hers are about: it steps out a pace before her, towards the nearest foe.</summary>
         void Weave(Fighter w, double dt)
         {
-            if (w.SleepT > 0 || w.IceT > 0 || w.StoneT > 0 || w.Net > 0 || w.Team0 != null) return;
+            if (w.SleepT > 0 || w.IceT > 0 || w.StoneT > 0 || w.Net > 0 || w.SilT > 0 || w.Team0 != null) return;
             w.MirT = (w.MirT ?? .6) - dt;
             if (w.MirT > 0) return;
             w.MirT = .3;
@@ -663,7 +664,7 @@ namespace BattleSim.Core
         /// <summary>A queen hatches an ant at her head every brood s while fewer than broodMax of hers live.</summary>
         void Brood(Fighter q, double dt)
         {
-            if (q.SleepT > 0 || q.IceT > 0) return;
+            if (q.SleepT > 0 || q.IceT > 0 || q.SilT > 0) return;
             q.BroodT = (q.BroodT ?? 1) - dt;
             if (q.BroodT > 0) return;
             q.BroodT = .3;
@@ -1186,7 +1187,8 @@ namespace BattleSim.Core
     public sealed class Fighter
     {
         readonly Battle b;
-        public readonly UnitDef Def;
+        /// <summary>The fighter's card; a werewolf's becomes his wolf form once he turns.</summary>
+        public UnitDef Def { get; private set; }
         /// <summary>The side he fights for now (a siren's charm changes it for a while; HomeTeam is his own).</summary>
         public int Team { get; internal set; }
         /// <summary>Charmed by a siren: his own side, seconds left and the siren.</summary>
@@ -1343,6 +1345,16 @@ namespace BattleSim.Core
         double fnC;
         /// <summary>Frightened: runs from Fearer, strikes no one. Bought off by a huckster: leaves the field when BribeT runs out.</summary>
         public double FearT, BribeT;
+        /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
+        public double SilT;
+        /// <summary>A werewolf who has turned; the pack leader's howl (for animation).</summary>
+        public bool Shifted;
+        public double HowlA;
+        /// <summary>A skunk's stink: his friends within StinkR shy away at StinkP m/s.</summary>
+        public double StinkT, StinkR, StinkP;
+        /// <summary>A wolverine's count of foes crowding her beyond the first.</summary>
+        public int CnN;
+        double howlT;
         public Fighter Fearer;
         double? tossT, bbT;
         /// <summary>A queen's time to her next ant, and how many she hatched.</summary>
@@ -1574,7 +1586,7 @@ namespace BattleSim.Core
             foreach (var g in b.Alive(Team))
             {
                 var gd = g.Def;
-                if (!gd.Stats.ContainsKey("wish") || g == this || g.Dead || g.Removed || g.Under || g.SleepT > 0 || g.IceT > 0 || g.wishUsed >= gd.Stat("wish")) continue;
+                if (!gd.Stats.ContainsKey("wish") || g == this || g.Dead || g.Removed || g.Under || g.SilT > 0 || g.SleepT > 0 || g.IceT > 0 || g.wishUsed >= gd.Stat("wish")) continue;
                 double d2 = Battle.Sq(g.X - X, g.Z - Z);
                 if (d2 < gd.Stat("wishR") * gd.Stat("wishR") && d2 < bd) { bd = d2; best = g; }
             }
@@ -1917,6 +1929,7 @@ namespace BattleSim.Core
             if (Arc != null && ArcTick(dt)) return;
             if (Inside != null) { InsideTick(dt); return; } // swallowed
             if (d.Has("decoy") && !Dead && MirageTick(dt)) return;
+            if (d.Texts.ContainsKey("shift") && !Dead && ShiftDue()) { Shapeshift(); return; } // a werewolf turns
             if (d.Stats.ContainsKey("dig") && !Dead)
             {
                 if (!dug) { dug = true; DigIn(); }
@@ -1952,6 +1965,7 @@ namespace BattleSim.Core
             if (RootT > 0) { RootT -= dt; if (GrabT > 0) GrabT -= dt; } // held by a treant's roots or a kraken's tentacles
             if (DodgeT > 0) DodgeT -= dt;
             if (FearT > 0) { FearT -= dt; if (Fearer != null && Fearer.Dead) FearT = Math.Min(FearT, .3); }
+            if (SilT > 0) SilT -= dt; // hushed by an owl
             if (BribeT > 0)
             {
                 // bought off, it leaves the field
@@ -1965,6 +1979,7 @@ namespace BattleSim.Core
                 if ((Daze -= dt) <= 0) { Daze = .5; b.Rand(-.2, .2); b.Rand(-.2, .2); } // sparks over the head (the same draws as the prototype)
             }
             if (Attacking > 0) Attacking = Math.Max(0, Attacking - dt);
+            if (HowlA > 0) HowlA -= dt;
             if (Rear > 0) Rear -= dt;
             MoveX = MoveZ = 0;
             if (BurnT > 0)
@@ -1984,8 +1999,10 @@ namespace BattleSim.Core
                     }
                 }
             }
+            if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
             if (MarkT > 0) MarkT -= dt; // a wasp's mark wears off
             if (d.Stats.ContainsKey("toss") && tsT > 0) tsT -= dt; // a beetle's horn rests
+            if (StinkT > 0) { StinkT -= dt; if (!Dead) StinkTick(dt); } // a skunk's stink
             if (VeilT > 0) VeilT -= dt; // veiled while in a dust witch's veil (she renews it each step)
             if (d.Stats.ContainsKey("veil") && !Dead)
             {
@@ -1996,7 +2013,7 @@ namespace BattleSim.Core
                     double V2 = d.Stat("veilR") * d.Stat("veilR");
                     foreach (var o in b.Alive(Team)) if (!o.Dead && !o.Removed && Battle.Sq(o.X - X, o.Z - Z) < V2) o.VeilT = .3;
                 }
-                else if (grounded && !(SleepT > 0) && (veilW = (veilW ?? 1) - dt) <= 0)
+                else if (grounded && !(SilT > 0) && !(SleepT > 0) && (veilW = (veilW ?? 1) - dt) <= 0)
                 {
                     if (b.Alive(1 - Team).Any(f => !f.Dead && !f.Removed && Battle.Sq(f.X - X, f.Z - Z) < 256)) { veilW = d.Stat("veilCd"); veilOn = d.Stat("veil"); Attacking = .3; }
                     else veilW = .5;
@@ -2004,7 +2021,7 @@ namespace BattleSim.Core
             }
             if (WishT > 0) WishT -= dt;
             if (SlickT > 0) SlickT -= dt;
-            if (d.Stats.ContainsKey("fogR") && !Under && !(SleepT > 0) && !(Net > 0) && !(IceT > 0) && !(StoneT > 0))
+            if (d.Stats.ContainsKey("fogR") && !Under && !(SleepT > 0) && !(Net > 0) && !(IceT > 0) && !(StoneT > 0) && !(SilT > 0))
             {
                 // the dizzycap's cloud comes round every fogCd s
                 fogCdT = (fogCdT ?? d.Stat("fogCd") * .4) - dt;
@@ -2071,24 +2088,24 @@ namespace BattleSim.Core
                 if (vs.Count > 0) { foreach (var v in vs) { v.StoneT = d.Stat("stone"); v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; } gazeT = d.Stat("gazeCd"); }
                 else gazeT = .3;
             }
-            if (d.Stats.ContainsKey("bribe") && grounded && !(Net > 0) && !(SleepT > 0) && (bbT = (bbT ?? 3) - dt) <= 0)
+            if (d.Stats.ContainsKey("bribe") && grounded && !(SilT > 0) && !(Net > 0) && !(SleepT > 0) && (bbT = (bbT ?? 3) - dt) <= 0)
             {
                 // the huckster's purse: the bought foe drops its weapon, runs from him and leaves the field
                 var v = PickBribe();
                 if (v != null) { Bribe(v); bbT = d.Stat("bribe"); } else bbT = .4;
             }
-            if (d.Stats.ContainsKey("disarm") && grounded && !(Net > 0) && !(SleepT > 0) && (dsT = (dsT ?? 2) - dt) <= 0)
+            if (d.Stats.ContainsKey("disarm") && grounded && !(SilT > 0) && !(Net > 0) && !(SleepT > 0) && (dsT = (dsT ?? 2) - dt) <= 0)
             {
                 // a gust tears the weapon from the foe who strikes hardest
                 var v = PickDisarm();
                 if (v != null) { v.DisarmT = d.Stat("disarmT"); Attacking = .5; Face = Math.Atan2(v.X - X, v.Z - Z); dsT = d.Stat("disarm"); } else dsT = .4;
             }
-            if (d.Stats.ContainsKey("rain") && grounded && !(Net > 0) && !(SleepT > 0) && (rnT = (rnT ?? 2) - dt) <= 0) rnT = RainOn() ? d.Stat("rain") : .4; // the cloud maiden's rain
+            if (d.Stats.ContainsKey("rain") && grounded && !(SilT > 0) && !(Net > 0) && !(SleepT > 0) && (rnT = (rnT ?? 2) - dt) <= 0) rnT = RainOn() ? d.Stat("rain") : .4; // the cloud maiden's rain
             if (d.Stats.ContainsKey("vortex"))
             {
                 // a priestess's whirlpool drags the foes in it while it turns; then she waits vortexCd s and picks the next crowd
                 if (VxT > 0) { VxT -= dt; VortexPull(dt); }
-                else if (grounded && !(Net > 0) && !(SleepT > 0) && (vcT = (vcT ?? 2.5) - dt) <= 0)
+                else if (grounded && !(SilT > 0) && !(Net > 0) && !(SleepT > 0) && (vcT = (vcT ?? 2.5) - dt) <= 0)
                 {
                     var c = PickVortex();
                     if (c != null) { VxT = d.Stat("vortex"); VX = c.X; VZ = c.Z; vxTk = .5; Attacking = .7; Face = Math.Atan2(c.X - X, c.Z - Z); }
@@ -2097,62 +2114,63 @@ namespace BattleSim.Core
             }
             if (d.Stats.ContainsKey("hideIn")) { if (InShT > 0) InShT -= dt; if (hidCd > 0) hidCd -= dt; } // the turtle's time in his shell and his rest
             if (d.Stats.ContainsKey("warm")) wmT += dt; // a varan warms up
-            if (d.Stats.ContainsKey("forge") && grounded && !(Net > 0) && (fgW = (fgW ?? 1.5) - dt) <= 0) fgW = ForgeOne() ? d.Stat("forge") : .4;
-            if (d.Stats.ContainsKey("soul") && grounded && Souls >= d.Stat("soulN") && !(Net > 0)) SoulNova();
-            if (d.Stats.ContainsKey("swap") && grounded && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
-            if (d.Stats.ContainsKey("flare") && grounded && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
+            if (d.Stats.ContainsKey("forge") && grounded && !(SilT > 0) && !(Net > 0) && (fgW = (fgW ?? 1.5) - dt) <= 0) fgW = ForgeOne() ? d.Stat("forge") : .4;
+            if (d.Stats.ContainsKey("soul") && grounded && Souls >= d.Stat("soulN") && !(SilT > 0) && !(Net > 0)) SoulNova();
+            if (d.Stats.ContainsKey("swap") && grounded && !(SilT > 0) && !(Net > 0) && (swW = (swW ?? 2.5) - dt) <= 0) swW = SwapOne() ? d.Stat("swap") : .4;
+            if (d.Stats.ContainsKey("flare") && grounded && !(SilT > 0) && (flW = (flW ?? 2) - dt) <= 0) flW = FlareUp() ? d.Stat("flare") : .4;
             if (d.Stats.ContainsKey("heave") && grounded && (hvW = (hvW ?? 2) - dt) <= 0) hvW = HeaveOne() ? d.Stat("heave") : .4;
             if (TdT > 0 && !Dead) TinderTick(dt); // tinder smoulders on him; moving fans it
             if (d.Stats.ContainsKey("fence") && !Dead)
             {
                 // the summer-lightning maiden links her friends at the front
                 if (fnC > 0) fnC -= dt;
-                else if (grounded && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(GrabT > 0) && !b.HookOn(this)) fnC = FenceCast() ? d.Stat("fence") : .4;
+                else if (grounded && !(SilT > 0) && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(GrabT > 0) && !b.HookOn(this)) fnC = FenceCast() ? d.Stat("fence") : .4;
             }
             if (d.Stats.ContainsKey("ride") && !Dead && RideH == null && Arc == null)
             {
                 // a remora looks for a big friend to ride
                 if (ridC > 0) ridC -= dt;
-                else if (grounded && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(GrabT > 0) && !b.HookOn(this)) { var h = RidePick(); ridC = h != null && RideLeap(h) ? 1 : .4; }
+                else if (grounded && !(SilT > 0) && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(GrabT > 0) && !b.HookOn(this)) { var h = RidePick(); ridC = h != null && RideLeap(h) ? 1 : .4; }
             }
             if (d.Stats.ContainsKey("coil") && !Dead)
             {
                 // a boa coils round a foe
                 if (BcV != null) BoaTick(dt);
                 else if (bcC > 0) bcC -= dt;
-                else if (grounded && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(StoneT > 0) && !(IceT > 0)) { var v = BoaPick(); if (v != null) { BoaStart(v); bcC = d.Stat("coilCd"); } else bcC = .3; }
+                else if (grounded && !(SilT > 0) && !(Net > 0) && !(FearT > 0) && !(SleepT > 0) && !(StoneT > 0) && !(IceT > 0)) { var v = BoaPick(); if (v != null) { BoaStart(v); bcC = d.Stat("coilCd"); } else bcC = .3; }
             }
             if (d.Stats.ContainsKey("resc") && !Dead)
             {
                 if (rsC > 0) rsC -= dt;
-                else if (grounded && !(Net > 0)) { var a = RescPick(); rsC = a != null && RescPull(a) ? d.Stat("resc") : .3; }
+                else if (grounded && !(SilT > 0) && !(Net > 0)) { var a = RescPick(); rsC = a != null && RescPull(a) ? d.Stat("resc") : .3; }
             }
             if (d.Stats.ContainsKey("pest") && !Dead)
             {
                 if (pestC > 0) pestC -= dt;
-                else if (grounded && !(Net > 0)) { var c = PestPick(); if (c != null) { PestBurst(c); pestC = d.Stat("pest"); } else pestC = .3; }
+                else if (grounded && !(SilT > 0) && !(Net > 0)) { var c = PestPick(); if (c != null) { PestBurst(c); pestC = d.Stat("pest"); } else pestC = .3; }
             }
             if (d.Stats.ContainsKey("lull") && !Dead) LulTick(dt, grounded);
             if (d.Stats.ContainsKey("lend") && !Dead)
             {
                 if (lendC > 0) lendC -= dt;
-                else if (Hp <= MaxHp * d.Stat("lendAt") && grounded) { var v = LendPick(); if (v != null) LendSwap(v); else lendC = .25; }
+                else if (Hp <= MaxHp * d.Stat("lendAt") && grounded && !(SilT > 0)) { var v = LendPick(); if (v != null) LendSwap(v); else lendC = .25; }
             }
             if (d.Stats.ContainsKey("duel"))
             {
                 if (duelC == null) duelC = d.Stat("duel0"); else if (duelC > 0) duelC -= dt;
-                if (duelC <= 0 && DuelW == null && grounded && !Dead && !(FearT > 0) && !(ConfT > 0)) { var v = DuelPick(); if (v != null) DuelStart(v); else duelC = .4; }
+                if (duelC <= 0 && DuelW == null && grounded && !Dead && !(SilT > 0) && !(FearT > 0) && !(ConfT > 0)) { var v = DuelPick(); if (v != null) DuelStart(v); else duelC = .4; }
             }
             if (DuelW != null) DuelTick(dt);
-            if (d.Stats.ContainsKey("wall") && grounded && !(SleepT > 0) && !(Net > 0) && (wallW = (wallW ?? 2) - dt) <= 0) wallW = RaiseWall() ? d.Stat("wallCd") : .4; // the ice mason
-            if (d.Stats.ContainsKey("charm") && grounded && (songT = (songT ?? 2) - dt) <= 0)
+            if (d.Stats.ContainsKey("wall") && grounded && !(SilT > 0) && !(SleepT > 0) && !(Net > 0) && (wallW = (wallW ?? 2) - dt) <= 0) wallW = RaiseWall() ? d.Stat("wallCd") : .4; // the ice mason
+            if (d.Stats.ContainsKey("charm") && grounded && !(SilT > 0) && (songT = (songT ?? 2) - dt) <= 0)
             {
                 // a siren's song: the foe fights for her side for a while
                 var v = PickCharm();
                 if (v != null) { b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
             }
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) Raged = true;
-            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1);
+            if (d.Stats.ContainsKey("howl") && !Dead && !(Net > 0) && (howlT -= dt) <= 0 && b.Alive(1 - Team).Count(v => Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("howlR") + v.R) * (d.Stat("howlR") + v.R)) >= 2) HowlAt(); // the pack leader howls
+            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -2452,11 +2470,12 @@ namespace BattleSim.Core
                     double hp0 = t.Hp; b.fellOver = 0;
                     bool bst = d.Stats.ContainsKey("backstab") && BackOf(t, this);
                     t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1)
-                        * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
+                        * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (CnN > 0 ? 1 + d.Stat("cornK") * CnN : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
                         nx, nz, d.Stat("knock") * (amb > 1 ? 2 : 1) * (d.Stats.ContainsKey("jack") ? (dc6 ? 2.5 : dc1 ? 0 : 1) : 1), .8, false, this);
                     if (d.Stats.ContainsKey("transfuse") && hp0 > t.Hp) Transfuse(t);
                     if (d.Stats.ContainsKey("doom") && hp0 > t.Hp && !t.Dead) DoomBite(t);
                     if (d.Stats.ContainsKey("slick") && hp0 > t.Hp && !t.Dead) Glaze(t);
+                    if (d.Stats.ContainsKey("stink") && hp0 > t.Hp && !t.Dead) StinkOn(t);
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
                     if (d.Stats.ContainsKey("fell") && t.Dead && hp0 > 0) FellChain(t, nx, nz, null, 0);
@@ -2537,7 +2556,11 @@ namespace BattleSim.Core
                 case "bomb":
                     b.Explode(this);
                     break;
+                case "hush":
+                    HushAt(t);
+                    break;
                 case "heal":
+                    if (SilT > 0) { Cd = .3; break; } // hushed by an owl: no healing
                     int n = 0;
                     foreach (var u in b.Alive(Team))
                     {
@@ -2655,6 +2678,17 @@ namespace BattleSim.Core
                     if (score < bd) { bd = score; best = f; }
                 }
                 if (close >= 2) best = near;
+            }
+            else if (Def.Id == "owl")
+            {
+                // the foe whose ring holds the most casters not yet hushed, else the thickest knot of foes; foes in reach first
+                double Rr = Def.Range + R, A2 = (Def.Stat("hushR") + .3) * (Def.Stat("hushR") + .3);
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z), score = dd * .25 + b.Rand(0, .8) + (dd < Rr + f.R ? 0 : 5);
+                    foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= Hushable(o) && !(o.SilT > 1.2) ? 4 : 1;
+                    if (score < bd) { bd = score; best = f; }
+                }
             }
             else if (Def.Id == "bee" || Def.Id == "puffball")
             {
@@ -2920,7 +2954,7 @@ namespace BattleSim.Core
         {
             var v = BcV;
             return v != null && v.BcBy == this && !v.Dead && !v.Removed && !v.Under && v.Arc == null && !(v.Y > .5) && !Dead && !Removed && Arc == null && !(Y > .5) &&
-                !(Net > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(FearT > 0);
+                !(SilT > 0) && !(Net > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(FearT > 0);
         }
 
         void BoaEnd()
@@ -3267,7 +3301,7 @@ namespace BattleSim.Core
 
         /// <summary>Under some harm the cloud maiden's rain washes away (the timers run out on the next step).</summary>
         static bool Baned(Fighter f) =>
-            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03;
+            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03 || f.SilT > .03;
 
         /// <summary>If a friend within rainR is harmed, or three are hurt below 70%, rain on all of them: every harm ends, each is healed rainHeal.</summary>
         bool RainOn()
@@ -3287,6 +3321,7 @@ namespace BattleSim.Core
                 if (f.Blind > 0) f.Blind = Math.Min(f.Blind, .02);
                 if (f.DisarmT > 0) f.DisarmT = Math.Min(f.DisarmT, .02);
                 if (f.FearT > 0) f.FearT = Math.Min(f.FearT, .02);
+                if (f.SilT > 0) f.SilT = Math.Min(f.SilT, .02);
                 if (f.MarkT > 0) f.MarkT = Math.Min(f.MarkT, .02);
                 if (f.DoomD > 0) f.DoomD = Math.Min(f.DoomD, .02);
                 if (f.ConfT > 0) f.ConfT = Math.Min(f.ConfT, .02);
@@ -3689,10 +3724,116 @@ namespace BattleSim.Core
         static bool Lullable(Fighter v) => !(v.Dead || v.Removed || v.StoneT > 0 || v.Def.Has("fly") || v.Def.Race == "undead");
 
         /// <summary>A harpist plays while a foe is within lullR m; after lull s unbroken every foe there falls asleep for lullSleep s, then she rests lullGap s.</summary>
+        /// <summary>A foe on the ground within shiftR, or his health below shiftHp; never while netted, stone, ice, asleep or rooted.</summary>
+        bool ShiftDue()
+        {
+            var d = Def;
+            if (Net > 0 || StoneT > 0 || IceT > 0 || SleepT > 0 || RootT > 0 || Y > .3) return false;
+            if (Hp < MaxHp * d.Stat("shiftHp")) return true;
+            double sr = d.Stat("shiftR");
+            foreach (var v in b.Alive(1 - Team)) if (!v.Dead && !v.Under && !v.Def.Has("fly") && !v.Def.Has("decoy") && Battle.Sq(v.X - X, v.Z - Z) < (sr + v.R) * (sr + v.R)) return true;
+            return false;
+        }
+
+        /// <summary>The werewolf howls and is a great wolf for the rest of the fight: bigger, healed a little, his card becomes the wolf form's.</summary>
+        void Shapeshift()
+        {
+            var d = Def;
+            MaxHp = Math.Floor(MaxHp * d.Stat("shiftGrow") + .5); Hp = Math.Min(MaxHp, Hp + MaxHp * d.Stat("shiftHeal"));
+            var nd = Def = b.Data.Unit(d.Texts["shift"]); R = nd.Radius; Mass = nd.Mass; Speed = nd.Speed * b.Rand(.92, 1.08);
+            Cd = Math.Max(Cd, .5); Wake = Math.Max(Wake, .5); Target = null; Retarget = 0; Shifted = true;
+        }
+
+        /// <summary>Not the dead, the buried, ghosts, mirages, the undead or the beast folk, nor stone or ice.</summary>
+        static bool Fearable(Fighter v) => !v.Dead && !v.Under && v.Inside == null && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && v.Def.Race != "undead" && v.Def.Race != "wild" && !(v.StoneT > 0) && !(v.IceT > 0);
+
+        /// <summary>The pack leader's howl: every foe within howlR that can be frightened (up to fearMass) runs from him for `fear` s.</summary>
+        void HowlAt()
+        {
+            var d = Def; howlT = d.Stat("howl"); HowlA = .8; Cd = Math.Max(Cd, .5);
+            double hr = d.Stat("howlR");
+            foreach (var v in b.Alive(1 - Team))
+                if (Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (hr + v.R) * (hr + v.R)) { v.FearT = Math.Max(v.FearT, d.Stat("fear")); v.Fearer = this; }
+        }
+
+        /// <summary>Those whose gift is a spell, a song or a call.</summary>
+        static bool Hushable(Fighter v) => v.Def.Kind == "heal" || v.Def.Kind == "aura";
+
+        /// <summary>The owl's screech: every foe within hushR of the mark is struck, the casters there are hushed, the hidden shown.</summary>
+        void HushAt(Fighter t)
+        {
+            var d = Def; Attacking = .6;
+            double hr = d.Stat("hushR");
+            foreach (var v in b.Alive(1 - Team).ToList())
+            {
+                if (v.Dead || v.Under || v.Inside != null || Battle.Sq(v.X - t.X, v.Z - t.Z) > (hr + v.R) * (hr + v.R)) continue;
+                if (v.Hidden) v.Hidden = false;
+                if (Hushable(v)) v.SilT = Math.Max(v.SilT, d.Stat("hush"));
+                double dx = v.X - t.X;
+                v.Hurt(d.Damage * b.Rand(.9, 1.1), dx != 0 ? dx : .01, v.Z - t.Z, 0, 0, false, this);
+            }
+        }
+
+        /// <summary>A bear shakes off every hold at once: nets, roots, slowing, sleep, fear, silence, daze, blindness, frost, disarming, spores, glaze, a charm, the icy water, the heat; and ice.</summary>
+        void UnstopTick()
+        {
+            if (Slow > .02) Slow = .02;
+            if (Net > .02) Net = .02;
+            if (RootT > .02) RootT = .02;
+            if (SleepT > .02) SleepT = .02;
+            if (FearT > .02) FearT = .02;
+            if (SilT > .02) SilT = .02;
+            if (Daze > .02) Daze = .02;
+            if (Blind > .02) Blind = .02;
+            if (FrostT > .02) FrostT = .02;
+            if (DisarmT > .02) DisarmT = .02;
+            if (ConfT > .02) ConfT = .02;
+            if (SlickT > .02) SlickT = .02;
+            if (CharmT > .02) CharmT = .02;
+            if (PlgT > .02) PlgT = .02;
+            if (SunT > .02) SunT = .02;
+            if (IceT > 0) IceT = 0;
+        }
+
+        /// <summary>A skunk's bite leaves the foe stinking.</summary>
+        void StinkOn(Fighter v)
+        {
+            var d = Def;
+            if (v.Removed || v.Def.Has("decoy")) return;
+            v.StinkT = d.Stat("stink"); v.StinkR = d.Stat("stinkR"); v.StinkP = d.Stat("stinkPush");
+        }
+
+        /// <summary>The stinker's friends who can smell shy away from him.</summary>
+        void StinkTick(double dt)
+        {
+            double Rr = StinkR, P = StinkP * dt;
+            foreach (var a in b.Fighters)
+            {
+                if (a == this || a.Dead || a.Removed || a.Team != Team || a.Def.Has("fly") || a.Inside != null || a.Y > .3 || a.Y < -.1 || a.Def.Has("decoy") || Battle.NoBlood.Contains(a.Def.Race)) continue;
+                double dx = a.X - X, dz = a.Z - Z;
+                if (Math.Abs(dx) >= Rr || Math.Abs(dz) >= Rr) continue;
+                double dd = Battle.Hypot(dx, dz);
+                if (dd >= Rr || dd < 1e-6) continue;
+                Battle.MoveIfGround(a, dx / dd * P, dz / dd * P);
+            }
+        }
+
+        /// <summary>A cornered wolverine: foes on the ground within cornR beyond the first, at most cornMax (CnN); her blows come 1 + cornS*CnN times as often.</summary>
+        double CornerK()
+        {
+            var d = Def;
+            double R2 = d.Stat("cornR") * d.Stat("cornR"), mx = d.Stat("cornMax");
+            int n = 0;
+            if (!Dead) foreach (var f in b.Alive(1 - Team)) if (!f.Dead && !f.Under && f.Inside == null && !f.Def.Has("fly") && Battle.Sq(f.X - X, f.Z - Z) < R2 && ++n > mx) break;
+            CnN = (int)Math.Min(mx, Math.Max(0, n - 1));
+            return 1 + d.Stat("cornS") * CnN;
+        }
+
         void LulTick(double dt, bool grounded)
         {
             var d = Def;
             double R0 = d.Stat("lullR");
+            if (SilT > 0) { LulT = 0; return; } // hushed: the tune is lost
             if (lulW > 0) { lulW -= dt; return; }
             if (!grounded || Net > 0 || IceT > 0 || StoneT > 0) return;
             if (!b.Alive(1 - Team).Any(v => Lullable(v) && Battle.Sq(v.X - X, v.Z - Z) < (R0 + v.R) * (R0 + v.R))) return;
