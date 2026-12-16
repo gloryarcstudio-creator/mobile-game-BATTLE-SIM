@@ -19,7 +19,7 @@ const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   await p.waitForFunction(() => window.__game, null, {timeout: 60000});
   await p.evaluate(() => __game.startLevel(0)); // a built world: some fields draw while they simulate (the ice mason's walls)
   for(const sc of doc.scenarios){
-    const setup = sc.groups.flatMap(([type, team, n, z0]) => Array.from({length: n}, (_, i) => [type, team, -9 + (i % 10)*2, (z0 + Math.floor(i/10)*2)*(team === 0 ? 1 : -1)]));
+    const setup = sc.groups.flatMap(([type, team, n, z0, hold]) => Array.from({length: n}, (_, i) => [type, team, -9 + (i % 10)*2, (z0 + Math.floor(i/10)*2)*(team === 0 ? 1 : -1), 1, hold ? 1 : 0])) // hold: the order «Стоять»;
     await p.evaluate(m => __game.loadMap('meadow', m), sc.map || 'island'); // the field ('island' unless the scenario names one)
     const [w, t] = await p.evaluate(([s, N]) => { let w = 0, t = 0; for(let i = 0; i < N; i++){ const r = __game.simulate(s, 150); if(r.winner === 0) w++; t += r.time; } return [w/N, t/N]; }, [setup, runs]);
     sc.prototype = {blueWins: +w.toFixed(3), time: +t.toFixed(1), runs};

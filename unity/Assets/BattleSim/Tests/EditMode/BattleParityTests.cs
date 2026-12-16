@@ -37,8 +37,9 @@ namespace BattleSim.Tests
                 string type = (string)g[0];
                 int team = (int)(double)g[1], n = (int)(double)g[2];
                 double z0 = (double)g[3];
+                bool hold = g.Count > 4 && (double)g[4] != 0; // the order «Стоять»
                 for (int i = 0; i < n; i++)
-                    list.Add(new Placement(type, team, -9 + (i % 10) * 2, (z0 + (i / 10) * 2) * (team == 0 ? 1 : -1)));
+                    list.Add(new Placement(type, team, -9 + (i % 10) * 2, (z0 + (i / 10) * 2) * (team == 0 ? 1 : -1), hold));
             }
             return list;
         }

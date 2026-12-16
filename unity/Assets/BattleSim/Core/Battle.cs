@@ -10,7 +10,9 @@ namespace BattleSim.Core
         public readonly string Type;
         public readonly int Team;
         public readonly double X, Z;
-        public Placement(string type, int team, double x, double z) { Type = type; Team = team; X = x; Z = z; }
+        /// <summary>The order «Стоять»: waits where it was put until a foe comes close or hits it.</summary>
+        public readonly bool Hold;
+        public Placement(string type, int team, double x, double z, bool hold = false) { Type = type; Team = team; X = x; Z = z; Hold = hold; }
     }
 
     /// <summary>What a battle ended with (the prototype's simulate() result).</summary>
@@ -115,6 +117,7 @@ namespace BattleSim.Core
             var def = Data.Unit(p.Type);
             if (!IsSupported(def)) throw new NotSupportedException($"fighter '{def.Id}' ({def.Name}) is not ported yet");
             var f = new Fighter(this, def, p.Team, p.X, p.Z);
+            if (p.Hold) { f.Hold = true; f.Held0 = true; }
             Fighters.Add(f);
             return f;
         }
@@ -1113,7 +1116,7 @@ namespace BattleSim.Core
             var u = n != null && !n.Dead && !n.Removed && !n.Under && n.Inside == null && !n.Hidden && !n.Def.Has("decoy") ? n : (LtPick(ltSide < 0 ? 1 : ltSide) ?? LtPick(ltSide < 0 ? 0 : 1 - ltSide));
             ltK = Field.LtCd; ltNext = null; if (ltSide >= 0) ltSide = 1 - ltSide;
             if (u == null) return;
-            u.Hurt(u.MaxHp * Field.LtK, .01, 0, 0, 0, false, null);
+            ltHurt = true; try { u.Hurt(u.MaxHp * Field.LtK, .01, 0, 0, 0, false, null); } finally { ltHurt = false; }
             if (!u.Dead) u.Wake = Math.Max(u.Wake, Field.LtStun);
         }
 
@@ -1461,6 +1464,23 @@ namespace BattleSim.Core
             }
         }
 
+        /// <summary>Seconds into the battle when every order «Стоять» ends, so two waiting armies still meet.</summary>
+        public const double HoldMax = 30;
+        /// <summary>A foe within reach + 4 m (a rider adds its run-up) ends the wait; so does the time limit.</summary>
+        internal void HoldCheck(Fighter u)
+        {
+            if (Time > HoldMax) { HoldRelease(u); return; }
+            double R = u.Def.Range + u.R + 4 + u.Def.Stat("run");
+            foreach (var f in alive[1 - u.Team]) if (Sq(f.X - u.X, f.Z - u.Z) < (R + f.R) * (R + f.R)) { HoldRelease(u); return; }
+        }
+        /// <summary>The wait ends for u and every holder of its type and side within 8 m: an ambush springs together.</summary>
+        internal void HoldRelease(Fighter u)
+        {
+            foreach (var o in alive[u.Team]) if (o.Hold && o.Def.Id == u.Def.Id && Sq(o.X - u.X, o.Z - u.Z) < 64) { o.Hold = false; o.Retarget = 0; }
+            u.Hold = false; u.Retarget = 0;
+        }
+        internal bool ltHurt;
+
         void TickPoppy(double dt)
         {
             ppK += dt; if (ppK < .25) return; ppK -= .25;
@@ -1638,6 +1658,7 @@ namespace BattleSim.Core
         /// <summary>The siren's song: the foe fights for her side for `charm` s; it changes side at once, and everyone who had it as a target looks again.</summary>
         internal void Charm(Fighter v, Fighter s)
         {
+            if (v.Hold) HoldRelease(v);
             alive[v.Team].Remove(v);
             v.Team0 = v.Team; v.Team = s.Team; alive[v.Team].Add(v);
             v.CharmT = s.Def.Stat("charm"); v.CharmBy = s; v.Target = null; v.Near = null; v.Retarget = 0;
@@ -2580,6 +2601,9 @@ namespace BattleSim.Core
         /// <summary>Thrown down by a quake of «Дрожь земли» (QkSd: which way he fell, for drawing).</summary>
         public double QkT, QkSd;
         internal bool GvDone, FtV;
+        /// <summary>Under the order «Стоять» now; and whether it was given at the start.</summary>
+        public bool Hold, Held0;
+        double holdChk;
         internal double VtT = -1, PtT = -1;
         internal (double dot, double dur)? BurnFx;
 
@@ -2964,6 +2988,7 @@ namespace BattleSim.Core
             dx /= L; dz /= L;
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
             HitT = 2.5;
+            if (Hold && amount > 0 && !b.ltHurt) b.HoldRelease(this); // a holder that is hit stops waiting
             if (src != null)
             {
                 if (src.ConfT > 0 && src.ConfBy != null && src != this && src.Team == Team) src.ConfBy.Dealt += amount;
@@ -3077,7 +3102,7 @@ namespace BattleSim.Core
             Attacking = .6;
             if (v.Def.Has("decoy")) { v.PopMirage(false); return; }
             if (v.Team0 != null) b.Uncharm(v);
-            v.Hidden = false;
+            v.Hidden = false; if (v.Hold) b.HoldRelease(v);
             v.Under = true; v.Inside = this; v.InT = Def.Stat("holdT"); v.Target = null; v.KX = v.KZ = v.VY = 0; v.Y = 0; v.Net = v.RootT = 0; Gulp = v;
         }
 
@@ -3465,7 +3490,7 @@ namespace BattleSim.Core
             if (d.Texts.ContainsKey("shift") && !Dead && ShiftDue()) { Shapeshift(); return; } // a werewolf turns
             if (d.Stats.ContainsKey("dig") && !Dead)
             {
-                if (!dug) { dug = true; DigIn(); }
+                if (!dug) { dug = true; if (!Hold) DigIn(); }
                 if (Under) { Burrow(dt); return; }
             }
             // a mount keeps its footing at the shore: a push under 3.2 m/s never steps a living rider into the sea
@@ -3871,7 +3896,7 @@ namespace BattleSim.Core
                 if (blT <= 0)
                 {
                     bool ok = false;
-                    if (Wake <= 0 && !(Net > 0) && !(RootT > 0) && !(FearT > 0) && !(SilT > 0) && Battle.Hypot(KX, KZ) < 2.5)
+                    if (Wake <= 0 && !(Net > 0) && !(RootT > 0) && !(FearT > 0) && !(SilT > 0) && !Hold && Battle.Hypot(KX, KZ) < 2.5)
                     {
                         var t0 = Target;
                         bool busy = t0 != null && !t0.Dead && t0.Team != Team && Battle.Hypot(t0.X - X, t0.Z - Z) < d.Range + R + t0.R + .6;
@@ -3898,6 +3923,7 @@ namespace BattleSim.Core
                 }
             }
             if (d.Stats.ContainsKey("regrow") && !Dead && !(BurnT > 0) && !(VenomT > 0) && Hp < MaxHp) Hp = Math.Min(MaxHp, Hp + d.Stat("regrow") * dt); // the bark regrows while not on fire
+            if (Hold && (holdChk -= dt) <= 0) { holdChk = .2; b.HoldCheck(this); } // the order «Стоять»
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
             Retarget -= dt;
@@ -3957,6 +3983,7 @@ namespace BattleSim.Core
             if (ftOn) { ftSd -= dt; want = true; } else if (d.Stats.ContainsKey("trail")) ftSd = 0; // a firetail runs round the foe after a bite
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             if (FearT > 0 && Fearer != null) { fx = Fearer.X - X; fz = Fearer.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; want = true; away = true; canAct = false; } // runs in terror
+            bool held = Hold && want && !away; if (held) want = false; // holding its spot: it faces the foe and strikes only what comes within reach
             if (Net > 0 || RootT > 0 || Rooted) want = false; // a tangled fighter, or one held by roots, cannot take a step
             double mx, mz;
             if (away) { mx = -fx / fd; mz = -fz / fd; }
@@ -4022,12 +4049,12 @@ namespace BattleSim.Core
                     rpx = ox; rpz = oz;
                 }
             }
-            else if (canAct && Cd <= 0 && Math.Abs(df) < .6 && !(DisarmT > 0) && !(b.Regs.Count > 0 && RegWait())) // near a registrar a foe waits his turn
+            else if (canAct && !held && Cd <= 0 && Math.Abs(df) < .6 && !(DisarmT > 0) && !(b.Regs.Count > 0 && RegWait())) // near a registrar a foe waits his turn
             {
                 Cd = d.Cooldown * b.Rand(.9, 1.1);
                 Attack(t, tdx / dist, tdz / dist);
             }
-            if (moving && d.Kind == "spin" && Cd <= 0 && !(DisarmT > 0) && !(Net > 0) && b.Alive(1 - Team).Any(v => !v.Dead && !v.Under && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("spinR") + v.R) * (d.Stat("spinR") + v.R)))
+            if (moving && d.Kind == "spin" && !held && Cd <= 0 && !(DisarmT > 0) && !(Net > 0) && b.Alive(1 - Team).Any(v => !v.Dead && !v.Under && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("spinR") + v.R) * (d.Stat("spinR") + v.R)))
             { Cd = d.Cooldown * b.Rand(.9, 1.1); SpinAt(); } // the whirl strikes on the move too
             if (!moving) rpx = null; // a rider that stops starts its run-up count afresh
         }
@@ -5392,7 +5419,7 @@ namespace BattleSim.Core
             foreach (var a in b.Alive(Team))
             {
                 var k = a.Def.Kind;
-                if (a == this || a.Def.Stats.ContainsKey("heave") || a.Dead || a.Arc != null || a.ClingTo != null || a.GumT > 0 || a.Def.Has("fly") || a.Def.Mass > d.Stat("heaveMass") || a.Y > .2 ||
+                if (a == this || a.Def.Stats.ContainsKey("heave") || a.Dead || a.Arc != null || a.ClingTo != null || a.GumT > 0 || a.Def.Has("fly") || a.Def.Mass > d.Stat("heaveMass") || a.Y > .2 || a.Hold ||
                     !(k == "melee" || k == "smash" || k == "spin") || a.FrogT > 0 || a.StoneT > 0 || a.IceT > 0 || a.SleepT > 0 || a.GumT > 0 || a.Net > 0) continue;
                 double dd = Battle.Sq(a.X - X, a.Z - Z);
                 if (dd < ad) { ad = dd; ally = a; }
@@ -5663,7 +5690,7 @@ namespace BattleSim.Core
             }
             return best;
         }
-        void TortHide(Fighter v) { v.Under = true; v.TortBy = this; v.tortDone = true; TortP = v; v.Target = null; v.KX = v.KZ = v.VY = 0; v.Y = 0; }
+        void TortHide(Fighter v) { if (v.Hold) b.HoldRelease(v); v.Under = true; v.TortBy = this; v.tortDone = true; TortP = v; v.Target = null; v.KX = v.KZ = v.VY = 0; v.Y = 0; }
         bool TortFoe() { double R0 = Def.Stat("tortPop"); foreach (var f in b.Alive(1 - Team)) if (!f.Dead && !f.Removed && !f.Under && !f.Hidden && !f.Def.Has("decoy") && Battle.Sq(f.X - X, f.Z - Z) < (R + f.R + R0) * (R + f.R + R0)) return true; return false; }
         void TortRide()
         {
@@ -5882,7 +5909,7 @@ namespace BattleSim.Core
         /// <summary>The foe is a frog for hexDur s (half for a costly one).</summary>
         void Hex(Fighter v)
         {
-            var d = Def;
+            var d = Def; if (v.Hold) b.HoldRelease(v);
             v.FrogT = d.Stat("hexDur") * (v.Def.Cost >= d.Stat("hexBig") ? .5 : 1); v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; v.Target = null; Attacking = .5;
         }
 
