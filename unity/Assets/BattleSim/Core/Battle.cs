@@ -12,7 +12,9 @@ namespace BattleSim.Core
         public readonly double X, Z;
         /// <summary>The order «Стоять»: waits where it was put until a foe comes close or hits it.</summary>
         public readonly bool Hold;
-        public Placement(string type, int team, double x, double z, bool hold = false) { Type = type; Team = team; X = x; Z = z; Hold = hold; }
+        /// <summary>A health multiplier above 1: the rush's veterans and its hardened waves (the prototype's u.boost).</summary>
+        public readonly double Boost;
+        public Placement(string type, int team, double x, double z, bool hold = false, double boost = 1) { Type = type; Team = team; X = x; Z = z; Hold = hold; Boost = boost; }
     }
 
     /// <summary>What a battle ended with (the prototype's simulate() result).</summary>
@@ -117,6 +119,7 @@ namespace BattleSim.Core
             var def = Data.Unit(p.Type);
             if (!IsSupported(def)) throw new NotSupportedException($"fighter '{def.Id}' ({def.Name}) is not ported yet");
             var f = new Fighter(this, def, p.Team, p.X, p.Z);
+            if (p.Boost > 1) { f.Hp = f.MaxHp = def.Hp * p.Boost; f.Boost = p.Boost; }
             if (p.Hold) { f.Hold = true; f.Held0 = true; }
             Fighters.Add(f);
             return f;
@@ -754,13 +757,14 @@ namespace BattleSim.Core
         public bool Over => !(alive[0].Count + deep[0] > 0 && alive[1].Count + deep[1] > 0 && Armed(0) && Armed(1));
 
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
-        public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null)
+        public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null, Action<Battle> prep = null)
         {
             var prev = Map; var prevClock = FieldClock; var prevHoles = ThinHoles; var prevOpen = DrawOpen; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
             try
             {
                 var b = new Battle(data, seed);
                 foreach (var p in setup) b.Add(p);
+                prep?.Invoke(b); // e.g. the rush's gifts, once everyone stands
                 b.Tick();
                 double t = 0;
                 while (t < maxT)
@@ -2556,7 +2560,7 @@ namespace BattleSim.Core
     {
         readonly Battle b;
         /// <summary>The fighter's card; a werewolf's becomes his wolf form once he turns.</summary>
-        public UnitDef Def { get; private set; }
+        public UnitDef Def { get; internal set; }
         /// <summary>The side he fights for now (a siren's charm changes it for a while; HomeTeam is his own).</summary>
         public int Team { get; internal set; }
         /// <summary>Charmed by a siren: his own side, seconds left and the siren.</summary>
@@ -2603,6 +2607,8 @@ namespace BattleSim.Core
         internal bool GvDone, FtV;
         /// <summary>Under the order «Стоять» now; and whether it was given at the start.</summary>
         public bool Hold, Held0;
+        /// <summary>The health multiplier it was placed with (1 for most).</summary>
+        public double Boost = 1;
         double holdChk;
         internal double VtT = -1, PtT = -1;
         internal (double dot, double dur)? BurnFx;

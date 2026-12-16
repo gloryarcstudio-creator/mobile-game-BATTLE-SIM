@@ -19,9 +19,22 @@ const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   await p.waitForFunction(() => window.__game, null, {timeout: 60000});
   await p.evaluate(() => __game.startLevel(0)); // a built world: some fields draw while they simulate (the ice mason's walls)
   for(const sc of doc.scenarios){
-    const setup = sc.groups.flatMap(([type, team, n, z0, hold]) => Array.from({length: n}, (_, i) => [type, team, -9 + (i % 10)*2, (z0 + Math.floor(i/10)*2)*(team === 0 ? 1 : -1), 1, hold ? 1 : 0])) // hold: the order «Стоять»;
+    const setup = sc.groups.flatMap(([type, team, n, z0, hold, boost]) => Array.from({length: n}, (_, i) => [type, team, -9 + (i % 10)*2, (z0 + Math.floor(i/10)*2)*(team === 0 ? 1 : -1), boost || 1, hold ? 1 : 0])) // hold: the order «Стоять»; boost: the rush's health multiplier
     await p.evaluate(m => __game.loadMap('meadow', m), sc.map || 'island'); // the field ('island' unless the scenario names one)
-    const [w, t] = await p.evaluate(([s, N]) => { let w = 0, t = 0; for(let i = 0; i < N; i++){ const r = __game.simulate(s, 150); if(r.winner === 0) w++; t += r.time; } return [w/N, t/N]; }, [setup, runs]);
+    // the rush's gifts (sc.boons) strengthen the blue side's types; simulate() has no hook for them, so the shared definitions are scaled
+    // for the run, and the red side must not field those types
+    const [w, t] = await p.evaluate(([s, N, boons]) => {
+      const D = __game.DEFS, B = __game.rush.BOONS, saved = {};
+      if(boons) for(const type of new Set(s.filter(a => a[1] === 0).map(a => a[0]))){
+        let dm = 1, hm = 1, he = 1, du = 1, au = 1;
+        for(const k in boons){ const b = B[k], c = boons[k]; if(!b.types || !b.types.includes(type)) continue; dm += (b.dmg || 0)*c; hm += (b.hp || 0)*c; he += (b.heal || 0)*c; du += (b.dur || 0)*c; au += (b.aura || 0)*c; }
+        if(s.some(a => a[1] === 1 && a[0] === type) && (dm !== 1 || hm !== 1 || he !== 1 || du !== 1 || au !== 1)) throw new Error('a gift on a type the red side fields too: ' + type);
+        saved[type] = Object.assign({}, D[type]); const d = D[type];
+        if(d.dmg) d.dmg *= dm; if(d.heal) d.heal *= he; if(d.dur) d.dur *= du; if(d.aura) d.aura *= au; d.hp *= hm;
+      }
+      let w = 0, t = 0; for(let i = 0; i < N; i++){ const r = __game.simulate(s, 150); if(r.winner === 0) w++; t += r.time; }
+      for(const type in saved) Object.assign(D[type], saved[type]);
+      return [w/N, t/N]; }, [setup, runs, sc.boons || null]);
     sc.prototype = {blueWins: +w.toFixed(3), time: +t.toFixed(1), runs};
     console.log(sc.name, sc.prototype);
   }

@@ -29,7 +29,8 @@ namespace BattleSim.Core
             };
         }
 
-        sealed class Arch { public string Id, Name, Hint; public double Bf; public List<(string t, double share, int lo, int hi)> Parts; public string[] Counters; }
+        /// <summary>One of the enemy armies' battle plans (the prototype's Daily.ARCH and RAID): the share of the gold each type gets.</summary>
+        public sealed class Arch { public string Id, Name, Hint; public double Bf; public List<(string t, double share, int lo, int hi)> Parts; public string[] Counters; }
         sealed class Mod { public string Name; public string[] Ban = new string[0]; public int Keep; }
 
         const string NewFrom = "2026-11-21", VolcFrom = "2026-11-24", FordFrom = "2026-11-23", SwampFrom = "2026-11-28", LakeFrom = "2026-11-25";
@@ -74,6 +75,10 @@ namespace BattleSim.Core
             dOrder = data.Order.Where(t => !outs.Contains(t)).ToArray();
             foreach (Dictionary<string, object> t in (List<object>)r["themes"]) themes.Add(((string)t["id"], (bool)t["noDaily"]));
         }
+
+        /// <summary>The battle plans in the prototype's order (Daily.ARCH), and the raid (Daily.RAID); the rush draws its waves from them.</summary>
+        public IReadOnlyList<Arch> Archetypes => arch;
+        public Arch Raid => raid;
 
         /// <summary>The types the daily keeps (the eleven it was tuned on), in card order.</summary>
         public IReadOnlyList<string> Order => dOrder;

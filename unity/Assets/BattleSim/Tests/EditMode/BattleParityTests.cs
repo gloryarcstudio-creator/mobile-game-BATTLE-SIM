@@ -38,8 +38,9 @@ namespace BattleSim.Tests
                 int team = (int)(double)g[1], n = (int)(double)g[2];
                 double z0 = (double)g[3];
                 bool hold = g.Count > 4 && (double)g[4] != 0; // the order «Стоять»
+                double boost = g.Count > 5 ? (double)g[5] : 1; // the rush's health multiplier
                 for (int i = 0; i < n; i++)
-                    list.Add(new Placement(type, team, -9 + (i % 10) * 2, (z0 + (i / 10) * 2) * (team == 0 ? 1 : -1), hold));
+                    list.Add(new Placement(type, team, -9 + (i % 10) * 2, (z0 + (i / 10) * 2) * (team == 0 ? 1 : -1), hold, boost));
             }
             return list;
         }
@@ -57,10 +58,11 @@ namespace BattleSim.Tests
                 double pw = (double)proto["blueWins"], pt = (double)proto["time"];
                 var setup = Setup(sc);
                 var field = fields[sc.TryGetValue("map", out var m) ? (string)m : "island"];
+                var boons = sc.TryGetValue("boons", out var bo) ? ((Dictionary<string, object>)bo).ToDictionary(kv => kv.Key, kv => (int)(double)kv.Value) : null; // the rush's gifts, blue side
                 int w = 0; double t = 0;
                 for (uint seed = 1; seed <= Runs; seed++)
                 {
-                    var r = Battle.Simulate(data, setup, seed, field: field);
+                    var r = Battle.Simulate(data, setup, seed, field: field, prep: boons == null ? null : b => Rush.ApplyBoons(b, boons));
                     if (r.Winner == 0) w++;
                     t += r.Time;
                 }

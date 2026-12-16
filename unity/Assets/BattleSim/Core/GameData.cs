@@ -28,6 +28,23 @@ namespace BattleSim.Core
 
         public double Stat(string key, double fallback = 0) => Stats.TryGetValue(key, out var v) ? v : fallback;
         public bool Has(string flag) => Flags.Contains(flag);
+
+        public UnitDef() { }
+
+        /// <summary>A copy to change for one fighter (the prototype's Object.assign({}, u.def)).</summary>
+        public UnitDef Clone()
+        {
+            var c = new UnitDef
+            {
+                Id = Id, Name = Name, Emoji = Emoji, Kind = Kind, Race = Race, Desc = Desc, Cost = Cost, Hp = Hp, Damage = Damage, Range = Range,
+                Cooldown = Cooldown, Speed = Speed, Radius = Radius, Mass = Mass, Female = Female,
+            };
+            foreach (var kv in Stats) c.Stats[kv.Key] = kv.Value;
+            foreach (var f in Flags) c.Flags.Add(f);
+            foreach (var kv in Texts) c.Texts[kv.Key] = kv.Value;
+            foreach (var kv in Versus) c.Versus[kv.Key] = kv.Value;
+            return c;
+        }
     }
 
     /// <summary>All fighters and races, read from game-data.json (exported from the prototype by tools/unity/export-data.js).</summary>

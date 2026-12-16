@@ -31,6 +31,8 @@ namespace BattleSim.Core
         public int[] Stars;
         public string[] Unlock;
         public List<Placement> Enemy;
+        /// <summary>The player's fighters already standing when it opens (the rush's veterans); they count against the gold.</summary>
+        public List<Placement> Mine = new List<Placement>();
         /// <summary>Both sides are the player's to set up; no stars.</summary>
         public bool IsSandbox;
 

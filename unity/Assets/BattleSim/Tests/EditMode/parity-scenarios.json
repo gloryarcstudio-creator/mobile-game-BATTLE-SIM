@@ -9155,6 +9155,277 @@
     "time": 20.3,
     "runs": 200
    }
+  },
+  {
+   "name": "rush-vets",
+   "groups": [
+    [
+     "brawler",
+     0,
+     9,
+     6,
+     0,
+     1.2
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.425,
+    "time": 9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-hard-wave",
+   "groups": [
+    [
+     "brawler",
+     0,
+     13,
+     6
+    ],
+    [
+     "archer",
+     0,
+     5,
+     10
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6,
+     0,
+     1.3
+    ],
+    [
+     "archer",
+     1,
+     4,
+     9,
+     0,
+     1.3
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.5,
+    "time": 22.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-arrows",
+   "boons": {
+    "arrows": 2
+   },
+   "groups": [
+    [
+     "archer",
+     0,
+     6,
+     9
+    ],
+    [
+     "shield",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.58,
+    "time": 12.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-herbs-drums",
+   "boons": {
+    "herbs": 1,
+    "drums": 1
+   },
+   "groups": [
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "healer",
+     0,
+     3,
+     10
+    ],
+    [
+     "drummer",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.69,
+    "time": 14.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-nets-flags",
+   "boons": {
+    "nets": 1,
+    "flags": 1,
+    "blades": 1
+   },
+   "groups": [
+    [
+     "spear",
+     0,
+     8,
+     6
+    ],
+    [
+     "netter",
+     0,
+     3,
+     9
+    ],
+    [
+     "banner",
+     0,
+     2,
+     11
+    ],
+    [
+     "shield",
+     1,
+     5,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     9
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.655,
+    "time": 31,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-powder-horns",
+   "boons": {
+    "powder": 1,
+    "horns": 1,
+    "shields": 1
+   },
+   "groups": [
+    [
+     "shield",
+     0,
+     3,
+     6
+    ],
+    [
+     "bomber",
+     0,
+     2,
+     9
+    ],
+    [
+     "rider",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.705,
+    "time": 16.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "rush-fort",
+   "groups": [
+    [
+     "brawler",
+     0,
+     12,
+     6
+    ],
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "shield",
+     1,
+     5,
+     6,
+     1,
+     1.2
+    ],
+    [
+     "archer",
+     1,
+     5,
+     9,
+     1,
+     1.2
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     7
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.43,
+    "time": 26.1,
+    "runs": 200
+   }
   }
  ]
 }
