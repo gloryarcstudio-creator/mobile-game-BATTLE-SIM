@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), pastPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -111,6 +111,7 @@ namespace BattleSim
             flamePool.Clear();
             cometPool.Clear();
             pastPool.Clear();
+            bedPool.Clear();
             threadPool.Clear();
             wallPool.Clear();
             floePool.Clear();
@@ -141,6 +142,7 @@ namespace BattleSim
             SyncFlames();
             SyncComets();
             SyncPast();
+            SyncBeds();
             SyncThreads();
             SyncWalls();
             SyncFalcons();
@@ -269,6 +271,23 @@ namespace BattleSim
                 float d = ((float)e.U.Def.Stat("pastR") + .25f) * 2;
                 t.position = new Vector3((float)e.X, .06f, (float)e.Z);
                 t.localScale = new Vector3(d, .02f, d);
+            }
+        }
+
+        /// <summary>A gardener's healing bed: a green disc that grows in and wilts.</summary>
+        void SyncBeds()
+        {
+            var bs = battle.Beds;
+            for (int i = 0; i < Mathf.Max(bs.Count, bedPool.Count); i++)
+            {
+                bool on = i < bs.Count;
+                if (!on) { bedPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(bedPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0x6fb84a), "Bed");
+                t.gameObject.SetActive(true);
+                var q = bs[i];
+                float k = Mathf.Max(.01f, Mathf.Min(1, (float)q.T / .4f, (float)(q.Total - q.T) / .6f)), d = (float)q.R * 2 * k;
+                t.position = new Vector3((float)q.X, .05f, (float)q.Z);
+                t.localScale = new Vector3(d, .03f, d);
             }
         }
 
@@ -531,8 +550,8 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice");
-                arrowPool[i].GetChild(0).localScale = p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice" || p.Kind == "seed");
+                arrowPool[i].GetChild(0).localScale = p.Kind == "seed" ? new Vector3(.07f, .05f, .14f) : p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart, a sunflower seed
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive" || p.Kind == "spore"); // a hive or a puffball's spore ball
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");

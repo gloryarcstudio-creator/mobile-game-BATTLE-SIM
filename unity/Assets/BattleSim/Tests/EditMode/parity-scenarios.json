@@ -2476,6 +2476,103 @@
     "time": 32.4,
     "runs": 200
    }
+  },
+  {
+   "name": "sunflowers-vs-brawlers",
+   "groups": [
+    ["sunflower", 0, 5, 10],
+    ["brawler", 0, 3, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.525,
+    "time": 10.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "gardeners-vs-brawlers",
+   "groups": [
+    ["gardener", 0, 2, 11],
+    ["brawler", 0, 9, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.425,
+    "time": 9.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "thorn-vs-brawlers",
+   "groups": [
+    ["thorn", 0, 1, 6],
+    ["brawler", 0, 6, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.68,
+    "time": 11.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bamboos-vs-brawlers",
+   "groups": [
+    ["bamboo", 0, 4, 6],
+    ["brawler", 0, 2, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.68,
+    "time": 12.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "burdocks-vs-brawlers",
+   "groups": [
+    ["burdock", 0, 4, 6],
+    ["brawler", 0, 1, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.73,
+    "time": 12.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "nettles-vs-brawlers",
+   "groups": [
+    ["nettle", 0, 5, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.4,
+    "time": 11.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "flora-vs-people",
+   "groups": [
+    ["sunflower", 0, 1, 10],
+    ["gardener", 0, 1, 11],
+    ["thorn", 0, 1, 6],
+    ["bamboo", 0, 1, 6],
+    ["burdock", 0, 1, 6],
+    ["nettle", 0, 1, 6],
+    ["brawler", 1, 8, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.745,
+    "time": 24.9,
+    "runs": 200
+   }
   }
  ]
 }

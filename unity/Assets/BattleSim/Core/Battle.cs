@@ -87,6 +87,7 @@ namespace BattleSim.Core
             "scale", "drakeling", "dragon", "spike", "flamepriest", "firetail", // u24 dragonkin
             "knight", "comet", "titan", "stargazer", "luna", "starspin", // u25 star folk
             "windup", "clock", "chimer", "alarm", "pendulum", "secondhand", // u26 clockwork folk
+            "sunflower", "gardener", "thorn", "bamboo", "burdock", "nettle", // u27 flower folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -161,6 +162,7 @@ namespace BattleSim.Core
             UpdateComets(dt);
             UpdateWards(dt);
             UpdateAlarms(dt);
+            UpdateBeds(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -187,6 +189,7 @@ namespace BattleSim.Core
                 foreach (var f in alive[1 - sp.Team]) { if (Sq(f.X - sp.X, f.Z - sp.Z) >= R2 || Fighter.NoHeat(f)) continue; f.Hot = sp; }
             }
             // a shaman's bloodlust (the first shaman in the list wins an overlap)
+            foreach (var u in Fighters) { if (!(u.RhT > 0)) continue; u.RhT -= dt; if (u.RhT <= 0 || u.Dead) u.RhT = 0; } // the nettles' rash runs down
             foreach (var sh in Fighters)
             {
                 if (sh.Dead || sh.Removed || sh.Def.Id != "shaman" || sh.SleepT > 0 || sh.IceT > 0 || sh.SilT > 0) continue;
@@ -216,9 +219,58 @@ namespace BattleSim.Core
                 ck.turnT = (ck.turnT ?? 2) - dt;
                 if (ck.turnT <= 0) ck.turnT = TurnBack(ck) ? ck.Def.Stat("turn") : .4;
             }
+            foreach (var gd in Fighters)
+            {
+                // the gardener plants her beds
+                if (!gd.Def.Stats.ContainsKey("bed") || gd.Dead || gd.Removed || gd.Under || gd.Inside != null || gd.SleepT > 0 || gd.IceT > 0 || gd.StoneT > 0 || gd.SilT > 0 || gd.Net > 0) continue;
+                gd.bdT = (gd.bdT ?? 1.5) - dt;
+                if (gd.bdT <= 0) gd.bdT = PlantBed(gd) ? gd.Def.Stat("bed") : .4;
+            }
         }
 
         double hpTick;
+        internal bool rashBusy;
+
+        /// <summary>A gardener's healing bed: her side's fighters standing in it heal every half second.</summary>
+        public sealed class Bed { public int Team; public Fighter Src; public double X, Z, R, T, Total, Heal, Tick; }
+        public readonly List<Bed> Beds = new List<Bed>();
+
+        /// <summary>A healing bed where her hurt friends stand thickest, within 9 m of her and on land; not on one of her side's beds; at most bedN of hers at once.</summary>
+        bool PlantBed(Fighter gd)
+        {
+            var d = gd.Def; double R0 = d.Stat("bedR");
+            if (Beds.Count(q => q.Src == gd) >= d.Stat("bedN")) return false;
+            Fighter best = null; double bs = d.Stat("bedMin");
+            foreach (var a in alive[gd.Team])
+            {
+                if (a.Dead || a.Under || a.Inside != null || a.Def.Has("decoy") || Sq(a.X - gd.X, a.Z - gd.Z) > 81 || !OnGround(a.X, a.Z)) continue;
+                if (Beds.Any(q => q.Team == gd.Team && Sq(q.X - a.X, q.Z - a.Z) < R0 * 1.2 * R0 * 1.2)) continue;
+                double sc = 0;
+                foreach (var o in alive[gd.Team]) if (!o.Dead && !o.Def.Has("decoy") && !(o.Slow > 0) && !(o.VenomT > 0) && Sq(o.X - a.X, o.Z - a.Z) < R0 * R0) sc += o.MaxHp - o.Hp;
+                if (sc > bs) { bs = sc; best = a; }
+            }
+            if (best == null) return false;
+            Beds.Add(new Bed { Team = gd.Team, Src = gd, X = best.X, Z = best.Z, R = R0, T = 0, Total = d.Stat("bedDur"), Heal = d.Stat("bedHeal") });
+            gd.Attacking = .5;
+            return true;
+        }
+
+        void UpdateBeds(double dt)
+        {
+            for (int i = Beds.Count - 1; i >= 0; i--)
+            {
+                var q = Beds[i];
+                q.T += dt;
+                if (q.T >= q.Total) { Beds.RemoveAt(i); continue; }
+                if ((q.Tick += dt) < .5) continue;
+                q.Tick -= .5;
+                foreach (var u in alive[q.Team])
+                {
+                    if (u.Dead || u.Under || u.Inside != null || u.Def.Has("decoy") || u.Hp >= u.MaxHp || u.Slow > 0 || u.VenomT > 0 || Sq(u.X - q.X, u.Z - q.Z) > (q.R + u.R * .5) * (q.R + u.R * .5)) continue;
+                    double h0 = u.Hp; u.Hp = Math.Min(u.MaxHp, u.Hp + q.Heal * .5); if (q.Src != null) q.Src.Healed += u.Hp - h0;
+                }
+            }
+        }
 
         /// <summary>The friend within turnR who lost the most (at least turnMin) since turnBack s ago gets that health back; fire, venom and poison are gone.</summary>
         bool TurnBack(Fighter ck)
@@ -596,15 +648,15 @@ namespace BattleSim.Core
 
         internal void Shoot(Fighter from, Fighter t, string kind)
         {
-            bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire", dart = kind == "dart" || kind == "ice";
-            double speed = arrow ? 20 : kind == "dart" ? 22 : kind == "ice" ? 18 : axe || fire ? 15 : 13;
+            bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire", seed = kind == "seed", dart = kind == "dart" || kind == "ice" || seed;
+            double speed = arrow ? 20 : kind == "dart" ? 22 : seed ? 24 : kind == "ice" ? 18 : axe || fire ? 15 : 13;
             double dist = Hypot(t.X - from.X, t.Z - from.Z), T = Math.Max(.25, dist / speed);
-            double err = arrow ? (.5 + dist * .03) * from.Def.Stat("aim", 1) : dart ? .2 + dist * .02 : axe ? .25 + dist * .02 : fire ? .35 + dist * .03 : .8 + dist * .04;
+            double err = arrow ? (.5 + dist * .03) * from.Def.Stat("aim", 1) : seed ? .25 + dist * .025 : dart ? .2 + dist * .02 : axe ? .25 + dist * .02 : fire ? .35 + dist * .03 : .8 + dist * .04;
             double tx = t.X + t.MoveX * T + Rand(-err, err), tz = t.Z + t.MoveZ * T + Rand(-err, err);
             Arrows.Add(new Arrow
             {
                 Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Kind = kind,
-                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : kind == "dart" ? 1.5 : kind == "ice" ? 2.0 : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = dart ? dist * .06 + .15 : axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
+                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : kind == "dart" ? 1.5 : seed ? 1.6 : kind == "ice" ? 2.0 : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = dart ? dist * .06 + .15 : axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
                 Damage = from.Def.Damage * (from.Def.Stats.ContainsKey("focus") ? from.FcK : 1), Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"), Dur = from.Def.Stat("dur"), Bounce = (int)from.Def.Stat("bounce"),
             });
         }
@@ -1099,6 +1151,19 @@ namespace BattleSim.Core
                     }
                     continue;
                 }
+                if (p.Kind == "seed")
+                {
+                    // the seed strikes the foe it lands on (a shot); a ghost lets it through, a dancer may slip it
+                    Fighter sh0 = null; double sd0 = 1e9;
+                    foreach (var u in alive[1 - p.Team])
+                    {
+                        if (u.Dead || u.Def.Has("ethereal")) continue;
+                        double dd = Hypot(u.X - p.TX, u.Z - p.TZ);
+                        if (dd < u.R + .4 && dd < sd0) { sd0 = dd; sh0 = u; }
+                    }
+                    if (sh0 != null && !sh0.Dodged()) { double sx = p.TX - p.SX; sh0.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .15, 0, true, p.Source); }
+                    continue;
+                }
                 if (p.Kind == "dart")
                 {
                     // the dart pricks the foe it lands on (a shot) and poisons it; a ghost lets it through, a dancer may slip it
@@ -1577,6 +1642,21 @@ namespace BattleSim.Core
         public double FearT, BribeT;
         /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
         public double SilT;
+        /// <summary>A sunflower that put down roots: shoots plantK times as often, cannot be pushed far, takes no step.</summary>
+        public bool Rooted;
+        double rtT, urT, sdT; int sdN; Fighter sdTg;
+        double? prT;
+        /// <summary>A bamboo man's joints grown.</summary>
+        public int TallN;
+        double tallT;
+        /// <summary>Burrs hung on him by a burdock: how many, seconds left, who hung them.</summary>
+        public int HchN;
+        public double HchT;
+        internal Fighter hchBy; internal UnitDef hchD; double hchSp, hchAcc;
+        /// <summary>A nettle's rash: while it itches, his own blows burn him for RhK of the harm.</summary>
+        public double RhT;
+        internal double rhK; internal Fighter rhBy;
+        internal double? bdT;
         /// <summary>Time slowed by a clock-giant's bell: he lives at LagK of the speed for LagT s, then cannot be slowed again for a while.</summary>
         public double LagT, LagK = 1, lagDur, lagImm;
         /// <summary>A wind-up soldier's spring (1 wound, 0 run down) and his rewinding.</summary>
@@ -1687,6 +1767,7 @@ namespace BattleSim.Core
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (StoneT > 0) { amount *= .5; knock = lift = 0; } // stone takes half and does not budge
+            if (Rooted) { knock *= .15; lift = 0; } // a rooted sunflower is hardly pushed
             if (SlickT > 0) knock *= SlickK; // glazed by a skater, he flies further
             if (Def.Stats.ContainsKey("shell") && src != null && src != this && (ranged || knock > 0))
             {
@@ -1710,11 +1791,18 @@ namespace BattleSim.Core
             if (SleepT > 0 && (knock > 0 || lift > 0 || ranged)) { amount *= 2; SleepT = 0; Wake = Math.Max(Wake, .3); } // a blow or a shot wakes a sleeper and lands twice as hard
             if (Def.Has("chillHit") && src != null && src != this && !ranged && knock > 0 && src.Team != Team && !src.Dead && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 1.5) * (R + src.R + 1.5)) src.Frost(this); // who strikes the ice golem is frosted
             if (IceT > 0) { amount *= Brittle; if (knock >= 2 || lift > 0) IceT = 0; } // frozen, a foe takes harder blows; a heavy one shatters the ice
+            if (Def.Stats.ContainsKey("thorns") && !ranged && amount > 0 && src != null && src != this && !src.Dead && !src.Removed && src.Team != Team && !src.Def.Stats.ContainsKey("thorns") && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 2.5) * (R + src.R + 2.5))
+            {
+                // a blow struck close in pricks the striker back
+                double L1 = Battle.Hypot(src.X - X, src.Z - Z); if (L1 == 0) L1 = 1;
+                src.Hurt(amount * Def.Stat("thorns"), (src.X - X) / L1, (src.Z - Z) / L1, .4, 0, false, this);
+            }
             if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
             if (Def.Stats.ContainsKey("pendK") && amount > 0 && !pndDrain) { double k = amount * Def.Stat("pendK"); amount -= k; PndS += k; pndR = PndS / Def.Stat("pendT"); } // the pendulum takes its share, to give it back later
             if (src != null && src.Def.Stats.ContainsKey("fell") && amount > Hp) b.fellOver = amount - Hp; // what is left of a woodcutter's blow
             amount = Math.Min(amount, Hp);
             Hp -= amount;
+            if (src != null && src.RhT > 0 && amount > 0 && src != this && src.Team != Team && (knock > 0 || lift > 0 || ranged) && !b.rashBusy) src.RashBack(amount); // an itching foe's blow burns him too
             if (CnstT > 0 && CnstG != null && amount > 0 && !b.starEchoing) StarEcho(amount, src); // the constellation's echo
             if (Def.Stats.ContainsKey("grudge") && amount > 0 && src != null && src != this && src.Team != Team) Grudge = Math.Min(Def.Stat("grudgeMax"), Grudge + amount * Def.Stat("grudge")); // the avenger remembers
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
@@ -2286,6 +2374,8 @@ namespace BattleSim.Core
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
+            if (HchN > 0 && !Dead) HitchTick(dt); // burrs prick and pass on
+            if (d.Stats.ContainsKey("tallGap") && !Dead) TallTick(dt); // a bamboo man grows
             if (PndS > 0 && !Dead) PendTick(dt); // a pendulum's held-back harm
             if (alarmCdT > 0) alarmCdT -= dt;
             if (d.Stats.ContainsKey("orbitDmg") && !Dead) OrbitTick(dt); // a moon-keeper's moon
@@ -2468,7 +2558,7 @@ namespace BattleSim.Core
                 if (RwT > 0) { RwT -= dt; MoveX = MoveZ = 0; if (RwT > 0) return; Spr = 1; }
                 SprK = d.Stat("slowK") + (d.Stat("fastK") - d.Stat("slowK")) * Spr; SprV = .8 + .4 * Spr;
             }
-            Cd -= dt * SprK * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
+            Cd -= dt * SprK * (Rooted ? d.Stat("plantK") : 1) * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -2539,6 +2629,37 @@ namespace BattleSim.Core
                 // a griffin waits for a light foe in front of it, then rests `snatch` s
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
+            }
+            if (d.Stats.ContainsKey("prick") && (prT = (prT ?? .5) - dt) <= 0)
+            {
+                // a thorn bush: every second his thorns prick each foe pressed against him
+                prT = 1;
+                foreach (var f in b.Alive(1 - Team).ToList())
+                {
+                    if (f.Dead || f.Under || f.Inside != null || f.Def.Has("ethereal") || f.Y > 1.2) continue;
+                    double dx = f.X - X, dz = f.Z - Z, pr = d.Stat("prickR") + R + f.R;
+                    if (dx * dx + dz * dz > pr * pr) continue;
+                    f.Hurt(d.Stat("prick") * b.Rand(.85, 1.15), dx != 0 ? dx : .01, dz, .3, 0, false, this);
+                }
+            }
+            if (d.Stats.ContainsKey("seeds") && sdN > 0 && (sdT -= dt) <= 0)
+            {
+                // the rest of the volley, at the same foe while it stands
+                var t0 = sdTg;
+                if (t0 != null && !t0.Dead && !t0.Removed && !t0.Under && t0.Inside == null && t0.Team != Team && !(Net > 0) && Wake <= 0) { b.Shoot(this, t0, "seed"); sdN--; sdT = d.Stat("seedGap"); Attacking = .3; }
+                else sdN = 0;
+            }
+            if (d.Stats.ContainsKey("plant"))
+            {
+                // with a foe in reach for `plant` s he puts down roots; with none in reach for `unplant` s, or lifted off the ground, he pulls them up
+                var t0 = Target;
+                bool inR = t0 != null && !t0.Dead && t0.Team != Team && Battle.Hypot(t0.X - X, t0.Z - Z) < d.Range + R + t0.R + .3;
+                if (Rooted) { if (!grounded || GrabT > 0 || b.HookOn(this)) Uproot(); else if (inR) urT = 0; else if ((urT += dt) >= d.Stat("unplant")) Uproot(); }
+                else if (inR && grounded && !(Net > 0) && !(FearT > 0) && Wake <= 0 && Battle.Hypot(KX, KZ) < 1)
+                {
+                    if ((rtT += dt) >= d.Stat("plant")) { Rooted = true; rtT = 0; urT = 0; KX = KZ = 0; }
+                }
+                else rtT = 0;
             }
             if (d.Stats.ContainsKey("bell") && grounded)
             {
@@ -2623,7 +2744,7 @@ namespace BattleSim.Core
                 }
             }
             double fx = tdx, fz = tdz, fd = dist;
-            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch" || d.Id == "comet")
+            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch" || d.Id == "comet" || d.Id == "sunflower")
             {
                 // an archer steps back from whoever comes too close
                 var n = Near;
@@ -2645,7 +2766,7 @@ namespace BattleSim.Core
             if (ftOn) { ftSd -= dt; want = true; } else if (d.Stats.ContainsKey("trail")) ftSd = 0; // a firetail runs round the foe after a bite
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             if (FearT > 0 && Fearer != null) { fx = Fearer.X - X; fz = Fearer.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; want = true; away = true; canAct = false; } // runs in terror
-            if (Net > 0 || RootT > 0) want = false; // a tangled fighter, or one held by roots, cannot take a step
+            if (Net > 0 || RootT > 0 || Rooted) want = false; // a tangled fighter, or one held by roots, cannot take a step
             double mx, mz;
             if (away) { mx = -fx / fd; mz = -fz / fd; }
             else
@@ -2807,7 +2928,7 @@ namespace BattleSim.Core
                     bool cull = d.Stats.ContainsKey("cull") && t.Hp < t.MaxHp * d.Stat("cull");
                     double hp0 = t.Hp; b.fellOver = 0;
                     bool bst = d.Stats.ContainsKey("backstab") && BackOf(t, this);
-                    t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1)
+                    t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1) * (TallN > 0 ? 1 + d.Stat("tallK") * TallN : 1)
                         * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (CnN > 0 ? 1 + d.Stat("cornK") * CnN : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
                         nx, nz, d.Stat("knock") * (amb > 1 ? 2 : 1) * (d.Stats.ContainsKey("jack") ? (dc6 ? 2.5 : dc1 ? 0 : 1) : 1), .8, false, this);
                     if (d.Stats.ContainsKey("transfuse") && hp0 > t.Hp) Transfuse(t);
@@ -2815,7 +2936,9 @@ namespace BattleSim.Core
                     if (d.Stats.ContainsKey("slick") && hp0 > t.Hp && !t.Dead) Glaze(t);
                     if (d.Stats.ContainsKey("stink") && hp0 > t.Hp && !t.Dead) StinkOn(t);
                     if (d.Stats.ContainsKey("alarmT") && hp0 > t.Hp && !t.Dead) AlarmOn(t);
+                    if (d.Stats.ContainsKey("hitchDmg") && hp0 > t.Hp && !t.Dead) t.HitchOn(this, 1);
                     if (d.Stats.ContainsKey("pendK") && hp0 > t.Hp && PndS > 0) { double c = Math.Min(PndS, d.Stat("pendCut")); PndS -= c; } // his blow swings the pendulum back
+                    if (d.Stats.ContainsKey("rash") && !t.Dead) RashOn(t);
                     if (d.Stats.ContainsKey("pastT")) b.Past.Add(new Battle.PastThrust { U = this, Team = Team, X = t.X, Z = t.Z, PX = X, PZ = Z, W = d.Stat("pastT") }); // her shadow will thrust here again
                     if (d.Stats.ContainsKey("trail") && !t.Dead) { ftSd = d.Stat("trailDart"); if (ftSg == 0) ftSg = b.Loose.NextDouble() < .5 ? 1 : -1; } // a firetail darts aside after a bite
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
@@ -2903,6 +3026,10 @@ namespace BattleSim.Core
                     break;
                 case "breath":
                     BreathAt(t);
+                    break;
+                case "seed":
+                    // the first seed of a volley
+                    Attacking = .3; b.Shoot(this, t, "seed"); sdN = (int)d.Stat("seeds") - 1; sdT = d.Stat("seedGap"); sdTg = t;
                     break;
                 case "comet":
                     Attacking = .5;
@@ -3180,7 +3307,7 @@ namespace BattleSim.Core
                     if (sc < bd) { bd = sc; best = f; }
                 }
             }
-            else if (Def.Id == "ranger")
+            else if (Def.Id == "ranger" || Def.Id == "sunflower")
             {
                 // foes in reach first, the unarmoured before shields, then the nearest; notes the nearest foe to step back from
                 double R0 = Def.Range + R, nd = 1e9;
@@ -4373,6 +4500,70 @@ namespace BattleSim.Core
                 pndDrain = true;
                 try { Hurt(a, .01, 0, 0, 0, false, null); } finally { pndDrain = false; }
             }
+        }
+
+        void Uproot() { Rooted = false; urT = 0; rtT = 0; }
+
+        /// <summary>A bamboo man grows a joint every tallGap s (not while frozen or stone): more health and harder blows.</summary>
+        void TallTick(double dt)
+        {
+            var d = Def;
+            if (TallN >= d.Stat("tallMax") || IceT > 0 || StoneT > 0) return;
+            if ((tallT += dt) < d.Stat("tallGap")) return;
+            tallT = 0; TallN++;
+            double g = d.Hp * d.Stat("tallK"); MaxHp += g; Hp = Math.Min(MaxHp, Hp + g);
+        }
+
+        /// <summary>A burr more on him (up to hitchMax); the pricking runs hitchDur s from now.</summary>
+        internal bool HitchOn(Fighter u, int n)
+        {
+            var d = u.Def;
+            if (Removed || Dead || Def.Has("decoy") || Under || Inside != null) return false;
+            HchN = (int)Math.Min(d.Stat("hitchMax"), HchN + n); HchT = d.Stat("hitchDur"); hchBy = u; hchD = d;
+            if (!(hchSp > 0)) hchSp = d.Stat("hitchGap");
+            return true;
+        }
+
+        /// <summary>The burrs prick once a second; every hitchGap s one goes over to the nearest friend touching him who has none.</summary>
+        void HitchTick(double dt)
+        {
+            var d = hchD;
+            if ((HchT -= dt) <= 0) { HchN = 0; return; }
+            if ((hchAcc += dt) >= 1) { hchAcc -= 1; Hurt(d.Stat("hitchDmg") * HchN, .01, 0, 0, 0, false, hchBy); if (Dead) return; }
+            if ((hchSp -= dt) > 0) return;
+            hchSp = d.Stat("hitchGap");
+            Fighter best = null; double bd = 1e9;
+            foreach (var f in b.Alive(Team))
+            {
+                if (f == this || f.Dead || f.Removed || f.Under || f.Inside != null || f.Def.Has("decoy") || f.HchN > 0) continue;
+                double Rr = R + f.R + .35, q = Battle.Sq(f.X - X, f.Z - Z);
+                if (q < Rr * Rr && q < bd) { bd = q; best = f; }
+            }
+            if (best != null && best.HitchOn(hchBy ?? this, 1)) best.hchD = d;
+        }
+
+        /// <summary>The nettle's lash: the foe, and the foe nearest him within rash2 m, itch for `rash` s.</summary>
+        void RashOn(Fighter t)
+        {
+            var d = Def;
+            void Give(Fighter v) { v.RhT = d.Stat("rash"); v.rhK = d.Stat("rashK"); v.rhBy = this; }
+            Give(t);
+            Fighter o = null; double od = d.Stat("rash2") * d.Stat("rash2");
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f == t || f.Dead || f.Removed || f.Under || f.Inside != null || f.Def.Has("decoy")) continue;
+                double q = Battle.Sq(f.X - t.X, f.Z - t.Z); if (q < od) { od = q; o = f; }
+            }
+            if (o != null) Give(o);
+        }
+
+        /// <summary>He itches, and the harm he just did burns him too (no source: nothing strikes back).</summary>
+        internal void RashBack(double amount)
+        {
+            var by = rhBy; double h0 = Hp;
+            b.rashBusy = true;
+            try { Hurt(amount * rhK, .01, 0, 0, 0, false, null); } finally { b.rashBusy = false; }
+            if (by != null && by.Team != Team) by.Dealt += Math.Max(0, h0 - Hp);
         }
 
         /// <summary>A skunk's bite leaves the foe stinking.</summary>
