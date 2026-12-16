@@ -13,7 +13,7 @@ namespace BattleSim
         float flash, fall;
         Material[] own;
         Transform shell, heart, wings, mark, daze;
-        bool stone;
+        int coat; // 0 own colours, 1 stone, 2 ice
 
         public static FighterFigure Make(Fighter f, Transform parent, Color team)
         {
@@ -96,7 +96,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : def.Race == "ice" ? 0xcfe8f5 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Has("fly")) // wings: the sky folk fly
                 {
@@ -438,14 +438,15 @@ namespace BattleSim
             body.localScale = new Vector3(1 + flash, 1 - flash * 1.5f + atk * .08f, 1 + flash) * rage;
             body.localRotation = Quaternion.Euler(-atk * 12, 0, f.Raged ? Mathf.Sin(Time.time * 30) * 4 : 0);
             body.gameObject.SetActive(!f.Under && !f.Hidden); // a miner underground or a chameleon in hiding is out of sight
-            if ((f.StoneT > 0) != stone)
+            int c0 = f.StoneT > 0 ? 1 : f.IceT > 0 ? 2 : 0;
+            if (c0 != coat)
             {
-                // turned to stone by a basilisk: grey all over until it cracks off
-                stone = f.StoneT > 0;
+                // turned to stone by a basilisk (grey) or frozen solid (pale blue ice) all over until it cracks off
+                coat = c0;
                 if (own == null) { own = new Material[renderers.Length]; for (int i = 0; i < renderers.Length; i++) own[i] = renderers[i].sharedMaterial; }
-                for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = stone ? Materials.Get(BattleView.Hex(0xb4b6bd)) : own[i];
+                for (int i = 0; i < renderers.Length; i++) renderers[i].sharedMaterial = coat == 1 ? Materials.Get(BattleView.Hex(0xb4b6bd)) : coat == 2 ? Materials.Get(BattleView.Hex(0xbfe6ff)) : own[i];
             }
-            if (stone) return; // the pose held
+            if (coat != 0) return; // the pose held
             if (shell != null) body.localScale = f.InShT > 0 ? new Vector3(1.1f, .55f, 1.1f) : body.localScale; // a turtle sinks down under his shell
             if (f.Team0 != null && heart == null) heart = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.6f, 0), Vector3.one * .3f, BattleView.Hex(0xff8fc8)); // charmed by a siren
             if (heart != null) heart.gameObject.SetActive(f.Team0 != null);

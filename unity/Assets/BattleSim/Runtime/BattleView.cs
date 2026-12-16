@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -108,6 +108,8 @@ namespace BattleSim
             hookPool.Clear();
             swarmPool.Clear();
             cloudPool.Clear();
+            wallPool.Clear();
+            floePool.Clear();
             falconPool.Clear();
             shotPool.Clear();
             battle = null;
@@ -132,6 +134,7 @@ namespace BattleSim
             SyncHooks();
             SyncSwarms();
             SyncClouds();
+            SyncWalls();
             SyncFalcons();
         }
 
@@ -196,6 +199,37 @@ namespace BattleSim
                 float d = (float)c.R * 2 * Mathf.Clamp01((float)c.T * 2);
                 t.position = new Vector3((float)c.X, .1f, (float)c.Z);
                 t.localScale = new Vector3(d, .9f * Mathf.Clamp01((float)c.T * 2), d);
+            }
+        }
+
+        /// <summary>An ice mason's wall: a block of ice on each of its points, rising at first and sinking as it melts; a fisher's thin ice: a pale disc, dark once it broke.</summary>
+        void SyncWalls()
+        {
+            int n = 0;
+            foreach (var w in battle.Walls)
+            {
+                float k = Mathf.Clamp01(Mathf.Min((float)(w.Total - w.T) / .25f, (float)w.T));
+                foreach (var (x, z) in w.B)
+                {
+                    var t = Pooled(wallPool, n++, PrimitiveType.Cube, Vector3.one, Hex(0xcfeeff), "IceBlock");
+                    t.gameObject.SetActive(true);
+                    t.position = new Vector3((float)x, .7f * k, (float)z);
+                    t.localScale = new Vector3(1.08f, 1.4f * Mathf.Max(.02f, k), .7f);
+                    t.rotation = Quaternion.LookRotation(new Vector3((float)(x - w.CX), 0, (float)(z - w.CZ)));
+                }
+            }
+            for (int i = n; i < wallPool.Count; i++) wallPool[i].gameObject.SetActive(false);
+            var fl = battle.Floes;
+            for (int i = 0; i < Mathf.Max(fl.Count, floePool.Count); i++)
+            {
+                bool on = i < fl.Count;
+                if (!on) { floePool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(floePool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xe6f6ff), "ThinIce");
+                t.gameObject.SetActive(true);
+                var f = fl[i];
+                t.position = new Vector3((float)f.X, .02f, (float)f.Z);
+                t.localScale = new Vector3((float)f.R * 2, .01f, (float)f.R * 2);
+                t.GetComponent<Renderer>().sharedMaterial = Materials.Get(f.Broke ? Hex(0x2a5a7a) : Hex(0xe6f6ff));
             }
         }
 
@@ -409,8 +443,8 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart");
-                arrowPool[i].GetChild(0).localScale = p.Kind == "dart" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice");
+                arrowPool[i].GetChild(0).localScale = p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive" || p.Kind == "spore"); // a hive or a puffball's spore ball
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");

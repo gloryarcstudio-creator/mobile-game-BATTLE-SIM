@@ -1886,6 +1886,101 @@
     "time": 35.2,
     "runs": 200
    }
+  },
+  {
+   "name": "icewitches-vs-brawlers",
+   "groups": [
+    ["icewitch", 0, 4, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.345,
+    "time": 16.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "icegolem-vs-brawlers",
+   "groups": [
+    ["icegolem", 0, 1, 6],
+    ["brawler", 0, 2, 6],
+    ["brawler", 1, 5, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.46,
+    "time": 17.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "mammoth-vs-brawlers",
+   "groups": [
+    ["mammoth", 0, 1, 6],
+    ["brawler", 1, 24, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.86,
+    "time": 14,
+    "runs": 200
+   }
+  },
+  {
+   "name": "skaters-vs-brawlers",
+   "groups": [
+    ["skater", 0, 5, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.205,
+    "time": 10.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "frostmasons-vs-brawlers",
+   "groups": [
+    ["frostmason", 0, 4, 6],
+    ["brawler", 0, 2, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.655,
+    "time": 19.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "anglers-vs-brawlers",
+   "groups": [
+    ["angler", 0, 4, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.24,
+    "time": 12.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "ice-vs-people",
+   "groups": [
+    ["icewitch", 0, 1, 10],
+    ["icegolem", 0, 1, 6],
+    ["mammoth", 0, 1, 6],
+    ["skater", 0, 1, 6],
+    ["frostmason", 0, 1, 6],
+    ["angler", 0, 1, 6],
+    ["brawler", 1, 14, 6],
+    ["shield", 1, 3, 6],
+    ["archer", 1, 4, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.31,
+    "time": 34.7,
+    "runs": 200
+   }
   }
  ]
 }
