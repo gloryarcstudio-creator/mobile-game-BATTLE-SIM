@@ -8230,6 +8230,152 @@
     "time": 14.5,
     "runs": 200
    }
+  },
+  {
+   "name": "towers-people",
+   "map": "towers",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.355,
+    "time": 17.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "blizzard-people",
+   "map": "blizzard",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.83,
+    "time": 16.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "tstorm-big",
+   "map": "tstorm",
+   "groups": [
+    [
+     "hammer",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.335,
+    "time": 20.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "poppy-people",
+   "map": "poppy",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.82,
+    "time": 17.8,
+    "runs": 200
+   }
   }
  ]
 }

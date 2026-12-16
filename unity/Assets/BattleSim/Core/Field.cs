@@ -117,6 +117,23 @@ namespace BattleSim.Core
             double x = -TwX * Math.Cos(t * TwW1), z = TwZ * Math.Sin(t * TwW2);
             return k != 0 ? (-x, -z) : (x, z);
         }
+        /// <summary>«Башни»: towers [x, z, team] that shoot the nearest foe of their side in reach; solid, cannot be hurt.</summary>
+        public (double x, double z, int team)[] Towers = new (double, double, int)[0];
+        /// <summary>«Метель»: a fighter with no friend beside him chills; every BlzT s alone he takes a frost.</summary>
+        public bool Blizzard => Flag("blizzard");
+        /// <summary>«Гроза»: every LtCd s lightning strikes the biggest fighter of one side, the sides in turn.</summary>
+        public bool Storm => Flag("tstorm");
+        /// <summary>«Маковое поле»: a band of poppies (circles); standing in them PpT s puts one to sleep for PpS s.</summary>
+        public Circle[] Poppies = new Circle[0];
+        public const double WtR = 8, WtCd = 1.1, WtDmg = 28;
+        public const double BlzGap = 1.2, BlzT = 1.5;
+        public const double LtCd = 2.5, LtK = .18, LtStun = .7, LtFirst = 2, LtWarn = .6;
+        public const double PpT = .75, PpS = 3, PpW = 5.5;
+        /// <summary>The frost of the blizzard, as from a frost witch's shard.</summary>
+        public static readonly UnitDef BlizzardFrost = MakeFrost();
+        static UnitDef MakeFrost() { var d = new UnitDef { Id = "blizzard" }; d.Stats["fdur"] = 4; d.Stats["freezeAt"] = 3; d.Stats["freeze"] = 2.5; d.Stats["brittle"] = 1.5; return d; }
+        public IEnumerable<(double x, double z)> TowerBlockers() => Towers.SelectMany(t => new[] { (t.x - .45, t.z), (t.x + .45, t.z), (t.x, t.z - .45), (t.x, t.z + .45) });
+        public bool InPoppy(double x, double z) => Poppies.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         bool Flag(string k) => Raw.TryGetValue(k, out var v) && v is bool on && on;
 
         public const double FordSlow = .6, BushK = .5, BushSlow = .8, IceKnock = 1.8;
@@ -138,7 +155,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -260,6 +277,8 @@ namespace BattleSim.Core
                 if (m.TryGetValue("kegs", out var kg)) f.Kegs = Pts(kg);
                 if (m.TryGetValue("traps", out var tp)) f.Traps = Pts(tp);
                 if (m.TryGetValue("crys", out var cy)) f.Crys = Pts(cy);
+                if (m.TryGetValue("towers", out var tw)) f.Towers = ((List<object>)tw).Cast<List<object>>().Select(p => ((double)p[0], (double)p[1], (int)(double)p[2])).ToArray();
+                if (m.TryGetValue("poppies", out var pp)) f.Poppies = ((List<object>)pp).Cast<List<object>>().Select(p => new Circle((double)p[0], (double)p[1], (double)p[2])).ToArray();
                 if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
                 foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush", "ice", "geysers" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;

@@ -53,6 +53,8 @@ namespace BattleSim.Core
             Dice = new BattleDice(seed);
             Loose = new Random((int)seed);
             Blockers.AddRange(Map.RuinBlockers()); // the field's colonnades are solid
+            Blockers.AddRange(Map.TowerBlockers()); // and its towers
+            towers = Map.Towers.Select((t, i) => new Tower { X = t.x, Z = t.z, Team = t.team, Cd = Field.WtCd * (.5 + .1 * i) }).ToArray();
             FieldClock = 0;
             kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
             pits = Map.Traps.Select(p => new Pit { X = p.x, Z = p.z }).ToArray();
@@ -214,6 +216,10 @@ namespace BattleSim.Core
             if (kegs.Length > 0) TickKegs(dt);
             if (pits.Length > 0) TickPits();
             if (crys.Length > 0) TickCrys();
+            if (towers.Length > 0) TickTowers(dt);
+            if (Map.Blizzard) TickBlizzard(dt);
+            if (Map.Storm) TickStorm(dt);
+            if (Map.Poppies.Length > 0) TickPoppy(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -1009,6 +1015,96 @@ namespace BattleSim.Core
                 }
                 if (best == null) continue;
                 c.By = best; best.CrysK = Field.CrysK; best.MaxHp *= 1 + Field.CrysHp; best.Hp = Math.Max(best.Hp, Math.Min(best.MaxHp, best.Hp + Field.CrysHeal * best.MaxHp));
+            }
+        }
+
+        sealed class Tower { public double X, Z, Cd; public int Team; public Fighter Last; }
+        Tower[] towers = new Tower[0];
+        /// <summary>For drawing: each tower, its side and whom it last shot at.</summary>
+        public IEnumerable<(double x, double z, int team, Fighter last)> FieldTowers => towers.Select(t => (t.X, t.Z, t.Team, t.Last));
+
+        /// <summary>Each tower shoots the nearest foe of its side within WtR m: WtDmg as a shot, a small push, every WtCd s.</summary>
+        void TickTowers(double dt)
+        {
+            foreach (var t in towers)
+            {
+                t.Cd -= dt; if (t.Cd > 0) continue;
+                Fighter best = null; double bd = 1e9;
+                foreach (var u in alive[1 - t.Team])
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Hidden || u.Def.Has("decoy")) continue;
+                    double q = Sq(u.X - t.X, u.Z - t.Z), R = Field.WtR + u.R; if (q < R * R && q < bd) { bd = q; best = u; }
+                }
+                if (best == null) { t.Cd = .1; continue; }
+                double L = Math.Sqrt(bd); if (L == 0) L = 1;
+                t.Cd = Field.WtCd; t.Last = best;
+                best.Hurt(Field.WtDmg, (best.X - t.X) / L, (best.Z - t.Z) / L, .6, 0, true, null);
+            }
+        }
+
+        double blzK;
+        /// <summary>Twice a second: a fighter with no friend beside him chills, and every BlzT s alone takes a frost; a friend warms him at once.</summary>
+        void TickBlizzard(double dt)
+        {
+            blzK += dt; if (blzK < .5) return; blzK -= .5;
+            foreach (var u in Fighters.ToList())
+            {
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || Fighter.NoFrost(u) || u.IceT > 0 || u.StoneT > 0) { u.BlzC = 0; u.Cold = false; continue; }
+                bool warm = false;
+                foreach (var o in alive[u.Team])
+                {
+                    if (o == u || o.Dead || o.Removed || o.Under || o.Inside != null || o.Def.Has("decoy")) continue;
+                    double R = u.R + o.R + Field.BlzGap; if (Sq(o.X - u.X, o.Z - u.Z) < R * R) { warm = true; break; }
+                }
+                if (warm) { u.BlzC = 0; u.Cold = false; continue; }
+                u.Cold = true; u.BlzC += .5;
+                if (u.BlzC >= Field.BlzT - 1e-6) { u.BlzC = 0; u.Frost(Field.BlizzardFrost); }
+            }
+        }
+
+        double ltK = Field.LtFirst; int ltSide = -1; Fighter ltNext;
+        Fighter LtPick(int team)
+        {
+            Fighter b0 = null;
+            foreach (var u in alive[team])
+            {
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Hidden || u.Def.Has("decoy")) continue;
+                if (b0 == null || u.MaxHp > b0.MaxHp || (u.MaxHp == b0.MaxHp && u.Hp > b0.Hp)) b0 = u;
+            }
+            return b0;
+        }
+        /// <summary>The fighter the next lightning will strike (chosen LtWarn s before), for drawing the crackle.</summary>
+        public Fighter LightningNext => ltNext;
+
+        /// <summary>Lightning picks the biggest of one side, the sides in turn (first the side with the biggest of all): LtK of his whole health, a stun.</summary>
+        void TickStorm(double dt)
+        {
+            ltK -= dt;
+            if (ltK <= Field.LtWarn && ltNext == null)
+            {
+                if (ltSide < 0) { var a = LtPick(0); var c = LtPick(1); ltSide = a != null && (c == null || a.MaxHp > c.MaxHp || (a.MaxHp == c.MaxHp && a.Hp > c.Hp)) ? 0 : 1; }
+                ltNext = LtPick(ltSide) ?? LtPick(1 - ltSide);
+            }
+            if (ltK > 0) return;
+            var n = ltNext;
+            var u = n != null && !n.Dead && !n.Removed && !n.Under && n.Inside == null && !n.Hidden && !n.Def.Has("decoy") ? n : (LtPick(ltSide < 0 ? 1 : ltSide) ?? LtPick(ltSide < 0 ? 0 : 1 - ltSide));
+            ltK = Field.LtCd; ltNext = null; if (ltSide >= 0) ltSide = 1 - ltSide;
+            if (u == null) return;
+            u.Hurt(u.MaxHp * Field.LtK, .01, 0, 0, 0, false, null);
+            if (!u.Dead) u.Wake = Math.Max(u.Wake, Field.LtStun);
+        }
+
+        double ppK;
+        /// <summary>Four times a second: who has stood PpT s in the poppies falls asleep for PpS s, then cannot again for PpW s.</summary>
+        void TickPoppy(double dt)
+        {
+            ppK += dt; if (ppK < .25) return; ppK -= .25;
+            foreach (var u in Fighters)
+            {
+                if (u.PpW > 0) u.PpW -= .25;
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || u.StoneT > 0 || u.Def.Has("fly") || u.Def.Has("decoy") || u.Def.Race == "undead" || u.Def.Race == "shroom" || u.SleepT > 0 || u.PpW > 0 || !Map.InPoppy(u.X, u.Z)) { u.PpC = 0; continue; }
+                u.PpC += .25;
+                if (u.PpC >= Field.PpT - 1e-6) { u.PpC = 0; u.PpW = Field.PpW; u.SleepT = Math.Max(u.SleepT, Field.PpS); u.MoveX = u.MoveZ = 0; }
             }
         }
 
@@ -2102,7 +2198,9 @@ namespace BattleSim.Core
         /// <summary>Flying through the air, hurled by a heaver.</summary>
         public HeaveArc Arc;
         /// <summary>Time in the lava toward its next burn; time in the spring toward its next heal.</summary>
-        internal double LavaK, PadC, TwC, CrysK;
+        internal double LavaK, PadC, TwC, CrysK, BlzC, PpC, PpW;
+        /// <summary>Chilled in the blizzard, with no friend beside him (drawn shivering).</summary>
+        public bool Cold;
         /// <summary>Fell into a pit of «Волчьи ямы» (drawn sunk in it).</summary>
         public bool InPit;
         double? hvW;
@@ -2647,9 +2745,9 @@ namespace BattleSim.Core
         internal static bool NoFrost(Fighter u) => u.Def.Race == "ice" || u.Def.Has("fly") || u.Def.Has("ethereal") || u.Def.Has("decoy");
 
         /// <summary>One more frost: slower while it lasts (fdur s); at freezeAt frosts in a row frozen solid for freeze s (half as long for the heaviest), and the cold spreads within frostR.</summary>
-        internal void Frost(Fighter src)
+        internal void Frost(Fighter src) => Frost(src.Def);
+        internal void Frost(UnitDef d)
         {
-            var d = src.Def;
             if (Dead || Under || NoFrost(this) || StoneT > 0 || IceT > 0) return;
             FrostN = (FrostT > 0 ? FrostN : 0) + 1; FrostT = d.Stat("fdur");
             if (FrostN < d.Stat("freezeAt") || Y > .05) return;
