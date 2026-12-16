@@ -2282,6 +2282,102 @@
     "time": 26.6,
     "runs": 200
    }
+  },
+  {
+   "name": "knights-vs-archers",
+   "groups": [
+    ["knight", 0, 4, 6],
+    ["brawler", 1, 5, 6],
+    ["archer", 1, 6, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.325,
+    "time": 14.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "comets-vs-brawlers",
+   "groups": [
+    ["comet", 0, 3, 11],
+    ["brawler", 0, 3, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.75,
+    "time": 9.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "titans-vs-brawlers",
+   "groups": [
+    ["titan", 0, 1, 6],
+    ["brawler", 0, 7, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.675,
+    "time": 14.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "stargazers-vs-brawlers",
+   "groups": [
+    ["stargazer", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.33,
+    "time": 12,
+    "runs": 200
+   }
+  },
+  {
+   "name": "lunas-vs-brawlers",
+   "groups": [
+    ["luna", 0, 3, 6],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.6,
+    "time": 9.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "starspins-vs-brawlers",
+   "groups": [
+    ["starspin", 0, 3, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.43,
+    "time": 11.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "star-vs-people",
+   "groups": [
+    ["knight", 0, 1, 6],
+    ["comet", 0, 1, 11],
+    ["titan", 0, 1, 6],
+    ["stargazer", 0, 1, 6],
+    ["luna", 0, 1, 6],
+    ["starspin", 0, 1, 6],
+    ["brawler", 1, 14, 6],
+    ["shield", 1, 3, 6],
+    ["archer", 1, 4, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.665,
+    "time": 22.9,
+    "runs": 200
+   }
   }
  ]
 }

@@ -85,6 +85,7 @@ namespace BattleSim.Core
             "weaver", "mirage", "whirl", "sandworm", "genie", "duster", "sunpriest", // u22 sand folk
             "were", "werewolf", "alpha", "owl", "bear", "skunk", "wolverine", // u23 wild folk
             "scale", "drakeling", "dragon", "spike", "flamepriest", "firetail", // u24 dragonkin
+            "knight", "comet", "titan", "stargazer", "luna", "starspin", // u25 star folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -132,6 +133,7 @@ namespace BattleSim.Core
             Time += dt;
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
+            TickThreads(dt);
             Auras_(dt);
             Revives(dt);
             // fallen skeletons stand up again as bones; necromancers raise bodies near them
@@ -154,6 +156,8 @@ namespace BattleSim.Core
             UpdateSwarms(dt);
             UpdateClouds(dt);
             UpdateFlames(dt);
+            UpdateComets(dt);
+            UpdateWards(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -724,6 +728,96 @@ namespace BattleSim.Core
                     }
                 }
                 if (f.T <= 0) Flames.RemoveAt(i);
+            }
+        }
+
+        /// <summary>A comet called down on a ring: it strikes when its time runs out.</summary>
+        public sealed class Comet { public int Team; public Fighter Src; public double X, Z, R, T, Total; }
+        public readonly List<Comet> Comets = new List<Comet>();
+
+        void UpdateComets(double dt)
+        {
+            for (int i = Comets.Count - 1; i >= 0; i--)
+            {
+                var c = Comets[i];
+                c.T -= dt;
+                if (c.T <= 0) { CometHit(c); Comets.RemoveAt(i); }
+            }
+        }
+
+        /// <summary>Every foe in the ring is hurt (less toward the edge) and thrown back from its heart; a hidden foe there is shown.</summary>
+        void CometHit(Comet c)
+        {
+            var s = c.Src; var d = s.Def;
+            foreach (var v in alive[1 - c.Team].ToList())
+            {
+                if (v.Dead || v.Under || v.Inside != null) continue;
+                double dx = v.X - c.X, dz = v.Z - c.Z, dd = Hypot(dx, dz);
+                if (dd > c.R + v.R) continue;
+                if (v.Hidden) v.Hidden = false;
+                double f = 1 - dd / (c.R + v.R) * .4, ux = dd > .01 ? dx : Rand(-1, 1), uz = dd > .01 ? dz : Rand(-1, 1);
+                v.Hurt(d.Damage * f * Rand(.9, 1.1), ux, uz, d.Stat("knock") * f, d.Stat("lift") * f, false, s);
+            }
+        }
+
+        /// <summary>A star shield fades after wardDur s (or with its bearer).</summary>
+        void UpdateWards(double dt)
+        {
+            foreach (var u in Fighters) if (u.WardHp > 0 && (u.Dead || (u.WardT -= dt) <= 0)) u.WardHp = 0;
+        }
+
+        /// <summary>A constellation: whatever harm one star takes, each of the others takes cnstK of it too.</summary>
+        public sealed class Constellation { public Fighter By; public List<Fighter> M; }
+        internal bool starEchoing;
+
+        static double SegD2(double px, double pz, double ax, double az, double bx, double bz)
+        {
+            double vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz; if (L2 == 0) L2 = 1e-6;
+            double t = ((px - ax) * vx + (pz - az) * vz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            double qx = ax + vx * t - px, qz = az + vz * t - pz; return qx * qx + qz * qz;
+        }
+
+        static bool ThreadOk(Fighter v) => !v.Dead && !v.Removed && !v.Under && v.Inside == null && !v.Def.Has("decoy");
+
+        int ThreadHits(Fighter u, Fighter a)
+        {
+            var d = u.Def; int n = 0;
+            foreach (var f in alive[1 - u.Team]) { if (!ThreadOk(f)) continue; double w = d.Stat("threadW") + f.R; if (SegD2(f.X, f.Z, u.X, u.Z, a.X, a.Z) < w * w) n++; }
+            return n;
+        }
+
+        /// <summary>Each star spinner holds a thread of starlight to the friend whose line crosses the most foes; it burns and slows every foe it touches.</summary>
+        void TickThreads(double dt)
+        {
+            foreach (var u in Fighters)
+            {
+                var d = u.Def;
+                if (!d.Stats.ContainsKey("thread")) continue;
+                bool able = ThreadOk(u) && !(u.SleepT > 0) && !(u.IceT > 0) && !(u.StoneT > 0) && !(u.SunT > 0) && !(u.PlgT > 0) && !(u.Net > 0);
+                var a = u.ThrP; double R2 = d.Stat("threadR") * d.Stat("threadR");
+                if (!able || (a != null && (!ThreadOk(a) || a.Team != u.Team || Sq(a.X - u.X, a.Z - u.Z) > R2 * 1.5))) a = u.ThrP = null;
+                if (able && (u.thrT -= dt) <= 0)
+                {
+                    u.thrT = 1; Fighter best = null; int bn = 0;
+                    foreach (var c in alive[u.Team])
+                    {
+                        if (c == u || !ThreadOk(c) || Sq(c.X - u.X, c.Z - u.Z) > R2) continue;
+                        int n = ThreadHits(u, c); if (n > bn) { bn = n; best = c; }
+                    }
+                    a = u.ThrP = best;
+                }
+                if (a != null && (u.thrK -= dt) <= 0)
+                {
+                    u.thrK = .25;
+                    foreach (var f in alive[1 - u.Team].ToList())
+                    {
+                        if (!ThreadOk(f)) continue;
+                        double w = d.Stat("threadW") + f.R;
+                        if (SegD2(f.X, f.Z, u.X, u.Z, a.X, a.Z) >= w * w) continue;
+                        f.Slow = Math.Max(f.Slow, d.Stat("threadSlow"));
+                        f.Hurt(d.Stat("threadDps") * .25, .01, 0, 0, 0, false, u);
+                    }
+                }
             }
         }
 
@@ -1391,6 +1485,21 @@ namespace BattleSim.Core
         public double FearT, BribeT;
         /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
         public double SilT;
+        /// <summary>A star shield: harm it still soaks up, its full strength, seconds left.</summary>
+        public double WardHp, WardMax, WardT;
+        /// <summary>Seconds since he was last hurt counts down from 2.5.</summary>
+        public double HitT;
+        /// <summary>Joined into a stargazer's constellation for CnstT s.</summary>
+        public Battle.Constellation CnstG;
+        public double CnstT;
+        /// <summary>A star spinner's thread runs to this friend.</summary>
+        public Fighter ThrP;
+        internal double thrT, thrK;
+        /// <summary>A moon-keeper's moon: its angle round him.</summary>
+        public double OrbA;
+        double orbClk, cnstCdT;
+        double? blT, wdT;
+        Dictionary<Fighter, double> orbHit;
         int rfN;
         /// <summary>A spiked tail's sweep (for animation); a firetail's dart round her foe.</summary>
         public double TailA;
@@ -1493,13 +1602,16 @@ namespace BattleSim.Core
             if (SleepT > 0 && (knock > 0 || lift > 0 || ranged)) { amount *= 2; SleepT = 0; Wake = Math.Max(Wake, .3); } // a blow or a shot wakes a sleeper and lands twice as hard
             if (Def.Has("chillHit") && src != null && src != this && !ranged && knock > 0 && src.Team != Team && !src.Dead && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 1.5) * (R + src.R + 1.5)) src.Frost(this); // who strikes the ice golem is frosted
             if (IceT > 0) { amount *= Brittle; if (knock >= 2 || lift > 0) IceT = 0; } // frozen, a foe takes harder blows; a heavy one shatters the ice
+            if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
             if (src != null && src.Def.Stats.ContainsKey("fell") && amount > Hp) b.fellOver = amount - Hp; // what is left of a woodcutter's blow
             amount = Math.Min(amount, Hp);
             Hp -= amount;
+            if (CnstT > 0 && CnstG != null && amount > 0 && !b.starEchoing) StarEcho(amount, src); // the constellation's echo
             if (Def.Stats.ContainsKey("grudge") && amount > 0 && src != null && src != this && src.Team != Team) Grudge = Math.Min(Def.Stat("grudgeMax"), Grudge + amount * Def.Stat("grudge")); // the avenger remembers
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
             dx /= L; dz /= L;
             KX += dx * knock / Mass; KZ += dz * knock / Mass; VY += lift / Mass;
+            HitT = 2.5;
             if (src != null)
             {
                 if (src.ConfT > 0 && src.ConfBy != null && src != this && src.Team == Team) src.ConfBy.Dealt += amount;
@@ -2020,6 +2132,7 @@ namespace BattleSim.Core
             if (Cough > 0) Cough -= dt;
             if (RootT > 0) { RootT -= dt; if (GrabT > 0) GrabT -= dt; } // held by a treant's roots or a kraken's tentacles
             if (DodgeT > 0) DodgeT -= dt;
+            if (HitT > 0) HitT -= dt;
             if (FearT > 0) { FearT -= dt; if (Fearer != null && Fearer.Dead) FearT = Math.Min(FearT, .3); }
             if (SilT > 0) SilT -= dt; // hushed by an owl
             if (BribeT > 0)
@@ -2057,6 +2170,9 @@ namespace BattleSim.Core
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
+            if (d.Stats.ContainsKey("orbitDmg") && !Dead) OrbitTick(dt); // a moon-keeper's moon
+            if (d.Stats.ContainsKey("cnst") && !Dead) CnstTick(dt); // a stargazer's constellation
+            if (CnstT > 0) CnstT -= dt;
             if (MarkT > 0) MarkT -= dt; // a wasp's mark wears off
             if (d.Stats.ContainsKey("toss") && tsT > 0) tsT -= dt; // a beetle's horn rests
             if (StinkT > 0) { StinkT -= dt; if (!Dead) StinkTick(dt); } // a skunk's stink
@@ -2299,6 +2415,28 @@ namespace BattleSim.Core
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
             }
+            if (d.Stats.ContainsKey("ward") && grounded)
+            {
+                // a star giant: every `ward` s, while a foe is near, star shields on the friends round him who need them
+                wdT = (wdT ?? 1) - dt;
+                if (wdT <= 0) { bool ok = Wake <= 0 && !(SilT > 0) && !(Net > 0) && CastWard(); wdT = ok ? d.Stat("ward") : .4; }
+            }
+            if (d.Stats.ContainsKey("blink") && grounded)
+            {
+                // a star knight waits until a foe he may leap to stands blinkMin to blinkR m off, then rests `blink` s
+                blT = (blT ?? 1.5) - dt;
+                if (blT <= 0)
+                {
+                    bool ok = false;
+                    if (Wake <= 0 && !(Net > 0) && !(RootT > 0) && !(FearT > 0) && !(SilT > 0) && Battle.Hypot(KX, KZ) < 2.5)
+                    {
+                        var t0 = Target;
+                        bool busy = t0 != null && !t0.Dead && t0.Team != Team && Battle.Hypot(t0.X - X, t0.Z - Z) < d.Range + R + t0.R + .6;
+                        var v = PickBlink(busy); if (v != null) ok = BlinkAt(v);
+                    }
+                    blT = ok ? d.Stat("blink") : .3;
+                }
+            }
             if (d.Stats.ContainsKey("wave") && grounded)
             {
                 // a triton's wave waits until two foes stand in its path, then rests waveCd s
@@ -2353,7 +2491,7 @@ namespace BattleSim.Core
                 }
             }
             double fx = tdx, fz = tdz, fd = dist;
-            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch")
+            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch" || d.Id == "comet")
             {
                 // an archer steps back from whoever comes too close
                 var n = Near;
@@ -2630,6 +2768,10 @@ namespace BattleSim.Core
                 case "breath":
                     BreathAt(t);
                     break;
+                case "comet":
+                    Attacking = .5;
+                    b.Comets.Add(new Battle.Comet { Team = Team, Src = this, X = t.X, Z = t.Z, R = d.Stat("aoe"), T = d.Stat("fall"), Total = d.Stat("fall") });
+                    break;
                 case "heal":
                     if (SilT > 0) { Cd = .3; break; } // hushed by an owl: no healing
                     int n = 0;
@@ -2749,6 +2891,24 @@ namespace BattleSim.Core
                     if (score < bd) { bd = score; best = f; }
                 }
                 if (close >= 2) best = near;
+            }
+            else if (Def.Id == "comet")
+            {
+                // the thickest knot of foes in reach, away from a comet of her side already falling there; notes the nearest foe to step back from
+                double Rr = Def.Range + R, A2 = (Def.Stat("aoe") + .5) * (Def.Stat("aoe") + .5), nd = 1e9;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    if (dd < nd) { nd = dd; Near = f; }
+                    double score = dd + b.Rand(0, .8) + 100;
+                    if (dd < Rr + f.R)
+                    {
+                        score = dd * .05;
+                        foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3;
+                        foreach (var c in b.Comets) if (c.Team == Team && Battle.Sq(c.X - f.X, c.Z - f.Z) < A2) score += 8;
+                    }
+                    if (score < bd) { bd = score; best = f; }
+                }
             }
             else if (Def.Id == "owl")
             {
@@ -3921,6 +4081,123 @@ namespace BattleSim.Core
             {
                 double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = 1;
                 v.Hurt(d.Stat("tail") * b.Rand(.9, 1.1), dx / dd, dz / dd, d.Stat("tailKnock"), .6, false, this);
+            }
+        }
+
+        static bool BackLine(Fighter v) => v.Def.Range >= 3 || v.Def.Id == "healer" || v.Def.Kind == "aura" || v.Def.Kind == "heal";
+
+        /// <summary>Where the knight lands: at the foe's back, else at either side, else in front of it; on the ground and clear of walls.</summary>
+        bool BlinkSpot(Fighter v, out double sx, out double sz)
+        {
+            double dx = v.X - X, dz = v.Z - Z, L = Battle.Hypot(dx, dz); if (L == 0) L = .01;
+            double ux = dx / L, uz = dz / L, D = R + v.R + .15;
+            foreach (var (a, c) in new[] { (1, 0), (0, 1), (0, -1), (-1, 0) })
+            {
+                double x = v.X + (ux * a - uz * c) * D, z = v.Z + (uz * a + ux * c) * D;
+                if (Battle.OnGround(x, z) && !b.Blockers.Any(q => Battle.Sq(x - q.x, z - q.z) < (R + .75) * (R + .75))) { sx = x; sz = z; return true; }
+            }
+            sx = sz = 0; return false;
+        }
+
+        /// <summary>The foe to leap to: on the ground, seen, blinkMin to blinkR m off; the back line first, then the hurt, then the near.</summary>
+        Fighter PickBlink(bool backOnly)
+        {
+            var d = Def; Fighter best = null; double bs = 1e9;
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Under || v.Inside != null || v.Hidden || v.Def.Has("fly")) continue;
+                double dd = Battle.Hypot(v.X - X, v.Z - Z);
+                if (dd < d.Stat("blinkMin") || dd > d.Stat("blinkR")) continue;
+                bool back = BackLine(v); if (backOnly && !back) continue;
+                double sc = dd * .3 - (back ? 4 : 0) - (1 - v.Hp / v.MaxHp) * 2;
+                if (sc < bs && BlinkSpot(v, out _, out _)) { bs = sc; best = v; }
+            }
+            return best;
+        }
+
+        /// <summary>The knight steps through the stars to the foe's back and strikes at once.</summary>
+        bool BlinkAt(Fighter v)
+        {
+            if (!BlinkSpot(v, out double sx, out double sz)) return false;
+            X = sx; Z = sz; KX = KZ = 0; MoveX = MoveZ = 0;
+            double nx = v.X - X, nz = v.Z - Z, L = Battle.Hypot(nx, nz); if (L == 0) L = .01;
+            Face = Math.Atan2(nx, nz); Target = v; Retarget = 1.2; Attacking = .3; Cd = Math.Max(Cd, Def.Cooldown * .6);
+            v.Hurt(Def.Stat("blinkDmg") * b.Rand(.9, 1.1), nx / L, nz / L, 2, 0, false, this);
+            return true;
+        }
+
+        /// <summary>Star shields on the wardN friends within wardR who need them most; none while no foe is near.</summary>
+        bool CastWard()
+        {
+            var d = Def; double wr = d.Stat("wardR"), F2 = (wr + 7) * (wr + 7), wh = d.Stat("wardHp");
+            if (!b.Alive(1 - Team).Any(f => !f.Dead && Battle.Sq(f.X - X, f.Z - Z) < F2)) return false;
+            var c = new List<(double k, Fighter a)>();
+            foreach (var a in b.Alive(Team))
+            {
+                if (a == this || a.Dead || a.Under || a.Inside != null || a.Def.Has("decoy") || a.WardHp > wh * .4) continue;
+                double dd = Battle.Hypot(a.X - X, a.Z - Z); if (dd > wr) continue;
+                c.Add((a.Hp / a.MaxHp - (a.HitT > 1 ? .5 : 0) + dd * .03, a));
+            }
+            if (c.Count == 0) return false;
+            Attacking = .5;
+            foreach (var (_, a) in c.OrderBy(q => q.k).Take((int)d.Stat("wardN"))) { a.WardHp = wh; a.WardMax = wh; a.WardT = d.Stat("wardDur"); }
+            return true;
+        }
+
+        /// <summary>A stargazer joins the nearest foe and up to cnstN-1 more foes near it into a constellation.</summary>
+        void CnstTick(double dt)
+        {
+            var d = Def;
+            if ((cnstCdT -= dt) > 0) return;
+            if (SleepT > 0 || IceT > 0 || SilT > 0 || Inside != null) return;
+            Fighter seed = null; double sd = d.Stat("cnstRange") * d.Stat("cnstRange");
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue;
+                double q = Battle.Sq(v.X - X, v.Z - Z); if (q < sd) { sd = q; seed = v; }
+            }
+            if (seed == null) return;
+            double R2 = d.Stat("cnstR") * d.Stat("cnstR");
+            var cs = new List<(double q, Fighter v)>();
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v == seed || v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue;
+                double q = Battle.Sq(v.X - seed.X, v.Z - seed.Z); if (q < R2) cs.Add((q, v));
+            }
+            if (cs.Count == 0) { cnstCdT = .5; return; }
+            var g = new Battle.Constellation { By = this, M = new List<Fighter> { seed } };
+            g.M.AddRange(cs.OrderBy(c => c.q).Take((int)d.Stat("cnstN") - 1).Select(c => c.v));
+            foreach (var v in g.M) { v.CnstG = g; v.CnstT = d.Stat("cnst"); }
+            cnstCdT = d.Stat("cnstCd"); Attacking = .3;
+        }
+
+        /// <summary>The harm this star took echoes on each other star of its constellation.</summary>
+        void StarEcho(double amount, Fighter src)
+        {
+            var g = CnstG; double k = g.By.Def.Stat("cnstK");
+            b.starEchoing = true;
+            try { foreach (var m in g.M) { if (m == this || m.Dead || m.Removed || m.CnstG != g || !(m.CnstT > 0)) continue; m.Hurt(amount * k, .01, 0, 0, 0, false, src); } }
+            finally { b.starEchoing = false; }
+        }
+
+        /// <summary>A moon-keeper's moon goes round him and strikes the foes it passes (each at most once in orbitGap s).</summary>
+        void OrbitTick(double dt)
+        {
+            var d = Def;
+            if (IceT > 0 || SleepT > 0 || Inside != null || Under) return;
+            OrbA = (OrbA + dt * Math.PI * 2 / d.Stat("orbitT")) % (Math.PI * 2);
+            double now = orbClk += dt;
+            double mx = X + Math.Sin(OrbA) * d.Stat("orbitR"), mz = Z + Math.Cos(OrbA) * d.Stat("orbitR");
+            if (orbHit == null) orbHit = new Dictionary<Fighter, double>();
+            foreach (var v in b.Alive(1 - Team).ToList())
+            {
+                if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue;
+                double Rr = d.Stat("orbitHit") + v.R, dx = v.X - mx, dz = v.Z - mz;
+                if (Math.Abs(dx) >= Rr || Math.Abs(dz) >= Rr || dx * dx + dz * dz >= Rr * Rr) continue;
+                if ((orbHit.TryGetValue(v, out var until) ? until : -9) > now) continue;
+                orbHit[v] = now + d.Stat("orbitGap");
+                double ox = v.X - X, oz = v.Z - Z, L = Battle.Hypot(ox, oz); if (L == 0) L = 1;
+                v.Hurt(d.Stat("orbitDmg") * b.Rand(.9, 1.1), ox / L, oz / L, d.Stat("orbitKnock"), 0, false, this);
             }
         }
 

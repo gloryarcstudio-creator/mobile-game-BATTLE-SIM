@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -109,6 +109,8 @@ namespace BattleSim
             swarmPool.Clear();
             cloudPool.Clear();
             flamePool.Clear();
+            cometPool.Clear();
+            threadPool.Clear();
             wallPool.Clear();
             floePool.Clear();
             falconPool.Clear();
@@ -136,6 +138,8 @@ namespace BattleSim
             SyncSwarms();
             SyncClouds();
             SyncFlames();
+            SyncComets();
+            SyncThreads();
             SyncWalls();
             SyncFalcons();
         }
@@ -219,6 +223,52 @@ namespace BattleSim
                 t.position = new Vector3((float)f.X, .06f, (float)f.Z);
                 t.localScale = new Vector3(d, .03f, d);
             }
+        }
+
+        /// <summary>A comet's ring: a pale gold disc that fills as the comet comes, and the comet itself streaking down in the last half second.</summary>
+        void SyncComets()
+        {
+            var cs = battle.Comets;
+            for (int i = 0; i < Mathf.Max(cs.Count * 2, cometPool.Count); i++)
+            {
+                bool on = i < cs.Count * 2;
+                if (!on) { cometPool[i].gameObject.SetActive(false); continue; }
+                var c = cs[i / 2];
+                float k = Mathf.Clamp01(1 - (float)(c.T / c.Total));
+                if (i % 2 == 0)
+                {
+                    var t = Pooled(cometPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xffe066), "CometRing");
+                    t.gameObject.SetActive(true);
+                    float d = (float)c.R * 2 * (.3f + .7f * k);
+                    t.position = new Vector3((float)c.X, .05f, (float)c.Z);
+                    t.localScale = new Vector3(d, .02f, d);
+                }
+                else
+                {
+                    var t = Pooled(cometPool, i, PrimitiveType.Sphere, Vector3.one * .5f, Hex(0xfff2b0), "Comet");
+                    float f = 1 - (float)c.T / .55f;
+                    t.gameObject.SetActive(f > 0);
+                    t.position = new Vector3((float)c.X, 11 - 10.7f * Mathf.Clamp01(f), (float)c.Z);
+                }
+            }
+        }
+
+        /// <summary>A star spinner's thread: a thin pale beam from her to the friend it runs to.</summary>
+        void SyncThreads()
+        {
+            int n = 0;
+            foreach (var u in battle.Fighters)
+            {
+                var a = u.ThrP;
+                if (a == null || u.Dead) continue;
+                var t = Pooled(threadPool, n++, PrimitiveType.Cube, Vector3.one, Hex(0xfff4c0), "Thread");
+                t.gameObject.SetActive(true);
+                Vector3 p0 = new Vector3((float)u.X, 1.05f, (float)u.Z), p1 = new Vector3((float)a.X, 1.05f, (float)a.Z);
+                t.position = (p0 + p1) / 2;
+                t.rotation = Quaternion.LookRotation(p1 - p0 + new Vector3(0, 0, 1e-4f));
+                t.localScale = new Vector3(.05f, .05f, Vector3.Distance(p0, p1));
+            }
+            for (int i = n; i < threadPool.Count; i++) threadPool[i].gameObject.SetActive(false);
         }
 
         /// <summary>An ice mason's wall: a block of ice on each of its points, rising at first and sinking as it melts; a fisher's thin ice: a pale disc, dark once it broke.</summary>
