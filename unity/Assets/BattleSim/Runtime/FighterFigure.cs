@@ -697,6 +697,8 @@ namespace BattleSim
         {
             transform.position = new Vector3((float)f.X, (float)f.Y + (f.Def.Has("fly") && !f.Dead ? .5f + Mathf.Sin(Time.time * 4 + f.GetHashCode()) * .08f : 0), (float)f.Z); // a flier hovers
             transform.rotation = Quaternion.Euler(0, (float)f.Face * Mathf.Rad2Deg, 0);
+            if (f.QkT > 0 && !f.Dead) // thrown down by a quake: tipped over on his side, up again at the end
+                transform.rotation *= Quaternion.Euler(0, 0, (float)f.QkSd * 72 * Mathf.Min(1, (float)(Field.QkT - f.QkT) * 7, (float)f.QkT * 4));
             if (f.Hp < lastHp) flash = .12f;
             lastHp = f.Hp;
             if (f.Dead)

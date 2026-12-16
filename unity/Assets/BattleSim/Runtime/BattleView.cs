@@ -715,6 +715,7 @@ namespace BattleSim
 
         // the field's moving parts: crumbling arcs (with the time they fall), whirlwinds, kegs, pits, crystals, towers, stars
         readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
+        Transform tideWater, dragon, dragonFire, quakeDust;
         readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
 
         /// <summary>Shows what the field's moving parts are doing now (whole and still while placing).</summary>
@@ -727,6 +728,28 @@ namespace BattleSim
                 var (x, z) = Field.TwPos(k, Math.Max(0, clock));
                 twisterBits[k].position = new Vector3((float)x, 1.6f, (float)z);
                 twisterBits[k].rotation = Quaternion.Euler(0, (float)(clock * 400 % 360), 0);
+            }
+            if (tideWater) // the tide comes up across the middle and goes back out
+            {
+                float lv = clock < 0 ? 0 : (float)Field.TideLv(clock);
+                tideWater.gameObject.SetActive(lv > .01f);
+                tideWater.localScale = new Vector3(50, .04f, (float)Field.TdW * 2 * (.4f + .6f * lv));
+            }
+            if (dragon)
+            {
+                var dr = battle != null ? battle.Dragon : (false, 1, 0, false);
+                dragon.localScale = new Vector3(1.4f, dr.awake ? 1.1f : .6f, 2.6f);
+                dragon.position = new Vector3(0, dr.awake ? 1.75f : 1.45f, 0);
+                dragon.rotation = Quaternion.LookRotation(new Vector3((float)dr.fx, 0, (float)dr.fz));
+                dragonFire.gameObject.SetActive(battle != null && dr.awake && dr.winding);
+                dragonFire.position = new Vector3((float)dr.fx * 4, .3f, (float)dr.fz * 4);
+                dragonFire.rotation = dragon.rotation;
+            }
+            if (quakeDust) // a ring of dust as the ground heaves
+            {
+                float a = battle == null ? 9 : (float)(battle.Time - battle.QuakeAt);
+                quakeDust.gameObject.SetActive(a < .8f);
+                quakeDust.localScale = new Vector3(10 + a * 40, .02f, 10 + a * 40);
             }
             if (battle == null)
             {
@@ -764,6 +787,7 @@ namespace BattleSim
         void SetField(Field f)
         {
             Battle.Map = f;
+            tideWater = dragon = dragonFire = quakeDust = null;
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
@@ -867,6 +891,40 @@ namespace BattleSim
             {
                 Flat(PrimitiveType.Cylinder, "Tower", new Vector3((float)t.x, 1.3f, (float)t.z), new Vector3(1.1f, 1.3f, 1.1f), 0xb8ad98);
                 towerBits.Add(Flat(PrimitiveType.Cylinder, "TowerTop", new Vector3((float)t.x, 2.75f, (float)t.z), new Vector3(1.3f, .15f, 1.3f), t.team == 0 ? 0x4a7fd4 : 0xd44a4a));
+            }
+            if (f.Tide) // a sandy channel across the middle that the sea floods and leaves
+            {
+                Flat(PrimitiveType.Cube, "TideSand", new Vector3(0, .01f, 0), new Vector3(50, .02f, (float)Field.TdW * 2), 0xe2cf98);
+                tideWater = Flat(PrimitiveType.Cube, "Tide", new Vector3(0, .05f, 0), new Vector3(50, .04f, (float)Field.TdW * 2), 0x3cb6cc);
+            }
+            if (f.Grave) // old leaning headstones among the grass
+            {
+                var rnd = new System.Random(329);
+                for (int k = 0; k < 26; k++)
+                {
+                    double a = rnd.NextDouble() * Math.PI * 2, rr = 3 + rnd.NextDouble() * 20;
+                    var st = Flat(PrimitiveType.Cube, "Headstone", new Vector3((float)(Math.Cos(a) * rr), .35f, (float)(Math.Sin(a) * rr)), new Vector3(.55f, .7f, .15f), 0x9a978e);
+                    st.rotation = Quaternion.Euler((float)rnd.NextDouble() * 16 - 8, (float)rnd.NextDouble() * 40 - 20, (float)rnd.NextDouble() * 16 - 8);
+                }
+            }
+            if (f.Lair) // the dragon's rock, and the dragon curled up on it
+            {
+                Flat(PrimitiveType.Cylinder, "Lair", new Vector3(0, .6f, 0), new Vector3((float)Field.DrRock * 2.4f, .6f, (float)Field.DrRock * 2.4f), 0x6e655c);
+                Flat(PrimitiveType.Cylinder, "LairRing", new Vector3(0, .015f, 0), new Vector3((float)Field.DrR * 2, .01f, (float)Field.DrR * 2), 0x7a6a52);
+                dragon = Flat(PrimitiveType.Cube, "Dragon", new Vector3(0, 1.45f, 0), new Vector3(1.4f, .6f, 2.6f), 0xb8322a);
+                dragonFire = Flat(PrimitiveType.Cube, "DragonFire", Vector3.zero, new Vector3(2.5f, .1f, 6), 0xff9a2a);
+                dragonFire.gameObject.SetActive(false);
+            }
+            if (f.Quake) // cracks in the ground and the dust of the quakes
+            {
+                var rnd = new System.Random(333);
+                for (int k = 0; k < 14; k++)
+                {
+                    var cr = Flat(PrimitiveType.Cube, "Crack", new Vector3((float)(rnd.NextDouble() * 36 - 18), .02f, (float)(rnd.NextDouble() * 30 - 15)), new Vector3(.12f, .02f, 2 + (float)rnd.NextDouble() * 3), 0x5a4a38);
+                    cr.rotation = Quaternion.Euler(0, (float)rnd.NextDouble() * 180, 0);
+                }
+                quakeDust = Flat(PrimitiveType.Cylinder, "QuakeDust", new Vector3(0, .05f, 0), new Vector3(10, .02f, 10), 0xb8a88a);
+                quakeDust.gameObject.SetActive(false);
             }
             foreach (var p in f.Poppies) // a field of red poppies
             {
