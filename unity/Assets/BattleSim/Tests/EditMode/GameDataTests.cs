@@ -74,5 +74,31 @@ namespace BattleSim.Tests
             Assert.That(bridge.OnGround(4, 0), Is.False, "beside it, in the sea");
             Assert.That(fields["ruins"].RuinBlockers().Count(), Is.EqualTo(12), "four colonnades of three circles");
         }
+
+        [Test]
+        public void WalksTheLanesLikeThePrototype()
+        {
+            // from, to, walking length, first portal, region of the start: the prototype's __game.nav on «Три моста» (v367)
+            var want = new[]
+            {
+                new double[] { 0, 18, 0, -18, 36, 3, 0 }, new[] { -9.0, 16, 9, -16, 40.96014184352572, 3, 0 }, new[] { -12.0, 0, 0, -18, 25.700378782444087, 0, -1 },
+                new double[] { 0, 0, 0, 20, 20, 2, 6 }, new[] { 12.0, 15, -12, -15, 45.05633133047382, 3, 0 }, new double[] { 0, 7, 0, -20, 27, 2, -2 },
+            };
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"));
+            var prev = Battle.Map;
+            try
+            {
+                Battle.Map = fields["lanes"];
+                var b = new Battle(data, 1);
+                foreach (var w in want)
+                {
+                    double len = b.NavWalk(null, w[0], w[1], w[2], w[3], false, out int first, out int ra);
+                    Assert.That(len, Is.EqualTo(w[4]).Within(1e-9), string.Join(",", w));
+                    Assert.That(first, Is.EqualTo((int)w[5]), string.Join(",", w));
+                    Assert.That(ra, Is.EqualTo((int)w[6]), string.Join(",", w));
+                }
+            }
+            finally { Battle.Map = prev; }
+        }
     }
 }

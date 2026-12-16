@@ -36,8 +36,60 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "isthmus", "ruins" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins" };
         public bool IsPorted => Ported.Contains(Id);
+
+        /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
+        public bool Lanes => Raw.TryGetValue("lanes", out var v) && v is bool on && on;
+
+        /// <summary>
+        /// The walking net of a lanes field (the prototype's navInit): land is a group of touching circles; each bridge end is a
+        /// portal on one land (portal i^1 is the other end of the same bridge); D holds the shortest walk between any two portals.
+        /// </summary>
+        internal sealed class Net
+        {
+            public int[] Land;
+            public (double x, double z, int b, int land)[] P;
+            public double[,] D;
+        }
+        Net net;
+        internal Net Nav => net ?? (net = BuildNet());
+
+        Net BuildNet()
+        {
+            int n = Circles.Length; var up = Enumerable.Range(0, n).ToArray();
+            int Top(int i) => up[i] == i ? i : (up[i] = Top(up[i]));
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    if (Math.Sqrt(Math.Pow(Circles[i].X - Circles[j].X, 2) + Math.Pow(Circles[i].Z - Circles[j].Z, 2)) < Circles[i].R + Circles[j].R) up[Top(j)] = Top(i);
+            var N = new Net { Land = Enumerable.Range(0, n).Select(Top).ToArray() };
+            net = N; // LandAt below reads it
+            N.P = Bridges.SelectMany((b, i) => { double x = (b.X0 + b.X1) / 2; return new[] { (x, b.Z0, i, LandAt(x, b.Z0 + .3)), (x, b.Z1, i, LandAt(x, b.Z1 - .3)) }; }).ToArray();
+            int k = N.P.Length; var D = N.D = new double[k, k];
+            for (int i = 0; i < k; i++)
+                for (int j = 0; j < k; j++)
+                {
+                    var p = N.P[i]; var q = N.P[j];
+                    D[i, j] = i == j ? 0 : p.b == q.b ? Math.Abs(p.z - q.z) : p.land == q.land ? Math.Sqrt((p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z)) : 1e9;
+                }
+            for (int m = 0; m < k; m++) for (int i = 0; i < k; i++) for (int j = 0; j < k; j++) if (D[i, m] + D[m, j] < D[i, j]) D[i, j] = D[i, m] + D[m, j];
+            return N;
+        }
+
+        /// <summary>The land group under (x, z), else the nearest one.</summary>
+        internal int LandAt(double x, double z)
+        {
+            int best = 0; double bd = 1e9;
+            for (int i = 0; i < Circles.Length; i++) { var c = Circles[i]; double d = Math.Sqrt((x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z)) - c.R; if (d < bd) { bd = d; best = i; } }
+            return Nav.Land[best];
+        }
+
+        /// <summary>Bridge i gives -1-i; land gives its group.</summary>
+        public int RegionAt(double x, double z)
+        {
+            for (int i = 0; i < Bridges.Length; i++) if (Bridges[i].Contains(x, z)) return -1 - i;
+            return LandAt(x, z);
+        }
 
         /// <summary>The big round island, the field of every battle until another is picked.</summary>
         public static readonly Field Island = new Field

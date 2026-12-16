@@ -114,6 +114,59 @@ namespace BattleSim.Core
         public static Field Map = Field.Island;
         public static bool OnGround(double x, double z) => Map.OnGround(x, z);
 
+        const double NavCrowdK = .35, NavCrowdMax = 4.5, NavStick = 1.5, NavTurn = 7;
+        int[][] navCrowd; double navCrowdAt = -1;
+
+        /// <summary>Teammates on bridge i or at its mouths, counted once per step, as extra walking length (the prototype's navCrowd).</summary>
+        double NavCrowd(int team, int i)
+        {
+            if (navCrowd == null || navCrowdAt != Time)
+            {
+                navCrowdAt = Time; var bs = Map.Bridges;
+                navCrowd = new[] { new int[bs.Length], new int[bs.Length] };
+                foreach (var v in Fighters)
+                {
+                    if (v.Dead || v.Removed) continue;
+                    for (int k = 0; k < bs.Length; k++) { var q = bs[k]; if (v.X > q.X0 - .5 && v.X < q.X1 + .5 && v.Z > q.Z0 - 2.5 && v.Z < q.Z1 + 2.5) navCrowd[v.Team][k]++; }
+                }
+            }
+            return Math.Min(NavCrowdMax, navCrowd[team][i] * NavCrowdK);
+        }
+
+        static double NavTo(int r, (double x, double z, int b, int land) p, double x, double z) =>
+            r < 0 ? (p.b == -1 - r ? Math.Abs(z - p.z) : -1) : p.land == r ? Hypot(x - p.x, z - p.z) : -1;
+
+        /// <summary>
+        /// The shortest walk from (ax, az) to (bx, bz) on a lanes field (the prototype's navWalk): first is the first portal to make for
+        /// (-1: straight there), ra the walker's region. With u (pick), entering a bridge costs its crowd, the bridge u chose before is
+        /// a little cheaper, and once on a bridge turning back costs a lot. No dice are drawn.
+        /// </summary>
+        public double NavWalk(Fighter u, double ax, double az, double bx, double bz, bool pick, out int first, out int ra)
+        {
+            var N = Map.Nav; var P = N.P; int k = P.Length;
+            ra = Map.RegionAt(ax, az); int rb = Map.RegionAt(bx, bz);
+            first = -1;
+            if (ra == rb) return Hypot(bx - ax, bz - az);
+            var toB = new double[k];
+            for (int i = 0; i < k; i++) toB[i] = NavTo(rb, P[i], bx, bz);
+            var rest = new double[k]; // from land: into the bridge by end i and across it; from a bridge: off by end i, then on
+            for (int i = 0; i < k; i++)
+            {
+                int o = i ^ 1; double cross = Math.Abs(P[i].z - P[o].z), a = toB[i] >= 0 ? toB[i] : 1e9, c = 1e9;
+                for (int j = 0; j < k; j++) if (toB[j] >= 0) { if (cross + N.D[o, j] + toB[j] < a) a = cross + N.D[o, j] + toB[j]; if (N.D[i, j] + toB[j] < c) c = N.D[i, j] + toB[j]; }
+                rest[i] = ra < 0 ? c : a;
+            }
+            int ahead = pick && ra < 0 && u.NavIn >= 0 && P[u.NavIn].b == -1 - ra ? u.NavIn ^ 1 : -1; // on the bridge it chose: the far end
+            double best = 1e9;
+            for (int i = 0; i < k; i++)
+            {
+                double c = NavTo(ra, P[i], ax, az); if (c < 0) continue;
+                if (pick) { if (ra >= 0) c += NavCrowd(u.Team, P[i].b) - (i == u.NavIn ? NavStick : 0); else if (ahead >= 0 && i != ahead) c += NavTurn; }
+                if (c + rest[i] < best) { best = c + rest[i]; first = i; }
+            }
+            return best;
+        }
+
         /// <summary>Healers, drummers and banners alone cannot hurt anyone: a side with only them has lost.</summary>
         bool Armed(int team) => deep[team] > 0 || alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "decoy" && (u.Def.Kind != "aura" || u.Def.Stats.ContainsKey("brood")));
 
@@ -3226,6 +3279,7 @@ namespace BattleSim.Core
                 double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1);
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (d.Has("fly") || Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
+                else if (Battle.Map.Lanes) LaneSlide(mx * s * dt, mz * s * dt); // slide along the edge, round notches
                 else if (Battle.OnGround(nx, Z)) X = nx;
                 else if (Battle.OnGround(X, nz)) Z = nz;
                 MoveX = mx * s; MoveZ = mz * s; moving = true;
@@ -3250,12 +3304,44 @@ namespace BattleSim.Core
 
         internal void LoseRunUp() { Run = 0; rpx = null; }
 
+        /// <summary>The portal this fighter chose to go into a bridge by (lanes fields), -1 for none yet.</summary>
+        internal int NavIn = -1;
+
+        /// <summary>Same waypoints as BridgeWaypoint: into a bridge 0.6 m past its mouth, or off its end 1.5 m beyond (the prototype's laneWaypoint).</summary>
+        void LaneWaypoint(Fighter t, ref double gx, ref double gz)
+        {
+            b.NavWalk(this, X, Z, t.X, t.Z, true, out int first, out int ra);
+            if (first < 0) return;
+            var p = Battle.Map.Nav.P[first]; var br = Battle.Map.Bridges[p.b]; double o = Math.Sign(p.z - (br.Z0 + br.Z1) / 2);
+            if (ra < 0) { gx = Clamp(X, br.X0 + .7, br.X1 - .7); gz = p.z + o * 1.5; return; }
+            NavIn = first; gx = Clamp(X, br.X0 + .9, br.X1 - .9); gz = p.z - o * .6;
+        }
+
+        /// <summary>Blocked by the water on a lanes field: turn up to 90° either way, smaller turns first (the prototype's laneSlide).</summary>
+        void LaneSlide(double dx, double dz)
+        {
+            foreach (var a in new[] { .5, -.5, 1, -1, 1.5, -1.5 })
+            {
+                double c = Math.Cos(a), s = Math.Sin(a), x = X + dx * c - dz * s, z = Z + dx * s + dz * c;
+                if (Battle.OnGround(x, z)) { X = x; Z = z; return; }
+            }
+        }
+
+        /// <summary>How far a foe is when picking one: straight if in reach, else (on a lanes field) the walking length.</summary>
+        double Way(Fighter f, double dd)
+        {
+            if (!Battle.Map.Lanes) return dd;
+            double e = Battle.Hypot(f.X - X, f.Z - Z);
+            return e <= Def.Range + R + f.R ? e : b.NavWalk(this, X, Z, f.X, f.Z, false, out _, out _);
+        }
+
         /// <summary>
         /// Bridges run along z: on a bridge, walk off its far end; else head for the nearest bridge between us and the target
         /// (the prototype's bridgeWaypoint).
         /// </summary>
         void BridgeWaypoint(Fighter t, ref double gx, ref double gz)
         {
+            if (Battle.Map.Lanes) { LaneWaypoint(t, ref gx, ref gz); return; } // parallel bridges: the route is chosen
             Area? best = null; double bd = 1e9;
             foreach (var br in Battle.Map.Bridges)
             {
@@ -3531,7 +3617,7 @@ namespace BattleSim.Core
                 foreach (var u in friends)
                 {
                     if (u == this || u.Def.Kind == "heal" || u.Def.Kind == "aura" || (Def.Stats.ContainsKey("brood") && u.Def.Has("pet")) || u.Def.Has("decoy")) continue; // a queen does not follow her ants into the fight
-                    double dd = Battle.Hypot(u.X - X, u.Z - Z), need = 1 - u.Hp / u.MaxHp;
+                    double dd = Way(u, Battle.Hypot(u.X - X, u.Z - Z)), need = 1 - u.Hp / u.MaxHp;
                     double score = Def.Kind == "heal" && need > .03 ? dd - need * 20 : dd + 40;
                     if (Def.Kind == "aura")
                     {
@@ -3550,7 +3636,7 @@ namespace BattleSim.Core
                 {
                     int c = 0;
                     foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < 6.25) c++;
-                    double score = Battle.Hypot(f.X - X, f.Z - Z) * .15 - c * 3 - (f.Def.Id == "beast" || f.Def.Id == "catapult" || f.Def.Id == "ballista" ? 2 : 0);
+                    double score = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) * .15 - c * 3 - (f.Def.Id == "beast" || f.Def.Id == "catapult" || f.Def.Id == "ballista" ? 2 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3561,7 +3647,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         score = dd * .02;
@@ -3578,7 +3664,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; near = f; }
-                    double score = dd + b.Rand(0, .8) - Prey(RiderPrey, f) + (f.Braced || f.Def.Has("pike") ? 6 : f.Def.Id == "beast" ? 4 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - Prey(RiderPrey, f) + (f.Braced || f.Def.Has("pike") ? 6 : f.Def.Id == "beast" ? 4 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
                 if (boxed >= 2) best = near;
@@ -3591,7 +3677,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) - (dd < R0 + f.R ? 6 : 0) - (RiderPrey.ContainsKey(f.Def.Id) ? 3 : 0) + (f.Def.Stats.ContainsKey("armor") ? 5 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - (dd < R0 + f.R ? 6 : 0) - (RiderPrey.ContainsKey(f.Def.Id) ? 3 : 0) + (f.Def.Stats.ContainsKey("armor") ? 5 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3604,7 +3690,7 @@ namespace BattleSim.Core
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; near = f; }
                     if (dd < R + f.R + .2) close++;
-                    double score = dd + b.Rand(0, .8) - .7 * Prey(RiderPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 4 : 0) + (f.Def.Id == "beast" || f.Def.Id == "chief" ? 6 : 0);
+                    double score = (Def.Has("fly") ? dd : Way(f, dd)) + b.Rand(0, .8) - .7 * Prey(RiderPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 4 : 0) + (f.Def.Id == "beast" || f.Def.Id == "chief" ? 6 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
                 if (close >= 2) best = near;
@@ -3617,7 +3703,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < Rr + f.R)
                     {
                         score = dd * .05;
@@ -3645,7 +3731,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         score = dd * .02;
@@ -3658,7 +3744,7 @@ namespace BattleSim.Core
             else if (Def.Id == "toffee")
             {
                 // the nearest foe she can stick to (counted 4 m nearer), else the nearest foe
-                foreach (var f in foes) { double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8) - (CanStick(f) ? 4 : 0); if (dd < bd) { bd = dd; best = f; } }
+                foreach (var f in foes) { double dd = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) + b.Rand(0, .8) - (CanStick(f) ? 4 : 0); if (dd < bd) { bd = dd; best = f; } }
             }
             else if (Def.Id == "gummer")
             {
@@ -3666,7 +3752,7 @@ namespace BattleSim.Core
                 double R0 = Def.Range + R;
                 foreach (var f in foes)
                 {
-                    double dd = Battle.Hypot(f.X - X, f.Z - Z), score = dd + b.Rand(0, .8) + 100;
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z), score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R && b.Gumable(f, Def, false)) score = dd * .05 - f.Def.Cost * .1;
                     if (score < bd) { bd = score; best = f; }
                 }
@@ -3678,7 +3764,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         score = dd * .02; double l0 = dd != 0 ? dd : 1, ux = (f.X - X) / l0, uz = (f.Z - Z) / l0, far = dd + Def.Stat("planeOver");
@@ -3694,7 +3780,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         score = dd * .05 - Prey(NetPrey, f);
@@ -3712,7 +3798,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) - 1.5 * Prey(FalconPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 12 : 0) + (f.Cd > 1 ? 4 : 0) - (dd < R0 + f.R ? 3 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - 1.5 * Prey(FalconPrey, f) + (f.Def.Stats.ContainsKey("armor") ? 12 : 0) + (f.Cd > 1 ? 4 : 0) - (dd < R0 + f.R ? 3 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3723,7 +3809,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
-                    double score = dd + b.Rand(0, .8) - (HookPrey.ContainsKey(f.Def.Id) && dd < R0 + f.R ? HookPrey[f.Def.Id] : 0)
+                    double score = Way(f, dd) + b.Rand(0, .8) - (HookPrey.ContainsKey(f.Def.Id) && dd < R0 + f.R ? HookPrey[f.Def.Id] : 0)
                                    + (f.Def.Id == "beast" ? 6 : f.Braced ? 4 : 0) + (b.HookOn(f) ? 100 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
@@ -3735,7 +3821,7 @@ namespace BattleSim.Core
                 foreach (var f in foes)
                 {
                     double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = .01;
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         double ux = dx / dd, uz = dz / dd;
@@ -3758,7 +3844,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) - (f.FrostT > .5 ? 2.5 * f.FrostN : 0) + (f.IceT > .4 ? 6 : 0) + (NoFrost(f) ? 7 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) - (f.FrostT > .5 ? 2.5 * f.FrostN : 0) + (f.IceT > .4 ? 6 : 0) + (NoFrost(f) ? 7 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3770,7 +3856,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) + (f.VenomT > .8 ? 2.5 * f.VenomN : 0) + (f.Def.Race == "undead" ? 7 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) + (f.VenomT > .8 ? 2.5 * f.VenomN : 0) + (f.Def.Race == "undead" ? 7 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3779,7 +3865,7 @@ namespace BattleSim.Core
                 // within 8 m the dearest foe (each coin of its cost counts .06 m nearer); else the nearest
                 foreach (var f in foes)
                 {
-                    double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8), sc = dd > 8 ? dd : dd - f.Def.Cost * .06;
+                    double dd = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) + b.Rand(0, .8), sc = dd > 8 ? dd : dd - f.Def.Cost * .06;
                     if (sc < bd) { bd = sc; best = f; }
                 }
             }
@@ -3788,7 +3874,7 @@ namespace BattleSim.Core
                 // within 9 m a foe whose back is turned to him counts 5 m nearer, one busy with another 1.5 m more; else the nearest
                 foreach (var f in foes)
                 {
-                    double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8);
+                    double dd = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) + b.Rand(0, .8);
                     double sc = dd > 9 ? dd : dd - (BackOf(f, this) ? 5 : 0) - (f.Target != null && f.Target != this ? 1.5 : 0);
                     if (sc < bd) { bd = sc; best = f; }
                 }
@@ -3801,7 +3887,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) + (f.Def.Stats.ContainsKey("armor") ? 4 : 0);
+                    double score = Way(f, dd) + b.Rand(0, .8) - (dd < R0 + f.R ? 8 : 0) + (f.Def.Stats.ContainsKey("armor") ? 4 : 0);
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3813,7 +3899,7 @@ namespace BattleSim.Core
                 {
                     double dd = Battle.Hypot(f.X - X, f.Z - Z);
                     if (dd < nd) { nd = dd; Near = f; }
-                    double score = dd + b.Rand(0, .8) + 100;
+                    double score = Way(f, dd) + b.Rand(0, .8) + 100;
                     if (dd < R0 + f.R)
                     {
                         score = dd * .05 - (f.Def.Stats.ContainsKey("armor") ? 0 : 1);
@@ -3828,7 +3914,7 @@ namespace BattleSim.Core
                 // within 7 m the most wounded foe (one he can finish counts 4 m nearer still), else the nearest
                 foreach (var f in foes)
                 {
-                    double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8);
+                    double dd = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) + b.Rand(0, .8);
                     double sc = dd > 7 ? dd : dd - (1 - f.Hp / f.MaxHp) * 6 - (f.Hp < f.MaxHp * Def.Stat("cull") ? 4 : 0);
                     if (sc < bd) { bd = sc; best = f; }
                 }
@@ -3846,7 +3932,7 @@ namespace BattleSim.Core
             {
                 foreach (var f in foes)
                 {
-                    double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8);
+                    double dd = Way(f, Battle.Hypot(f.X - X, f.Z - Z)) + b.Rand(0, .8);
                     if (dd < bd) { bd = dd; best = f; }
                 }
             }
