@@ -8376,6 +8376,175 @@
     "time": 17.8,
     "runs": 200
    }
+  },
+  {
+   "name": "tide-people",
+   "map": "tide",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.77,
+    "time": 19.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "tide-sea",
+   "map": "tide",
+   "groups": [
+    [
+     "triton",
+     0,
+     2,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     8
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.565,
+    "time": 13,
+    "runs": 200
+   }
+  },
+  {
+   "name": "grave-people",
+   "map": "grave",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.71,
+    "time": 19.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "lair-people",
+   "map": "lair",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.44,
+    "time": 15.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "quake-big",
+   "map": "quake",
+   "groups": [
+    [
+     "hammer",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.465,
+    "time": 34.2,
+    "runs": 200
+   }
   }
  ]
 }

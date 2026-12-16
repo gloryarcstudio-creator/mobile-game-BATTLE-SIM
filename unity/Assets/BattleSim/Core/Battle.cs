@@ -54,6 +54,7 @@ namespace BattleSim.Core
             Loose = new Random((int)seed);
             Blockers.AddRange(Map.RuinBlockers()); // the field's colonnades are solid
             Blockers.AddRange(Map.TowerBlockers()); // and its towers
+            Blockers.AddRange(Map.LairBlockers()); // and the dragon's rock
             towers = Map.Towers.Select((t, i) => new Tower { X = t.x, Z = t.z, Team = t.team, Cd = Field.WtCd * (.5 + .1 * i) }).ToArray();
             FieldClock = 0;
             kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
@@ -220,6 +221,9 @@ namespace BattleSim.Core
             if (Map.Blizzard) TickBlizzard(dt);
             if (Map.Storm) TickStorm(dt);
             if (Map.Poppies.Length > 0) TickPoppy(dt);
+            if (Map.Grave) TickGrave();
+            if (Map.Lair) TickDragon(dt);
+            if (Map.Quake) TickQuake();
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -1096,6 +1100,74 @@ namespace BattleSim.Core
 
         double ppK;
         /// <summary>Four times a second: who has stood PpT s in the poppies falls asleep for PpS s, then cannot again for PpW s.</summary>
+        /// <summary>The fallen of human build rise GvT s later as bones of the side that struck them down, where they lay.</summary>
+        void TickGrave()
+        {
+            var up = new List<Fighter>();
+            foreach (var c in Fighters)
+            {
+                if (!c.Dead || c.Removed || c.GvDone || c.DeadT < Field.GvT) continue;
+                if (GraveOk(c)) up.Add(c); else c.GvDone = true;
+            }
+            foreach (var c in up)
+            {
+                int t = c.LastBy.Team; c.GvDone = true; c.Raised = true;
+                var bn = Add(new Placement("bones", t, c.X, c.Z)); bn.Face = t != 0 ? 0 : Math.PI;
+                c.Remove();
+            }
+        }
+        static bool GraveOk(Fighter c) =>
+            c.Dead && !c.Removed && !c.Raised && !c.Copied && !c.GvDone && c.LastBy != null && !c.Def.Has("pet") && !c.Def.Texts.ContainsKey("pilot") && !c.Def.Has("decoy") && !c.Def.Stats.ContainsKey("segN") && c.Master == null
+            && !(c.Def.Stats.ContainsKey("rise") && !c.Rose) && c.Def.Race != "undead" && HumanRig(c.Def.Id) && c.Def.Radius <= .9 && c.Y > -.2 && OnGround(c.X, c.Z);
+
+        // the sleeping dragon of «Спящий дракон»
+        bool drAwake; double drCd, drWind = -1, drIdle, drFx = 1, drFz;
+        /// <summary>The dragon: awake, which way it looks, and whether it is winding up to breathe (for drawing).</summary>
+        public (bool awake, double fx, double fz, bool winding) Dragon => (drAwake, drFx, drFz, drWind >= 0);
+        static bool DrFoe(Fighter u) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && u.Def.Race != "drake";
+        void TickDragon(double dt)
+        {
+            Fighter best = null; double bd = 1e9;
+            foreach (var side in alive) foreach (var u in side)
+                {
+                    if (!DrFoe(u) || u.Hidden) continue;
+                    double q = Hypot(u.X, u.Z) - u.R; if (q < Field.DrR && q < bd) { bd = q; best = u; }
+                }
+            if (!drAwake) { if (best == null) return; drAwake = true; drCd = Field.DrUp; drIdle = 0; drWind = -1; DrAim(best); return; }
+            if (drWind >= 0) { drWind -= dt; if (drWind <= 1e-9) { drWind = -1; DrBreath(); } return; }
+            drCd -= dt;
+            if (best == null) { if ((drIdle += dt) >= Field.DrSleep) drAwake = false; return; }
+            drIdle = 0; if (drCd > 0) return;
+            DrAim(best); drWind = Field.DrWind; drCd = Field.DrCd;
+        }
+        void DrAim(Fighter u) { double L = Hypot(u.X, u.Z); if (L == 0) L = 1; drFx = u.X / L; drFz = u.Z / L; }
+        void DrBreath()
+        {
+            foreach (var side in alive) foreach (var u in side.ToList())
+                {
+                    if (!DrFoe(u)) continue;
+                    double dd = Hypot(u.X, u.Z); if (dd == 0) dd = .01;
+                    if (dd - u.R > Field.DrR || (dd > 2.4 && (u.X * drFx + u.Z * drFz) / dd < Field.DrCone)) continue;
+                    if (u.Hidden) u.Hidden = false;
+                    u.Hurt(Field.DrDmg, u.X / dd, u.Z / dd, 1, 0, false, null);
+                }
+        }
+
+        // the quakes of «Дрожь земли»
+        double qkNext = Field.QkOff + Field.QkWarn;
+        /// <summary>When the last quake struck (for drawing the dust).</summary>
+        public double QuakeAt { get; private set; } = -9;
+        void TickQuake()
+        {
+            if (Time < qkNext) return;
+            qkNext += Field.QkCd; QuakeAt = Time;
+            foreach (var side in alive) foreach (var u in side)
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Y >= .3 || u.Def.Mass >= Field.QkMass || u.Def.Has("decoy") || u.IceT > 0 || u.StoneT > 0) continue;
+                    u.QkT = Field.QkT; u.MoveX = u.MoveZ = 0; u.QkSd = Math.Sin(u.X * 12.9 + u.Z * 78.2) > 0 ? 1 : -1;
+                }
+        }
+
         void TickPoppy(double dt)
         {
             ppK += dt; if (ppK < .25) return; ppK -= .25;
@@ -2199,6 +2271,14 @@ namespace BattleSim.Core
         public HeaveArc Arc;
         /// <summary>Time in the lava toward its next burn; time in the spring toward its next heal.</summary>
         internal double LavaK, PadC, TwC, CrysK, BlzC, PpC, PpW;
+        /// <summary>Thrown down by a quake of «Дрожь земли» (QkSd: which way he fell, for drawing).</summary>
+        public double QkT, QkSd;
+        internal bool GvDone;
+
+        /// <summary>Knee-deep in the tide of «Прилив», and the water high.</summary>
+        internal bool InTide() => Battle.Map.Tide && Math.Abs(Z) < Field.TdW && !Def.Has("fly") && Y < .3 && !Under && Inside == null && Field.TideLv(b.Time) >= .5;
+        double TideSpd() => InTide() ? (Def.Race == "sea" ? Field.TdSeaSpd : Field.TdSlow) : 1;
+        double TideDmg() => InTide() ? (Def.Race == "sea" ? Field.TdSeaDmg : Field.TdDmg) : 1;
         /// <summary>Chilled in the blizzard, with no friend beside him (drawn shivering).</summary>
         public bool Cold;
         /// <summary>Fell into a pit of «Волчьи ямы» (drawn sunk in it).</summary>
@@ -2494,6 +2574,7 @@ namespace BattleSim.Core
             if (AcN > 0 && amount > 0) amount *= 1 + AcN * AcK; // armour eaten by a beetle's acid
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
             if (ranged && Battle.Map.Hills.Length > 0 && src != null && src != this && amount > 0 && src.Def.Range > 3 && src.OnHill()) amount *= Field.HillDmg; // a shot from a hill
+            if (Battle.Map.Tide && src != null && src != this && amount > 0) amount *= src.TideDmg(); // a blow or a shot from the tide water
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (src != null && src.ShrT > 0 && src != this) amount *= src.ShrK; // a shrunk one strikes softer
             if (src != null && src.MrgK > 0 && src != this) amount *= src.MrgK; // a merged drop strikes harder
@@ -3231,6 +3312,7 @@ namespace BattleSim.Core
             }
             if (RideH != null) { if (RideOk()) { RemRide(dt); return; } RideOff(); }
             if (ClingTo != null) { Riding(dt); return; } // a toffee on a foe's back
+            if (QkT > 0) { QkT -= dt; MoveX = MoveZ = 0; if (QkT > 0) return; Wake = Math.Max(Wake, .2); } // thrown down by the quake
             if (SunT > 0) { SunT -= dt; MoveX = MoveZ = 0; if (SunT > 0) return; Wake = Math.Max(Wake, .2); } // fainted in the heat
             if (PlgT > 0) { PlungeTick(dt); if (Dead) return; if (PlgT > 0) return; } // in the icy water to the waist
             if (FrogT > 0) { FrogT -= dt; MoveX = MoveZ = 0; KX = KZ = 0; if (FrogT > 0) return; FrogT = 0; } // a frog: no step, no blow, no spell (fire and venom still work)
@@ -3614,7 +3696,7 @@ namespace BattleSim.Core
                 double k = 1;
                 if (rider || d.Stats.ContainsKey("segN")) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
                 double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1)
-                    * (!d.Has("fly") && Battle.Map.Wading(X, Z) ? Field.FordSlow : 1) * (!d.Has("fly") && Battle.Map.Bush.Length > 0 && Battle.Map.InBush(X, Z) ? Field.BushSlow : 1); // wading, or pushing through bushes
+                    * (!d.Has("fly") && Battle.Map.Wading(X, Z) ? Field.FordSlow : 1) * (!d.Has("fly") && Battle.Map.Bush.Length > 0 && Battle.Map.InBush(X, Z) ? Field.BushSlow : 1) * (Battle.Map.Tide ? TideSpd() : 1); // wading, pushing through bushes, in the tide
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (d.Has("fly") || Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
                 else if (Battle.Map.Lanes || Battle.Map.Lakes.Length > 0) LaneSlide(mx * s * dt, mz * s * dt); // slide along the edge, round notches

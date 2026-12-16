@@ -129,6 +129,31 @@ namespace BattleSim.Core
         public const double BlzGap = 1.2, BlzT = 1.5;
         public const double LtCd = 2.5, LtK = .18, LtStun = .7, LtFirst = 2, LtWarn = .6;
         public const double PpT = .75, PpS = 3, PpW = 5.5;
+        /// <summary>«Прилив»: the sea floods a band across the middle (|z| &lt; TdW) on the battle's clock; in the water one walks slower and strikes softer, the sea folk faster and harder.</summary>
+        public bool Tide => Flag("tide");
+        /// <summary>«Старый погост»: a fighter of human build who falls on the ground rises GvT s later as bones of the side that struck him down.</summary>
+        public bool Grave => Flag("grave");
+        /// <summary>«Спящий дракон»: a dragon sleeps on a rock in the middle; whoever comes within DrR m wakes it, and it breathes fire on the nearest.</summary>
+        public bool Lair => Flag("lair");
+        /// <summary>«Дрожь земли»: from QkOff s, every QkCd s, after a rumble of QkWarn s, a quake throws down everyone on foot lighter than QkMass for QkT s.</summary>
+        public bool Quake => Flag("quake");
+        public const double TdW = 3.6, TdDry = 5, TdUp = 1.5, TdHi = 5, TdOff = 2, TdSlow = .45, TdDmg = .6, TdSeaSpd = 1.25, TdSeaDmg = 1.3, TdP = TdDry + 2 * TdUp + TdHi;
+        public const double GvT = 1.2;
+        public const double DrR = 7, DrCone = .8, DrCd = 2.6, DrWind = .6, DrUp = 1, DrDmg = 40, DrSleep = 6, DrRock = 1.1;
+        public const double QkOff = 2.5, QkWarn = 1, QkCd = 5.5, QkT = 2, QkMass = 3;
+        /// <summary>How high the tide stands at battle time t: 0 dry .. 1 full.</summary>
+        public static double TideLv(double t)
+        {
+            double p = ((t - TdOff) % TdP + TdP) % TdP;
+            if (p < TdUp) return p / TdUp; p -= TdUp; if (p < TdHi) return 1; p -= TdHi; if (p < TdUp) return 1 - p / TdUp; return 0;
+        }
+        /// <summary>The dragon's rock: solid.</summary>
+        public IEnumerable<(double x, double z)> LairBlockers()
+        {
+            if (!Lair) yield break;
+            yield return (0, 0);
+            for (int k = 0; k < 6; k++) yield return (Math.Cos(k * Math.PI / 3) * DrRock, Math.Sin(k * Math.PI / 3) * DrRock);
+        }
         /// <summary>The frost of the blizzard, as from a frost witch's shard.</summary>
         public static readonly UnitDef BlizzardFrost = MakeFrost();
         static UnitDef MakeFrost() { var d = new UnitDef { Id = "blizzard" }; d.Stats["fdur"] = 4; d.Stats["freezeAt"] = 3; d.Stats["freeze"] = 2.5; d.Stats["brittle"] = 1.5; return d; }
@@ -155,7 +180,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
