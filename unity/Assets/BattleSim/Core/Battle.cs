@@ -58,6 +58,7 @@ namespace BattleSim.Core
             towers = Map.Towers.Select((t, i) => new Tower { X = t.x, Z = t.z, Team = t.team, Cd = Field.WtCd * (.5 + .1 * i) }).ToArray();
             FieldClock = 0; ThinHoles = Map.Thin ? new HashSet<int>() : null; DrawOpen = false;
             if (Map.Altar) Blockers.Add((0, 0)); // the altar stone is solid
+            Blockers.AddRange(Map.PropBlockers()); // braziers, hives, spires, cages
             kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
             pits = Map.Traps.Select(p => new Pit { X = p.x, Z = p.z }).ToArray();
             crys = Map.Crys.Select(c => new Crystal { X = c.x, Z = c.z }).ToArray();
@@ -232,6 +233,8 @@ namespace BattleSim.Core
             if (Map.Draw) TickDraw();
             if (Map.Thin) TickThin(dt);
             if (Map.Altar) TickAltar(dt);
+            if (Map.Hives) TickHives(dt);
+            if (Map.Cages) TickCages(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -1244,6 +1247,75 @@ namespace BattleSim.Core
             if (alP >= 1) alOwn = 0; else if (alP <= -1) alOwn = 1; else if ((alOwn == 0 && alP <= 0) || (alOwn == 1 && alP >= 0)) alOwn = -1;
         }
 
+        // the hives of «Пасека»: anger, swarm and calm timers
+        readonly double[] hvA = new double[3], hvSw = new double[3], hvTk = new double[3], hvCd = new double[3];
+        internal bool hvSting;
+        /// <summary>Is hive i swarming now (for drawing)?</summary>
+        public bool HiveSwarming(int i) => hvSw[i] > 0;
+        static bool HvNear(Fighter u, double x, double z) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && Sq(u.X - x, u.Z - z) < Field.HvR * Field.HvR;
+        /// <summary>A blow near a hive angers it.</summary>
+        internal void HvHurt(Fighter u, double amount)
+        {
+            for (int i = 0; i < Field.HvP.Length; i++)
+            {
+                var (x, z) = Field.HvP[i];
+                if (hvSw[i] > 0 || hvCd[i] > 0 || !HvNear(u, x, z)) continue;
+                hvA[i] += amount;
+                if (hvA[i] >= Field.HvT) { hvA[i] = Field.HvT; hvSw[i] = Field.HvDur; hvTk[i] = 0; }
+            }
+        }
+        void TickHives(double dt)
+        {
+            for (int i = 0; i < Field.HvP.Length; i++)
+            {
+                var (x, z) = Field.HvP[i];
+                if (hvSw[i] > 0)
+                {
+                    hvSw[i] -= dt; hvTk[i] -= dt;
+                    if (hvTk[i] <= 0)
+                    {
+                        hvTk[i] += Field.HvTick; hvSting = true;
+                        try
+                        {
+                            foreach (var side in alive) foreach (var u in side.ToList())
+                                    if (HvNear(u, x, z) && !(u.Def.Race == "insect" || u.Def.Kind == "hive")) { double dx = u.X - x; u.Hurt(Field.HvD, dx != 0 ? dx : .01, u.Z - z, 0, 0, false, null); }
+                        }
+                        finally { hvSting = false; }
+                    }
+                    if (hvSw[i] <= 0) { hvSw[i] = 0; hvCd[i] = Field.HvCd; hvA[i] = 0; }
+                }
+                else if (hvCd[i] > 0) hvCd[i] = Math.Max(0, hvCd[i] - dt);
+            }
+        }
+
+        // the cages of «Клетки»: each one's meters per side and who opened it
+        readonly double[,] cgM = new double[3, 2];
+        readonly int[] cgOpen = { -1, -1, -1 };
+        /// <summary>Who opened cage i (-1: still shut), for drawing.</summary>
+        public int CageOpen(int i) => cgOpen[i];
+        static bool CgNear(Fighter u, double x, double z) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && Sq(u.X - x, u.Z - z) < Field.CgR * Field.CgR;
+        void TickCages(double dt)
+        {
+            for (int i = 0; i < Field.CgP.Length; i++)
+            {
+                var (x, z) = Field.CgP[i];
+                if (cgOpen[i] >= 0) continue;
+                bool a = alive[0].Any(u => CgNear(u, x, z)), bb = alive[1].Any(u => CgNear(u, x, z));
+                if (a && bb) continue;
+                if (!a && !bb) { cgM[i, 0] = Math.Max(0, cgM[i, 0] - dt * .5); cgM[i, 1] = Math.Max(0, cgM[i, 1] - dt * .5); continue; }
+                int t = a ? 0 : 1; cgM[i, t] += dt; cgM[i, 1 - t] = Math.Max(0, cgM[i, 1 - t] - dt);
+                if (cgM[i, t] < Field.CgT) continue;
+                cgOpen[i] = t; cgM[i, t] = Field.CgT;
+                int n = Field.CgW.Length;
+                for (int k = 0; k < n; k++)
+                {
+                    double ang = (t != 0 ? Math.PI : 0) + (k - (n - 1) / 2.0) * .75, rr = 1.7;
+                    double px = x + Math.Sin(ang) * rr, pz = z + Math.Cos(ang) * rr; if (!OnGround(px, pz)) { px = x; pz = z + (t != 0 ? -1.6 : 1.6); }
+                    var g = Add(new Placement(Field.CgW[k], t, px, pz)); g.Face = t != 0 ? 0 : Math.PI; g.Wake = Math.Max(g.Wake, .4);
+                }
+            }
+        }
+
         void TickPoppy(double dt)
         {
             ppK += dt; if (ppK < .25) return; ppK -= .25;
@@ -1356,6 +1428,8 @@ namespace BattleSim.Core
             return p.Left <= 0;
         }
 
+        static bool BrLit(Fighter u) { if (u.Under || u.Inside != null) return false; foreach (var (x, z) in Field.BrP) if (Sq(u.X - x, u.Z - z) < Field.BrR * Field.BrR) return true; return false; }
+
         internal void Shoot(Fighter from, Fighter t, string kind)
         {
             bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire", seed = kind == "seed", shard = kind == "shard", dart = kind == "dart" || kind == "ice" || seed || shard;
@@ -1367,6 +1441,7 @@ namespace BattleSim.Core
             {
                 Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Kind = kind,
                 SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : kind == "dart" ? 1.5 : seed ? 1.6 : shard ? 1.7 : kind == "ice" ? 2.0 : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = dart ? dist * .06 + .15 : axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
+                Fire = Map.Braz && arrow && BrLit(from), // a fire arrow from a brazier
                 Damage = from.Def.Damage * (from.Def.Stats.ContainsKey("focus") ? from.FcK : 1), Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"), Dur = from.Def.Stat("dur"), Bounce = (int)from.Def.Stat("bounce"),
             });
         }
@@ -1869,6 +1944,7 @@ namespace BattleSim.Core
                 double step = Math.Min(p.Left, 40 * dt), x0 = p.X, z0 = p.Z;
                 var d = p.Source.Def;
                 p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step;
+                if (Map.Spires && Field.SpireAt(p.X, p.Z)) { Shots.RemoveAt(i); continue; } // the ball strikes a spire
                 bool done = false;
                 foreach (var u in alive[1 - p.Team])
                 {
@@ -1893,6 +1969,11 @@ namespace BattleSim.Core
                 var p = Arrows[i];
                 p.Time += dt;
                 if (wardens.Count > 0 && p.Progress > .15 && BulwarkCatch(p, wardens)) { Arrows.RemoveAt(i); continue; }
+                if (Map.Spires && Field.SpKinds.Contains(p.Kind)) // a light missile passing a spire below its top breaks on the rock
+                {
+                    double s = p.Progress, px = p.SX + (p.TX - p.SX) * s, pz = p.SZ + (p.TZ - p.SZ) * s, py = p.SY * (1 - s) + p.Peak * 4 * s * (1 - s);
+                    if (py <= Field.SpH && Field.SpireAt(px, pz)) { Arrows.RemoveAt(i); continue; }
+                }
                 if (p.Time < p.T) continue;
                 Arrows.RemoveAt(i);
                 if (p.Kind == "boulder") { LandBoulder(p); continue; }
@@ -2061,6 +2142,7 @@ namespace BattleSim.Core
                         side ? .6 : 1.2, side ? .1 : .3, true, p.Source);
                     if (!u.Braced && !u.Def.Has("ethereal")) u.Slow = Math.Max(u.Slow, p.Pin);
                 }
+                if (p.Fire && !slip && !hit.Dead && hit.Def.Race != "drake") hit.Ignite(p.Source, 0, Field.BrFx); // a fire arrow sets him alight
             }
             foreach (var tr in Traps) tr.T -= dt; // a set trap rusts away after 30 s
         }
@@ -2194,6 +2276,7 @@ namespace BattleSim.Core
                 var p = Bolts[i];
                 double step = Math.Min(p.Left, 34 * dt), x0 = p.X, z0 = p.Z;
                 p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step;
+                if (Map.Spires && Field.SpireAt(p.X, p.Z)) { Bolts.RemoveAt(i); continue; } // the bolt breaks on a spire
                 bool done = false;
                 foreach (var u in alive[1 - p.Team].ToList())
                 {
@@ -2277,6 +2360,8 @@ namespace BattleSim.Core
         public string Kind;
         public bool Boulder => Kind == "boulder";
         public double SX, SY, SZ, TX, TZ, T, Time, Damage, Aoe, Pin, Peak, Dur;
+        /// <summary>A fire arrow loosed by a brazier of «Жаровни».</summary>
+        public bool Fire;
         /// <summary>An axe: bounces left, and the foe it bounced off (it does not come back to him).</summary>
         public int Bounce;
         public Fighter Skip;
@@ -2350,6 +2435,7 @@ namespace BattleSim.Core
         /// <summary>Thrown down by a quake of «Дрожь земли» (QkSd: which way he fell, for drawing).</summary>
         public double QkT, QkSd;
         internal bool GvDone;
+        internal (double dot, double dur)? BurnFx;
 
         /// <summary>Knee-deep in the tide of «Прилив», and the water high.</summary>
         internal bool InTide() => Battle.Map.Tide && Math.Abs(Z) < Field.TdW && !Def.Has("fly") && Y < .3 && !Under && Inside == null && Field.TideLv(b.Time) >= .5;
@@ -2616,6 +2702,7 @@ namespace BattleSim.Core
         public double Hurt(double amount, double dx, double dz, double knock, double lift, bool ranged, Fighter src)
         {
             if (Dead || Under) return 0;
+            if (Battle.Map.Hives && amount > 0 && !b.hvSting) b.HvHurt(this, amount); // a blow near a hive of «Пасека» angers it
             if (WishT > 0) return 0; // a genie's wish keeps him whole for a moment
             if (InShT > 0) return 0; // in his shell nothing gets through
             if (ranged && MoonT > 0) return 0; // moonlit, a shot or a stone passes through
@@ -3201,14 +3288,14 @@ namespace BattleSim.Core
         /// Set alight by src: flames on a burning fighter add up (to twice one flame). A direct hit (gen 0) may leap once to the friends
         /// standing close; a leapt fire (gen 1) is weaker and shorter and leaps no further. The dragonkin do not burn.
         /// </summary>
-        internal void Ignite(Fighter src, int gen)
+        internal void Ignite(Fighter src, int gen, (double dot, double dur)? fx = null)
         {
             if (IceT > 0) IceT = 0; // fire melts the ice
             if (Def.Race == "drake") return;
-            var D = src.Def;
-            double T = D.Stat("dur") * (gen != 0 ? .6 : 1), add = D.Stat("dot") * (gen != 0 ? .6 : 1);
+            var D = src.Def; double dot = fx?.dot ?? D.Stat("dot"), dur = fx?.dur ?? D.Stat("dur"); // fx: a brazier's fire
+            double T = dur * (gen != 0 ? .6 : 1), add = dot * (gen != 0 ? .6 : 1);
             bool on = BurnT > 0;
-            BurnRate = Math.Min((on ? BurnRate : 0) + add, D.Stat("dot") * 2); BurnT = Math.Max(on ? BurnT : 0, T); BurnBy = src;
+            BurnRate = Math.Min((on ? BurnRate : 0) + add, dot * 2); BurnT = Math.Max(on ? BurnT : 0, T); BurnBy = src; BurnFx = fx;
             if (gen == 0) { burnGen = 0; spread = false; } else if (!on) burnGen = 1;
         }
 
@@ -3300,7 +3387,7 @@ namespace BattleSim.Core
                     if (!Dead && !spread && burnGen < 1)
                     {
                         spread = true;
-                        foreach (var a in b.Alive(Team)) if (a != this && !a.Dead && Battle.Sq(a.X - X, a.Z - Z) < 1.69) a.Ignite(s0, 1);
+                        foreach (var a in b.Alive(Team)) if (a != this && !a.Dead && Battle.Sq(a.X - X, a.Z - Z) < 1.69) a.Ignite(s0, 1, BurnFx);
                     }
                 }
             }

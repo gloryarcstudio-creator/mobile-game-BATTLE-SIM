@@ -152,6 +152,34 @@ namespace BattleSim.Core
         public const double ThS = 2, ThX0 = -13, ThZ0 = -4, ThHp = 20, ThCrack = .45;
         public const int ThNX = 13, ThNZ = 4;
         public const double AltR = 4.5, AltT = 2.5;
+        /// <summary>«Жаровни»: two braziers in each camp; a bowman shooting within BrR of one looses fire arrows that set the foe alight.</summary>
+        public bool Braz => Flag("braz");
+        /// <summary>«Пасека»: hives across the middle; blows struck near a hive anger it, and at HvT it swarms, stinging everyone round it.</summary>
+        public bool Hives => Flag("hives");
+        /// <summary>«Лес скал»: rows of tall spires across the middle; light missiles that pass one low break on it.</summary>
+        public bool Spires => Flag("spires");
+        /// <summary>«Клетки»: cages of prisoners across the middle; a side alone at a cage for CgT s frees them to fight for it.</summary>
+        public bool Cages => Flag("cages");
+        public const double BrR = 3.2;
+        public static readonly (double dot, double dur) BrFx = (6, 3);
+        public static readonly (double x, double z)[] BrP = { (-6, 8.5), (6, 8.5), (-6, -8.5), (6, -8.5) };
+        public const double HvR = 3.5, HvT = 60, HvDur = 6, HvTick = .5, HvD = 8, HvCd = 3;
+        public static readonly (double x, double z)[] HvP = { (-7, 0), (0, 0), (7, 0) };
+        public const double SpR = .75, SpH = 4;
+        public static readonly (double x, double z)[] SpP = { (-10, 0), (-5, 0), (0, 0), (5, 0), (10, 0), (-12.5, 4.2), (-7.5, 4.2), (-2.5, 4.2), (2.5, 4.2), (7.5, 4.2), (12.5, 4.2), (-12.5, -4.2), (-7.5, -4.2), (-2.5, -4.2), (2.5, -4.2), (7.5, -4.2), (12.5, -4.2) };
+        public static readonly HashSet<string> SpKinds = new HashSet<string> { "arrow", "dart", "axe", "ice", "shard", "seed", "glob", "spore", "fire" };
+        public const double CgR = 3, CgT = .8;
+        public static readonly (double x, double z)[] CgP = { (-8, 0), (0, 0), (8, 0) };
+        public static readonly string[] CgW = { "brawler", "brawler", "brawler", "brawler" };
+        public static bool SpireAt(double x, double z) { foreach (var (sx, sz) in SpP) if ((x - sx) * (x - sx) + (z - sz) * (z - sz) < SpR * SpR) return true; return false; }
+        /// <summary>The solid things of these fields: braziers, hives, spires, cages.</summary>
+        public IEnumerable<(double x, double z)> PropBlockers()
+        {
+            if (Braz) foreach (var p in BrP) yield return p;
+            if (Hives) foreach (var p in HvP) yield return p;
+            if (Spires) foreach (var p in SpP) yield return p;
+            if (Cages) foreach (var (x, z) in CgP) { yield return (x - .45, z); yield return (x + .45, z); yield return (x, z - .45); yield return (x, z + .45); }
+        }
         /// <summary>The floes of the pond (the outer rows a floe shorter at each end), as tile numbers.</summary>
         public static readonly int[] ThTiles = MakeTiles();
         static int[] MakeTiles() { var l = new List<int>(); for (int iz = 0; iz < ThNZ; iz++) for (int ix = iz % 3 != 0 ? 0 : 1; ix < ThNX - (iz % 3 != 0 ? 0 : 1); ix++) l.Add(iz * ThNX + ix); return l.ToArray(); }
@@ -208,7 +236,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake", "rocks", "draw", "thin", "altar" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake", "rocks", "draw", "thin", "altar", "braz", "hives", "spires", "cages" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>

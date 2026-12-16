@@ -8691,6 +8691,146 @@
     "time": 14.8,
     "runs": 200
    }
+  },
+  {
+   "name": "braz-archers",
+   "map": "braz",
+   "groups": [
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.545,
+    "time": 16.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "hives-people",
+   "map": "hives",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.565,
+    "time": 17.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "spires-archers",
+   "map": "spires",
+   "groups": [
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "archer",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.53,
+    "time": 24.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "cages-people",
+   "map": "cages",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.69,
+    "time": 14.1,
+    "runs": 200
+   }
   }
  ]
 }

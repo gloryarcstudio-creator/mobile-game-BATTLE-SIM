@@ -717,6 +717,7 @@ namespace BattleSim
         // the field's moving parts: crumbling arcs (with the time they fall), whirlwinds, kegs, pits, crystals, towers, stars
         readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
         Transform tideWater, dragon, dragonFire, quakeDust, altarRing;
+        readonly List<Transform> hiveBits = new List<Transform>(), cageBits = new List<Transform>();
         readonly List<Transform> drawLeaves = new List<Transform>(), thinBits = new List<Transform>(), boulderPool = new List<Transform>();
         readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
 
@@ -759,6 +760,10 @@ namespace BattleSim
                 var (p, own) = battle != null ? battle.AltarState : (0, -1);
                 SetCol(altarRing, own == 0 ? 0x4a7fd4 : own == 1 ? 0xd44a4a : p > .3 ? 0x9ab8e4 : p < -.3 ? 0xe4a0a0 : 0xd8d2c4);
             }
+            for (int k = 0; k < hiveBits.Count; k++) // a swarming hive goes angry red
+                SetCol(hiveBits[k], battle != null && battle.HiveSwarming(k) ? 0xd8552a : 0xe8b84a);
+            for (int k = 0; k < cageBits.Count; k++) // an opened cage stands empty, its door gone
+                cageBits[k].gameObject.SetActive(battle == null || battle.CageOpen(k) < 0);
             int bi = 0;
             if (battle != null && Battle.Map.Rocks) foreach (var (x, z) in battle.Boulders)
                 {
@@ -809,7 +814,7 @@ namespace BattleSim
         void SetField(Field f)
         {
             Battle.Map = f;
-            tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear();
+            tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear(); hiveBits.Clear(); cageBits.Clear();
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
@@ -915,6 +920,36 @@ namespace BattleSim
                 Flat(PrimitiveType.Cylinder, "Tower", new Vector3((float)t.x, 1.3f, (float)t.z), new Vector3(1.1f, 1.3f, 1.1f), 0xb8ad98);
                 towerBits.Add(Flat(PrimitiveType.Cylinder, "TowerTop", new Vector3((float)t.x, 2.75f, (float)t.z), new Vector3(1.3f, .15f, 1.3f), t.team == 0 ? 0x4a7fd4 : 0xd44a4a));
             }
+            if (f.Braz) foreach (var (x, z) in Field.BrP) // a stone brazier with its fire, and the warm ring a bowman shoots fire arrows from
+                {
+                    Flat(PrimitiveType.Cylinder, "BrazRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.BrR * 2, .01f, (float)Field.BrR * 2), 0xc9a46a);
+                    Flat(PrimitiveType.Cylinder, "Brazier", new Vector3((float)x, .5f, (float)z), new Vector3(.8f, .5f, .8f), 0x5a524a);
+                    Flat(PrimitiveType.Sphere, "Fire", new Vector3((float)x, 1.15f, (float)z), new Vector3(.7f, .6f, .7f), 0xff8a1a);
+                }
+            if (f.Hives) foreach (var (x, z) in Field.HvP) // a straw hive on a stand; the ring is where its bees sting
+                {
+                    Flat(PrimitiveType.Cylinder, "HiveRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.HvR * 2, .01f, (float)Field.HvR * 2), 0x9fbf5a);
+                    hiveBits.Add(Flat(PrimitiveType.Sphere, "Hive", new Vector3((float)x, .7f, (float)z), new Vector3(1, 1.3f, 1), 0xe8b84a));
+                }
+            if (f.Spires) foreach (var (x, z) in Field.SpP) // a tall sandstone spire
+                {
+                    Flat(PrimitiveType.Cylinder, "SpireFoot", new Vector3((float)x, .5f, (float)z), new Vector3(1.9f, .5f, 1.9f), 0xb8693c);
+                    Flat(PrimitiveType.Cylinder, "Spire", new Vector3((float)x, 2.5f, (float)z), new Vector3(1.3f, 2.5f, 1.3f), 0xc97a46);
+                }
+            if (f.Cages) foreach (var (x, z) in Field.CgP) // a wooden cage: a floor, and bars that vanish once it opens
+                {
+                    Flat(PrimitiveType.Cylinder, "CageRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.CgR * 2, .01f, (float)Field.CgR * 2), 0xa89070);
+                    Flat(PrimitiveType.Cube, "CageFloor", new Vector3((float)x, .05f, (float)z), new Vector3(1.5f, .1f, 1.5f), 0x7a5a38);
+                    var bars = new GameObject("Cage").transform; bars.SetParent(land);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * Mathf.PI / 4;
+                        var bar = Flat(PrimitiveType.Cube, "Bar", new Vector3((float)x + Mathf.Cos(a) * .65f, .8f, (float)z + Mathf.Sin(a) * .65f), new Vector3(.08f, 1.6f, .08f), 0x6b4a2a);
+                        bar.SetParent(bars, true);
+                    }
+                    Flat(PrimitiveType.Cube, "CageRoof", new Vector3((float)x, 1.62f, (float)z), new Vector3(1.5f, .08f, 1.5f), 0x7a5a38).SetParent(bars, true);
+                    cageBits.Add(bars);
+                }
             if (f.Rocks) // the ridge on the west edge with its three chutes
             {
                 Flat(PrimitiveType.Cube, "Ridge", new Vector3(-23, 1.5f, 0), new Vector3(3, 3, 30), 0x8a7d6a);
