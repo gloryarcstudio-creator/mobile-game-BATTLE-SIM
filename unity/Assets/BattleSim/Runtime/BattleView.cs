@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), pastPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -110,6 +110,7 @@ namespace BattleSim
             cloudPool.Clear();
             flamePool.Clear();
             cometPool.Clear();
+            pastPool.Clear();
             threadPool.Clear();
             wallPool.Clear();
             floePool.Clear();
@@ -139,6 +140,7 @@ namespace BattleSim
             SyncClouds();
             SyncFlames();
             SyncComets();
+            SyncPast();
             SyncThreads();
             SyncWalls();
             SyncFalcons();
@@ -250,6 +252,23 @@ namespace BattleSim
                     t.gameObject.SetActive(f > 0);
                     t.position = new Vector3((float)c.X, 11 - 10.7f * Mathf.Clamp01(f), (float)c.Z);
                 }
+            }
+        }
+
+        /// <summary>A second hand's shadow from the past: a pale blue dial on the spot her shadow will thrust at.</summary>
+        void SyncPast()
+        {
+            var ps = battle.Past;
+            for (int i = 0; i < Mathf.Max(ps.Count, pastPool.Count); i++)
+            {
+                bool on = i < ps.Count;
+                if (!on) { pastPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(pastPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0x7fe8ff), "Past");
+                t.gameObject.SetActive(true);
+                var e = ps[i];
+                float d = ((float)e.U.Def.Stat("pastR") + .25f) * 2;
+                t.position = new Vector3((float)e.X, .06f, (float)e.Z);
+                t.localScale = new Vector3(d, .02f, d);
             }
         }
 

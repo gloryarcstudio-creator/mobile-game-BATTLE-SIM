@@ -12,7 +12,7 @@ namespace BattleSim
         double lastHp;
         float flash, fall;
         Material[] own;
-        Transform shell, heart, wings, mark, daze, hush, stink, bow, tail, ward, moon, star;
+        Transform shell, heart, wings, mark, daze, hush, stink, bow, tail, ward, moon, star, lag, alarm, key;
         bool wolf;
         int coat; // 0 own colours, 1 stone, 2 ice
 
@@ -123,7 +123,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : def.Race == "ice" ? 0xcfe8f5 : def.Id == "genie" ? 0x6fa8e0 : def.Race == "sand" ? 0xd8b07a : def.Id == "bear" ? 0x6e4b33 : def.Id == "skunk" ? 0x2a2730 : def.Id == "wolverine" ? 0x4a3328 : def.Race == "wild" ? 0x9a7a5a : def.Race == "drake" ? (def.Id == "firetail" ? 0xe8602a : def.Id == "flamepriest" ? 0xf1c9a0 : 0xc84a2a) : def.Race == "star" ? 0xe6e8f4 : 0xf1c9a0)); // the star folk are pale as starlight // the dragonkin are scaled red // the beast folk have furry heads // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : def.Race == "ice" ? 0xcfe8f5 : def.Id == "genie" ? 0x6fa8e0 : def.Race == "sand" ? 0xd8b07a : def.Id == "bear" ? 0x6e4b33 : def.Id == "skunk" ? 0x2a2730 : def.Id == "wolverine" ? 0x4a3328 : def.Race == "wild" ? 0x9a7a5a : def.Race == "drake" ? (def.Id == "firetail" ? 0xe8602a : def.Id == "flamepriest" ? 0xf1c9a0 : 0xc84a2a) : def.Race == "star" ? 0xe6e8f4 : def.Race == "gear" ? 0xd8a83a : 0xf1c9a0)); // the clockwork folk are brass // the star folk are pale as starlight // the dragonkin are scaled red // the beast folk have furry heads // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Has("fly")) // wings: the sky folk fly
                 {
@@ -372,6 +372,32 @@ namespace BattleSim
                     Part(PrimitiveType.Cylinder, fig.body, new Vector3(r * .9f, h * .6f, r * .4f), new Vector3(.08f, .35f, .08f), BattleView.Hex(0xfff4c0));
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(-r * .9f, h * .7f, r * .3f), Vector3.one * .3f, BattleView.Hex(0xdfe8ff));
                     break;
+                case "melee" when def.Stats.ContainsKey("wind"): // a wind-up soldier: a big key in his back
+                    fig.key = Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .6f, -r * 1.3f), new Vector3(.5f, .3f, .06f), BattleView.Hex(0xd8a83a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .8f), BattleView.Hex(0xd8d8e0));
+                    break;
+                case "aura" when def.Stats.ContainsKey("turn"): // a clockmaker: a big pocket watch in her hand
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(r * .9f, h * .7f, r * .4f), new Vector3(.4f, .05f, .4f), BattleView.Hex(0xf2c94c)).localRotation = Quaternion.Euler(90, 0, 0);
+                    break;
+                case "melee" when def.Stats.ContainsKey("bell"): // a clock-giant: a clock in his chest and a bell on his back
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .6f, r * .85f), new Vector3(r * .9f, .05f, r * .9f), BattleView.Hex(0xf6f0e2)).localRotation = Quaternion.Euler(90, 0, 0);
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, -r * .9f), new Vector3(r * 1.1f, r * 1.2f, r * 1.1f), BattleView.Hex(0xc8964a));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .4f), new Vector3(.14f, .14f, .9f), BattleView.Hex(0x8a6a3a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("alarmT"): // an alarm-clock man: a round clock face for a chest with two bells on top
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .5f, r * .8f), new Vector3(r * 1.3f, .05f, r * 1.3f), BattleView.Hex(0xf6f0e2)).localRotation = Quaternion.Euler(90, 0, 0);
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(-r * .5f, h * .8f, r * .4f), Vector3.one * .2f, BattleView.Hex(0xe6b63c));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .5f, h * .8f, r * .4f), Vector3.one * .2f, BattleView.Hex(0xe6b63c));
+                    break;
+                case "melee" when def.Stats.ContainsKey("pendK"): // a long-case clock: a tall wooden cabinet with a pendulum, a clock hand for a sword
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .55f, 0), new Vector3(r * 1.7f, h * 1.05f, r * 1.5f), BattleView.Hex(0x7a4a2a));
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .3f, r * .76f), new Vector3(.25f, .25f, .05f), BattleView.Hex(0xf2c94c));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * 1.1f, h * .6f, r * .5f), new Vector3(.08f, .04f, 1.1f), BattleView.Hex(0x2a2226));
+                    break;
+                case "melee" when def.Stats.ContainsKey("pastT"): // a second hand: a clock face on her chest and a rapier like a great second hand
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .55f, r * .8f), new Vector3(r * .9f, .05f, r * .9f), BattleView.Hex(0xf6f0e2)).localRotation = Quaternion.Euler(90, 0, 0);
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .6f), new Vector3(.03f, .03f, 1.2f), BattleView.Hex(0xd8402a));
+                    break;
                 case "melee" when def.Stats.ContainsKey("howl"): // a pack leader: a great stone axe and a grey mane
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .7f, r * .3f), new Vector3(.08f, h * 1.1f, .08f), BattleView.Hex(0x8a6a48));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * 1.15f, r * .5f), new Vector3(.12f, .35f, .4f), BattleView.Hex(0x9a9aa2));
@@ -545,6 +571,8 @@ namespace BattleSim
                 if (hush != null) hush.gameObject.SetActive(false);
                 if (stink != null) stink.gameObject.SetActive(false);
                 if (ward != null) ward.gameObject.SetActive(false);
+                if (lag != null) lag.gameObject.SetActive(false);
+                if (alarm != null) alarm.gameObject.SetActive(false);
                 if (moon != null) moon.gameObject.SetActive(false);
                 if (star != null) star.gameObject.SetActive(false);
                 if (fall == 0) foreach (var r in renderers) if (r.sharedMaterial.color == team) r.sharedMaterial = Materials.Get(corpse);
@@ -601,6 +629,11 @@ namespace BattleSim
                 float R0 = (float)f.Def.Stat("orbitR"), a0 = (float)f.OrbA - transform.eulerAngles.y * Mathf.Deg2Rad;
                 moon.localPosition = new Vector3(Mathf.Sin(a0) * R0, 1.3f, Mathf.Cos(a0) * R0);
             }
+            if (f.LagT > 0 && lag == null) lag = Part(PrimitiveType.Cylinder, transform, new Vector3(0, .04f, 0), new Vector3((float)f.R * 2 + .8f, .02f, (float)f.R * 2 + .8f), BattleView.Hex(0xe8c878)); // time slowed by a bell: an amber ring under him
+            if (lag != null) lag.gameObject.SetActive(f.LagT > 0);
+            if (f.AlarmA != null && alarm == null) alarm = Part(PrimitiveType.Cylinder, transform, new Vector3(0, 2.6f, 0), new Vector3(.35f, .06f, .35f), BattleView.Hex(0xe6b63c)); // an alarm clock ticking over his head
+            if (alarm != null) { alarm.gameObject.SetActive(f.AlarmA != null); if (f.AlarmA != null) { float k = 1 - (float)(f.AlarmA.T / f.AlarmA.Total); alarm.localRotation = Quaternion.Euler(90, 0, Mathf.Sin(Time.time * (18 + 40 * k)) * 10 * (.5f + k)); } }
+            if (key != null) key.localRotation = Quaternion.Euler(0, 0, Time.time * (f.RwT > 0 ? 900 : 60 + 170 * (float)f.Spr)); // the key turns as the spring runs, fast while he winds it
             if (f.CnstT > 0 && star == null) star = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.6f, 0), Vector3.one * .18f, BattleView.Hex(0xfff3a0)); // a star of a constellation over the head
             if (star != null) star.gameObject.SetActive(f.CnstT > 0);
             if (f.HowlA > 0) body.localRotation = Quaternion.Euler(-30, 0, 0); // the pack leader's howl: head thrown back

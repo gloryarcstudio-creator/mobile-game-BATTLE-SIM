@@ -86,6 +86,7 @@ namespace BattleSim.Core
             "were", "werewolf", "alpha", "owl", "bear", "skunk", "wolverine", // u23 wild folk
             "scale", "drakeling", "dragon", "spike", "flamepriest", "firetail", // u24 dragonkin
             "knight", "comet", "titan", "stargazer", "luna", "starspin", // u25 star folk
+            "windup", "clock", "chimer", "alarm", "pendulum", "secondhand", // u26 clockwork folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -134,6 +135,7 @@ namespace BattleSim.Core
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
             TickThreads(dt);
+            if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
             Revives(dt);
             // fallen skeletons stand up again as bones; necromancers raise bodies near them
@@ -158,6 +160,7 @@ namespace BattleSim.Core
             UpdateFlames(dt);
             UpdateComets(dt);
             UpdateWards(dt);
+            UpdateAlarms(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -203,6 +206,95 @@ namespace BattleSim.Core
                 if (bn.Dead || bn.Removed || bn.Def.Id != "banner" || bn.SleepT > 0 || bn.IceT > 0 || bn.SilT > 0) continue;
                 double A2 = bn.Def.Stat("aura") * bn.Def.Stat("aura");
                 foreach (var a in alive[bn.Team]) if (a != bn && Sq(a.X - bn.X, a.Z - bn.Z) < A2) a.Guard = Math.Max(a.Guard, bn.Def.Stat("guard"));
+            }
+            // every half second each one's health is noted, for the clockmaker
+            if ((hpTick -= dt) <= 0) { hpTick += .5; foreach (var u in Fighters) if (!u.Dead) { u.HpH.Add(u.Hp); if (u.HpH.Count > 7) u.HpH.RemoveAt(0); } }
+            foreach (var ck in Fighters)
+            {
+                // the clockmaker turns time back
+                if (!ck.Def.Stats.ContainsKey("turn") || ck.Dead || ck.Removed || ck.SleepT > 0 || ck.IceT > 0 || ck.StoneT > 0 || ck.SilT > 0 || ck.Net > 0) continue;
+                ck.turnT = (ck.turnT ?? 2) - dt;
+                if (ck.turnT <= 0) ck.turnT = TurnBack(ck) ? ck.Def.Stat("turn") : .4;
+            }
+        }
+
+        double hpTick;
+
+        /// <summary>The friend within turnR who lost the most (at least turnMin) since turnBack s ago gets that health back; fire, venom and poison are gone.</summary>
+        bool TurnBack(Fighter ck)
+        {
+            var d = ck.Def; double R2 = d.Stat("turnR") * d.Stat("turnR"), bl = d.Stat("turnMin");
+            int back = (int)Math.Floor(d.Stat("turnBack") / .5 + .5);
+            Fighter best = null;
+            foreach (var a in alive[ck.Team])
+            {
+                if (a == ck || a.Dead || a.Under || a.Inside != null || a.Def.Has("decoy") || a.HpH.Count == 0 || Sq(a.X - ck.X, a.Z - ck.Z) > R2) continue;
+                double h0 = a.HpH[Math.Max(0, a.HpH.Count - 1 - back)], loss = Math.Min(a.MaxHp, h0) - a.Hp;
+                if (loss > bl) { bl = loss; best = a; }
+            }
+            if (best == null) return false;
+            double h = Math.Min(best.MaxHp, best.HpH[Math.Max(0, best.HpH.Count - 1 - back)]);
+            ck.Healed += h - best.Hp; best.Hp = h; best.HpH.Clear(); best.HpH.Add(h); best.BurnT = 0; best.VenomT = 0; best.DoomD = 0; ck.Attacking = .5;
+            return true;
+        }
+
+        /// <summary>A second hand's thrust, to be struck again by her shadow from the past.</summary>
+        public sealed class PastThrust { public Fighter U; public int Team; public double X, Z, PX, PZ, W; }
+        public readonly List<PastThrust> Past = new List<PastThrust>();
+
+        void TickPast(double dt)
+        {
+            foreach (var e in Past.ToList())
+            {
+                if (!(e.W > 0)) continue;
+                e.W -= dt;
+                if (e.W > 0) continue;
+                var d = e.U.Def; Fighter best = null; double bd = 1e9;
+                foreach (var f in alive[1 - e.Team])
+                {
+                    if (!ThreadOk(f)) continue;
+                    double w = d.Stat("pastR") + f.R, q = Sq(f.X - e.X, f.Z - e.Z);
+                    if (q < w * w && q < bd) { bd = q; best = f; }
+                }
+                if (best != null && !best.Dodged())
+                {
+                    double L = Hypot(best.X - e.PX, best.Z - e.PZ); if (L == 0) L = 1;
+                    best.Hurt(d.Damage * d.Stat("pastK"), (best.X - e.PX) / L, (best.Z - e.PZ) / L, d.Stat("knock") * .6, .3, false, e.U);
+                }
+            }
+            Past.RemoveAll(e => !(e.W > 0));
+        }
+
+        /// <summary>A ticking alarm clock wound onto a foe; it rings where its carrier is.</summary>
+        public sealed class Alarm { public Fighter V, By; public double X, Z, T, Total; }
+        public readonly List<Alarm> Alarms = new List<Alarm>();
+
+        void UpdateAlarms(double dt)
+        {
+            if (Alarms.Count == 0) return;
+            bool rung = false;
+            foreach (var a in Alarms.ToList())
+            {
+                var v = a.V;
+                if (!v.Dead && !v.Removed && !v.Under && v.Inside == null) { a.X = v.X; a.Z = v.Z; }
+                a.T -= dt;
+                if (a.T <= 0) { RingAlarm(a); rung = true; }
+            }
+            if (rung) Alarms.RemoveAll(a => a.T <= 0);
+        }
+
+        /// <summary>The clock rings: every foe of its maker within alarmR of it is struck and thrown out.</summary>
+        void RingAlarm(Alarm a)
+        {
+            var d = a.By.Def; double R0 = d.Stat("alarmR");
+            if (a.V.AlarmA == a) a.V.AlarmA = null;
+            foreach (var v in alive[1 - a.By.Team].ToList())
+            {
+                if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue;
+                double dx = v.X - a.X, dz = v.Z - a.Z, q = dx * dx + dz * dz, RR = R0 + v.R;
+                if (q >= RR * RR) continue;
+                double L = Math.Sqrt(q), ux = L > .01 ? dx / L : 1, uz = L > .01 ? dz / L : 0;
+                v.Hurt(d.Stat("alarmDmg") * Rand(.9, 1.1), ux, uz, d.Stat("alarmKnock"), .2, false, a.By);
             }
         }
 
@@ -1485,6 +1577,22 @@ namespace BattleSim.Core
         public double FearT, BribeT;
         /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
         public double SilT;
+        /// <summary>Time slowed by a clock-giant's bell: he lives at LagK of the speed for LagT s, then cannot be slowed again for a while.</summary>
+        public double LagT, LagK = 1, lagDur, lagImm;
+        /// <summary>A wind-up soldier's spring (1 wound, 0 run down) and his rewinding.</summary>
+        public double Spr = 1, RwT, SprK = 1, SprV = 1;
+        /// <summary>Health noted every half second (the last 3.5 s), for the clockmaker.</summary>
+        public readonly List<double> HpH = new List<double>();
+        internal double? turnT;
+        double? bellT;
+        public double BellA;
+        /// <summary>The alarm clock ticking on him.</summary>
+        public Battle.Alarm AlarmA;
+        double alarmCdT;
+        /// <summary>Harm a pendulum is holding back, to come through over pendT s.</summary>
+        public double PndS;
+        double pndR, pndAcc;
+        bool pndDrain;
         /// <summary>A star shield: harm it still soaks up, its full strength, seconds left.</summary>
         public double WardHp, WardMax, WardT;
         /// <summary>Seconds since he was last hurt counts down from 2.5.</summary>
@@ -1603,6 +1711,7 @@ namespace BattleSim.Core
             if (Def.Has("chillHit") && src != null && src != this && !ranged && knock > 0 && src.Team != Team && !src.Dead && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 1.5) * (R + src.R + 1.5)) src.Frost(this); // who strikes the ice golem is frosted
             if (IceT > 0) { amount *= Brittle; if (knock >= 2 || lift > 0) IceT = 0; } // frozen, a foe takes harder blows; a heavy one shatters the ice
             if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
+            if (Def.Stats.ContainsKey("pendK") && amount > 0 && !pndDrain) { double k = amount * Def.Stat("pendK"); amount -= k; PndS += k; pndR = PndS / Def.Stat("pendT"); } // the pendulum takes its share, to give it back later
             if (src != null && src.Def.Stats.ContainsKey("fell") && amount > Hp) b.fellOver = amount - Hp; // what is left of a woodcutter's blow
             amount = Math.Min(amount, Hp);
             Hp -= amount;
@@ -2096,6 +2205,13 @@ namespace BattleSim.Core
             var d = Def;
             if (Arc != null && ArcTick(dt)) return;
             if (Inside != null) { InsideTick(dt); return; } // swallowed
+            if (LagT > 0)
+            {
+                // time slowed by a bell: this one lives at LagK of the speed
+                LagT -= dt;
+                if (Dead || LagT <= 0) { LagT = 0; lagImm = Dead ? 0 : lagDur; } else dt *= LagK;
+            }
+            else if (lagImm > 0) lagImm -= dt;
             if (d.Has("decoy") && !Dead && MirageTick(dt)) return;
             if (d.Texts.ContainsKey("shift") && !Dead && ShiftDue()) { Shapeshift(); return; } // a werewolf turns
             if (d.Stats.ContainsKey("dig") && !Dead)
@@ -2170,6 +2286,8 @@ namespace BattleSim.Core
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
+            if (PndS > 0 && !Dead) PendTick(dt); // a pendulum's held-back harm
+            if (alarmCdT > 0) alarmCdT -= dt;
             if (d.Stats.ContainsKey("orbitDmg") && !Dead) OrbitTick(dt); // a moon-keeper's moon
             if (d.Stats.ContainsKey("cnst") && !Dead) CnstTick(dt); // a stargazer's constellation
             if (CnstT > 0) CnstT -= dt;
@@ -2343,7 +2461,14 @@ namespace BattleSim.Core
             }
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) Raged = true;
             if (d.Stats.ContainsKey("howl") && !Dead && !(Net > 0) && (howlT -= dt) <= 0 && b.Alive(1 - Team).Count(v => Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("howlR") + v.R) * (d.Stat("howlR") + v.R)) >= 2) HowlAt(); // the pack leader howls
-            Cd -= dt * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
+            if (d.Stats.ContainsKey("wind") && !Dead)
+            {
+                // run down, the wind-up soldier stands and winds himself with his key (no step, no blow), then fights on at full speed
+                if (!(RwT > 0) && Spr <= 0) RwT = d.Stat("rewind");
+                if (RwT > 0) { RwT -= dt; MoveX = MoveZ = 0; if (RwT > 0) return; Spr = 1; }
+                SprK = d.Stat("slowK") + (d.Stat("fastK") - d.Stat("slowK")) * Spr; SprV = .8 + .4 * Spr;
+            }
+            Cd -= dt * SprK * (Haste ? 1.3 : 1) * (Net > 0 ? .5 : 1) * (Cough > 0 ? .5 : 1) * (Raged ? d.Stat("rageCd") : 1) * CurseK * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (d.Stats.ContainsKey("corner") ? CornerK() : 1);
             if (Swing >= 0)
             {
                 // the hammer goes up for windup s, lands, and is lifted back
@@ -2415,6 +2540,13 @@ namespace BattleSim.Core
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
             }
+            if (d.Stats.ContainsKey("bell") && grounded)
+            {
+                // a clock-giant: every `bell` s, with two foes near whose time can still be slowed, he strikes the bell
+                bellT = (bellT ?? 1.5) - dt;
+                if (bellT <= 0) { bool ok = Wake <= 0 && !(SilT > 0) && !(Net > 0) && RingBell(); bellT = ok ? d.Stat("bell") : .4; }
+            }
+            if (BellA > 0) BellA = Math.Max(0, BellA - dt * .6);
             if (d.Stats.ContainsKey("ward") && grounded)
             {
                 // a star giant: every `ward` s, while a foe is near, star shields on the friends round him who need them
@@ -2554,7 +2686,7 @@ namespace BattleSim.Core
             {
                 double k = 1;
                 if (rider) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
-                double s = Speed * k * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1);
+                double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1);
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (d.Has("fly") || Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
                 else if (Battle.OnGround(nx, Z)) X = nx;
@@ -2653,6 +2785,7 @@ namespace BattleSim.Core
         {
             var d = Def;
             if (Hot != null) HeatUp(); // struck in a sun priest's heat
+            if (d.Stats.ContainsKey("wind")) Spr = Math.Max(0, Spr - 1 / d.Stat("wind")); // every blow lets the spring run down a little
             if (d.Stats.ContainsKey("toss") && !(tsT > 0) && !t.Def.Has("fly") && !t.Def.Has("ethereal") && t.Def.Mass <= 2.5 && t.Y < .3)
             {
                 // a beetle's horn throws the foe high into the air
@@ -2681,6 +2814,9 @@ namespace BattleSim.Core
                     if (d.Stats.ContainsKey("doom") && hp0 > t.Hp && !t.Dead) DoomBite(t);
                     if (d.Stats.ContainsKey("slick") && hp0 > t.Hp && !t.Dead) Glaze(t);
                     if (d.Stats.ContainsKey("stink") && hp0 > t.Hp && !t.Dead) StinkOn(t);
+                    if (d.Stats.ContainsKey("alarmT") && hp0 > t.Hp && !t.Dead) AlarmOn(t);
+                    if (d.Stats.ContainsKey("pendK") && hp0 > t.Hp && PndS > 0) { double c = Math.Min(PndS, d.Stat("pendCut")); PndS -= c; } // his blow swings the pendulum back
+                    if (d.Stats.ContainsKey("pastT")) b.Past.Add(new Battle.PastThrust { U = this, Team = Team, X = t.X, Z = t.Z, PX = X, PZ = Z, W = d.Stat("pastT") }); // her shadow will thrust here again
                     if (d.Stats.ContainsKey("trail") && !t.Dead) { ftSd = d.Stat("trailDart"); if (ftSg == 0) ftSg = b.Loose.NextDouble() < .5 ? 1 : -1; } // a firetail darts aside after a bite
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
@@ -3532,7 +3668,7 @@ namespace BattleSim.Core
 
         /// <summary>Under some harm the cloud maiden's rain washes away (the timers run out on the next step).</summary>
         static bool Baned(Fighter f) =>
-            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03 || f.SilT > .03;
+            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03 || f.SilT > .03 || f.LagT > .03;
 
         /// <summary>If a friend within rainR is harmed, or three are hurt below 70%, rain on all of them: every harm ends, each is healed rainHeal.</summary>
         bool RainOn()
@@ -3553,6 +3689,7 @@ namespace BattleSim.Core
                 if (f.DisarmT > 0) f.DisarmT = Math.Min(f.DisarmT, .02);
                 if (f.FearT > 0) f.FearT = Math.Min(f.FearT, .02);
                 if (f.SilT > 0) f.SilT = Math.Min(f.SilT, .02);
+                if (f.LagT > 0) f.LagT = Math.Min(f.LagT, .02);
                 if (f.MarkT > 0) f.MarkT = Math.Min(f.MarkT, .02);
                 if (f.DoomD > 0) f.DoomD = Math.Min(f.DoomD, .02);
                 if (f.ConfT > 0) f.ConfT = Math.Min(f.ConfT, .02);
@@ -4014,6 +4151,7 @@ namespace BattleSim.Core
             if (SleepT > .02) SleepT = .02;
             if (FearT > .02) FearT = .02;
             if (SilT > .02) SilT = .02;
+            if (LagT > .02) LagT = .02;
             if (Daze > .02) Daze = .02;
             if (Blind > .02) Blind = .02;
             if (FrostT > .02) FrostT = .02;
@@ -4198,6 +4336,42 @@ namespace BattleSim.Core
                 orbHit[v] = now + d.Stat("orbitGap");
                 double ox = v.X - X, oz = v.Z - Z, L = Battle.Hypot(ox, oz); if (L == 0) L = 1;
                 v.Hurt(d.Stat("orbitDmg") * b.Rand(.9, 1.1), ox / L, oz / L, d.Stat("orbitKnock"), 0, false, this);
+            }
+        }
+
+        /// <summary>The bell: the foes within bellR whose time can still be slowed (at least two) live at bellK of the speed for bellDur s.</summary>
+        bool RingBell()
+        {
+            var d = Def; var vs = new List<Fighter>();
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Under || v.Inside != null || v.Removed || v.Def.Has("decoy") || v.LagT > 0 || v.lagImm > 0 || Battle.Sq(v.X - X, v.Z - Z) > (d.Stat("bellR") + v.R) * (d.Stat("bellR") + v.R)) continue;
+                vs.Add(v);
+            }
+            if (vs.Count < 2) return false;
+            BellA = 1; Attacking = Math.Max(Attacking, .3);
+            foreach (var v in vs) { v.LagT = d.Stat("bellDur"); v.lagDur = d.Stat("bellImm"); v.LagK = d.Stat("bellK"); }
+            return true;
+        }
+
+        /// <summary>His blow winds a ticking alarm clock onto the foe (one at a time on a foe; one every alarmCd s from him).</summary>
+        void AlarmOn(Fighter v)
+        {
+            var d = Def;
+            if (v.AlarmA != null || v.Removed || v.Def.Has("decoy") || alarmCdT > 0) return;
+            var a = new Battle.Alarm { V = v, By = this, X = v.X, Z = v.Z, T = d.Stat("alarmT"), Total = d.Stat("alarmT") };
+            b.Alarms.Add(a); v.AlarmA = a; alarmCdT = d.Stat("alarmCd");
+        }
+
+        /// <summary>The harm the pendulum held back comes through evenly, in small doses (it is not held back again).</summary>
+        void PendTick(double dt)
+        {
+            double x = Math.Min(PndS, pndR * dt); PndS -= x; pndAcc += x;
+            if (pndAcc >= 4 || PndS <= .01)
+            {
+                double a = pndAcc; pndAcc = 0; if (PndS <= .01) PndS = 0;
+                pndDrain = true;
+                try { Hurt(a, .01, 0, 0, 0, false, null); } finally { pndDrain = false; }
             }
         }
 
