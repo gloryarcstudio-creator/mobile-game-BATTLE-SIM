@@ -80,6 +80,12 @@ namespace BattleSim.Tests
             Assert.That(lake.OnGround(0, 0), Is.False, "the deep middle drowns");
             Assert.That(lake.OnGround(5.5, 0) && lake.Wading(5.5, 0), "the rim is shallow");
             Assert.That(fields["swamp"].Wading(0, 0) && fields["thicket"].InBush(0, 0));
+            Assert.That(fields["floe"].OnFloe(0, 0) && fields["floe"].OnGround(0, 0), "the strait's ice is ground");
+            Assert.That(fields["geyser"].Geysers.Length, Is.EqualTo(5));
+            Assert.That(fields["arena"].Wall && fields["wind"].Wind && fields["fog"].Fog);
+            Assert.That(Field.WindAt(3).s, Is.EqualTo(0), "no wind before the first gust");
+            Assert.That(Field.WindAt(5.25).dir, Is.EqualTo(1)); Assert.That(Field.WindAt(5.25).s, Is.EqualTo(1).Within(1e-9), "the first gust at its height, toward +x");
+            Assert.That(Field.WindAt(13.25).dir, Is.EqualTo(-1), "the next one the other way");
         }
 
         [Test]

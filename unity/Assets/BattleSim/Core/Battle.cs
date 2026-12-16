@@ -198,6 +198,8 @@ namespace BattleSim.Core
             Time += dt;
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
+            if (Map.Geysers.Length > 0) TickGeysers(dt);
+            if (Map.Wind) TickWind(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -790,6 +792,30 @@ namespace BattleSim.Core
         }
 
         internal static bool OnIce(Fighter v) => !v.Dead && !v.Removed && !v.Under && !v.Def.Has("fly") && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && !v.Def.Stats.ContainsKey("segN") && !(v.PlgT > 0) && !(v.IceT > 0) && !(v.StoneT > 0) && !(v.GumT > 0) && v.ClingTo == null && v.RideH == null && v.Y < .3 && v.Y > -.1;
+
+        static bool OnGeyser((double x, double z, double r, double ph) g, Fighter u) =>
+            !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("fly") && u.Y < .6 && Sq(u.X - g.x, u.Z - g.z) < g.r * g.r;
+
+        /// <summary>Each geyser blows in its turn: whoever stands in it on the ground is hurt, thrown up and a little out.</summary>
+        void TickGeysers(double dt)
+        {
+            double t = Time, t0 = t - dt;
+            foreach (var g in Map.Geysers)
+            {
+                if (Math.Floor((t - g.ph) / Field.GeyserT) == Math.Floor((t0 - g.ph) / Field.GeyserT) || t < Field.GeyserT0) continue;
+                foreach (var u in Fighters.ToList()) if (OnGeyser(g, u)) { double dx = u.X - g.x, dz = u.Z - g.z; u.Hurt(Field.GeyserDmg, dx != 0 ? dx : .01, dz, Field.GeyserKnock, Field.GeyserLift, false, null); }
+            }
+        }
+
+        /// <summary>The gust drives every fighter on foot sideways, a light one much further than a heavy one.</summary>
+        void TickWind(double dt)
+        {
+            var (dir, s) = Field.WindAt(Time);
+            if (s == 0) return;
+            foreach (var u in Fighters)
+                if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.TortBy == null && u.Arc == null && u.ClingTo == null && !u.Def.Has("fly") && !(u.StoneT > 0))
+                    u.KX += dir * Field.WindA * s * dt / u.Mass * (u.Rooted ? .15 : 1);
+        }
 
         void TickFloes(double dt)
         {
@@ -2176,6 +2202,7 @@ namespace BattleSim.Core
             if (StoneT > 0) { amount *= .5; knock = lift = 0; } // stone takes half and does not budge
             if (FrogT > 0) { knock *= .3; lift = 0; } // a frog is hardly pushed and never thrown up
             if (Rooted) { knock *= .15; lift = 0; } // a rooted sunflower is hardly pushed
+            if (Battle.Map.Ice.Length > 0 && knock > 0 && !Def.Has("fly") && Y < .6 && Battle.Map.OnFloe(X, Z)) knock *= Field.IceKnock; // slipping on the sea ice
             if (SlickT > 0) knock *= SlickK; // glazed by a skater, he flies further
             if (Def.Stats.ContainsKey("shell") && src != null && src != this && (ranged || knock > 0))
             {
@@ -2749,6 +2776,7 @@ namespace BattleSim.Core
             // a mount keeps its footing at the shore: a push under 3.2 m/s never steps a living rider into the sea
             if (d.Has("mount") && !Dead && Y > -.05 && KX * KX + KZ * KZ < 10.24 && Battle.OnGround(X, Z) && !Battle.OnGround(X + KX * dt, Z + KZ * dt)) KX = KZ = 0;
             X += KX * dt; Z += KZ * dt;
+            if (Battle.Map.Wall && !(d.Has("fly") && !Dead)) WallStop(); // «Арена»
             bool g = Y > -1 && (Battle.OnGround(X, Z) || (d.Has("fly") && !Dead)), sinking = Dead && DeadT > 6;
             if (!(GumT > 0) && ClingTo == null && RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; } // afloat in a gum bubble, no falling
             if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); if (GumDrop) GumLand(); if (Leaping) LeapLand(); Y = 0; VY = 0; } // a flung foe crashes down
@@ -3119,7 +3147,7 @@ namespace BattleSim.Core
             {
                 // with a foe in reach for `plant` s he puts down roots; with none in reach for `unplant` s, or lifted off the ground, he pulls them up
                 var t0 = Target;
-                bool inR = t0 != null && !t0.Dead && t0.Team != Team && Battle.Hypot(t0.X - X, t0.Z - Z) < d.Range + R + t0.R + .3;
+                bool inR = t0 != null && !t0.Dead && t0.Team != Team && Battle.Hypot(t0.X - X, t0.Z - Z) < FogR(d) + R + t0.R + .3; // in the fog, only a foe he can see
                 if (Rooted) { if (!grounded || GrabT > 0 || b.HookOn(this)) Uproot(); else if (inR) urT = 0; else if ((urT += dt) >= d.Stat("unplant")) Uproot(); }
                 else if (inR && grounded && !(Net > 0) && !(FearT > 0) && Wake <= 0 && Battle.Hypot(KX, KZ) < 1)
                 {
@@ -3182,7 +3210,7 @@ namespace BattleSim.Core
             if (t == null) return;
 
             double tdx = t.X - X, tdz = t.Z - Z, dist = Battle.Hypot(tdx, tdz); if (dist == 0) dist = .001;
-            double reach = (t.VeilT > 0 && d.Range > 3 && t.Team != Team ? Math.Min(d.Range, VeilSee) : d.Range) + R + t.R;
+            double reach = (t.VeilT > 0 && d.Range > 3 && t.Team != Team ? Math.Min(d.Range, VeilSee) : t.Team != Team ? FogR(d) : d.Range) + R + t.R;
             bool want = dist > reach, away = false, canAct = true;
             if (t.Aloft && d.Kind == "melee") { want = dist > reach + 1; canAct = false; } // no blade reaches one in the air
             if (d.Has("fly") && d.Range > 2 && !want && !Battle.OnGround(X, Z)) want = true; // a flier who strikes from afar closes in until there is ground below
@@ -3314,6 +3342,20 @@ namespace BattleSim.Core
         /// Round a lake: nothing when the straight way stays dry; else a point on the shore, the tangent from afar, a step round it
         /// near, on the side the goal lies (the prototype's lakeWaypoint).
         /// </summary>
+        /// <summary>The arena's wall stops a push at the rim; it bounces one back a little, and a hard knock against it hurts.</summary>
+        void WallStop()
+        {
+            var c = Battle.Map.Circles[0]; double Rw = c.R - .4 - (Def.Radius != 0 ? Def.Radius : .4), dx = X - c.X, dz = Z - c.Z, L = Battle.Hypot(dx, dz);
+            if (L <= Rw) return;
+            double nx = dx / L, nz = dz / L, o = KX * nx + KZ * nz; X = c.X + nx * Rw; Z = c.Z + nz * Rw;
+            if (o <= 0) return;
+            KX -= o * nx * 1.4; KZ -= o * nz * 1.4;
+            if (o > Field.WallHard && !Dead) Hurt(o * Field.WallK, -nx, -nz, 0, 0, false, null);
+        }
+
+        /// <summary>How far a shooter's strike reaches the foe he can see: in the fog no farther than FogSee m.</summary>
+        static double FogR(UnitDef d) => Battle.Map.Fog && d.Range > 3 ? Math.Min(d.Range, Field.FogSee) : d.Range;
+
         void LakeWaypoint(ref double gx, ref double gz)
         {
             var l = Battle.Map.Lakes[0]; double Rl = l.r + R + .8, ux = X - l.x, uz = Z - l.z, dx = gx - X, dz = gz - Z, len2 = dx * dx + dz * dz;
@@ -3625,6 +3667,12 @@ namespace BattleSim.Core
                 // a shooter does not see a veiled foe farther than VeilSee m while there is anyone else to aim at
                 double vS2 = VeilSee * VeilSee;
                 if (foes.Any(f => f.VeilT > 0 && Battle.Sq(f.X - X, f.Z - Z) > vS2) && foes.Any(f => !(f.VeilT > 0))) foes = foes.Where(f => !(f.VeilT > 0) || Battle.Sq(f.X - X, f.Z - Z) <= vS2).ToList();
+            }
+            if (Battle.Map.Fog && Def.Range > 3)
+            {
+                // in the fog a shooter aims at those he can see while there are any
+                double fS2 = (Field.FogSee + 1.5) * (Field.FogSee + 1.5);
+                if (foes.Any(f => Battle.Sq(f.X - X, f.Z - Z) <= fS2) && foes.Any(f => Battle.Sq(f.X - X, f.Z - Z) > fS2)) foes = foes.Where(f => Battle.Sq(f.X - X, f.Z - Z) <= fS2).ToList();
             }
             if (foes.Any(f => f.Hidden) && foes.Any(f => !f.Hidden)) foes = foes.Where(f => !f.Hidden).ToList(); // the hidden are looked past while anyone else is in sight
             if (Def.Kind == "melee" && foes.Any(f => f.Aloft) && foes.Any(f => !f.Aloft)) foes = foes.Where(f => !f.Aloft).ToList();

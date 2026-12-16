@@ -746,6 +746,30 @@ namespace BattleSim
                 Flat(PrimitiveType.Cube, "Ford", c + Vector3.down * 7.2f, new Vector3(sz.x, 13.4f, sz.z), 0x8a7a64);
                 Flat(PrimitiveType.Cube, "Water", c + Vector3.down * .12f, new Vector3(sz.x + .3f, .06f, sz.z), 0x3cb6cc);
             }
+            foreach (var ic in f.Ice) // a sheet of sea ice between the islands, a wall of old ice down to the sea
+            {
+                Vector3 c = new Vector3((float)(ic.X0 + ic.X1) / 2, 0, (float)(ic.Z0 + ic.Z1) / 2);
+                Flat(PrimitiveType.Cube, "Ice", c + Vector3.down * 6.95f, new Vector3((float)(ic.X1 - ic.X0), 13.8f, (float)(ic.Z1 - ic.Z0)), 0xcfeaf6);
+            }
+            foreach (var g in f.Geysers) // a pale crust of salts, the hot blue pool, the throat
+            {
+                Vector3 c = new Vector3((float)g.x, 0, (float)g.z);
+                Flat(PrimitiveType.Cylinder, "Geyser", c + Vector3.up * .01f, new Vector3((float)(g.r + .6) * 2, .02f, (float)(g.r + .6) * 2), 0xe9e1cc);
+                Flat(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)g.r * 1.16f, .03f, (float)g.r * 1.16f), 0x4fb0d4);
+                Flat(PrimitiveType.Cylinder, "Throat", c + Vector3.up * .05f, new Vector3((float)g.r * .44f, .03f, (float)g.r * .44f), 0x234a5e);
+            }
+            if (f.Wall) // the arena's low stone wall on the rim
+            {
+                var c0 = f.Circles[0]; int n = Mathf.RoundToInt((float)(Math.PI * 2 * c0.R / 1.25));
+                for (int k = 0; k < n; k++)
+                {
+                    float a = k * Mathf.PI * 2 / n;
+                    var blk = Flat(PrimitiveType.Cube, "Wall", new Vector3((float)(c0.X + Math.Cos(a) * (c0.R - .2)), .5f, (float)(c0.Z + Math.Sin(a) * (c0.R - .2))), new Vector3(.5f, 1f, 1.3f), 0xb3a999);
+                    blk.rotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0);
+                }
+            }
+            RenderSettings.fog = f.Fog; // «Туманная низина»: thick haze
+            if (f.Fog) { RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Hex(0xc9d3d6); RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 120; }
             foreach (var l in f.Lakes) // the beach, the shallow rim, the deep middle
             {
                 Vector3 c = new Vector3((float)l.x, 0, (float)l.z);

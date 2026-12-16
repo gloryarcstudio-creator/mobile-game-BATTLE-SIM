@@ -3245,6 +3245,84 @@
     "time": 18.4,
     "runs": 200
    }
+  },
+  {
+   "name": "floe-hammers",
+   "map": "floe",
+   "groups": [
+    ["hammer", 0, 3, 10],
+    ["brawler", 0, 8, 12],
+    ["brawler", 1, 7, 10],
+    ["archer", 1, 4, 14]
+   ],
+   "prototype": {
+    "blueWins": 0.795,
+    "time": 19.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "geyser-people",
+   "map": "geyser",
+   "groups": [
+    ["brawler", 0, 8, 6],
+    ["archer", 0, 4, 10],
+    ["brawler", 1, 8, 6],
+    ["archer", 1, 4, 10],
+    ["healer", 1, 1, 12]
+   ],
+   "prototype": {
+    "blueWins": 0.695,
+    "time": 18.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "arena-people",
+   "map": "arena",
+   "groups": [
+    ["brawler", 0, 8, 4],
+    ["hammer", 0, 2, 6],
+    ["archer", 0, 3, 8],
+    ["brawler", 1, 9, 4],
+    ["archer", 1, 4, 8]
+   ],
+   "prototype": {
+    "blueWins": 0.65,
+    "time": 22.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "wind-people",
+   "map": "wind",
+   "groups": [
+    ["brawler", 0, 7, 6],
+    ["archer", 0, 4, 10],
+    ["hammer", 0, 1, 8],
+    ["brawler", 1, 8, 6],
+    ["archer", 1, 4, 10]
+   ],
+   "prototype": {
+    "blueWins": 0.77,
+    "time": 25.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "fog-archers",
+   "map": "fog",
+   "groups": [
+    ["archer", 0, 7, 8],
+    ["brawler", 0, 7, 6],
+    ["archer", 1, 8, 8],
+    ["brawler", 1, 6, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.485,
+    "time": 12.5,
+    "runs": 200
+   }
   }
  ]
 }

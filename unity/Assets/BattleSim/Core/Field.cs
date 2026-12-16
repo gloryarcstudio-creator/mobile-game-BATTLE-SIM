@@ -42,11 +42,38 @@ namespace BattleSim.Core
         /// <summary>Thickets («Заросли»): a shot at one standing in them catches in the branches; slow to push through.</summary>
         public Circle[] Bush = new Circle[0];
 
-        public const double FordSlow = .6, BushK = .5, BushSlow = .8;
+        /// <summary>Sea ice between islands («Ледяной пролив»): dry ground where every blow throws a fighter IceKnock times as far.</summary>
+        public Area[] Ice = new Area[0];
+        /// <summary>Geysers («Долина гейзеров»): each blows every GeyserT s, its first blast GeyserT0 s in, at its phase ph.</summary>
+        public (double x, double z, double r, double ph)[] Geysers = new (double, double, double, double)[0];
+        /// <summary>«Арена»: a low wall on the rim stops every push; nobody falls into the sea.</summary>
+        public bool Wall => Flag("wall");
+        /// <summary>«Ветреный утёс»: gusts drive the fighters on foot sideways, by turns either way.</summary>
+        public bool Wind => Flag("wind");
+        /// <summary>«Туманная низина»: a shooter sees a foe no farther than FogSee m.</summary>
+        public bool Fog => Flag("fog");
+        bool Flag(string k) => Raw.TryGetValue(k, out var v) && v is bool on && on;
+
+        public const double FordSlow = .6, BushK = .5, BushSlow = .8, IceKnock = 1.8;
+        public const double GeyserT = 6, GeyserT0 = 3, GeyserDmg = 40, GeyserLift = 7, GeyserKnock = 3;
+        public const double WallHard = 4, WallK = 3;
+        public const double WindT = 8, WindT0 = 4, WindOn = 2.5, WindA = 32;
+        public const double FogSee = 5;
+
+        /// <summary>On the sea ice, not on an island.</summary>
+        public bool OnFloe(double x, double z) => Ice.Any(f => f.Contains(x, z)) && !Circles.Any(c => InCircle(x, z, c.X, c.Z, c.R));
+
+        /// <summary>The wind at battle time t: which way (+x or -x) and how strong (0..1); it swells and dies away.</summary>
+        public static (int dir, double s) WindAt(double t)
+        {
+            if (t < WindT0) return (1, 0);
+            int k = (int)Math.Floor((t - WindT0) / WindT); double p = t - WindT0 - k * WindT;
+            return (k % 2 != 0 ? -1 : 1, p < WindOn ? Math.Sin(Math.PI * p / WindOn) : 0);
+        }
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -114,6 +141,7 @@ namespace BattleSim.Core
             foreach (var c in Circles) { double dx = x - c.X, dz = z - c.Z; if (dx * dx + dz * dz < c.R * c.R) return true; }
             foreach (var b in Bridges) if (b.Contains(x, z)) return true;
             foreach (var f in Fords) if (f.Contains(x, z)) return true;
+            foreach (var f in Ice) if (f.Contains(x, z)) return true;
             return false;
         }
 
@@ -154,9 +182,11 @@ namespace BattleSim.Core
                 if (m.TryGetValue("fords", out var fs)) f.Fords = ((List<object>)fs).Select(R).ToArray();
                 if (m.TryGetValue("lakes", out var ls)) f.Lakes = ((List<object>)ls).Cast<Dictionary<string, object>>().Select(l => ((double)l["x"], (double)l["z"], (double)l["r"], (double)l["deep"])).ToArray();
                 if (m.TryGetValue("marsh", out var ms)) f.Marsh = ((List<object>)ms).Select(C).ToArray();
+                if (m.TryGetValue("ice", out var ic)) f.Ice = ((List<object>)ic).Select(R).ToArray();
+                if (m.TryGetValue("geysers", out var gs)) f.Geysers = ((List<object>)gs).Cast<Dictionary<string, object>>().Select(g => ((double)g["x"], (double)g["z"], (double)g["r"], (double)g["ph"])).ToArray();
                 if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
-                foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;
+                foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush", "ice", "geysers" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;
                 all[f.Id] = f;
             }
             return all;
