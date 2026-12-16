@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -108,6 +108,7 @@ namespace BattleSim
             hookPool.Clear();
             swarmPool.Clear();
             cloudPool.Clear();
+            flamePool.Clear();
             wallPool.Clear();
             floePool.Clear();
             falconPool.Clear();
@@ -134,6 +135,7 @@ namespace BattleSim
             SyncHooks();
             SyncSwarms();
             SyncClouds();
+            SyncFlames();
             SyncWalls();
             SyncFalcons();
         }
@@ -199,6 +201,23 @@ namespace BattleSim
                 float d = (float)c.R * 2 * Mathf.Clamp01((float)c.T * 2);
                 t.position = new Vector3((float)c.X, .1f, (float)c.Z);
                 t.localScale = new Vector3(d, .9f * Mathf.Clamp01((float)c.T * 2), d);
+            }
+        }
+
+        /// <summary>Burning ground: a flat orange disc that flickers and shrinks as it dies down.</summary>
+        void SyncFlames()
+        {
+            var fs = battle.Flames;
+            for (int i = 0; i < Mathf.Max(fs.Count, flamePool.Count); i++)
+            {
+                bool on = i < fs.Count;
+                if (!on) { flamePool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(flamePool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xff7a1a), "Flame");
+                t.gameObject.SetActive(true);
+                var f = fs[i];
+                float d = (float)f.R * 2 * Mathf.Clamp01((float)f.T * 2) * (.9f + .1f * Mathf.Sin(Time.time * 20 + i));
+                t.position = new Vector3((float)f.X, .06f, (float)f.Z);
+                t.localScale = new Vector3(d, .03f, d);
             }
         }
 

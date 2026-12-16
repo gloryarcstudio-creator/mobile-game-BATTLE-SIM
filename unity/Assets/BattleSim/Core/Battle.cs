@@ -52,7 +52,11 @@ namespace BattleSim.Core
         {
             Data = data;
             Dice = new BattleDice(seed);
+            Loose = new Random((int)seed);
         }
+
+        /// <summary>Choices the prototype makes with Math.random (not its battle dice), such as which way a firetail darts round a foe.</summary>
+        internal readonly Random Loose;
 
         /// <summary>
         /// Fighters already ported, by id. Their stats come from game-data.json; their skills are coded here,
@@ -80,6 +84,7 @@ namespace BattleSim.Core
             "icewitch", "icegolem", "mammoth", "skater", "frostmason", "angler", // u21 ice folk
             "weaver", "mirage", "whirl", "sandworm", "genie", "duster", "sunpriest", // u22 sand folk
             "were", "werewolf", "alpha", "owl", "bear", "skunk", "wolverine", // u23 wild folk
+            "scale", "drakeling", "dragon", "spike", "flamepriest", "firetail", // u24 dragonkin
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -148,6 +153,7 @@ namespace BattleSim.Core
             UpdateFalcons(dt);
             UpdateSwarms(dt);
             UpdateClouds(dt);
+            UpdateFlames(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -697,6 +703,30 @@ namespace BattleSim.Core
         public readonly List<Cloud> Clouds = new List<Cloud>();
         internal bool InCloud(Fighter u, int team) => Clouds.Exists(c => c.Team == team && Sq(u.X - c.X, u.Z - c.Z) < c.R * c.R);
 
+        /// <summary>A patch of burning ground: a dragon's breath or a firetail's trail.</summary>
+        public sealed class Flame { public int Team; public Fighter Src; public double X, Z, R, T, Tick; }
+        public readonly List<Flame> Flames = new List<Flame>();
+
+        /// <summary>Twice a second each patch sets alight every foe on foot inside it (not fliers, nor anyone underground; the dragonkin do not burn).</summary>
+        void UpdateFlames(double dt)
+        {
+            for (int i = Flames.Count - 1; i >= 0; i--)
+            {
+                var f = Flames[i];
+                f.T -= dt; f.Tick -= dt;
+                if (f.Tick <= 0 && f.T > 0)
+                {
+                    f.Tick += .5;
+                    foreach (var u in alive[1 - f.Team])
+                    {
+                        if (u.Dead || u.Under || u.Inside != null || u.Def.Has("fly") || Sq(u.X - f.X, u.Z - f.Z) > (f.R + u.R) * (f.R + u.R)) continue;
+                        u.Ignite(f.Src, 1);
+                    }
+                }
+                if (f.T <= 0) Flames.RemoveAt(i);
+            }
+        }
+
         void UpdateClouds(double dt)
         {
             for (int i = Clouds.Count - 1; i >= 0; i--)
@@ -713,6 +743,19 @@ namespace BattleSim.Core
                     }
                 }
                 if (c.T <= 0) Clouds.RemoveAt(i);
+            }
+        }
+
+        /// <summary>The dragonkin by a flame priestess's fireball are mended by its fire.</summary>
+        void WarmBurst(Fighter u, double x, double z)
+        {
+            var d = u.Def;
+            double R2 = d.Stat("flameMendR") * d.Stat("flameMendR");
+            foreach (var a in alive[u.Team])
+            {
+                if (a.Dead || a.Removed || a.Def.Race != "drake" || a.Def.Has("decoy") || a.Hp >= a.MaxHp) continue;
+                if (Sq(a.X - x, a.Z - z) >= R2) continue;
+                double h = Math.Min(d.Stat("flameMend"), a.MaxHp - a.Hp); a.Hp += h; u.Healed += h;
             }
         }
 
@@ -849,6 +892,7 @@ namespace BattleSim.Core
                         fh.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .6, .1, true, p.Source);
                         if (!fh.Dead) fh.Ignite(p.Source, 0);
                     }
+                    if (p.Source.Def.Stats.ContainsKey("flameMend")) WarmBurst(p.Source, p.TX, p.TZ);
                     continue;
                 }
                 if (p.Kind == "ice")
@@ -1347,6 +1391,11 @@ namespace BattleSim.Core
         public double FearT, BribeT;
         /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
         public double SilT;
+        int rfN;
+        /// <summary>A spiked tail's sweep (for animation); a firetail's dart round her foe.</summary>
+        public double TailA;
+        double tailT, ftSd, trD;
+        int ftSg;
         /// <summary>A werewolf who has turned; the pack leader's howl (for animation).</summary>
         public bool Shifted;
         public double HowlA;
@@ -1427,6 +1476,13 @@ namespace BattleSim.Core
                 // a beetle: a blow or a shot from within 60 degrees of his front
                 double ox = src.X - X, oz = src.Z - Z, L0 = Battle.Hypot(ox, oz);
                 if (L0 > .01 && ox * Math.Sin(Face) + oz * Math.Cos(Face) > L0 * .5) { amount *= Def.Stat("shell"); knock *= .5; lift *= .5; }
+            }
+            if (ranged && Def.Stats.ContainsKey("reflect") && src != null && src != this && !src.Dead && !src.Removed && !src.Def.Stats.ContainsKey("reflect") && src.Team != Team && ++rfN % (int)Def.Stat("reflect") == 0)
+            {
+                // the shot glances off the scales, back at the shooter
+                double L1 = Battle.Hypot(src.X - X, src.Z - Z); if (L1 == 0) L1 = 1;
+                src.Hurt(amount, (src.X - X) / L1, (src.Z - Z) / L1, 0, 0, true, this);
+                return 0;
             }
             if (ranged && Def.Stats.TryGetValue("armor", out var armor)) amount *= armor;
             if (ranged && SpinT > 0 && Def.Stats.ContainsKey("spinArmor")) amount *= Def.Stat("spinArmor"); // the whirl of sand turns shots aside
@@ -2000,6 +2056,7 @@ namespace BattleSim.Core
                 }
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
+            if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
             if (MarkT > 0) MarkT -= dt; // a wasp's mark wears off
             if (d.Stats.ContainsKey("toss") && tsT > 0) tsT -= dt; // a beetle's horn rests
             if (StinkT > 0) { StinkT -= dt; if (!Dead) StinkTick(dt); } // a skunk's stink
@@ -2314,6 +2371,8 @@ namespace BattleSim.Core
             }
             else if (d.Id == "hooker" && dist < 2.5) { want = true; away = true; }
             else if (d.Id == "netter" && dist < 3) { want = true; away = true; }
+            bool ftOn = d.Stats.ContainsKey("trail") && ftSd > 0 && !away && t.Team != Team && !t.Dead;
+            if (ftOn) { ftSd -= dt; want = true; } else if (d.Stats.ContainsKey("trail")) ftSd = 0; // a firetail runs round the foe after a bite
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             if (FearT > 0 && Fearer != null) { fx = Fearer.X - X; fz = Fearer.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; want = true; away = true; canAct = false; } // runs in terror
             if (Net > 0 || RootT > 0) want = false; // a tangled fighter, or one held by roots, cannot take a step
@@ -2325,6 +2384,13 @@ namespace BattleSim.Core
                 double ml = Battle.Hypot(mx, mz); if (ml == 0) ml = .001;
                 mx /= ml; mz /= ml;
                 if (rider) RiderSteer(t, tdx, tdz, dist, ref mx, ref mz, dt);
+                if (ftOn)
+                {
+                    // round the foe, a little in toward him if she drifts off
+                    double il = 1 / (dist != 0 ? dist : .001), ex = dist < d.Range + R + t.R + .3 ? 0 : .35;
+                    mx = -tdz * il * ftSg + tdx * il * ex; mz = tdx * il * ftSg + tdz * il * ex;
+                    double fl = Battle.Hypot(mx, mz); if (fl == 0) fl = 1; mx /= fl; mz /= fl;
+                }
             }
             if (b.Blockers.Count > 0)
             {
@@ -2357,6 +2423,7 @@ namespace BattleSim.Core
                 else if (Battle.OnGround(X, nz)) Z = nz;
                 MoveX = mx * s; MoveZ = mz * s; moving = true;
                 if (d.Stats.ContainsKey("dive")) airRun = Math.Min(8, airRun + Battle.Hypot(X - ox, Z - oz)); // a harpy's flight before a dive
+                if (d.Stats.ContainsKey("trail")) TrailStep(ox, oz); // a firetail's burning trail
                 if (rider)
                 {
                     // run-up: the ground really covered since the last step (after crowding pushed it back)
@@ -2476,6 +2543,7 @@ namespace BattleSim.Core
                     if (d.Stats.ContainsKey("doom") && hp0 > t.Hp && !t.Dead) DoomBite(t);
                     if (d.Stats.ContainsKey("slick") && hp0 > t.Hp && !t.Dead) Glaze(t);
                     if (d.Stats.ContainsKey("stink") && hp0 > t.Hp && !t.Dead) StinkOn(t);
+                    if (d.Stats.ContainsKey("trail") && !t.Dead) { ftSd = d.Stat("trailDart"); if (ftSg == 0) ftSg = b.Loose.NextDouble() < .5 ? 1 : -1; } // a firetail darts aside after a bite
                     if (d.Stats.ContainsKey("flare") && !t.Dead) t.Ignite(this, 0); // a kindler's blow sets the foe alight
                     if (d.Stats.ContainsKey("cleave")) Cleave(t);
                     if (d.Stats.ContainsKey("fell") && t.Dead && hp0 > 0) FellChain(t, nx, nz, null, 0);
@@ -2558,6 +2626,9 @@ namespace BattleSim.Core
                     break;
                 case "hush":
                     HushAt(t);
+                    break;
+                case "breath":
+                    BreathAt(t);
                     break;
                 case "heal":
                     if (SilT > 0) { Cd = .3; break; } // hushed by an owl: no healing
@@ -3793,6 +3864,64 @@ namespace BattleSim.Core
             if (PlgT > .02) PlgT = .02;
             if (SunT > .02) SunT = .02;
             if (IceT > 0) IceT = 0;
+        }
+
+        /// <summary>A cone of flame toward the target: every foe within range and inside the cone is scorched and set alight; a dragon sets the ground alight along it.</summary>
+        void BreathAt(Fighter t)
+        {
+            var d = Def;
+            double L = Battle.Hypot(t.X - X, t.Z - Z); if (L == 0) L = 1;
+            double fx = (t.X - X) / L, fz = (t.Z - Z) / L, Rr = d.Range + R, cone = d.Stat("cone");
+            Attacking = .5;
+            foreach (var v in b.Alive(1 - Team).ToList())
+            {
+                if (v.Dead || v.Under || v.Inside != null) continue;
+                double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = .01;
+                if (dd > Rr + v.R || (dd > R + v.R && (dx * fx + dz * fz) / dd < cone)) continue;
+                if (v.Hidden) v.Hidden = false;
+                v.Hurt(d.Damage * b.Rand(.9, 1.1), dx, dz, 0, 0, false, this);
+                if (!v.Dead) v.Ignite(this, 0);
+            }
+            if (d.Stats.ContainsKey("blaze"))
+                for (double s = 1.2; s <= Rr + .2; s += 1.3) b.Flames.Add(new Battle.Flame { Team = Team, Src = this, X = X + fx * s, Z = Z + fz * s, R = .85, T = d.Stat("blaze"), Tick = .25 });
+        }
+
+        /// <summary>Every trailGap m a firetail runs, the ground just behind her catches fire; over her own trail she rekindles it.</summary>
+        void TrailStep(double ox, double oz)
+        {
+            var d = Def;
+            double st = Battle.Hypot(X - ox, Z - oz);
+            if (Y > .3 || Under || Inside != null || st < 1e-4) return;
+            trD += st; if (trD < d.Stat("trailGap")) return; trD -= d.Stat("trailGap");
+            double bx = X - (X - ox) / st * .55, bz = Z - (Z - oz) / st * .55;
+            if (!Battle.OnGround(bx, bz)) return;
+            double g2 = d.Stat("trailGap") * d.Stat("trailGap") * .45;
+            foreach (var f in b.Flames) if (f.Src == this && Battle.Sq(f.X - bx, f.Z - bz) < g2) { f.T = d.Stat("trailT"); return; }
+            b.Flames.Add(new Battle.Flame { Team = Team, Src = this, X = bx, Z = bz, R = d.Stat("trailR"), T = d.Stat("trailT"), Tick = .25 });
+        }
+
+        /// <summary>A spiked tail sweeps every ground foe at his side or his back within tailR.</summary>
+        void TailTick(double dt)
+        {
+            var d = Def;
+            if (TailA > 0) TailA -= dt;
+            if ((tailT -= dt) > 0) return;
+            if (SleepT > 0 || IceT > 0 || Net > 0 || Inside != null || Y > .3 || Y < -.1) return;
+            var hit = new List<Fighter>();
+            foreach (var v in b.Alive(1 - Team))
+            {
+                if (v.Dead || v.Removed || v.Def.Has("fly") || v.Inside != null || v.Under || v.Y > .5 || v.Y < -.2) continue;
+                double dx = v.X - X, dz = v.Z - Z, Rr = d.Stat("tailR") + v.R;
+                if (Math.Abs(dx) >= Rr || Math.Abs(dz) >= Rr || dx * dx + dz * dz >= Rr * Rr) continue;
+                if (BackOf(this, v)) hit.Add(v);
+            }
+            if (hit.Count == 0) return;
+            tailT = d.Stat("tailCd"); TailA = .4;
+            foreach (var v in hit)
+            {
+                double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = 1;
+                v.Hurt(d.Stat("tail") * b.Rand(.9, 1.1), dx / dd, dz / dd, d.Stat("tailKnock"), .6, false, this);
+            }
         }
 
         /// <summary>A skunk's bite leaves the foe stinking.</summary>
