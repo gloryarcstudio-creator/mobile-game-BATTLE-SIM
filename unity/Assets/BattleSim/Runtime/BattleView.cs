@@ -30,7 +30,11 @@ namespace BattleSim
         readonly HashSet<string>[] holds = { new HashSet<string>(), new HashSet<string>() };
         bool recorded;
         Vector2 menuScroll;
-        const string StarsKey = "battlesim-stars";
+        const string StarsKey = "battlesim-stars", DailyKey = "battlesim-daily";
+        /// <summary>The daily challenge: the day being played (null on a campaign level), its record, and a line for the result screen.</summary>
+        string dailyDay;
+        DailyRecord dailyRec;
+        string dailyLine;
         int levelIdx;
         Level level;
         Army army;
@@ -61,6 +65,7 @@ namespace BattleSim
             levels = GameDataLoader.Levels.ToArray();
             campaign = new Campaign(levels);
             campaign.Load(PlayerPrefs.GetString(StarsKey, ""));
+            dailyRec = DailyRecord.Load(PlayerPrefs.GetString(DailyKey, ""));
             BuildWorld();
             LoadLevel(0);
             mode = Mode.Menu;
@@ -68,12 +73,26 @@ namespace BattleSim
 
         void LoadLevel(int i)
         {
-            levelIdx = i;
-            level = levels[i];
+            levelIdx = i; dailyDay = null;
+            Setup(levels[i], Level.Cards(levels, i, GameDataLoader.Data));
+        }
+
+        /// <summary>Today's challenge (a new one every calendar day).</summary>
+        void LoadDaily()
+        {
+            dailyDay = Daily.DayKey(DateTime.Now);
+            var g = GameDataLoader.Daily.Gen(dailyDay);
+            Setup(g.ToLevel(), g.Cards);
+            if (g.Mod != "") Toast("Сегодня: " + g.Mod.ToLowerInvariant());
+        }
+
+        void Setup(Level L, string[] allowed)
+        {
+            level = L;
             SetField(level.IsSandbox ? Battle.Map : GameDataLoader.Fields.TryGetValue(level.Map, out var fl) ? fl : Field.Island);
             army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
-            cards = Level.Cards(levels, i, GameDataLoader.Data).Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray();
+            cards = allowed.Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray();
             selected = cards[0];
             holds[0].Clear(); holds[1].Clear();
             Toast(level.BanNote ?? level.Hint);
@@ -655,7 +674,15 @@ namespace BattleSim
                 if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus) || levels[i].IsSandbox) { if (col > 0) rows++; col = 0; heads.Add(rows); rows++; }
                 cells.Add((i, rows, col)); if (++col == perRow) { col = 0; rows++; }
             }
-            menuScroll = GUI.BeginScrollView(new Rect(0, h * 1.4f, W, H - h * 1.6f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
+            float top0 = campaign.All || campaign.Stars(2) >= 1 ? h * 2.7f : h * 1.4f;
+            menuScroll = GUI.BeginScrollView(new Rect(0, top0, W, H - top0 - h * .2f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
+            if (campaign.All || campaign.Stars(2) >= 1) // the daily challenge, once level 3 is won
+            {
+                string day = Daily.DayKey(DateTime.Now); var g = GameDataLoader.Daily.Gen(day); var rec = dailyRec.Of(day); int s = dailyRec.StreakOn(day);
+                string sub = string.Join(" · ", new[] { g.Title, g.Mod, s > 0 ? $"серия {s}" : "" }.Where(x => x != ""));
+                string st = rec != null && rec.Stars > 0 ? new string('★', rec.Stars) + new string('☆', 3 - rec.Stars) : "☆☆☆";
+                if (GUI.Button(new Rect(W * .1f, h * 1.25f, W * .8f, h * 1.3f), $"<b>Испытание дня</b>  {st}\n{sub}", button)) { LoadDaily(); ToPlacement(); return; }
+            }
             int hk = 0;
             foreach (var r in heads) GUI.Label(new Rect(0, r * ch, W - 20, ch), hk++ == 0 ? "После финала: испытания мастера" : "", small);
             foreach (var (i, row, c) in cells)
@@ -730,13 +757,27 @@ namespace BattleSim
             {
                 bool won = b > 0 && r == 0;
                 int stars = level.StarsFor(won, army.Spent);
-                if (!recorded) { recorded = true; if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); } }
+                if (!recorded)
+                {
+                    recorded = true; dailyLine = null;
+                    if (dailyDay != null) // the day's record and the streak
+                    {
+                        bool better = dailyRec.Result(dailyDay, won, stars, army.Spent); PlayerPrefs.SetString(DailyKey, dailyRec.Save()); PlayerPrefs.Save();
+                        var rec = dailyRec.Of(dailyDay); int s = dailyRec.StreakOn(dailyDay);
+                        string best = rec.Stars > 0 ? $"{new string('★', rec.Stars)} · {rec.Spent} золота" : "пока нет победы";
+                        string ser = string.CompareOrdinal(dailyRec.LastWin, dailyDay) >= 0 && s > 0 ? $"Серия побед: {s} {DailyRecord.Plural(s)} подряд" + (dailyRec.Best > s ? $" · рекорд {dailyRec.Best}" : "")
+                            : s > 0 ? $"Серия {s} {DailyRecord.Plural(s)}. Победи сегодня, чтобы продлить" : "Победи, чтобы начать серию";
+                        dailyLine = $"{(better ? "Новый рекорд дня" : "Лучшее сегодня")}: {best}\n{ser}";
+                    }
+                    else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
+                }
                 string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
                 string starLine = level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
                 GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
+                if (dailyLine != null) GUI.Label(new Rect(0, H * .36f + h * 3f, W, h * 1.6f), dailyLine, small);
                 if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) ToPlacement();
-                if (won && !level.IsSandbox && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
+                if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
                 return;
             }
             if (GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement();

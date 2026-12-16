@@ -69,5 +69,24 @@ namespace BattleSim.Tests
             }
             Assert.That(n, Is.GreaterThan(130));
         }
+    
+        [Test]
+        public void TheStreakGrowsDayByDayAndBreaksOnAGap()
+        {
+            var r = new DailyRecord();
+            Assert.That(r.Result("2026-12-01", false, 0, 0), Is.False);
+            Assert.That(r.StreakOn("2026-12-01"), Is.EqualTo(0));
+            r.Result("2026-12-01", true, 1, 900); r.Result("2026-12-02", true, 2, 800);
+            Assert.That(r.StreakOn("2026-12-02"), Is.EqualTo(2)); Assert.That(r.StreakOn("2026-12-03"), Is.EqualTo(2), "alive till the day after");
+            Assert.That(r.StreakOn("2026-12-04"), Is.EqualTo(0));
+            Assert.That(r.Result("2026-12-02", true, 3, 700), Is.True, "a better win of the same day");
+            r.Result("2026-12-05", true, 1, 900);
+            Assert.That(r.Streak, Is.EqualTo(1)); Assert.That(r.Best, Is.EqualTo(2));
+            var back = DailyRecord.Load(r.Save());
+            Assert.That(back.Of("2026-12-02").Stars, Is.EqualTo(3)); Assert.That(back.Of("2026-12-01").Tries, Is.EqualTo(2)); Assert.That(back.Best, Is.EqualTo(2));
+            Assert.That(DailyRecord.Load("junk").Streak, Is.EqualTo(0));
+            Assert.That(DailyRecord.ShiftDay("2026-12-31", 1), Is.EqualTo("2027-01-01"));
+            Assert.That(DailyRecord.Plural(1) + DailyRecord.Plural(3) + DailyRecord.Plural(12), Is.EqualTo("деньднядней"));
+        }
     }
 }

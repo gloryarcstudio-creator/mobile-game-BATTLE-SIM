@@ -19,6 +19,10 @@ namespace BattleSim
         /// <summary>The campaign of the prototype (levels.json), the sandbox last.</summary>
         public static List<Level> Levels => levels ?? (levels = Level.FromJson(Text("BattleSim/levels"), Data));
 
+        static Daily daily;
+        /// <summary>The daily challenge's generator (daily.json).</summary>
+        public static Daily Daily => daily ?? (daily = new Daily(Text("BattleSim/daily"), Data, Fields));
+
         static string Text(string path)
         {
             var asset = Resources.Load<TextAsset>(path);
