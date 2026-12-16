@@ -90,6 +90,7 @@ namespace BattleSim.Core
             "sunflower", "gardener", "thorn", "bamboo", "burdock", "nettle", // u27 flower folk
             "shard", "tuner", "druse", "prism", "spire", "diamond", // u28 crystal folk
             "pixie", "enchant", "stag", "shrinker", "gatekeeper", "whisper", // u29 fairy folk
+            "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen", // u30 jelly folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -123,6 +124,8 @@ namespace BattleSim.Core
             foreach (var u in Fighters.Where(u => u.Dead && u.Def.Texts.ContainsKey("pilot") && !u.Ejected && !u.Removed).ToList()) u.Eject();
             // a fallen bolete breaks up into mushroomlings
             foreach (var u in Fighters.Where(u => u.Dead && u.Def.Stats.ContainsKey("spawnN") && !u.Sprouted && !u.Removed).ToList()) Sprout(u);
+            // a wounded slime splits
+            foreach (var u in Fighters.Where(u => !u.Dead && u.Def.Stats.ContainsKey("split") && !u.Budded && !u.Removed && u.Hp < u.MaxHp * u.Def.Stat("split") && u.Y > -.2 && OnGround(u.X, u.Z)).ToList()) Bud(u);
             // a charm wears off, or ends with the siren, or when its own side has no other fighter left
             if (Fighters.Any(u => u.Team0 != null))
                 foreach (var u in Fighters.ToList())
@@ -950,6 +953,15 @@ namespace BattleSim.Core
             q.BroodT = q.Def.Stat("brood");
         }
 
+        /// <summary>A slimelet jumps out at the wounded slime's side (where that is off the land, at his feet), and the slime shrinks a little.</summary>
+        void Bud(Fighter u)
+        {
+            u.Budded = true; double a = u.Face + 1.6;
+            double x = u.X + Math.Sin(a) * .9, z = u.Z + Math.Cos(a) * .9; if (!OnGround(x, z)) { x = u.X; z = u.Z; }
+            var g = Add(new Placement(u.Def.Texts["splitOf"], u.Team, x, z));
+            g.Master = u; g.Face = u.Face; g.VY = 4;
+        }
+
         /// <summary>spawnN mushroomlings pop up round a fallen bolete, each facing away from him; none if he went into the sea.</summary>
         void Sprout(Fighter u)
         {
@@ -1323,6 +1335,24 @@ namespace BattleSim.Core
                 {
                     // a trap stays set where it lands (in the sea it is lost)
                     if (OnGround(p.TX, p.TZ)) Traps.Add(new Trap { Team = p.Team, Src = p.Source, X = p.TX, Z = p.TZ, T = 30 });
+                    continue;
+                }
+                if (p.Kind == "glob")
+                {
+                    // the glob splats where it lands: a little harm round it, and on land (while fewer than lobMax of hers are about) a slimelet pops out
+                    if (!OnGround(p.TX, p.TZ)) continue;
+                    foreach (var u in alive[1 - p.Team].ToList())
+                    {
+                        if (u.Dead) continue;
+                        double dx = u.X - p.TX, dz = u.Z - p.TZ;
+                        if (dx * dx + dz * dz < (p.Aoe + u.R) * (p.Aoe + u.R)) u.Hurt(p.Damage * Rand(.85, 1.15), dx != 0 ? dx : .01, dz, .5, 0, true, p.Source);
+                    }
+                    var s0 = p.Source;
+                    if (Fighters.Count(a => a.Master == s0 && !a.Dead && !a.Removed) < s0.Def.Stat("lobMax"))
+                    {
+                        var g = Add(new Placement("slimelet", p.Team, p.TX, p.TZ));
+                        g.Master = s0; g.Face = Math.Atan2(p.TX - p.SX, p.TZ - p.SZ); g.VY = 3;
+                    }
                     continue;
                 }
                 if (p.Kind == "spore")
@@ -1779,6 +1809,11 @@ namespace BattleSim.Core
         /// <summary>Hushed by an owl: no spell, song, call or healing.</summary>
         public double SilT;
         /// <summary>A frog (an enchantress's hex), moonlit (shots pass through), fairy dust in his eyes (dzK odds a blow goes astray), shrunk (ShrS as tall, ShrK as strong).</summary>
+        /// <summary>A slime has split; a jelly king is in the air; drops merged into this one and his blow's strength; shots stuck in the aspic.</summary>
+        public bool Budded, Leaping;
+        public int MrgL; public double MrgK;
+        public List<double> JcS;
+        double? lpT; double jcT, mrgCk;
         public double FrogT, MoonT, DzT, DzK, ShrT, ShrS = 1, ShrK = 1, ShrM = 1;
         /// <summary>Where he stood when the battle began (a fairy ring sends him back there).</summary>
         public double HomeX, HomeZ;
@@ -1919,6 +1954,9 @@ namespace BattleSim.Core
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (src != null && src.ShrT > 0 && src != this) amount *= src.ShrK; // a shrunk one strikes softer
+            if (src != null && src.MrgK > 0 && src != this) amount *= src.MrgK; // a merged drop strikes harder
+            if (src != null && src.Def.Stats.ContainsKey("mimic") && src != this && !ranged && src.Team != Team && Def.Damage > 0 && amount > 0) { double m = Def.Damage * src.Def.Stat("mimic") * (src.ShrT > 0 ? src.ShrK : 1); if (m > amount) amount = m; } // the copycat strikes as hard as his foe
+            if (Def.Stats.ContainsKey("jcK") && ranged && amount > 0 && src != null && src != this && src.Team != Team) amount = JellyCatch(amount); // a shot sinks into the aspic
             if (Def.Stats.ContainsKey("nameK") && src != null && src != this && src.Team != Team && amount > 0 && NmSet != null && NmSet.Contains(src)) amount *= Def.Stat("nameK"); // a foe whose name the whisperer knows
             if (StoneT > 0) { amount *= .5; knock = lift = 0; } // stone takes half and does not budge
             if (FrogT > 0) { knock *= .3; lift = 0; } // a frog is hardly pushed and never thrown up
@@ -2487,7 +2525,7 @@ namespace BattleSim.Core
             X += KX * dt; Z += KZ * dt;
             bool g = Y > -1 && (Battle.OnGround(X, Z) || (d.Has("fly") && !Dead)), sinking = Dead && DeadT > 6;
             if (RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; }
-            if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); Y = 0; VY = 0; } // a flung foe crashes down
+            if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); if (Leaping) LeapLand(); Y = 0; VY = 0; } // a flung foe crashes down
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-(SlickT > 0 ? SlickFr : 6) * dt) : Math.Exp(-.3 * dt); // on a skater's glaze he slides on
             KX *= fr; KZ *= fr;
@@ -2550,7 +2588,9 @@ namespace BattleSim.Core
                 }
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
+            if (d.Stats.ContainsKey("jcK") && !Dead && JcS != null && JcS.Count > 0 && (jcT -= dt) <= 0) JellyFling(); // the aspic shakes the shots out
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
+            if (d.Stats.ContainsKey("merge") && !Dead) MergeTick(dt); // a wounded drop flows into another
             if (d.Stats.ContainsKey("gate")) { if (gateT == null) gateT = d.Stat("gate0"); else if (gateT > 0) gateT -= dt; } // the fairy ring opens again
             if (ShrT > 0 && !Dead) ShrinkTick(dt); // a shrunk foe grows back in time
             if (HchN > 0 && !Dead) HitchTick(dt); // burrs prick and pass on
@@ -2812,6 +2852,7 @@ namespace BattleSim.Core
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
             }
+            if (d.Stats.ContainsKey("leap") && grounded) { lpT = (lpT ?? 2) - dt; if (lpT <= 0) lpT = LeapAt() ? d.Stat("leap") : .4; } // the jelly king springs
             if (d.Stats.ContainsKey("grow")) b.DruseTick(this, dt); // a druse: the eighth crystal bursts them all
             if (d.Stats.ContainsKey("prick") && (prT = (prT ?? .5) - dt) <= 0)
             {
@@ -3186,6 +3227,7 @@ namespace BattleSim.Core
                 case "fire":
                 case "dart":
                 case "shard":
+                case "glob":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
                     break;
@@ -3371,7 +3413,7 @@ namespace BattleSim.Core
                     if (score < bd) { bd = score; best = f; }
                 }
             }
-            else if (Def.Id == "bee" || Def.Id == "puffball")
+            else if (Def.Id == "bee" || Def.Id == "puffball" || Def.Id == "slinger")
             {
                 // the densest group in range (armour does not matter to bees), not one already in a friendly swarm; else walk to the nearest foe
                 double R0 = Def.Range + R, A2 = (Def.Stat("aoe") + .3) * (Def.Stat("aoe") + .3);
@@ -4442,6 +4484,79 @@ namespace BattleSim.Core
         static bool Hushable(Fighter v) => v.Def.Kind == "heal" || v.Def.Kind == "aura";
 
         /// <summary>The owl's screech: every foe within hushR of the mark is struck, the casters there are hushed, the hidden shown.</summary>
+        /// <summary>The jelly king springs onto the foe with the most foes round it, 4 to leapR m off, on land.</summary>
+        bool LeapAt()
+        {
+            var d = Def; double A2 = d.Stat("leapAoe") * d.Stat("leapAoe"); Fighter best = null; double bs = 0;
+            foreach (var f in b.Alive(1 - Team))
+            {
+                if (f.Dead || f.Under || f.Def.Has("fly") || f.Y > .3) continue;
+                double dd = Battle.Hypot(f.X - X, f.Z - Z); if (dd < 4 || dd > d.Stat("leapR") || !Battle.OnGround(f.X, f.Z)) continue;
+                int n = 0; foreach (var o in b.Alive(1 - Team)) if (!o.Dead && !o.Def.Has("fly") && Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) n++;
+                double sc = n * 10 - dd * .1; if (sc > bs) { bs = sc; best = f; }
+            }
+            if (best == null) return false;
+            double bx = best.X - X, bz = best.Z - Z, D = Battle.Hypot(bx, bz); bx /= D; bz /= D;
+            double vy = 9, a = Math.Exp(-.3 * 2 * vy / 24), air = (1 - a) / .3, k = D / (air + a / 6);
+            KX = bx * k; KZ = bz * k; VY = vy; Leaping = true; Face = Math.Atan2(bx, bz); Wake = .3; Attacking = .5;
+            return true;
+        }
+
+        /// <summary>He crashes down: leapDmg to every foe within leapAoe (less towards the edge), knocked flat, outward.</summary>
+        void LeapLand()
+        {
+            Leaping = false; KX *= .2; KZ *= .2; var d = Def; double R0 = d.Stat("leapAoe");
+            if (!Dead) foreach (var f in b.Alive(1 - Team).ToList())
+            {
+                if (f.Dead || f.Def.Has("fly") || f.Def.Has("ethereal") || f.Under) continue;
+                double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz); if (dd > R0 + f.R) continue;
+                double k = 1 - dd / (R0 + f.R) * .5; f.Hurt(d.Stat("leapDmg") * k * b.Rand(.9, 1.1), dd > .01 ? dx : .01, dz, 4 * k, 2.5 * k, false, this);
+            }
+        }
+
+        /// <summary>A drop at mergeAt of her health or less flows into the nearest other drop of her side within mergeR m that has room for her (looked at four times a second).</summary>
+        void MergeTick(double dt)
+        {
+            var d = Def; if ((mrgCk -= dt) > 0) return; mrgCk = .25;
+            if (Hp > MaxHp * d.Stat("mergeAt") || Inside != null || Under || FrogT > 0 || Y > .3) return;
+            Fighter best = null; double bd = d.Stat("mergeR") * d.Stat("mergeR");
+            foreach (var v in b.Alive(Team))
+            {
+                if (v == this || v.Def.Id != Def.Id || v.Dead || v.Removed || v.Inside != null || v.Under || v.FrogT > 0 || v.Y > .3 || MrgL + v.MrgL + 1 > d.Stat("merge")) continue;
+                double q = Battle.Sq(v.X - X, v.Z - Z); if (q < bd) { bd = q; best = v; }
+            }
+            if (best != null) MergeInto(best);
+        }
+        void MergeInto(Fighter v)
+        {
+            var d = v.Def; int L = v.MrgL + MrgL + 1;
+            v.MaxHp += MaxHp; v.Hp = Math.Min(v.MaxHp, v.Hp + Hp + MaxHp * d.Stat("mergeHeal")); v.MrgL = L; v.MrgK = 1 + d.Stat("mergeK") * L;
+            v.R = d.Radius * (1 + d.Stat("mergeS") * L); v.Mass = d.Mass * (L + 1) * (v.ShrT > 0 ? v.ShrM : 1);
+            Remove();
+        }
+
+        /// <summary>The shot sinks into the aspic: he takes jcK of it, the rest is kept for JellyFling (when he is full, it strikes in full).</summary>
+        double JellyCatch(double amount)
+        {
+            var d = Def; if (JcS == null) JcS = new List<double>(); if (JcS.Count >= d.Stat("jcN")) return amount;
+            if (JcS.Count == 0) jcT = d.Stat("jcEvery"); JcS.Add(amount); if (JcS.Count >= d.Stat("jcN")) jcT = 0;
+            return amount * d.Stat("jcK");
+        }
+        /// <summary>He shakes, and every stuck shot flies out at the foes within jcR m, nearest first and round again, for jcOut of its harm.</summary>
+        void JellyFling()
+        {
+            var d = Def; double R2 = d.Stat("jcR") * d.Stat("jcR");
+            var fs = b.Alive(1 - Team).Where(f => !f.Dead && !f.Removed && !f.Under && f.Inside == null && !f.Def.Has("decoy") && Battle.Sq(f.X - X, f.Z - Z) < R2).ToList();
+            if (fs.Count == 0) { jcT = .3; return; }
+            fs = fs.OrderBy(f => Battle.Sq(f.X - X, f.Z - Z)).ToList();
+            var st = JcS; JcS = new List<double>(); Attacking = .3;
+            for (int i = 0; i < st.Count; i++)
+            {
+                var t = fs[i % fs.Count]; if (t.Dead) continue; double L = Battle.Hypot(t.X - X, t.Z - Z); if (L == 0) L = 1;
+                t.Hurt(st[i] * d.Stat("jcOut"), (t.X - X) / L, (t.Z - Z) / L, .6, .1, true, this);
+            }
+        }
+
         /// <summary>The stag calls the moonlight on every friend within moonR (not himself): at least moonMin of them, and a foe within 16.</summary>
         bool MoonCall()
         {
@@ -4484,7 +4599,7 @@ namespace BattleSim.Core
         void ShrinkTick(double dt)
         {
             if ((ShrT -= dt) > 0) return;
-            ShrT = 0; ShrS = 1; Mass = Def.Mass;
+            ShrT = 0; ShrS = 1; Mass = Def.Mass * (MrgL + 1); // a merged drop keeps its bulk
         }
 
         static bool GateOk(Fighter v) => !(v.Dead || v.Removed || v.Under || v.Inside != null || v.Arc != null || v.Def.Has("decoy") || v.Hidden || v.Rooted || v.Y > .3 || !Battle.OnGround(v.HomeX, v.HomeZ));

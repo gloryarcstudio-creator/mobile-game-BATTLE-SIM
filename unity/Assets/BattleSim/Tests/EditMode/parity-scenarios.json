@@ -2766,6 +2766,102 @@
     "time": 30.5,
     "runs": 200
    }
+  },
+  {
+   "name": "slimes-vs-brawlers",
+   "groups": [
+    ["slime", 0, 6, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.725,
+    "time": 12.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "slingers-vs-brawlers",
+   "groups": [
+    ["slinger", 0, 3, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.495,
+    "time": 14.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "jking-vs-brawlers",
+   "groups": [
+    ["jking", 0, 1, 6],
+    ["brawler", 0, 7, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.42,
+    "time": 16.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "droplets-vs-brawlers",
+   "groups": [
+    ["droplet", 0, 12, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.435,
+    "time": 11,
+    "runs": 200
+   }
+  },
+  {
+   "name": "mimics-vs-hammers",
+   "groups": [
+    ["mimic", 0, 4, 6],
+    ["brawler", 0, 1, 6],
+    ["hammer", 1, 5, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.365,
+    "time": 12.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "studens-vs-archers",
+   "groups": [
+    ["studen", 0, 2, 6],
+    ["archer", 1, 12, 10],
+    ["brawler", 1, 3, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.525,
+    "time": 20.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "jelly-vs-people",
+   "groups": [
+    ["slime", 0, 1, 6],
+    ["slinger", 0, 1, 10],
+    ["jking", 0, 1, 6],
+    ["droplet", 0, 2, 6],
+    ["mimic", 0, 1, 6],
+    ["studen", 0, 1, 6],
+    ["brawler", 1, 9, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.615,
+    "time": 24.3,
+    "runs": 200
+   }
   }
  ]
 }

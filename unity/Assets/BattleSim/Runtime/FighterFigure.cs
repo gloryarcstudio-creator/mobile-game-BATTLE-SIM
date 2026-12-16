@@ -97,6 +97,13 @@ namespace BattleSim
                 Part(PrimitiveType.Cube, fig.body, new Vector3(-r * 1.5f, h * .6f, -r * .2f), new Vector3(r * 1.8f, .06f, r * 1f), BattleView.Hex(0x8a6a48)).localRotation = Quaternion.Euler(0, 0, 22);
                 Part(PrimitiveType.Cube, fig.body, new Vector3(r * 1.5f, h * .6f, -r * .2f), new Vector3(r * 1.8f, .06f, r * 1f), BattleView.Hex(0x8a6a48)).localRotation = Quaternion.Euler(0, 0, -22);
             }
+            else if (def.Race == "jelly")
+            {
+                // the jelly folk: a wobbly blob in the team colour with two eyes (the aspic is a block)
+                if (def.Id == "studen") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .45f, 0), new Vector3(r * 1.9f, h * .9f, r * 1.9f), team);
+                else Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 2.1f, h * .8f, r * 2.1f), team);
+                for (int k = -1; k <= 1; k += 2) Part(PrimitiveType.Sphere, fig.body, new Vector3(k * r * .35f, h * .6f, r * .85f), Vector3.one * Mathf.Max(.08f, r * .22f), BattleView.Hex(0x1e1e24));
+            }
             else if (def.Has("pet"))
             {
                 // a hound: a low body on four short legs, head forward
@@ -155,6 +162,20 @@ namespace BattleSim
                 case "spore":
                 case "aura" when def.Race == "insect":
                 case "dart" when def.Race == "insect":
+                    break;
+                case "melee" when def.Stats.ContainsKey("leap"): // the jelly king: a golden crown
+                    for (int k = 0; k < 5; k++) Part(PrimitiveType.Cube, fig.body, new Vector3(Mathf.Sin(k * 1.257f) * r * .45f, h * .9f, Mathf.Cos(k * 1.257f) * r * .45f), new Vector3(.12f, .3f, .12f), BattleView.Hex(0xf2c94c));
+                    break;
+                case "melee" when def.Stats.ContainsKey("jcK"): // the aspic: a cherry on top
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.0f, 0), Vector3.one * .25f, BattleView.Hex(0xd8202a));
+                    break;
+                case "melee" when def.Stats.ContainsKey("mimic"): // the copycat: a little mirror
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.0f, 0), new Vector3(.4f, .03f, .4f), BattleView.Hex(0xd8e4f0)).localRotation = Quaternion.Euler(90, 0, 0);
+                    break;
+                case "glob": // the slinger: a sling of jelly
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(r * 1.1f, h * .6f, r * .3f), Vector3.one * .25f, BattleView.Hex(0x9ef07a));
+                    break;
+                case "melee" when def.Race == "jelly": // a slime, a slimelet or a drop: no weapon
                     break;
                 case "melee" when def.Has("pet"): // a hound needs no weapon
                     break;
@@ -720,7 +741,10 @@ namespace BattleSim
             if (moonlit != null) moonlit.gameObject.SetActive(f.MoonT > 0);
             if (f.DzT > 0 && dust == null) dust = Part(PrimitiveType.Sphere, transform, new Vector3(0, 2.4f, 0), Vector3.one * .2f, BattleView.Hex(0xfff2a0)); // fairy dust round his head
             if (dust != null) { dust.gameObject.SetActive(f.DzT > 0); dust.localPosition = new Vector3(Mathf.Sin(Time.time * 6) * .3f, 2.4f, Mathf.Cos(Time.time * 6) * .3f); }
-            if (f.ShrT > 0) body.localScale *= (float)f.ShrS; // shrunk by a fairy spark
+            if (f.ShrT > 0) body.localScale *= (float)f.ShrS;
+            if (f.Budded) body.localScale *= .84f; // a slime that split is a little smaller
+            if (f.MrgL > 0) body.localScale *= 1 + (float)f.Def.Stat("mergeS") * f.MrgL; // drops merged into this one
+            if (f.Leaping) body.localScale = new Vector3(body.localScale.x * .85f, body.localScale.y * 1.25f, body.localScale.z * .85f); // the jelly king stretched in the air // shrunk by a fairy spark
             if (f.TallN > 0) body.localScale *= 1 + .045f * f.TallN; // a bamboo man grows taller
             if (f.LagT > 0 && lag == null) lag = Part(PrimitiveType.Cylinder, transform, new Vector3(0, .04f, 0), new Vector3((float)f.R * 2 + .8f, .02f, (float)f.R * 2 + .8f), BattleView.Hex(0xe8c878)); // time slowed by a bell: an amber ring under him
             if (lag != null) lag.gameObject.SetActive(f.LagT > 0);

@@ -36,9 +36,9 @@ namespace BattleSim.Tests
             foreach (var u in data.FightersOf("people"))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
             Assert.That(Battle.IsSupported(data.Unit("hound")), Is.True, "the houndsman's hounds");
-            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")).Concat(data.FightersOf("dwarf")).Concat(data.FightersOf("lizard")).Concat(data.FightersOf("sea")).Concat(data.FightersOf("sky")).Concat(data.FightersOf("goblin")).Concat(data.FightersOf("giant")).Concat(data.FightersOf("insect")).Concat(data.FightersOf("shroom")).Concat(data.FightersOf("ice")).Concat(data.FightersOf("sand")).Concat(data.FightersOf("wild")).Concat(data.FightersOf("drake")).Concat(data.FightersOf("star")).Concat(data.FightersOf("gear")).Concat(data.FightersOf("flora")).Concat(data.FightersOf("gem")).Concat(data.FightersOf("fae")))
+            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")).Concat(data.FightersOf("dwarf")).Concat(data.FightersOf("lizard")).Concat(data.FightersOf("sea")).Concat(data.FightersOf("sky")).Concat(data.FightersOf("goblin")).Concat(data.FightersOf("giant")).Concat(data.FightersOf("insect")).Concat(data.FightersOf("shroom")).Concat(data.FightersOf("ice")).Concat(data.FightersOf("sand")).Concat(data.FightersOf("wild")).Concat(data.FightersOf("drake")).Concat(data.FightersOf("star")).Concat(data.FightersOf("gear")).Concat(data.FightersOf("flora")).Concat(data.FightersOf("gem")).Concat(data.FightersOf("fae")).Concat(data.FightersOf("jelly")))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
-            Assert.That(Battle.IsSupported(data.Unit("slime")), Is.False, "other races come later");
+            Assert.That(Battle.IsSupported(data.Unit("snipper")), Is.False, "other races come later");
         }
 
         [Test]
