@@ -57,6 +57,21 @@ namespace BattleSim
                     if (!def.Has("fly")) { fig.wings = w; w.gameObject.SetActive(false); }
                 }
             }
+            else if (def.Id == "sandworm")
+            {
+                // a great sandworm rearing out of the dunes: a ringed body bending up to a round maw
+                for (int k = 0; k < 4; k++)
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, .5f + k * .55f, -r * .9f + k * r * .45f), Vector3.one * r * (1.5f - k * .15f), BattleView.Hex(k % 2 == 0 ? 0xc9a466 : 0xb08a50));
+                Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, .9f, -r * .45f), new Vector3(r * 1.6f, .1f, r * 1.6f), team);
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, 2.2f, r * .55f), new Vector3(r * .8f, r * .5f, .2f), BattleView.Hex(0x5a2a1a));
+            }
+            else if (def.Id == "mirage")
+            {
+                // a shimmering sand warrior: pale gold all over
+                Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), BattleView.Hex(0xffe2a0));
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(0xfff0c8));
+                Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xffe8b0));
+            }
             else if (def.Race == "shroom")
             {
                 // a mushroom: a pale stem with a sash in the army's colour under a broad cap
@@ -96,7 +111,7 @@ namespace BattleSim
             else
             {
                 Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * .4f, 0), new Vector3(r * 1.6f, h * .4f, r * 1.6f), team);
-                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : def.Race == "ice" ? 0xcfe8f5 : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
+                Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * .95f, 0), Vector3.one * r * 1.1f, BattleView.Hex(def.Race == "dwarf" ? 0xe8b890 : def.Race == "orc" ? 0x7fae5a : def.Race == "demon" ? 0xc8453a : def.Race == "elf" ? 0xf6dcc0 : def.Race == "undead" ? 0xe8e0c8 : def.Race == "lizard" ? 0x7fb04a : def.Race == "sea" ? 0x8fd0d8 : def.Race == "goblin" ? 0x9cc23a : def.Race == "giant" ? 0xb8a890 : def.Race == "ice" ? 0xcfe8f5 : def.Id == "genie" ? 0x6fa8e0 : def.Race == "sand" ? 0xd8b07a : 0xf1c9a0)); // orcs are green, demons red, elves pale, the undead bone-white, lizards scaly green
                 if (def.Race == "dwarf") Part(PrimitiveType.Cube, fig.body, new Vector3(0, h * .78f, r * .45f), new Vector3(r * 1.1f, h * .35f, .2f), BattleView.Hex(0xb8743a)); // a big beard
                 if (def.Has("fly")) // wings: the sky folk fly
                 {
@@ -111,7 +126,8 @@ namespace BattleSim
             }
             switch (def.Kind)
             {
-                case "melee" when def.Race == "insect" || def.Race == "shroom": // an insect or a mushroom has its weapons on it
+                case "melee" when def.Race == "insect" || def.Race == "shroom" || def.Id == "sandworm": // an insect, a mushroom or the sandworm has its weapons on it
+                case "decoy":
                 case "spore":
                 case "aura" when def.Race == "insect":
                 case "dart" when def.Race == "insect":
@@ -310,6 +326,10 @@ namespace BattleSim
                 case "melee" when def.Race == "demon": // an imp: a little trident
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .6f, r * .3f), new Vector3(.05f, .05f, .8f), BattleView.Hex(0x2a2226));
                     break;
+                case "melee" when def.Stats.ContainsKey("heat"): // a sun priest: a gold sun disc behind his head
+                    Part(PrimitiveType.Cylinder, fig.body, new Vector3(0, h * 1.0f, -r * .7f), new Vector3(r * 2.2f, .04f, r * 2.2f), BattleView.Hex(0xf2c94c)).localRotation = Quaternion.Euler(90, 0, 0);
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0xc8a050));
+                    break;
                 case "melee":
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .55f, r * .5f), new Vector3(.08f, .08f, .9f), BattleView.Hex(0xd8d8e0));
                     break;
@@ -385,6 +405,13 @@ namespace BattleSim
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .9f, h * .8f, r * .2f), new Vector3(.06f, h * 1.4f, .06f), BattleView.Hex(0xe8dcc0));
                     Part(PrimitiveType.Sphere, fig.body, new Vector3(r * .9f, h * 1.5f, r * .2f), Vector3.one * .25f, BattleView.Hex(0xf2ead8));
                     break;
+                case "aura" when def.Has("mirage"): // a weaver: a veil of gold gauze over her head
+                    Part(PrimitiveType.Sphere, fig.body, new Vector3(0, h * 1.02f, -r * .1f), Vector3.one * r * 1.25f, BattleView.Hex(0xf2d79a));
+                    break;
+                case "spin": // a whirl: a curved blade in each hand
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(r * 1.1f, h * .55f, r * .4f), new Vector3(.06f, .06f, .8f), BattleView.Hex(0xd8d8e0));
+                    Part(PrimitiveType.Cube, fig.body, new Vector3(-r * 1.1f, h * .55f, r * .4f), new Vector3(.06f, .06f, .8f), BattleView.Hex(0xd8d8e0));
+                    break;
                 case "aura": // a banner on a pole
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .8f, h * .9f, 0), new Vector3(.06f, h * 1.6f, .06f), BattleView.Hex(0x8a5a2b));
                     Part(PrimitiveType.Cube, fig.body, new Vector3(r * .8f, h * 1.5f, -.35f), new Vector3(.04f, .5f, .7f), BattleView.Hex(0xf2c94c));
@@ -456,6 +483,8 @@ namespace BattleSim
             if (f.ConfT > 0 && daze == null) daze = Part(PrimitiveType.Sphere, transform, new Vector3(.3f, 2.5f, 0), Vector3.one * .2f, BattleView.Hex(0xc89af0)); // befuddled by a dizzycap
             if (daze != null) { daze.gameObject.SetActive(f.ConfT > 0); daze.localPosition = new Vector3(Mathf.Sin(Time.time * 6) * .35f, 2.5f, Mathf.Cos(Time.time * 6) * .35f); }
             if (f.SleepT > 0) body.localRotation = Quaternion.Euler(0, 0, 14); // asleep: leaning a little
+            if (f.SunT > 0) body.localRotation = Quaternion.Euler(0, 0, 40); // fainted in the heat
+            if (f.SpinT > 0) body.localRotation = Quaternion.Euler(0, Time.time * 860 % 360, 0); // a whirl spinning
             if (f.DodgeT > 0) body.localPosition = new Vector3(Mathf.Sin((float)f.DodgeT / .3f * Mathf.PI) * .35f, 0, 0); else body.localPosition = Vector3.zero; // a dancer's slip aside
             if (f.Arc != null) body.localRotation = Quaternion.Euler(-90 * (float)f.Arc.Progress, 0, 0); // hurled: tumbling head first through the air
         }

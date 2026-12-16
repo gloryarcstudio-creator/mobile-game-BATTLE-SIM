@@ -36,9 +36,9 @@ namespace BattleSim.Tests
             foreach (var u in data.FightersOf("people"))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
             Assert.That(Battle.IsSupported(data.Unit("hound")), Is.True, "the houndsman's hounds");
-            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")).Concat(data.FightersOf("dwarf")).Concat(data.FightersOf("lizard")).Concat(data.FightersOf("sea")).Concat(data.FightersOf("sky")).Concat(data.FightersOf("goblin")).Concat(data.FightersOf("giant")).Concat(data.FightersOf("insect")).Concat(data.FightersOf("shroom")).Concat(data.FightersOf("ice")))
+            foreach (var u in data.FightersOf("orc").Concat(data.FightersOf("demon")).Concat(data.FightersOf("elf")).Concat(data.FightersOf("undead")).Concat(data.FightersOf("dwarf")).Concat(data.FightersOf("lizard")).Concat(data.FightersOf("sea")).Concat(data.FightersOf("sky")).Concat(data.FightersOf("goblin")).Concat(data.FightersOf("giant")).Concat(data.FightersOf("insect")).Concat(data.FightersOf("shroom")).Concat(data.FightersOf("ice")).Concat(data.FightersOf("sand")))
                 Assert.That(Battle.IsSupported(u), Is.True, u.Id);
-            Assert.That(Battle.IsSupported(data.Unit("weaver")), Is.False, "other races come later");
+            Assert.That(Battle.IsSupported(data.Unit("were")), Is.False, "other races come later");
         }
 
         [Test]
