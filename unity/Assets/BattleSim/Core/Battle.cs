@@ -91,6 +91,7 @@ namespace BattleSim.Core
             "shard", "tuner", "druse", "prism", "spire", "diamond", // u28 crystal folk
             "pixie", "enchant", "stag", "shrinker", "gatekeeper", "whisper", // u29 fairy folk
             "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen", // u30 jelly folk
+            "snipper", "planer", "pdragon", "teller", "screener", "clerk", // u31 paper folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -137,6 +138,7 @@ namespace BattleSim.Core
                 }
             alive[0].Clear(); alive[1].Clear(); deep[0] = deep[1] = 0;
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) { if (u.Under) deep[u.Team]++; else alive[u.Team].Add(u); }
+            Regs.Clear(); for (int t = 0; t < 2; t++) foreach (var u in alive[t]) if (u.Def.Stats.ContainsKey("regR")) Regs.Add(u); // the registrars on the field
             Time += dt;
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
@@ -148,6 +150,8 @@ namespace BattleSim.Core
             foreach (var u in Fighters.Where(u => u.Dead && u.Def.Stats.ContainsKey("rise") && !u.Rose && !u.Removed && u.DeadT >= u.Def.Stat("rise")).ToList()) RiseBones(u);
             foreach (var nc in Fighters.Where(u => u.Def.Id == "necro" && !u.Dead && !u.Removed).ToList()) Raise(nc, dt);
             ReleasePacks();
+            // a snipper cuts out the fallen in paper
+            foreach (var c in Fighters.Where(u => u.Dead && !u.Removed && !u.Copied && u.LastBy != null && u.LastBy.Def.Stats.ContainsKey("copyMax") && u.DeadT >= .35 && u.DeadT < 2).ToList()) CutCopy(c.LastBy, c);
             foreach (var w in Fighters.Where(u => u.Def.Has("mirage") && !u.Dead && !u.Removed).ToList()) Weave(w, dt);
             foreach (var q in Fighters.Where(u => u.Def.Stats.ContainsKey("brood") && !u.Dead && !u.Removed).ToList()) Brood(q, dt);
             // every other step the fighters move in reverse order, so neither side always acts first (the prototype's flip)
@@ -160,6 +164,7 @@ namespace BattleSim.Core
             UpdateShots(dt);
             UpdateBolts(dt);
             UpdateHooks(dt);
+            UpdatePlanes(dt);
             UpdateFalcons(dt);
             UpdateSwarms(dt);
             UpdateClouds(dt);
@@ -278,7 +283,7 @@ namespace BattleSim.Core
         /// <summary>A resonator's link: harm to one of the linked is shared out among them all, and dulled.</summary>
         public sealed class Link { public List<Fighter> M; public double T, Total, Fx; public Fighter Src; public int Team; public bool On = true; }
         public readonly List<Link> Links = new List<Link>();
-        internal bool linkSharing, refracting;
+        internal bool linkSharing, refracting, screening;
 
         bool LinkUp(Fighter tn)
         {
@@ -494,7 +499,7 @@ namespace BattleSim.Core
             foreach (var c in Fighters)
             {
                 if (!c.Dead || c.Removed || c.Team != rv.Team || c.Raised || c.Revived || c.Master != null || c.Def.Has("pet") || (c.Def.Stats.ContainsKey("rise") && !c.Rose) || c.Def.Cost > d.Stat("reviveMax") ||
-                    c.Def.Stats.ContainsKey("revive") || c.DeadT < .5 || c.DeadT > 10 || c.Y < -.2 || c.Y > .5 || !OnGround(c.X, c.Z)) continue;
+                    c.Def.Stats.ContainsKey("revive") || c.Def.Stats.ContainsKey("segN") || c.DeadT < .5 || c.DeadT > 10 || c.Y < -.2 || c.Y > .5 || !OnGround(c.X, c.Z)) continue;
                 double dd = Sq(c.X - rv.X, c.Z - rv.Z);
                 if (dd <= R2) cs.Add((c.Def.Cost - dd * .1, c));
             }
@@ -666,7 +671,7 @@ namespace BattleSim.Core
             }
         }
 
-        internal static bool OnIce(Fighter v) => !v.Dead && !v.Removed && !v.Under && !v.Def.Has("fly") && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && !(v.PlgT > 0) && !(v.IceT > 0) && !(v.StoneT > 0) && v.RideH == null && v.Y < .3 && v.Y > -.1;
+        internal static bool OnIce(Fighter v) => !v.Dead && !v.Removed && !v.Under && !v.Def.Has("fly") && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && !v.Def.Stats.ContainsKey("segN") && !(v.PlgT > 0) && !(v.IceT > 0) && !(v.StoneT > 0) && v.RideH == null && v.Y < .3 && v.Y > -.1;
 
         void TickFloes(double dt)
         {
@@ -951,6 +956,70 @@ namespace BattleSim.Core
             a0.Master = q; a0.Face = q.Face;
             q.Attacking = .8; q.Hatched++;
             q.BroodT = q.Def.Stat("brood");
+        }
+
+        /// <summary>The registrars alive now (rebuilt each step).</summary>
+        internal readonly List<Fighter> Regs = new List<Fighter>();
+
+        /// <summary>A flat paper copy of a fighter the snipper cut down stands up at the body and fights for his side (not of a pet, a giant, a copy, nor one lost in the sea).</summary>
+        void CutCopy(Fighter s, Fighter c)
+        {
+            var d = c.Def; if (s.Dead || s.Removed || s.Paper || c.Paper || c.Inside != null || d.Has("pet") || d.Has("decoy") || d.Radius > .9 || c.Y < -.2 || !OnGround(c.X, c.Z)) return;
+            if (Fighters.Count(a => a.Master == s && a.Paper && !a.Dead && !a.Removed) >= s.Def.Stat("copyMax")) return;
+            c.Copied = true;
+            var g = Add(new Placement(d.Id, s.Team, c.X, c.Z));
+            g.Paper = true; g.Master = s; g.Face = s.Face; g.VY = 3; g.Wake = Math.Max(g.Wake, .4);
+            g.Hp = g.MaxHp = Math.Round(d.Hp * s.Def.Stat("copyHp"), MidpointRounding.AwayFromZero); if (d.Stats.ContainsKey("pack")) g.Slipped = true; // a copied houndsman brings no hounds
+        }
+
+        /// <summary>A paper plane: out along its line planeOver past the mark, a half circle, and back to her hand, cutting every foe it passes once each way.</summary>
+        public sealed class Plane { public int Team; public Fighter Src; public double X, Z, UX, UZ, Left, A, Side, Dmg, HX, HZ, Back, NX, NZ, OX, OZ, CX, CZ; public int Ph; public readonly List<Fighter> Hit = new List<Fighter>(); }
+        public readonly List<Plane> Planes = new List<Plane>();
+        internal void ThrowPlane(Fighter from, Fighter t)
+        {
+            var d = from.Def; double dx = t.X - from.X, dz = t.Z - from.Z, L = Hypot(dx, dz); if (L == 0) L = 1;
+            var p = new Plane { Team = from.Team, Src = from, X = from.X + dx / L * .5, Z = from.Z + dz / L * .5, UX = dx / L, UZ = dz / L, Left = Math.Min(L, d.Range + from.R) + d.Stat("planeOver"), Side = Rand(0, 1) < .5 ? -1 : 1, Dmg = d.Damage, HX = from.X, HZ = from.Z };
+            from.PlaneOut = p; Planes.Add(p); StepPlane(p, 0);
+        }
+        void UpdatePlanes(double dt)
+        {
+            for (int i = Planes.Count - 1; i >= 0; i--) { var p = Planes[i]; if (StepPlane(p, dt)) { if (p.Src.PlaneOut == p) p.Src.PlaneOut = null; Planes.RemoveAt(i); } }
+        }
+        bool StepPlane(Plane p, double dt)
+        {
+            const double V = 11, R0 = 1.7; var s = p.Src; bool home = !s.Dead && !s.Removed; if (home) { p.HX = s.X; p.HZ = s.Z; }
+            double x0 = p.X, z0 = p.Z, step = V * dt;
+            if (p.Ph == 0)
+            {
+                step = Math.Min(step, p.Left); p.X += p.UX * step; p.Z += p.UZ * step; p.Left -= step;
+                if (p.Left <= 0) { p.Ph = 1; p.A = 0; p.Hit.Clear(); p.NX = -p.UZ * p.Side; p.NZ = p.UX * p.Side; p.OX = p.UX; p.OZ = p.UZ; p.CX = p.X + p.NX * R0; p.CZ = p.Z + p.NZ * R0; } // the turn: a half circle to one side
+            }
+            else if (p.Ph == 1)
+            {
+                p.A = Math.Min(Math.PI, p.A + step / R0); double c = Math.Cos(p.A), sn = Math.Sin(p.A);
+                p.X = p.CX - p.NX * R0 * c + p.OX * R0 * sn; p.Z = p.CZ - p.NZ * R0 * c + p.OZ * R0 * sn; p.UX = p.NX * sn + p.OX * c; p.UZ = p.NZ * sn + p.OZ * c;
+                if (p.A >= Math.PI) p.Ph = 2;
+            }
+            else
+            {
+                // home to her hand: it bends round towards her
+                double hx = p.HX - p.X, hz = p.HZ - p.Z, D = Hypot(hx, hz); if (D == 0) D = 1;
+                double a = Math.Atan2(hx, hz) - Math.Atan2(p.UX, p.UZ); a = Math.Atan2(Math.Sin(a), Math.Cos(a));
+                double turn = Math.Max(-3 * dt, Math.Min(3 * dt, a)), ca = Math.Cos(turn), sa = Math.Sin(turn);
+                double ux = p.UX * ca + p.UZ * sa, uz = -p.UX * sa + p.UZ * ca; p.UX = ux; p.UZ = uz;
+                step = Math.Min(step, D); p.X += p.UX * step; p.Z += p.UZ * step; p.Back += step;
+                if (D < .6 || p.Back > 30) return true;
+            }
+            double sx = p.X - x0, sz = p.Z - z0, sl = Hypot(sx, sz);
+            if (sl > 1e-4) foreach (var u in alive[1 - p.Team].ToList())
+            {
+                if (u.Dead || u.Under || p.Hit.Contains(u)) continue; // every foe the plane passes through, once each way
+                double ox = u.X - x0, oz = u.Z - z0, al = (ox * sx + oz * sz) / sl; if (al < -u.R || al > sl + u.R) continue;
+                if (Math.Abs(ox * sz - oz * sx) / sl > u.R + .35) continue;
+                p.Hit.Add(u); if (u.Dodged()) continue;
+                u.Hurt(p.Dmg * Rand(.9, 1.1), sx / sl, sz / sl, .7, .1, true, s);
+            }
+            return false;
         }
 
         /// <summary>A slimelet jumps out at the wounded slime's side (where that is off the land, at his feet), and the slime shrinks a little.</summary>
@@ -1811,6 +1880,14 @@ namespace BattleSim.Core
         /// <summary>A frog (an enchantress's hex), moonlit (shots pass through), fairy dust in his eyes (dzK odds a blow goes astray), shrunk (ShrS as tall, ShrK as strong).</summary>
         /// <summary>A slime has split; a jelly king is in the air; drops merged into this one and his blow's strength; shots stuck in the aspic.</summary>
         public bool Budded, Leaping;
+        /// <summary>A paper copy cut by a snipper; a body already cut out; the plane she has out; a fortune's strength; the paper dragon's drums (x, z, dir x, dir z).</summary>
+        public bool Paper, Copied;
+        public Battle.Plane PlaneOut;
+        public double FsT, FsK = 1;
+        public double[][] SegP;
+        List<double> trail;
+        double? swpT, ftT; double wvP;
+        internal double rgNext; bool rgQ;
         public int MrgL; public double MrgK;
         public List<double> JcS;
         double? lpT; double jcT, mrgCk;
@@ -1948,6 +2025,18 @@ namespace BattleSim.Core
             // no one comes between two in a duel; the duelist strikes duelK times as hard in his
             if (src != null && src != this && ((DuelW != null && src != DuelW) || (src.DuelW != null && src.DuelW != this))) return 0;
             if (src != null && src.DuelW == this && src.Def.Stats.ContainsKey("duelK") && amount > 0) amount *= src.Def.Stat("duelK");
+            if (ranged && !b.screening && src != null && src != this && src.Team != Team && amount > 0)
+            {
+                // a shot at one behind a screen strikes the screen
+                var sc = ScreenOf(src);
+                if (sc != null)
+                {
+                    double Ls = Battle.Hypot(sc.X - src.X, sc.Z - src.Z); if (Ls == 0) Ls = 1;
+                    b.screening = true; try { sc.Hurt(amount * sc.Def.Stat("screenK"), (sc.X - src.X) / Ls, (sc.Z - src.Z) / Ls, knock * .5, 0, true, src); } finally { b.screening = false; }
+                    return 0;
+                }
+                if (Def.Stats.ContainsKey("screenK")) { double ox = src.X - X, oz = src.Z - Z, Lf = Battle.Hypot(ox, oz); if (Lf > .01 && ox * Math.Sin(Face) + oz * Math.Cos(Face) > Lf * .5) { amount *= Def.Stat("screenK"); knock *= .5; } }
+            }
             if (src != null && src != this && src.DzT > 0 && src.Team != Team && amount > 0 && b.Rand(0, 1) < src.DzK) return 0; // a dazzled one's blow or shot goes astray
             if (MarkT > 0) amount *= 1 + MarkK; // a wasp's mark
             if (AcN > 0 && amount > 0) amount *= 1 + AcN * AcK; // armour eaten by a beetle's acid
@@ -1955,6 +2044,7 @@ namespace BattleSim.Core
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (src != null && src.ShrT > 0 && src != this) amount *= src.ShrK; // a shrunk one strikes softer
             if (src != null && src.MrgK > 0 && src != this) amount *= src.MrgK; // a merged drop strikes harder
+            if (src != null && src.FsT > 0 && src != this) amount *= src.FsK; // the strength of a fortune
             if (src != null && src.Def.Stats.ContainsKey("mimic") && src != this && !ranged && src.Team != Team && Def.Damage > 0 && amount > 0) { double m = Def.Damage * src.Def.Stat("mimic") * (src.ShrT > 0 ? src.ShrK : 1); if (m > amount) amount = m; } // the copycat strikes as hard as his foe
             if (Def.Stats.ContainsKey("jcK") && ranged && amount > 0 && src != null && src != this && src.Team != Team) amount = JellyCatch(amount); // a shot sinks into the aspic
             if (Def.Stats.ContainsKey("nameK") && src != null && src != this && src.Team != Team && amount > 0 && NmSet != null && NmSet.Contains(src)) amount *= Def.Stat("nameK"); // a foe whose name the whisperer knows
@@ -2590,6 +2680,8 @@ namespace BattleSim.Core
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
             if (d.Stats.ContainsKey("jcK") && !Dead && JcS != null && JcS.Count > 0 && (jcT -= dt) <= 0) JellyFling(); // the aspic shakes the shots out
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
+            if (d.Stats.ContainsKey("fort") && !Dead) FortTick(dt); // the fortune teller opens
+            if (FsT > 0) FsT -= dt; // the strength of a fortune wears off
             if (d.Stats.ContainsKey("merge") && !Dead) MergeTick(dt); // a wounded drop flows into another
             if (d.Stats.ContainsKey("gate")) { if (gateT == null) gateT = d.Stat("gate0"); else if (gateT > 0) gateT -= dt; } // the fairy ring opens again
             if (ShrT > 0 && !Dead) ShrinkTick(dt); // a shrunk foe grows back in time
@@ -2852,6 +2944,7 @@ namespace BattleSim.Core
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
             }
+            if (d.Stats.ContainsKey("segN")) { DragonTrail(); if (grounded && (swpT = (swpT ?? .5) - dt) <= 0) { swpT = d.Stat("sweepCd"); DragonSweep(); } } // the paper dragon
             if (d.Stats.ContainsKey("leap") && grounded) { lpT = (lpT ?? 2) - dt; if (lpT <= 0) lpT = LeapAt() ? d.Stat("leap") : .4; } // the jelly king springs
             if (d.Stats.ContainsKey("grow")) b.DruseTick(this, dt); // a druse: the eighth crystal bursts them all
             if (d.Stats.ContainsKey("prick") && (prT = (prT ?? .5) - dt) <= 0)
@@ -2987,6 +3080,7 @@ namespace BattleSim.Core
             else if (d.Id == "hooker" && dist < 2.5) { want = true; away = true; }
             else if (d.Id == "netter" && dist < 3) { want = true; away = true; }
             bool ftOn = d.Stats.ContainsKey("trail") && ftSd > 0 && !away && t.Team != Team && !t.Dead;
+            if (d.Stats.ContainsKey("segN") && !away && t.Team != Team) want = true; // the paper dragon runs on through them
             if (ftOn) { ftSd -= dt; want = true; } else if (d.Stats.ContainsKey("trail")) ftSd = 0; // a firetail runs round the foe after a bite
             if (Swing >= 0 && Swing < d.Stat("windup") + .2) want = false; // planted while the hammer goes up and comes down
             if (FearT > 0 && Fearer != null) { fx = Fearer.X - X; fz = Fearer.Z - Z; fd = Battle.Hypot(fx, fz); if (fd == 0) fd = .001; want = true; away = true; canAct = false; } // runs in terror
@@ -3020,17 +3114,18 @@ namespace BattleSim.Core
                 }
                 if (side > 0 && want && !away) { side -= dt; double o = mx; mx = -mz * sideS; mz = o * sideS; }
             }
+            if (d.Stats.ContainsKey("segN") && want && !away) { double w = Math.Sin(wvP += dt * 1.7) * .45, c = Math.Cos(w), sn = Math.Sin(w), o = mx; mx = o * c + mz * sn; mz = -o * sn + mz * c; } // he weaves as he runs
             double goalFace = (want && !away) || (want && FearT > 0) ? Math.Atan2(mx, mz) : Math.Atan2(tdx, tdz); // the frightened turn tail
             double df = goalFace - Face;
             while (df > Math.PI) df -= Math.PI * 2;
             while (df < -Math.PI) df += Math.PI * 2;
-            double turn = d.Id == "catapult" || d.Id == "ballista" || d.Id == "beast" || d.Id == "mammoth" || d.Id == "sandworm" ? 3 : rider ? 5 : 9;
+            double turn = d.Stats.ContainsKey("segN") ? 1.7 : d.Id == "catapult" || d.Id == "ballista" || d.Id == "beast" || d.Id == "mammoth" || d.Id == "sandworm" ? 3 : rider ? 5 : 9;
             Face += Clamp(df, -turn * dt, turn * dt);
             bool moving = false;
             if (want)
             {
                 double k = 1;
-                if (rider) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
+                if (rider || d.Stats.ContainsKey("segN")) { k = Clamp(Math.Cos(df - Clamp(df, -turn * dt, turn * dt)), .3, 1); mx = Math.Sin(Face); mz = Math.Cos(Face); } // a mount rides where it faces: wide arcs
                 double s = Speed * k * SprV * (Haste ? 1.15 : 1) * (Raged ? d.Stat("rageSpd") : 1) * (away ? (FearT > 0 ? 1.05 : d.Stats.ContainsKey("kite") ? .9 : .35) : 1) * (Slow > 0 ? .65 : 1) * CurseS * (d.Stats.ContainsKey("warm") ? WarmK() : 1) * (FrostT > 0 ? .75 : 1);
                 double nx = X + mx * s * dt, nz = Z + mz * s * dt, ox = X, oz = Z;
                 if (d.Has("fly") || Battle.OnGround(nx, nz)) { X = nx; Z = nz; }
@@ -3046,7 +3141,7 @@ namespace BattleSim.Core
                     rpx = ox; rpz = oz;
                 }
             }
-            else if (canAct && Cd <= 0 && Math.Abs(df) < .6 && !(DisarmT > 0))
+            else if (canAct && Cd <= 0 && Math.Abs(df) < .6 && !(DisarmT > 0) && !(b.Regs.Count > 0 && RegWait())) // near a registrar a foe waits his turn
             {
                 Cd = d.Cooldown * b.Rand(.9, 1.1);
                 Attack(t, tdx / dist, tdz / dist);
@@ -3230,6 +3325,10 @@ namespace BattleSim.Core
                 case "glob":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
+                    break;
+                case "plane":
+                    if (PlaneOut != null) { Cd = .15; break; } // one plane at a time
+                    Attacking = .3; b.ThrowPlane(this, t);
                     break;
                 case "roll":
                     Attacking = .3;
@@ -3426,6 +3525,22 @@ namespace BattleSim.Core
                         score = dd * .02;
                         foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3;
                         if (Def.Id == "bee" ? b.InSwarm(f, Team) : b.InCloud(f, Team)) score += 6;
+                    }
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Id == "planer")
+            {
+                // the foe in reach whose line from her holds the most foes (out to planeOver past him); else walk to the nearest
+                double R0 = Def.Range + R;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z);
+                    double score = dd + b.Rand(0, .8) + 100;
+                    if (dd < R0 + f.R)
+                    {
+                        score = dd * .02; double l0 = dd != 0 ? dd : 1, ux = (f.X - X) / l0, uz = (f.Z - Z) / l0, far = dd + Def.Stat("planeOver");
+                        foreach (var o in foes) { double ox = o.X - X, oz = o.Z - Z, al = ox * ux + oz * uz; if (al > 0 && al < far && Math.Abs(ox * uz - oz * ux) < o.R + .4) score -= 3; }
                     }
                     if (score < bd) { bd = score; best = f; }
                 }
@@ -3656,7 +3771,7 @@ namespace BattleSim.Core
             Fighter best = null; double bs = -1e9;
             foreach (var f in b.Alive(1 - Team))
             {
-                if (f.Dead || f.Removed || f.Under || f.Hidden || f.Arc != null || f.BcBy != null || f.BcV != null || f.DuelW != null || f.Def.Has("fly") || f.Def.Has("decoy") ||
+                if (f.Dead || f.Removed || f.Under || f.Hidden || f.Arc != null || f.BcBy != null || f.BcV != null || f.DuelW != null || f.Def.Has("fly") || f.Def.Has("decoy") || f.Def.Stats.ContainsKey("segN") ||
                     f.Def.Has("ethereal") || f.Def.Mass > d.Stat("coilMass") || f.Y > .3 || f.StoneT > 0 || f.IceT > 0 || f.InShT > 0) continue;
                 double dd = Battle.Hypot(f.X - X, f.Z - Z);
                 if (dd > d.Range + R + f.R + .5) continue;
@@ -3877,7 +3992,7 @@ namespace BattleSim.Core
             Fighter best = null; double bd = 1e9;
             foreach (var h in b.Alive(Team))
             {
-                if (h == this || h.Dead || h.Removed || h.Under || h.Arc != null || h.Hidden || h.Def.Has("fly") || h.Def.Has("decoy") || h.Def.Mass < d.Stat("rideMass") ||
+                if (h == this || h.Dead || h.Removed || h.Under || h.Arc != null || h.Hidden || h.Def.Has("fly") || h.Def.Has("decoy") || h.Def.Stats.ContainsKey("segN") || h.Def.Mass < d.Stat("rideMass") ||
                     h.Y > .3 || h.Y < -.2 || h.FrogT > 0 || RideTaken(h)) continue;
                 double dd = Battle.Hypot(h.X - X, h.Z - Z);
                 if (dd > d.Stat("ride") + h.R) continue;
@@ -4067,7 +4182,7 @@ namespace BattleSim.Core
             var fr = new List<(Fighter f, Fighter nf)>();
             foreach (var f in b.Alive(Team))
             {
-                if (f == this || !FenceFree(f) || f.Hidden || f.Def.Has("decoy") || f.RideH != null || Battle.Hypot(f.X - X, f.Z - Z) > d.Stat("fenceR") + f.R) continue;
+                if (f == this || !FenceFree(f) || f.Hidden || f.Def.Has("decoy") || f.Def.Stats.ContainsKey("segN") || f.RideH != null || Battle.Hypot(f.X - X, f.Z - Z) > d.Stat("fenceR") + f.R) continue;
                 double nd = 36; Fighter nf = null;
                 foreach (var e in b.Alive(1 - Team))
                 {
@@ -4388,7 +4503,7 @@ namespace BattleSim.Core
             Fighter best = null;
             foreach (var v in b.Alive(1 - Team))
             {
-                if (v.Dead || v.Removed || v.Def.Stats.ContainsKey("lend") || v.Hidden || v.InShT > 0 || v.DuelW != null || v.Hp < v.MaxHp * (fu + d.Stat("lendGap"))) continue;
+                if (v.Dead || v.Removed || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Def.Stats.ContainsKey("lend") || v.Hidden || v.InShT > 0 || v.DuelW != null || v.Hp < v.MaxHp * (fu + d.Stat("lendGap"))) continue;
                 double L = d.Stat("lendR") + R + v.R;
                 if (Battle.Sq(v.X - X, v.Z - Z) > L * L) continue;
                 if (v.Hp > bs) { bs = v.Hp; best = v; }
@@ -4484,6 +4599,101 @@ namespace BattleSim.Core
         static bool Hushable(Fighter v) => v.Def.Kind == "heal" || v.Def.Kind == "aura";
 
         /// <summary>The owl's screech: every foe within hushR of the mark is struck, the casters there are hushed, the hidden shown.</summary>
+        /// <summary>The head's path, newest first, a point every .25 m; the drums lie along it, segGap apart, each facing the one before.</summary>
+        void DragonTrail()
+        {
+            var d = Def; double st = .25, need = d.Stat("segN") * d.Stat("segGap") + st; int cap = 2 * (int)Math.Ceiling(need / st + 3), n = (int)d.Stat("segN");
+            if (trail == null) { trail = new List<double>(); double sx = Math.Sin(Face), sz = Math.Cos(Face); for (int k = 0; k * st <= need + st; k++) { trail.Add(X - sx * (k + 1) * st); trail.Add(Z - sz * (k + 1) * st); } }
+            else { double dx = X - trail[0], dz = Z - trail[1]; if (dx * dx + dz * dz >= st * st) { trail.Insert(0, Z); trail.Insert(0, X); if (trail.Count > cap) trail.RemoveRange(cap, trail.Count - cap); } }
+            if (SegP == null) { SegP = new double[n][]; for (int i = 0; i < n; i++) SegP[i] = new[] { X, Z, 0, 1.0 }; }
+            var P = SegP; double px = X, pz = Z, acc = 0; int j = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double want = (i + 1) * d.Stat("segGap"); bool done = false;
+                while (j < trail.Count / 2)
+                {
+                    double qx = trail[2 * j], qz = trail[2 * j + 1], L = Battle.Hypot(qx - px, qz - pz);
+                    if (acc + L >= want) { double f = L > 1e-6 ? (want - acc) / L : 0; P[i][0] = px + (qx - px) * f; P[i][1] = pz + (qz - pz) * f; done = true; break; }
+                    acc += L; px = qx; pz = qz; j++;
+                }
+                if (!done) { P[i][0] = px; P[i][1] = pz; }
+            }
+            for (int i = 0; i < n; i++) { double ax = i > 0 ? P[i - 1][0] : X, az = i > 0 ? P[i - 1][1] : Z, hx = ax - P[i][0], hz = az - P[i][1], L = Battle.Hypot(hx, hz); if (L > 1e-4) { P[i][2] = hx / L; P[i][3] = hz / L; } }
+        }
+        /// <summary>His head bites every foe at his jaws; every foe a drum of his body touches is struck and shoved out to its side (fliers pass over the body).</summary>
+        void DragonSweep()
+        {
+            var d = Def; var P = SegP;
+            foreach (var f in b.Alive(1 - Team).ToList())
+            {
+                if (f.Dead || f.Under || f.Inside != null || f.Y > 1.5) continue;
+                double hx = f.X - X, hz = f.Z - Z;
+                if (hx * hx + hz * hz < (R + f.R + .35) * (R + f.R + .35)) { Attacking = .3; if (!f.Dodged()) f.Hurt(d.Damage * b.Rand(.9, 1.1), hx != 0 ? hx : .01, hz, d.Stat("knock"), .4, false, this); continue; }
+                if (f.Def.Has("fly") || P == null) continue;
+                for (int i = 0; i < P.Length; i++)
+                {
+                    var q = P[i]; double ox = f.X - q[0], oz = f.Z - q[1]; if (ox * ox + oz * oz > (d.Stat("segR") + f.R) * (d.Stat("segR") + f.R)) continue;
+                    double nx = -q[3], nz = q[2], sd = ox * nx + oz * nz >= 0 ? 1 : -1; f.Hurt(d.Stat("sweep") * b.Rand(.85, 1.15), nx * sd, nz * sd, d.Stat("sweepK"), .2, false, this); break;
+                }
+            }
+        }
+
+        /// <summary>The fortune teller opens every `fort` s while a foe is within fortR + 1 m of her.</summary>
+        void FortTick(double dt)
+        {
+            var d = Def; if ((ftT = (ftT ?? d.Stat("fort") * .5) - dt) > 0) return;
+            double R2 = (d.Stat("fortR") + 1) * (d.Stat("fortR") + 1); if (!b.Alive(1 - Team).Any(v => !v.Dead && !v.Under && Battle.Sq(v.X - X, v.Z - Z) < R2)) { ftT = .3; return; }
+            ftT = d.Stat("fort"); Fortune(Math.Min(3, (int)Math.Floor(b.Rand(0, 4))));
+        }
+        /// <summary>0 luck heals each friend within fortR, 1 storm strikes the fortN nearest foes, 2 wind throws back every foe, 3 strength strengthens each friend's blows.</summary>
+        void Fortune(int k)
+        {
+            var d = Def; double R2 = d.Stat("fortR") * d.Stat("fortR"); Attacking = .3;
+            if (k == 0 || k == 3)
+            {
+                foreach (var v in b.Alive(Team))
+                {
+                    if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy") || Battle.Sq(v.X - X, v.Z - Z) > R2) continue;
+                    if (k == 0) { double h = Math.Min(v.MaxHp - v.Hp, d.Stat("fortHeal")); if (h > 0) v.Hp += h; } else { v.FsT = d.Stat("fortBoostT"); v.FsK = d.Stat("fortBoost"); }
+                }
+            }
+            else
+            {
+                var fs = b.Alive(1 - Team).Where(v => !v.Dead && !v.Removed && !v.Under && v.Inside == null && !v.Def.Has("decoy") && Battle.Sq(v.X - X, v.Z - Z) <= R2).ToList();
+                if (k == 1) { foreach (var v in fs.OrderBy(v => Battle.Sq(v.X - X, v.Z - Z)).Take((int)d.Stat("fortN")).ToList()) { double L = Battle.Hypot(v.X - X, v.Z - Z); if (L == 0) L = 1; v.Hurt(d.Stat("fortDmg"), (v.X - X) / L, (v.Z - Z) / L, .6, 0, false, this); } }
+                else foreach (var v in fs) { double L = Battle.Hypot(v.X - X, v.Z - Z); if (L == 0) L = 1; v.Hurt(0, (v.X - X) / L, (v.Z - Z) / L, d.Stat("fortKnock"), 1, false, this); }
+            }
+        }
+
+        /// <summary>The screen bearer of his side standing between him and the shooter: up to screenR m in front along the line to src, within screenW of it, facing that way.</summary>
+        Fighter ScreenOf(Fighter src)
+        {
+            Fighter best = null; double bd = 1e9, ax = src.X - X, az = src.Z - Z, L = Battle.Hypot(ax, az); if (L < 1) return null; double ux = ax / L, uz = az / L;
+            foreach (var u in b.Alive(Team))
+            {
+                if (u == this || !u.Def.Stats.ContainsKey("screenK") || u.Dead || u.Removed || u.Under || u.Inside != null || u.FrogT > 0) continue;
+                double rx = u.X - X, rz = u.Z - Z, along = rx * ux + rz * uz; if (along < .3 || along > u.Def.Stat("screenR") || along > L - .5) continue;
+                if (Math.Abs(rx * uz - rz * ux) > u.Def.Stat("screenW") || Math.Sin(u.Face) * ux + Math.Cos(u.Face) * uz < .2) continue;
+                if (along < bd) { bd = along; best = u; }
+            }
+            return best;
+        }
+
+        /// <summary>He would strike now: each registrar of the other side within regR m lets one blow through each regGap s among all the foes near her; he strikes only when every one of them near him has a turn free (and takes it), else he waits.</summary>
+        bool RegWait()
+        {
+            Fighter near = null, busy = null; double now = b.Time;
+            foreach (var r in b.Regs)
+            {
+                if (r.Team == Team || r.Dead || r.Removed || r.Under || r.Inside != null || r.SleepT > 0 || r.IceT > 0 || r.StoneT > 0 || r.FrogT > 0 || Battle.Sq(r.X - X, r.Z - Z) > r.Def.Stat("regR") * r.Def.Stat("regR")) continue;
+                near = near ?? r; if (r.rgNext > now) { busy = r; break; }
+            }
+            if (near == null) return false;
+            if (busy == null) { foreach (var r in b.Regs) if (r.Team != Team && !r.Dead && !r.Removed && Battle.Sq(r.X - X, r.Z - Z) <= r.Def.Stat("regR") * r.Def.Stat("regR")) r.rgNext = now + r.Def.Stat("regGap"); rgQ = false; return false; }
+            rgQ = true;
+            return true;
+        }
+
         /// <summary>The jelly king springs onto the foe with the most foes round it, 4 to leapR m off, on land.</summary>
         bool LeapAt()
         {
@@ -4602,7 +4812,7 @@ namespace BattleSim.Core
             ShrT = 0; ShrS = 1; Mass = Def.Mass * (MrgL + 1); // a merged drop keeps its bulk
         }
 
-        static bool GateOk(Fighter v) => !(v.Dead || v.Removed || v.Under || v.Inside != null || v.Arc != null || v.Def.Has("decoy") || v.Hidden || v.Rooted || v.Y > .3 || !Battle.OnGround(v.HomeX, v.HomeZ));
+        static bool GateOk(Fighter v) => !(v.Dead || v.Removed || v.Under || v.Inside != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Hidden || v.Rooted || v.Y > .3 || !Battle.OnGround(v.HomeX, v.HomeZ));
 
         /// <summary>Of the foes within her reach (and a little more), the dearest for what health he has left.</summary>
         Fighter GatePick()
@@ -5061,7 +5271,7 @@ namespace BattleSim.Core
             Fighter best = null;
             foreach (var a in b.Alive(Team))
             {
-                if (a == this || a.Dead || a.Removed || a.Rescued || a.Arc != null || a.Hidden || a.Def.Has("fly") || a.StoneT > 0 || a.IceT > 0 || a.Def.Mass > d.Stat("rescMass") || a.Y > .2 || a.Hp > a.MaxHp * d.Stat("rescAt")) continue;
+                if (a == this || a.Dead || a.Removed || a.Rescued || a.Arc != null || a.Hidden || a.Def.Has("fly") || a.Def.Has("decoy") || a.Def.Stats.ContainsKey("segN") || a.StoneT > 0 || a.IceT > 0 || a.Def.Mass > d.Stat("rescMass") || a.Y > .2 || a.Hp > a.MaxHp * d.Stat("rescAt")) continue;
                 double dd = Battle.Sq(a.X - X, a.Z - Z);
                 if (dd > R2 || dd < 4) continue;
                 bool near = false;
@@ -5100,7 +5310,7 @@ namespace BattleSim.Core
             foreach (var v in b.Alive(1 - Team))
             {
                 var k = v.Def.Kind;
-                if (v.Dead || v.Removed || v.DuelW != null || v.Arc != null || v.Hidden || v.Y > .3 || DuelNo.Contains(k) || v.Def.Id == "healer") continue;
+                if (v.Dead || v.Removed || v.DuelW != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Hidden || v.Y > .3 || DuelNo.Contains(k) || v.Def.Id == "healer") continue;
                 double L = d.Stat("duelR") + R + v.R;
                 if (Battle.Sq(v.X - X, v.Z - Z) > L * L) continue;
                 double sc = v.Def.Cost * v.Hp / v.MaxHp;

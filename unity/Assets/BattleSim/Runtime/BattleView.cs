@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -110,6 +110,7 @@ namespace BattleSim
             cloudPool.Clear();
             flamePool.Clear();
             cometPool.Clear();
+            planePool.Clear();
             pastPool.Clear();
             bedPool.Clear();
             threadPool.Clear();
@@ -141,6 +142,7 @@ namespace BattleSim
             SyncClouds();
             SyncFlames();
             SyncComets();
+            SyncPlanes();
             SyncPast();
             SyncBeds();
             SyncThreads();
@@ -230,6 +232,21 @@ namespace BattleSim
         }
 
         /// <summary>A comet's ring: a pale gold disc that fills as the comet comes, and the comet itself streaking down in the last half second.</summary>
+        void SyncPlanes()
+        {
+            // a paper plane gliding out and back
+            var ps = battle.Planes;
+            for (int i = 0; i < Mathf.Max(ps.Count, planePool.Count); i++)
+            {
+                if (i >= ps.Count) { planePool[i].gameObject.SetActive(false); continue; }
+                var p = ps[i];
+                var t = Pooled(planePool, i, PrimitiveType.Cube, new Vector3(.5f, .04f, .7f), Hex(0xfbf7ee), "Plane");
+                t.gameObject.SetActive(true);
+                t.position = new Vector3((float)p.X, 1.55f + Mathf.Sin(Time.time * 5 + i) * .06f, (float)p.Z);
+                t.rotation = Quaternion.Euler(0, Mathf.Atan2((float)p.UX, (float)p.UZ) * Mathf.Rad2Deg, 0);
+            }
+        }
+
         void SyncComets()
         {
             var cs = battle.Comets;

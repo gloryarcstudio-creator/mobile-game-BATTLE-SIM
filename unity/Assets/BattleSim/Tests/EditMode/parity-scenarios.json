@@ -2862,6 +2862,102 @@
     "time": 24.3,
     "runs": 200
    }
+  },
+  {
+   "name": "snippers-vs-brawlers",
+   "groups": [
+    ["snipper", 0, 4, 6],
+    ["brawler", 1, 7, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.63,
+    "time": 9.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "planers-vs-brawlers",
+   "groups": [
+    ["planer", 0, 3, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.46,
+    "time": 11.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "pdragon-vs-brawlers",
+   "groups": [
+    ["pdragon", 0, 1, 6],
+    ["brawler", 0, 5, 6],
+    ["brawler", 1, 11, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.215,
+    "time": 12.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "tellers-vs-brawlers",
+   "groups": [
+    ["teller", 0, 4, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.35,
+    "time": 9.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "screeners-vs-archers",
+   "groups": [
+    ["screener", 0, 3, 4],
+    ["brawler", 0, 4, 8],
+    ["archer", 1, 8, 10],
+    ["brawler", 1, 2, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.3,
+    "time": 22.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "clerks-vs-brawlers",
+   "groups": [
+    ["clerk", 0, 4, 6],
+    ["brawler", 1, 8, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.415,
+    "time": 16.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "paper-vs-people",
+   "groups": [
+    ["snipper", 0, 1, 6],
+    ["planer", 0, 1, 10],
+    ["pdragon", 0, 1, 6],
+    ["teller", 0, 1, 6],
+    ["screener", 0, 1, 6],
+    ["clerk", 0, 1, 6],
+    ["brawler", 1, 13, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.7,
+    "time": 26.5,
+    "runs": 200
+   }
   }
  ]
 }
