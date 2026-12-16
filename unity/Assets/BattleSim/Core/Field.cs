@@ -169,6 +169,37 @@ namespace BattleSim.Core
         public static readonly (double x, double z)[] SpP = { (-10, 0), (-5, 0), (0, 0), (5, 0), (10, 0), (-12.5, 4.2), (-7.5, 4.2), (-2.5, 4.2), (2.5, 4.2), (7.5, 4.2), (12.5, 4.2), (-12.5, -4.2), (-7.5, -4.2), (-2.5, -4.2), (2.5, -4.2), (7.5, -4.2), (12.5, -4.2) };
         public static readonly HashSet<string> SpKinds = new HashSet<string> { "arrow", "dart", "axe", "ice", "shard", "seed", "glob", "spore", "fire" };
         public const double CgR = 3, CgT = .8;
+        /// <summary>«Вертушка»: a turnstile in the middle whose arms sweep round; whom an arm passes over is struck and thrown along the turn.</summary>
+        public bool Turn => Flag("turn");
+        /// <summary>«Омут»: a whirlpool (a lake) whose current carries those on foot round it and pulls them in.</summary>
+        public bool Whirl => Flag("whirl");
+        /// <summary>«Песочные часы»: within HgR of the hourglass everyone lives at HgK of the speed.</summary>
+        public bool Hglass => Flag("hglass");
+        /// <summary>«Порталы»: two linked portals, one in each camp; whoever steps in comes out by the other.</summary>
+        public bool Portals => Flag("portals");
+        /// <summary>«Хищные цветы»: flytraps that snap up the nearest fighter on foot, hold and chew him, then rest.</summary>
+        public bool Flytrap => Flag("flytrap");
+        /// <summary>«Пушки»: a cannon in each camp that fires while only one side's fighters stand by it.</summary>
+        public bool Cannon => Flag("cannon");
+        public const double VtL = 9, VtP = 8, VtDmg = 10, VtKnock = 6, VtLift = 2, VtW = .45, VtH = 1.2, VtSafe = .6;
+        public const int VtN = 2;
+        public static double VtAng(double t) => 2 * Math.PI * t / VtP;
+        public const double WhPool = 5, WhDeep = 3.2, WhR = 11, WhT = 10, WhI = 1.5;
+        public const double HgR = 6.5, HgK = .5;
+        public const double PtR = 1.7, PtSafe = 6, PtOut = 2.4;
+        public static readonly (double x, double z)[] PtP = { (-8, 12), (8, -12) };
+        public const double FtR = 2.3, FtHold = 2.5, FtRest = 2, FtDps = 36, FtBig = 4, FtBite = 30;
+        public static readonly (double x, double z)[] FtP = { (-7, 0), (0, 0), (7, 0) };
+        public const double CnR = 2.6, CnCd = 3.5, CnT0 = 1, CnFly = .9, CnAoe = 2.4, CnDmg = 45, CnKnock = 2.2, CnLift = 1.2, CnMin = 2;
+        public static readonly (double x, double z)[] CnP = { (-7, 12.5), (7, -12.5) };
+        /// <summary>The solid things of the last fields: the turnstile's hub, the hourglass, the flytraps' stems, the cannons.</summary>
+        public IEnumerable<(double x, double z)> PropBlockers2()
+        {
+            if (Turn) { yield return (0, 0); yield return (.5, 0); yield return (-.5, 0); yield return (0, .5); yield return (0, -.5); }
+            if (Hglass) { yield return (0, 0); yield return (.6, 0); yield return (-.6, 0); yield return (0, .6); yield return (0, -.6); }
+            if (Flytrap) foreach (var p in FtP) yield return p;
+            if (Cannon) foreach (var (x, z) in CnP) { yield return (x, z); yield return (x - .5, z); yield return (x + .5, z); }
+        }
         public static readonly (double x, double z)[] CgP = { (-8, 0), (0, 0), (8, 0) };
         public static readonly string[] CgW = { "brawler", "brawler", "brawler", "brawler" };
         public static bool SpireAt(double x, double z) { foreach (var (sx, sz) in SpP) if ((x - sx) * (x - sx) + (z - sz) * (z - sz) < SpR * SpR) return true; return false; }
@@ -236,7 +267,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake", "rocks", "draw", "thin", "altar", "braz", "hives", "spires", "cages" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills", "twister", "kegs", "pits", "crys", "towers", "blizzard", "tstorm", "poppy", "tide", "grave", "lair", "quake", "rocks", "draw", "thin", "altar", "braz", "hives", "spires", "cages", "turn", "whirl", "hglass", "portals", "flytrap", "cannon" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>

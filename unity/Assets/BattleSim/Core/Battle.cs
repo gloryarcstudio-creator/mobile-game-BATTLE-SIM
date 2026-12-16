@@ -59,6 +59,8 @@ namespace BattleSim.Core
             FieldClock = 0; ThinHoles = Map.Thin ? new HashSet<int>() : null; DrawOpen = false;
             if (Map.Altar) Blockers.Add((0, 0)); // the altar stone is solid
             Blockers.AddRange(Map.PropBlockers()); // braziers, hives, spires, cages
+            if (Map.Cannon) foreach (var (x, z) in Field.CnP) cannons.Add(new Gun { X = x, Z = z, Next = Field.CnT0, Aim = Math.Atan2(-z, -x) });
+            Blockers.AddRange(Map.PropBlockers2()); // the turnstile's hub, the hourglass, the flytraps, the cannons
             kegs = Map.Kegs.Select(k => new Keg { X = k.x, Z = k.z, T = -1 }).ToArray(); // every stack whole, every pit covered, every crystal there
             pits = Map.Traps.Select(p => new Pit { X = p.x, Z = p.z }).ToArray();
             crys = Map.Crys.Select(c => new Crystal { X = c.x, Z = c.z }).ToArray();
@@ -235,6 +237,11 @@ namespace BattleSim.Core
             if (Map.Altar) TickAltar(dt);
             if (Map.Hives) TickHives(dt);
             if (Map.Cages) TickCages(dt);
+            if (Map.Turn) TickTurn(dt);
+            if (Map.Whirl) TickWhirl(dt);
+            if (Map.Portals) TickPortals();
+            if (Map.Flytrap) TickFlytrap(dt);
+            if (Map.Cannon) TickCannon();
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -1312,6 +1319,144 @@ namespace BattleSim.Core
                     double ang = (t != 0 ? Math.PI : 0) + (k - (n - 1) / 2.0) * .75, rr = 1.7;
                     double px = x + Math.Sin(ang) * rr, pz = z + Math.Cos(ang) * rr; if (!OnGround(px, pz)) { px = x; pz = z + (t != 0 ? -1.6 : 1.6); }
                     var g = Add(new Placement(Field.CgW[k], t, px, pz)); g.Face = t != 0 ? 0 : Math.PI; g.Wake = Math.Max(g.Wake, .4);
+                }
+            }
+        }
+
+        /// <summary>The turnstile's arms sweep from their last angle to the new one; whom they pass over is struck and thrown along the turn.</summary>
+        void TickTurn(double dt)
+        {
+            double a0 = Field.VtAng(Time - dt), da = Field.VtAng(Time) - a0, TAU = 2 * Math.PI;
+            foreach (var side in alive) foreach (var u in side.ToList())
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Y >= Field.VtH || u.VtT > Time) continue;
+                    double r = Hypot(u.X, u.Z); if (r > Field.VtL + u.R || r < .3) continue;
+                    double th = Math.Atan2(u.Z, u.X), w = Math.Min(1.2, (Field.VtW + u.R) / Math.Max(r, .5)); bool hit = false;
+                    for (int k = 0; k < Field.VtN && !hit; k++) { double d = (((th - a0 - k * TAU / Field.VtN + w) % TAU) + TAU) % TAU; if (d <= da + 2 * w) hit = true; }
+                    if (!hit) continue;
+                    u.VtT = Time + Field.VtSafe; if (u.Hidden) u.Hidden = false;
+                    double c = Math.Cos(th), sn = Math.Sin(th), kx = -sn + c * .35, kz = c + sn * .35, kl = Hypot(kx, kz);
+                    u.Hurt(Field.VtDmg, kx / kl, kz / kl, Field.VtKnock, Field.VtLift, false, null);
+                }
+        }
+
+        /// <summary>The whirlpool's current carries everyone on foot round the pool and pulls him inward, by his weight like the wind.</summary>
+        void TickWhirl(double dt)
+        {
+            foreach (var u in Fighters)
+            {
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || u.TortBy != null || u.Arc != null || u.ClingTo != null || u.Def.Has("fly") || u.StoneT > 0 || u.Y > 1) continue;
+                double r = Hypot(u.X, u.Z); if (r >= Field.WhR || r < .2) continue;
+                double f = Math.Min(1, (Field.WhR - r) / (Field.WhR - Field.WhPool)), c = u.X / r, sn = u.Z / r, k = f * dt / u.Mass * (u.Rooted ? .15 : 1);
+                u.KX += (-sn * Field.WhT - c * Field.WhI) * k; u.KZ += (c * Field.WhT - sn * Field.WhI) * k;
+            }
+        }
+
+        // the portals of «Порталы»: steps taken through them so far
+        int ptN;
+        (double x, double z, double ox, double oz) PtOut((double x, double z) q, int n)
+        {
+            double L = Hypot(q.x, q.z); if (L == 0) L = 1; double ox = -q.x / L, oz = -q.z / L, o = Field.PtOut + (n / 5 % 3) * .9;
+            int[] ks = { 0, 1, -1, 2, -2 };
+            for (int j = 0; j < 5; j++)
+            {
+                double k = ks[(n + j) % 5] * .8, x = q.x + ox * o - oz * k, z = q.z + oz * o + ox * k;
+                if (OnGround(x, z) && !Blockers.Any(bk => Sq(x - bk.x, z - bk.z) < 1)) return (x, z, ox, oz);
+            }
+            return (q.x + ox * o, q.z + oz * o, ox, oz);
+        }
+        void TickPortals()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var p = Field.PtP[i];
+                foreach (var u in Fighters)
+                {
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.ClingTo != null || u.ClungBy() != null || u.Arc != null || u.Def.Has("fly") || u.Def.Has("decoy") || u.Rooted || u.Net > 0 || u.RootT > 0 || u.Y >= .3 || u.PtT > Time) continue;
+                    if (Sq(u.X - p.x, u.Z - p.z) >= Field.PtR * Field.PtR) continue;
+                    var (x, z, ox, oz) = PtOut(Field.PtP[1 - i], ptN);
+                    u.X = x; u.Z = z; u.KX = u.KZ = 0; u.VY = 0; u.Y = 0; u.MoveX = u.MoveZ = 0; u.Face = Math.Atan2(ox, oz);
+                    u.Target = null; u.Retarget = 0; u.PtT = Time + Field.PtSafe; ptN++;
+                }
+            }
+        }
+
+        // the flytraps of «Хищные цветы»: 0 open, 1 holding, 2 digesting
+        sealed class Trap2 { public int St; public double T, OX, OZ, Bite, Face; public Fighter V; }
+        readonly Trap2[] flytraps = { new Trap2(), new Trap2(), new Trap2() };
+        /// <summary>Flytrap i: shut (holding or digesting), and which way it faces (for drawing).</summary>
+        public (bool shut, double face) FlytrapState(int i) => (flytraps[i].St != 0, flytraps[i].Face);
+        void TickFlytrap(double dt)
+        {
+            for (int i = 0; i < Field.FtP.Length; i++)
+            {
+                var p = Field.FtP[i]; var q = flytraps[i];
+                if (q.St == 1)
+                {
+                    var v = q.V;
+                    if (v.Dead || v.Removed || v.Inside != null) { v.FtV = false; q.V = null; q.St = 2; q.T = Field.FtRest; continue; }
+                    v.X = p.x + q.OX; v.Z = p.z + q.OZ; v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; v.VY = 0; v.Y = 0; v.Wake = Math.Max(v.Wake, .15); // held at the mouth, helpless
+                    if ((q.Bite += dt) >= .5) { q.Bite -= .5; v.Hurt(Field.FtDps * .5, 0, 0, 0, 0, false, null); }
+                    if ((q.T -= dt) <= 0 && !v.Dead) { v.FtV = false; v.Wake = Math.Max(v.Wake, .3); q.V = null; q.St = 2; q.T = Field.FtRest; }
+                    continue;
+                }
+                if (q.St == 2) { if ((q.T -= dt) <= 0) q.St = 0; continue; }
+                Fighter u = null; double bd = 1e9;
+                foreach (var v in Fighters)
+                {
+                    if (v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("fly") || v.Def.Has("decoy") || v.Y >= .6 || v.FtV) continue;
+                    double d2 = Sq(v.X - p.x, v.Z - p.z); if (d2 < (Field.FtR + v.R) * (Field.FtR + v.R) && d2 < bd) { bd = d2; u = v; }
+                }
+                if (u == null) continue;
+                double L = Math.Sqrt(bd); if (L == 0) L = 1; double nx = (u.X - p.x) / L, nz = (u.Z - p.z) / L;
+                if (u.Hidden) u.Hidden = false;
+                q.Face = Math.Atan2(nz, nx);
+                if ((u.Def.Mass != 0 ? u.Def.Mass : 1) >= Field.FtBig) { u.Hurt(Field.FtBite, nx, nz, 2, 0, false, null); q.St = 2; q.T = Field.FtRest; continue; }
+                double o = .85 + u.R * .6; q.OX = nx * o; q.OZ = nz * o; q.V = u; u.FtV = true; q.St = 1; q.T = Field.FtHold; q.Bite = 0; u.Target = null; u.Retarget = 0;
+            }
+        }
+
+        // the cannons of «Пушки»
+        sealed class Gun { public double X, Z, Next, Fired = -9, Aim; public int Own = -1; }
+        sealed class Ball { public int T; public double X0, Z0, X, Z, T0, T1; }
+        readonly List<Gun> cannons = new List<Gun>();
+        readonly List<Ball> balls = new List<Ball>();
+        /// <summary>The cannons (who serves each, where it aims, when it last fired) and the balls in the air (for drawing).</summary>
+        public IEnumerable<(double x, double z, int own, double aim, double fired)> Cannons => cannons.Select(c => (c.X, c.Z, c.Own, c.Aim, c.Fired));
+        public IEnumerable<(double x0, double z0, double x, double z, double k)> CannonBalls => balls.Select(q => (q.X0, q.Z0, q.X, q.Z, (Time - q.T0) / (q.T1 - q.T0)));
+        static bool CnFoot(Fighter u) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Hidden && !u.Def.Has("fly") && !(u.Y > .6);
+        void TickCannon()
+        {
+            foreach (var c in cannons)
+            {
+                bool a = false, bb = false;
+                foreach (var u in Fighters) { if (!CnFoot(u) || u.Def.Has("decoy") || Sq(u.X - c.X, u.Z - c.Z) >= (Field.CnR + u.R) * (Field.CnR + u.R)) continue; if (u.Team != 0) bb = true; else a = true; }
+                c.Own = a == bb ? -1 : a ? 0 : 1;
+                if (c.Own < 0 || Time < c.Next) continue;
+                int t = c.Own;
+                var foes = alive[1 - t].Where(u => CnFoot(u) && !u.Def.Has("decoy")).ToList(); var mine = alive[t].Where(u => CnFoot(u) && !u.Def.Has("decoy")).ToList();
+                Fighter best = null; double bs = 1.5, R2 = Field.CnAoe * Field.CnAoe;
+                foreach (var e in foes)
+                {
+                    if (Sq(e.X - c.X, e.Z - c.Z) < Field.CnMin * Field.CnMin) continue;
+                    double sc = 0;
+                    foreach (var f in foes) if (Sq(f.X - e.X, f.Z - e.Z) < R2) sc++;
+                    foreach (var f in mine) if (Sq(f.X - e.X, f.Z - e.Z) < R2) sc -= 2;
+                    if (sc > bs) { bs = sc; best = e; }
+                }
+                if (best == null) continue;
+                c.Next = Time + Field.CnCd; c.Fired = Time; c.Aim = Math.Atan2(best.Z - c.Z, best.X - c.X);
+                balls.Add(new Ball { T = t, X0 = c.X, Z0 = c.Z, X = best.X, Z = best.Z, T0 = Time, T1 = Time + Field.CnFly });
+            }
+            for (int i = balls.Count - 1; i >= 0; i--)
+            {
+                var q = balls[i]; if (Time < q.T1) continue; balls.RemoveAt(i);
+                foreach (var v in Fighters.ToList())
+                {
+                    if (!CnFoot(v)) continue;
+                    double dx = v.X - q.X, dz = v.Z - q.Z, dd = Hypot(dx, dz), R = Field.CnAoe + v.R; if (dd > R) continue;
+                    double f = 1 - dd / R * .5;
+                    v.Hurt(Field.CnDmg * f, dd > .01 ? dx : .01, dd > .01 ? dz : 0, Field.CnKnock * f, Field.CnLift * f, false, null);
                 }
             }
         }
@@ -2434,7 +2579,8 @@ namespace BattleSim.Core
         internal double LavaK, PadC, TwC, CrysK, BlzC, PpC, PpW;
         /// <summary>Thrown down by a quake of «Дрожь земли» (QkSd: which way he fell, for drawing).</summary>
         public double QkT, QkSd;
-        internal bool GvDone;
+        internal bool GvDone, FtV;
+        internal double VtT = -1, PtT = -1;
         internal (double dot, double dur)? BurnFx;
 
         /// <summary>Knee-deep in the tide of «Прилив», and the water high.</summary>
@@ -3313,6 +3459,7 @@ namespace BattleSim.Core
                 if (Dead || LagT <= 0) { LagT = 0; lagImm = Dead ? 0 : lagDur; } else dt *= LagK;
             }
             else if (lagImm > 0) lagImm -= dt;
+            if (Battle.Map.Hglass && !Dead && X * X + Z * Z < Field.HgR * Field.HgR && !Under) dt *= Field.HgK; // in the ring of «Песочные часы» time runs slow
             if (Battle.Map.Quick.Length > 0 && !Dead && !(Y > .6) && !d.Has("fly") && Battle.Map.InQuick(X, Z)) dt *= 1 / (1 + Field.SandK * Math.Max(0, (d.Mass != 0 ? d.Mass : 1) - 1)); // stuck in quicksand, a heavy one lives slower
             if (d.Has("decoy") && !Dead && MirageTick(dt)) return;
             if (d.Texts.ContainsKey("shift") && !Dead && ShiftDue()) { Shapeshift(); return; } // a werewolf turns

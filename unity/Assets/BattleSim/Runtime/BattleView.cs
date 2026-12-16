@@ -124,6 +124,7 @@ namespace BattleSim
             shotPool.Clear();
             starPool.Clear();
             boulderPool.Clear();
+            ballPool.Clear();
             battle = null;
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
             SyncField();
@@ -718,6 +719,8 @@ namespace BattleSim
         readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
         Transform tideWater, dragon, dragonFire, quakeDust, altarRing;
         readonly List<Transform> hiveBits = new List<Transform>(), cageBits = new List<Transform>();
+        Transform turnBeam, whirlSwirl;
+        readonly List<Transform> trapHeads = new List<Transform>(), gunBarrels = new List<Transform>(), ballPool = new List<Transform>();
         readonly List<Transform> drawLeaves = new List<Transform>(), thinBits = new List<Transform>(), boulderPool = new List<Transform>();
         readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
 
@@ -764,6 +767,34 @@ namespace BattleSim
                 SetCol(hiveBits[k], battle != null && battle.HiveSwarming(k) ? 0xd8552a : 0xe8b84a);
             for (int k = 0; k < cageBits.Count; k++) // an opened cage stands empty, its door gone
                 cageBits[k].gameObject.SetActive(battle == null || battle.CageOpen(k) < 0);
+            if (turnBeam) turnBeam.rotation = Quaternion.Euler(0, -(float)(Field.VtAng(Math.Max(0, clock)) * Mathf.Rad2Deg), 0); // the beam turns anticlockwise seen from above
+            if (whirlSwirl) whirlSwirl.rotation = Quaternion.Euler(0, (float)(Math.Max(0, clock) * 60 % 360), 0);
+            for (int k = 0; k < trapHeads.Count; k++) // a flytrap's head turns to its catch and closes red
+            {
+                var (shut, face) = battle != null ? battle.FlytrapState(k) : (false, Math.PI / 2 * (k % 2 == 0 ? 1 : -1));
+                trapHeads[k].rotation = Quaternion.Euler(0, 90 - (float)(face * Mathf.Rad2Deg), 0);
+                trapHeads[k].localScale = new Vector3(1.3f, shut ? .45f : .9f, 1.3f); SetCol(trapHeads[k], shut ? 0xb8322a : 0x6aa84a);
+            }
+            if (battle != null && gunBarrels.Count > 0)
+            {
+                int gi = 0;
+                foreach (var g in battle.Cannons) // the barrel swings to its aim, and kicks back as it fires
+                {
+                    if (gi >= gunBarrels.Count) break;
+                    float kick = Mathf.Clamp01((float)(battle.Time - g.fired) * 4);
+                    gunBarrels[gi].rotation = Quaternion.Euler(-12, 90 - (float)(g.aim * Mathf.Rad2Deg), 0);
+                    gunBarrels[gi].position = new Vector3((float)g.x, .9f, (float)g.z) - gunBarrels[gi].forward * (1 - kick) * .3f;
+                    SetCol(gunBarrels[gi], g.own == 0 ? 0x34507a : g.own == 1 ? 0x7a3434 : 0x3a3a3a); gi++;
+                }
+            }
+            int ci = 0;
+            if (battle != null && Battle.Map.Cannon) foreach (var q in battle.CannonBalls) // the ball flies in a high arc
+                {
+                    var t = Pooled(ballPool, ci++, PrimitiveType.Sphere, Vector3.one * .45f, Hex(0x2a2a2a), "Ball");
+                    float k = Mathf.Clamp01((float)q.k);
+                    t.gameObject.SetActive(true); t.position = new Vector3(Mathf.Lerp((float)q.x0, (float)q.x, k), 1 + 7 * k * (1 - k) * 4 / 4, Mathf.Lerp((float)q.z0, (float)q.z, k));
+                }
+            for (; ci < ballPool.Count; ci++) ballPool[ci].gameObject.SetActive(false);
             int bi = 0;
             if (battle != null && Battle.Map.Rocks) foreach (var (x, z) in battle.Boulders)
                 {
@@ -815,6 +846,7 @@ namespace BattleSim
         {
             Battle.Map = f;
             tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear(); hiveBits.Clear(); cageBits.Clear();
+            turnBeam = whirlSwirl = null; trapHeads.Clear(); gunBarrels.Clear();
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
@@ -949,6 +981,38 @@ namespace BattleSim
                     }
                     Flat(PrimitiveType.Cube, "CageRoof", new Vector3((float)x, 1.62f, (float)z), new Vector3(1.5f, .08f, 1.5f), 0x7a5a38).SetParent(bars, true);
                     cageBits.Add(bars);
+                }
+            if (f.Turn) // the geared hub and its long beam
+            {
+                Flat(PrimitiveType.Cylinder, "Hub", new Vector3(0, .6f, 0), new Vector3(1.6f, .6f, 1.6f), 0x8a6a3a);
+                turnBeam = new GameObject("Turnstile").transform; turnBeam.SetParent(land);
+                var beam = Flat(PrimitiveType.Cube, "Beam", new Vector3(0, .8f, 0), new Vector3((float)Field.VtL * 2, .35f, .5f), 0x9a6a40);
+                beam.SetParent(turnBeam, true);
+            }
+            if (f.Whirl) whirlSwirl = Flat(PrimitiveType.Cube, "Swirl", new Vector3(0, .08f, 0), new Vector3((float)Field.WhPool * 1.6f, .02f, .25f), 0xbfe6f0); // the current spinning over the pool
+            if (f.Hglass) // the ring of slow time and the hourglass
+            {
+                Flat(PrimitiveType.Cylinder, "SlowRing", new Vector3(0, .015f, 0), new Vector3((float)Field.HgR * 2, .01f, (float)Field.HgR * 2), 0xd9c08a);
+                Flat(PrimitiveType.Cylinder, "GlassFoot", new Vector3(0, .15f, 0), new Vector3(1.6f, .15f, 1.6f), 0x8a6a3a);
+                Flat(PrimitiveType.Sphere, "GlassLow", new Vector3(0, .9f, 0), new Vector3(1.2f, 1.2f, 1.2f), 0xe8d29a);
+                Flat(PrimitiveType.Sphere, "GlassHigh", new Vector3(0, 2.1f, 0), new Vector3(1.2f, 1.2f, 1.2f), 0xd8eef4);
+            }
+            if (f.Portals) for (int k = 0; k < 2; k++) // a glowing portal ring in each camp
+                {
+                    var (x, z) = Field.PtP[k];
+                    Flat(PrimitiveType.Cylinder, "Portal", new Vector3((float)x, .03f, (float)z), new Vector3((float)Field.PtR * 2, .02f, (float)Field.PtR * 2), 0x9a6ae6);
+                    Flat(PrimitiveType.Cylinder, "PortalCore", new Vector3((float)x, .05f, (float)z), new Vector3((float)Field.PtR, .02f, (float)Field.PtR), 0xd8c4ff);
+                }
+            if (f.Flytrap) foreach (var (x, z) in Field.FtP) // a stem and the trap's head on it
+                {
+                    Flat(PrimitiveType.Cylinder, "Stem", new Vector3((float)x, .7f, (float)z), new Vector3(.3f, .7f, .3f), 0x4f8a3a);
+                    trapHeads.Add(Flat(PrimitiveType.Sphere, "TrapHead", new Vector3((float)x, 1.5f, (float)z), new Vector3(1.3f, .9f, 1.3f), 0x6aa84a));
+                }
+            if (f.Cannon) foreach (var (x, z) in Field.CnP) // a gun carriage and its barrel
+                {
+                    Flat(PrimitiveType.Cylinder, "CrewRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.CnR * 2, .01f, (float)Field.CnR * 2), 0xb8ad98);
+                    Flat(PrimitiveType.Cube, "Carriage", new Vector3((float)x, .35f, (float)z), new Vector3(1.4f, .5f, 1), 0x7a5a38);
+                    gunBarrels.Add(Flat(PrimitiveType.Cube, "Barrel", new Vector3((float)x, .9f, (float)z), new Vector3(.45f, .45f, 1.8f), 0x3a3a3a));
                 }
             if (f.Rocks) // the ridge on the west edge with its three chutes
             {

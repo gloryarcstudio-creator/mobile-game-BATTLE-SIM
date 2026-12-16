@@ -8831,6 +8831,216 @@
     "time": 14.1,
     "runs": 200
    }
+  },
+  {
+   "name": "turn-people",
+   "map": "turn",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.315,
+    "time": 15.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "whirl-people",
+   "map": "whirl",
+   "groups": [
+    [
+     "brawler",
+     0,
+     10,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.765,
+    "time": 25.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "hglass-people",
+   "map": "hglass",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.76,
+    "time": 22.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "portals-people",
+   "map": "portals",
+   "groups": [
+    [
+     "brawler",
+     0,
+     10,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.43,
+    "time": 15.8,
+    "runs": 200
+   }
+  },
+  {
+   "name": "flytrap-people",
+   "map": "flytrap",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     8
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     8
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.66,
+    "time": 17.7,
+    "runs": 200
+   }
+  },
+  {
+   "name": "cannon-people",
+   "map": "cannon",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.69,
+    "time": 15.5,
+    "runs": 200
+   }
   }
  ]
 }
