@@ -5,8 +5,18 @@
   {
    "name": "mirror",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.52,
@@ -17,8 +27,18 @@
   {
    "name": "more",
    "groups": [
-    ["brawler", 0, 12, 6],
-    ["brawler", 1, 6, 6]
+    [
+     "brawler",
+     0,
+     12,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -29,9 +49,24 @@
   {
    "name": "healer",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["healer", 0, 2, 12],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "healer",
+     0,
+     2,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.42,
@@ -42,8 +77,18 @@
   {
    "name": "noheal",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.045,
@@ -54,8 +99,18 @@
   {
    "name": "shields",
    "groups": [
-    ["shield", 0, 4, 6],
-    ["archer", 1, 5, 10]
+    [
+     "shield",
+     0,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -66,8 +121,18 @@
   {
    "name": "archers",
    "groups": [
-    ["archer", 0, 6, 10],
-    ["brawler", 1, 10, 6]
+    [
+     "archer",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -78,10 +143,30 @@
   {
    "name": "mix",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["archer", 0, 4, 10],
-    ["shield", 1, 5, 6],
-    ["healer", 1, 2, 10]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "shield",
+     1,
+     5,
+     6
+    ],
+    [
+     "healer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -92,8 +177,18 @@
   {
    "name": "shield-brawlers",
    "groups": [
-    ["shield", 0, 3, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "shield",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -104,10 +199,30 @@
   {
    "name": "close-call",
    "groups": [
-    ["brawler", 0, 6, 6],
-    ["archer", 0, 3, 10],
-    ["shield", 1, 2, 6],
-    ["brawler", 1, 4, 6]
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.995,
@@ -118,9 +233,24 @@
   {
    "name": "catapult-crowd",
    "groups": [
-    ["catapult", 0, 1, 13],
-    ["shield", 0, 2, 6],
-    ["brawler", 1, 16, 6]
+    [
+     "catapult",
+     0,
+     1,
+     13
+    ],
+    [
+     "shield",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.01,
@@ -131,8 +261,18 @@
   {
    "name": "catapult-vs-archers",
    "groups": [
-    ["catapult", 0, 2, 13],
-    ["archer", 1, 7, 10]
+    [
+     "catapult",
+     0,
+     2,
+     13
+    ],
+    [
+     "archer",
+     1,
+     7,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.12,
@@ -143,9 +283,24 @@
   {
    "name": "bombers",
    "groups": [
-    ["bomber", 0, 4, 6],
-    ["brawler", 0, 4, 8],
-    ["brawler", 1, 14, 6]
+    [
+     "bomber",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.345,
@@ -156,9 +311,24 @@
   {
    "name": "bombers-vs-shields",
    "groups": [
-    ["bomber", 0, 5, 6],
-    ["shield", 1, 4, 6],
-    ["archer", 1, 2, 10]
+    [
+     "bomber",
+     0,
+     5,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -169,9 +339,24 @@
   {
    "name": "drummer",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["drummer", 0, 1, 9],
-    ["brawler", 1, 12, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "drummer",
+     0,
+     1,
+     9
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.055,
@@ -182,9 +367,24 @@
   {
    "name": "banner",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["banner", 0, 1, 9],
-    ["brawler", 1, 12, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "banner",
+     0,
+     1,
+     9
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.09,
@@ -195,11 +395,36 @@
   {
    "name": "banner-vs-archers",
    "groups": [
-    ["shield", 0, 3, 6],
-    ["brawler", 0, 4, 8],
-    ["banner", 0, 1, 10],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 4, 6]
+    [
+     "shield",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     8
+    ],
+    [
+     "banner",
+     0,
+     1,
+     10
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -210,8 +435,18 @@
   {
    "name": "beast-vs-brawlers",
    "groups": [
-    ["beast", 0, 1, 8],
-    ["brawler", 1, 17, 6]
+    [
+     "beast",
+     0,
+     1,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     17,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -222,9 +457,24 @@
   {
    "name": "beast-vs-archers",
    "groups": [
-    ["beast", 0, 1, 8],
-    ["archer", 1, 8, 10],
-    ["shield", 1, 2, 6]
+    [
+     "beast",
+     0,
+     1,
+     8
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -235,8 +485,18 @@
   {
    "name": "spears-vs-beast",
    "groups": [
-    ["spear", 0, 8, 6],
-    ["beast", 1, 1, 8]
+    [
+     "spear",
+     0,
+     8,
+     6
+    ],
+    [
+     "beast",
+     1,
+     1,
+     8
+    ]
    ],
    "prototype": {
     "blueWins": 0.945,
@@ -247,8 +507,18 @@
   {
    "name": "spears-vs-brawlers",
    "groups": [
-    ["spear", 0, 10, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "spear",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.23,
@@ -259,8 +529,18 @@
   {
    "name": "hammers-vs-shields",
    "groups": [
-    ["hammer", 0, 5, 6],
-    ["shield", 1, 6, 6]
+    [
+     "hammer",
+     0,
+     5,
+     6
+    ],
+    [
+     "shield",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -271,8 +551,18 @@
   {
    "name": "hammers-vs-brawlers",
    "groups": [
-    ["hammer", 0, 4, 6],
-    ["brawler", 1, 14, 6]
+    [
+     "hammer",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.26,
@@ -283,10 +573,30 @@
   {
    "name": "ballista-vs-column",
    "groups": [
-    ["ballista", 0, 1, 13],
-    ["brawler", 0, 4, 6],
-    ["shield", 1, 4, 6],
-    ["brawler", 1, 6, 8]
+    [
+     "ballista",
+     0,
+     1,
+     13
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     8
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -297,8 +607,18 @@
   {
    "name": "ballistas-vs-shields",
    "groups": [
-    ["ballista", 0, 2, 13],
-    ["shield", 1, 6, 6]
+    [
+     "ballista",
+     0,
+     2,
+     13
+    ],
+    [
+     "shield",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.005,
@@ -309,10 +629,30 @@
   {
    "name": "hookers-vs-catapult",
    "groups": [
-    ["hooker", 0, 3, 6],
-    ["brawler", 0, 4, 6],
-    ["catapult", 1, 1, 13],
-    ["brawler", 1, 6, 6]
+    [
+     "hooker",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     13
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.225,
@@ -323,10 +663,30 @@
   {
    "name": "hookers-vs-healers",
    "groups": [
-    ["hooker", 0, 3, 8],
-    ["brawler", 0, 6, 6],
-    ["healer", 1, 3, 12],
-    ["brawler", 1, 8, 6]
+    [
+     "hooker",
+     0,
+     3,
+     8
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "healer",
+     1,
+     3,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.025,
@@ -337,8 +697,18 @@
   {
    "name": "steppe-vs-brawlers",
    "groups": [
-    ["steppe", 0, 3, 10],
-    ["brawler", 1, 10, 6]
+    [
+     "steppe",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.955,
@@ -349,8 +719,18 @@
   {
    "name": "steppe-vs-archers",
    "groups": [
-    ["steppe", 0, 4, 10],
-    ["archer", 1, 8, 10]
+    [
+     "steppe",
+     0,
+     4,
+     10
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.715,
@@ -361,8 +741,18 @@
   {
    "name": "chief-vs-brawlers",
    "groups": [
-    ["chief", 0, 1, 7],
-    ["brawler", 1, 16, 6]
+    [
+     "chief",
+     0,
+     1,
+     7
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -373,8 +763,18 @@
   {
    "name": "chief-vs-archers",
    "groups": [
-    ["chief", 0, 1, 7],
-    ["archer", 1, 8, 10]
+    [
+     "chief",
+     0,
+     1,
+     7
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.04,
@@ -385,9 +785,24 @@
   {
    "name": "riders-vs-archers",
    "groups": [
-    ["rider", 0, 3, 10],
-    ["archer", 1, 8, 10],
-    ["brawler", 1, 4, 6]
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -398,8 +813,18 @@
   {
    "name": "riders-vs-spears",
    "groups": [
-    ["rider", 0, 4, 10],
-    ["spear", 1, 8, 6]
+    [
+     "rider",
+     0,
+     4,
+     10
+    ],
+    [
+     "spear",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -410,9 +835,24 @@
   {
    "name": "riders-vs-shields",
    "groups": [
-    ["rider", 0, 3, 10],
-    ["shield", 1, 5, 6],
-    ["archer", 1, 2, 10]
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "shield",
+     1,
+     5,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -423,8 +863,18 @@
   {
    "name": "riders-vs-brawlers",
    "groups": [
-    ["rider", 0, 3, 10],
-    ["brawler", 1, 6, 6]
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.975,
@@ -435,10 +885,30 @@
   {
    "name": "riders-vs-backline",
    "groups": [
-    ["rider", 0, 3, 10],
-    ["catapult", 1, 1, 13],
-    ["healer", 1, 2, 11],
-    ["brawler", 1, 3, 6]
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     13
+    ],
+    [
+     "healer",
+     1,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.685,
@@ -449,10 +919,30 @@
   {
    "name": "rider-pair-vs-backline",
    "groups": [
-    ["rider", 0, 2, 10],
-    ["catapult", 1, 1, 13],
-    ["healer", 1, 1, 11],
-    ["brawler", 1, 2, 6]
+    [
+     "rider",
+     0,
+     2,
+     10
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     13
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     2,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.37,
@@ -463,9 +953,24 @@
   {
    "name": "riders-vs-healers",
    "groups": [
-    ["rider", 0, 3, 10],
-    ["healer", 1, 4, 11],
-    ["brawler", 1, 4, 6]
+    [
+     "rider",
+     0,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     4,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.34,
@@ -476,9 +981,24 @@
   {
    "name": "bees-vs-brawlers",
    "groups": [
-    ["bee", 0, 3, 11],
-    ["shield", 0, 2, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "bee",
+     0,
+     3,
+     11
+    ],
+    [
+     "shield",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.81,
@@ -489,10 +1009,30 @@
   {
    "name": "bees-vs-shields",
    "groups": [
-    ["bee", 0, 3, 11],
-    ["brawler", 0, 4, 6],
-    ["shield", 1, 4, 6],
-    ["healer", 1, 2, 10]
+    [
+     "bee",
+     0,
+     3,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "healer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.095,
@@ -503,9 +1043,24 @@
   {
    "name": "netters-vs-riders",
    "groups": [
-    ["netter", 0, 3, 10],
-    ["spear", 0, 3, 6],
-    ["rider", 1, 3, 10]
+    [
+     "netter",
+     0,
+     3,
+     10
+    ],
+    [
+     "spear",
+     0,
+     3,
+     6
+    ],
+    [
+     "rider",
+     1,
+     3,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -516,9 +1071,24 @@
   {
    "name": "netters-vs-brawlers",
    "groups": [
-    ["netter", 0, 3, 10],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "netter",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.055,
@@ -529,10 +1099,30 @@
   {
    "name": "falcons-vs-archers",
    "groups": [
-    ["falcon", 0, 3, 11],
-    ["brawler", 0, 4, 6],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 3, 6]
+    [
+     "falcon",
+     0,
+     3,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.025,
@@ -543,10 +1133,30 @@
   {
    "name": "falcons-vs-catapult",
    "groups": [
-    ["falcon", 0, 3, 11],
-    ["shield", 0, 2, 6],
-    ["catapult", 1, 1, 13],
-    ["brawler", 1, 5, 6]
+    [
+     "falcon",
+     0,
+     3,
+     11
+    ],
+    [
+     "shield",
+     0,
+     2,
+     6
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     13
+    ],
+    [
+     "brawler",
+     1,
+     5,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -557,9 +1167,24 @@
   {
    "name": "houndsmen-vs-archers",
    "groups": [
-    ["houndsman", 0, 2, 8],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 3, 6]
+    [
+     "houndsman",
+     0,
+     2,
+     8
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -570,8 +1195,18 @@
   {
    "name": "houndsmen-vs-brawlers",
    "groups": [
-    ["houndsman", 0, 3, 8],
-    ["brawler", 1, 10, 6]
+    [
+     "houndsman",
+     0,
+     3,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.58,
@@ -582,8 +1217,18 @@
   {
    "name": "brutes-vs-brawlers",
    "groups": [
-    ["brute", 0, 6, 6],
-    ["brawler", 1, 16, 6]
+    [
+     "brute",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.06,
@@ -594,9 +1239,24 @@
   {
    "name": "shamans-bloodlust",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["shaman", 0, 2, 10],
-    ["brawler", 1, 12, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "shaman",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.155,
@@ -607,9 +1267,24 @@
   {
    "name": "axers-vs-brawlers",
    "groups": [
-    ["axer", 0, 6, 10],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "axer",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.745,
@@ -620,10 +1295,30 @@
   {
    "name": "axers-vs-shields",
    "groups": [
-    ["axer", 0, 8, 10],
-    ["brawler", 0, 3, 6],
-    ["shield", 1, 4, 6],
-    ["archer", 1, 2, 10]
+    [
+     "axer",
+     0,
+     8,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -634,8 +1329,18 @@
   {
    "name": "headsmen-vs-brawlers",
    "groups": [
-    ["headsman", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "headsman",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.865,
@@ -646,10 +1351,30 @@
   {
    "name": "heavers-vs-archers",
    "groups": [
-    ["heaver", 0, 2, 6],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 6, 6],
-    ["archer", 1, 6, 12]
+    [
+     "heaver",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.475,
@@ -660,8 +1385,18 @@
   {
    "name": "duelists-vs-brawlers",
    "groups": [
-    ["duelist", 0, 3, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "duelist",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -672,10 +1407,30 @@
   {
    "name": "duelists-vs-chief",
    "groups": [
-    ["duelist", 0, 3, 6],
-    ["brawler", 0, 6, 6],
-    ["chief", 1, 1, 8],
-    ["brawler", 1, 7, 6]
+    [
+     "duelist",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "chief",
+     1,
+     1,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0,
@@ -686,18 +1441,78 @@
   {
    "name": "orcs-vs-people",
    "groups": [
-    ["brute", 0, 2, 6],
-    ["duelist", 0, 2, 6],
-    ["headsman", 0, 1, 6],
-    ["heaver", 0, 1, 6],
-    ["shaman", 0, 1, 9],
-    ["axer", 0, 2, 9],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 3, 6],
-    ["spear", 1, 1, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "brute",
+     0,
+     2,
+     6
+    ],
+    [
+     "duelist",
+     0,
+     2,
+     6
+    ],
+    [
+     "headsman",
+     0,
+     1,
+     6
+    ],
+    [
+     "heaver",
+     0,
+     1,
+     6
+    ],
+    [
+     "shaman",
+     0,
+     1,
+     9
+    ],
+    [
+     "axer",
+     0,
+     2,
+     9
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "spear",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.73,
@@ -708,8 +1523,18 @@
   {
    "name": "imps-vs-brawlers",
    "groups": [
-    ["imp", 0, 14, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "imp",
+     0,
+     14,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -720,10 +1545,30 @@
   {
    "name": "spitters-vs-shields",
    "groups": [
-    ["spitter", 0, 5, 10],
-    ["brawler", 0, 4, 6],
-    ["shield", 1, 5, 6],
-    ["archer", 1, 3, 10]
+    [
+     "spitter",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "shield",
+     1,
+     5,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.045,
@@ -734,9 +1579,24 @@
   {
    "name": "spitters-vs-brawlers",
    "groups": [
-    ["spitter", 0, 6, 10],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 13, 6]
+    [
+     "spitter",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.665,
@@ -747,8 +1607,18 @@
   {
    "name": "devourer-vs-brawlers",
    "groups": [
-    ["devourer", 0, 1, 7],
-    ["brawler", 1, 12, 6]
+    [
+     "devourer",
+     0,
+     1,
+     7
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.625,
@@ -759,9 +1629,24 @@
   {
    "name": "kindlers-with-spitters",
    "groups": [
-    ["kindler", 0, 4, 6],
-    ["spitter", 0, 3, 10],
-    ["brawler", 1, 16, 6]
+    [
+     "kindler",
+     0,
+     4,
+     6
+    ],
+    [
+     "spitter",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.875,
@@ -772,10 +1657,30 @@
   {
    "name": "changelings-vs-archers",
    "groups": [
-    ["changeling", 0, 4, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 6, 6],
-    ["archer", 1, 5, 12]
+    [
+     "changeling",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.76,
@@ -786,8 +1691,18 @@
   {
    "name": "lenders-vs-brawlers",
    "groups": [
-    ["lender", 0, 5, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "lender",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -798,17 +1713,72 @@
   {
    "name": "demons-vs-people",
    "groups": [
-    ["imp", 0, 4, 6],
-    ["kindler", 0, 1, 6],
-    ["changeling", 0, 2, 6],
-    ["lender", 0, 1, 6],
-    ["spitter", 0, 2, 10],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 3, 6],
-    ["spear", 1, 1, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "imp",
+     0,
+     4,
+     6
+    ],
+    [
+     "kindler",
+     0,
+     1,
+     6
+    ],
+    [
+     "changeling",
+     0,
+     2,
+     6
+    ],
+    [
+     "lender",
+     0,
+     1,
+     6
+    ],
+    [
+     "spitter",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "spear",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.35,
@@ -819,9 +1789,24 @@
   {
    "name": "rangers-vs-brawlers",
    "groups": [
-    ["ranger", 0, 6, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "ranger",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.69,
@@ -832,9 +1817,24 @@
   {
    "name": "dancers-vs-archers",
    "groups": [
-    ["dancer", 0, 6, 6],
-    ["brawler", 1, 7, 6],
-    ["archer", 1, 6, 10]
+    [
+     "dancer",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.78,
@@ -845,8 +1845,18 @@
   {
    "name": "dancers-vs-brawlers",
    "groups": [
-    ["dancer", 0, 6, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "dancer",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -857,8 +1867,18 @@
   {
    "name": "treant-vs-brawlers",
    "groups": [
-    ["treant", 0, 1, 7],
-    ["brawler", 1, 7, 6]
+    [
+     "treant",
+     0,
+     1,
+     7
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.04,
@@ -869,10 +1889,30 @@
   {
    "name": "treant-vs-spitters",
    "groups": [
-    ["treant", 0, 1, 7],
-    ["brawler", 0, 4, 6],
-    ["spitter", 1, 3, 10],
-    ["brawler", 1, 3, 6]
+    [
+     "treant",
+     0,
+     1,
+     7
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "spitter",
+     1,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -883,9 +1923,24 @@
   {
    "name": "dawn-revives",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["dawn", 0, 1, 11],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "dawn",
+     0,
+     1,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.475,
@@ -896,9 +1951,24 @@
   {
    "name": "hawkeyes-vs-brawlers",
    "groups": [
-    ["hawkeye", 0, 6, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 14, 6]
+    [
+     "hawkeye",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.095,
@@ -909,9 +1979,24 @@
   {
    "name": "harpists-vs-brawlers",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["harpist", 0, 2, 10],
-    ["brawler", 1, 13, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "harpist",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.385,
@@ -922,18 +2007,78 @@
   {
    "name": "elves-vs-people",
    "groups": [
-    ["ranger", 0, 2, 10],
-    ["dancer", 0, 2, 6],
-    ["treant", 0, 1, 7],
-    ["dawn", 0, 1, 12],
-    ["hawkeye", 0, 1, 10],
-    ["harpist", 0, 1, 10],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 3, 6],
-    ["spear", 1, 1, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "ranger",
+     0,
+     2,
+     10
+    ],
+    [
+     "dancer",
+     0,
+     2,
+     6
+    ],
+    [
+     "treant",
+     0,
+     1,
+     7
+    ],
+    [
+     "dawn",
+     0,
+     1,
+     12
+    ],
+    [
+     "hawkeye",
+     0,
+     1,
+     10
+    ],
+    [
+     "harpist",
+     0,
+     1,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "spear",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.635,
@@ -944,8 +2089,18 @@
   {
    "name": "skeletons-vs-brawlers",
    "groups": [
-    ["skeleton", 0, 14, 6],
-    ["brawler", 1, 16, 6]
+    [
+     "skeleton",
+     0,
+     14,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.06,
@@ -956,9 +2111,24 @@
   {
    "name": "skeletons-vs-hammers",
    "groups": [
-    ["skeleton", 0, 14, 6],
-    ["hammer", 1, 3, 6],
-    ["brawler", 1, 5, 6]
+    [
+     "skeleton",
+     0,
+     14,
+     6
+    ],
+    [
+     "hammer",
+     1,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     5,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.235,
@@ -969,9 +2139,24 @@
   {
    "name": "necro-raises",
    "groups": [
-    ["brawler", 0, 10, 6],
-    ["necro", 0, 1, 11],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "necro",
+     0,
+     1,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.445,
@@ -982,9 +2167,24 @@
   {
    "name": "ghosts-vs-archers",
    "groups": [
-    ["ghost", 0, 6, 6],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 8, 6]
+    [
+     "ghost",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.13,
@@ -995,8 +2195,18 @@
   {
    "name": "ghosts-vs-brawlers",
    "groups": [
-    ["ghost", 0, 6, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "ghost",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.155,
@@ -1007,8 +2217,18 @@
   {
    "name": "blackknights-vs-brawlers",
    "groups": [
-    ["blackknight", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "blackknight",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.955,
@@ -1019,8 +2239,18 @@
   {
    "name": "reapers-vs-brawlers",
    "groups": [
-    ["reaper", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "reaper",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.335,
@@ -1031,9 +2261,24 @@
   {
    "name": "plague-vs-brawlers",
    "groups": [
-    ["plague", 0, 3, 6],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 14, 6]
+    [
+     "plague",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -1044,18 +2289,78 @@
   {
    "name": "undead-vs-people",
    "groups": [
-    ["skeleton", 0, 4, 6],
-    ["ghost", 0, 2, 6],
-    ["blackknight", 0, 1, 6],
-    ["reaper", 0, 1, 6],
-    ["plague", 0, 1, 6],
-    ["necro", 0, 1, 11],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 3, 6],
-    ["spear", 1, 1, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "skeleton",
+     0,
+     4,
+     6
+    ],
+    [
+     "ghost",
+     0,
+     2,
+     6
+    ],
+    [
+     "blackknight",
+     0,
+     1,
+     6
+    ],
+    [
+     "reaper",
+     0,
+     1,
+     6
+    ],
+    [
+     "plague",
+     0,
+     1,
+     6
+    ],
+    [
+     "necro",
+     0,
+     1,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "spear",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.77,
@@ -1066,9 +2371,24 @@
   {
    "name": "thunderers-vs-brawlers",
    "groups": [
-    ["thunder", 0, 5, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "thunder",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.625,
@@ -1079,10 +2399,30 @@
   {
    "name": "thunderers-vs-shields",
    "groups": [
-    ["thunder", 0, 5, 10],
-    ["brawler", 0, 5, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 2, 10]
+    [
+     "thunder",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 1,
@@ -1093,10 +2433,30 @@
   {
    "name": "miners-vs-archers",
    "groups": [
-    ["miner", 0, 5, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 6, 6],
-    ["archer", 1, 6, 12]
+    [
+     "miner",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.13,
@@ -1107,8 +2467,18 @@
   {
    "name": "iron-vs-brawlers",
    "groups": [
-    ["iron", 0, 1, 7],
-    ["brawler", 1, 7, 6]
+    [
+     "iron",
+     0,
+     1,
+     7
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.94,
@@ -1119,9 +2489,24 @@
   {
    "name": "smiths-forge",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["smith", 0, 2, 8],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "smith",
+     0,
+     2,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.43,
@@ -1132,10 +2517,30 @@
   {
    "name": "wardens-vs-archers",
    "groups": [
-    ["warden", 0, 3, 6],
-    ["brawler", 0, 5, 6],
-    ["archer", 1, 8, 10],
-    ["brawler", 1, 7, 6]
+    [
+     "warden",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.955,
@@ -1146,9 +2551,24 @@
   {
    "name": "winches-vs-brawlers",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["winch", 0, 2, 8],
-    ["brawler", 1, 11, 6]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "winch",
+     0,
+     2,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.59,
@@ -1159,18 +2579,78 @@
   {
    "name": "dwarves-vs-people",
    "groups": [
-    ["thunder", 0, 1, 10],
-    ["miner", 0, 1, 6],
-    ["iron", 0, 1, 7],
-    ["smith", 0, 1, 6],
-    ["warden", 0, 1, 6],
-    ["winch", 0, 1, 6],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 3, 6],
-    ["spear", 1, 1, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "thunder",
+     0,
+     1,
+     10
+    ],
+    [
+     "miner",
+     0,
+     1,
+     6
+    ],
+    [
+     "iron",
+     0,
+     1,
+     7
+    ],
+    [
+     "smith",
+     0,
+     1,
+     6
+    ],
+    [
+     "warden",
+     0,
+     1,
+     6
+    ],
+    [
+     "winch",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "spear",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.98,
@@ -1181,9 +2661,24 @@
   {
    "name": "darters-vs-brawlers",
    "groups": [
-    ["darter", 0, 8, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "darter",
+     0,
+     8,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.66,
@@ -1194,10 +2689,30 @@
   {
    "name": "darters-vs-skeletons",
    "groups": [
-    ["darter", 0, 6, 10],
-    ["brawler", 0, 5, 6],
-    ["skeleton", 1, 4, 6],
-    ["brawler", 1, 4, 6]
+    [
+     "darter",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "skeleton",
+     1,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.105,
@@ -1208,9 +2723,24 @@
   {
    "name": "chameleons-vs-archers",
    "groups": [
-    ["chameleon", 0, 6, 6],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 6, 6]
+    [
+     "chameleon",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.68,
@@ -1221,10 +2751,30 @@
   {
    "name": "basilisk-vs-beasts",
    "groups": [
-    ["basilisk", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["beast", 1, 1, 6],
-    ["brawler", 1, 6, 6]
+    [
+     "basilisk",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "beast",
+     1,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.995,
@@ -1235,8 +2785,18 @@
   {
    "name": "varans-vs-brawlers",
    "groups": [
-    ["varan", 0, 5, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "varan",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.275,
@@ -1247,10 +2807,30 @@
   {
    "name": "snaketeeth-vs-shields",
    "groups": [
-    ["snaketooth", 0, 6, 6],
-    ["brawler", 0, 4, 6],
-    ["shield", 1, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "snaketooth",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.485,
@@ -1261,9 +2841,24 @@
   {
    "name": "boas-vs-brawlers",
    "groups": [
-    ["boa", 0, 4, 6],
-    ["archer", 0, 3, 10],
-    ["brawler", 1, 16, 6]
+    [
+     "boa",
+     0,
+     4,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     16,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.735,
@@ -1274,16 +2869,66 @@
   {
    "name": "lizards-vs-people",
    "groups": [
-    ["darter", 0, 2, 10],
-    ["chameleon", 0, 1, 6],
-    ["basilisk", 0, 1, 6],
-    ["varan", 0, 1, 6],
-    ["snaketooth", 0, 1, 6],
-    ["boa", 0, 1, 6],
-    ["brawler", 1, 8, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "darter",
+     0,
+     2,
+     10
+    ],
+    [
+     "chameleon",
+     0,
+     1,
+     6
+    ],
+    [
+     "basilisk",
+     0,
+     1,
+     6
+    ],
+    [
+     "varan",
+     0,
+     1,
+     6
+    ],
+    [
+     "snaketooth",
+     0,
+     1,
+     6
+    ],
+    [
+     "boa",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.99,
@@ -1294,9 +2939,24 @@
   {
    "name": "sirens-vs-brawlers",
    "groups": [
-    ["siren", 0, 2, 10],
-    ["brawler", 0, 10, 6],
-    ["brawler", 1, 13, 6]
+    [
+     "siren",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.79,
@@ -1307,8 +2967,18 @@
   {
    "name": "tritons-vs-brawlers",
    "groups": [
-    ["triton", 0, 4, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "triton",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.43,
@@ -1319,10 +2989,30 @@
   {
    "name": "kraken-vs-archers",
    "groups": [
-    ["kraken", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 7, 6]
+    [
+     "kraken",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.55,
@@ -1333,8 +3023,18 @@
   {
    "name": "turtles-vs-brawlers",
    "groups": [
-    ["turtle", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "turtle",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.695,
@@ -1345,9 +3045,24 @@
   {
    "name": "tidepriests-vs-brawlers",
    "groups": [
-    ["tidepriest", 0, 2, 10],
-    ["brawler", 0, 10, 6],
-    ["brawler", 1, 14, 6]
+    [
+     "tidepriest",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.7,
@@ -1358,9 +3073,24 @@
   {
    "name": "remoras-on-turtles",
    "groups": [
-    ["remora", 0, 3, 10],
-    ["turtle", 0, 3, 6],
-    ["brawler", 1, 15, 6]
+    [
+     "remora",
+     0,
+     3,
+     10
+    ],
+    [
+     "turtle",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     15,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.16,
@@ -1371,16 +3101,66 @@
   {
    "name": "sea-vs-people",
    "groups": [
-    ["siren", 0, 1, 10],
-    ["triton", 0, 1, 6],
-    ["kraken", 0, 1, 6],
-    ["turtle", 0, 1, 6],
-    ["tidepriest", 0, 1, 10],
-    ["remora", 0, 1, 10],
-    ["brawler", 1, 12, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11]
+    [
+     "siren",
+     0,
+     1,
+     10
+    ],
+    [
+     "triton",
+     0,
+     1,
+     6
+    ],
+    [
+     "kraken",
+     0,
+     1,
+     6
+    ],
+    [
+     "turtle",
+     0,
+     1,
+     6
+    ],
+    [
+     "tidepriest",
+     0,
+     1,
+     10
+    ],
+    [
+     "remora",
+     0,
+     1,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.895,
@@ -1391,9 +3171,24 @@
   {
    "name": "harpies-vs-archers",
    "groups": [
-    ["harpy", 0, 6, 6],
-    ["archer", 1, 5, 10],
-    ["brawler", 1, 4, 6]
+    [
+     "harpy",
+     0,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.125,
@@ -1404,9 +3199,24 @@
   {
    "name": "storms-vs-brawlers",
    "groups": [
-    ["storm", 0, 5, 10],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 20, 6]
+    [
+     "storm",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     20,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.585,
@@ -1417,9 +3227,24 @@
   {
    "name": "griffin-vs-brawlers",
    "groups": [
-    ["griffin", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "griffin",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.76,
@@ -1430,10 +3255,30 @@
   {
    "name": "cloudmaids-vs-kindlers",
    "groups": [
-    ["cloudmaid", 0, 2, 10],
-    ["brawler", 0, 12, 6],
-    ["kindler", 1, 4, 6],
-    ["brawler", 1, 4, 6]
+    [
+     "cloudmaid",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     12,
+     6
+    ],
+    [
+     "kindler",
+     1,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.57,
@@ -1444,10 +3289,30 @@
   {
    "name": "gustlash-vs-beasts",
    "groups": [
-    ["gustlash", 0, 3, 6],
-    ["brawler", 0, 6, 6],
-    ["beast", 1, 1, 6],
-    ["brawler", 1, 6, 6]
+    [
+     "gustlash",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "beast",
+     1,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.205,
@@ -1458,9 +3323,24 @@
   {
    "name": "zarnicas-vs-brawlers",
    "groups": [
-    ["zarnica", 0, 2, 10],
-    ["brawler", 0, 10, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "zarnica",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     10,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.39,
@@ -1471,16 +3351,66 @@
   {
    "name": "sky-vs-people",
    "groups": [
-    ["harpy", 0, 1, 6],
-    ["storm", 0, 1, 10],
-    ["griffin", 0, 1, 6],
-    ["cloudmaid", 0, 1, 10],
-    ["gustlash", 0, 1, 6],
-    ["zarnica", 0, 1, 10],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 1, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "harpy",
+     0,
+     1,
+     6
+    ],
+    [
+     "storm",
+     0,
+     1,
+     10
+    ],
+    [
+     "griffin",
+     0,
+     1,
+     6
+    ],
+    [
+     "cloudmaid",
+     0,
+     1,
+     10
+    ],
+    [
+     "gustlash",
+     0,
+     1,
+     6
+    ],
+    [
+     "zarnica",
+     0,
+     1,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.955,
@@ -1491,8 +3421,18 @@
   {
    "name": "goblin-mob-vs-brawlers",
    "groups": [
-    ["goblin", 0, 20, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "goblin",
+     0,
+     20,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.205,
@@ -1503,9 +3443,24 @@
   {
    "name": "trappers-vs-brawlers",
    "groups": [
-    ["trapper", 0, 4, 8],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "trapper",
+     0,
+     4,
+     8
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.25,
@@ -1516,9 +3471,24 @@
   {
    "name": "walkers-vs-brawlers",
    "groups": [
-    ["walker", 0, 2, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "walker",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.345,
@@ -1529,11 +3499,36 @@
   {
    "name": "headhunters-vs-mixed",
    "groups": [
-    ["headhunter", 0, 6, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 6, 6],
-    ["archer", 1, 3, 10],
-    ["catapult", 1, 1, 12]
+    [
+     "headhunter",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.535,
@@ -1544,10 +3539,30 @@
   {
    "name": "hucksters-vs-shields",
    "groups": [
-    ["huckster", 0, 3, 6],
-    ["brawler", 0, 7, 6],
-    ["shield", 1, 3, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "huckster",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.465,
@@ -1558,8 +3573,18 @@
   {
    "name": "sharpers-vs-brawlers",
    "groups": [
-    ["sharper", 0, 6, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "sharper",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.095,
@@ -1570,16 +3595,66 @@
   {
    "name": "goblins-vs-people",
    "groups": [
-    ["goblin", 0, 4, 6],
-    ["trapper", 0, 1, 8],
-    ["walker", 0, 1, 6],
-    ["headhunter", 0, 1, 6],
-    ["huckster", 0, 1, 6],
-    ["sharper", 0, 1, 6],
-    ["brawler", 1, 8, 6],
-    ["shield", 1, 1, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "goblin",
+     0,
+     4,
+     6
+    ],
+    [
+     "trapper",
+     0,
+     1,
+     8
+    ],
+    [
+     "walker",
+     0,
+     1,
+     6
+    ],
+    [
+     "headhunter",
+     0,
+     1,
+     6
+    ],
+    [
+     "huckster",
+     0,
+     1,
+     6
+    ],
+    [
+     "sharper",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "shield",
+     1,
+     1,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.18,
@@ -1590,8 +3665,18 @@
   {
    "name": "trolls-vs-brawlers",
    "groups": [
-    ["troll", 0, 3, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "troll",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.92,
@@ -1602,9 +3687,24 @@
   {
    "name": "hurlers-vs-brawlers",
    "groups": [
-    ["hurler", 0, 2, 10],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 22, 6]
+    [
+     "hurler",
+     0,
+     2,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     22,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.285,
@@ -1615,9 +3715,24 @@
   {
    "name": "bouncer-vs-brawlers",
    "groups": [
-    ["bouncer", 0, 1, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "bouncer",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.675,
@@ -1628,8 +3743,18 @@
   {
    "name": "avengers-vs-brawlers",
    "groups": [
-    ["avenger", 0, 2, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "avenger",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.915,
@@ -1640,9 +3765,24 @@
   {
    "name": "colossus-vs-brawlers",
    "groups": [
-    ["colossus", 0, 1, 6],
-    ["brawler", 0, 7, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "colossus",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.63,
@@ -1653,8 +3793,18 @@
   {
    "name": "lumber-vs-brawlers",
    "groups": [
-    ["lumber", 0, 2, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "lumber",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.135,
@@ -1665,16 +3815,66 @@
   {
    "name": "giants-vs-people",
    "groups": [
-    ["troll", 0, 1, 6],
-    ["hurler", 0, 1, 10],
-    ["bouncer", 0, 1, 6],
-    ["avenger", 0, 1, 6],
-    ["colossus", 0, 1, 6],
-    ["lumber", 0, 1, 6],
-    ["brawler", 1, 20, 6],
-    ["shield", 1, 4, 6],
-    ["archer", 1, 6, 10],
-    ["healer", 1, 2, 11]
+    [
+     "troll",
+     0,
+     1,
+     6
+    ],
+    [
+     "hurler",
+     0,
+     1,
+     10
+    ],
+    [
+     "bouncer",
+     0,
+     1,
+     6
+    ],
+    [
+     "avenger",
+     0,
+     1,
+     6
+    ],
+    [
+     "colossus",
+     0,
+     1,
+     6
+    ],
+    [
+     "lumber",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     20,
+     6
+    ],
+    [
+     "shield",
+     1,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "healer",
+     1,
+     2,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.3,
@@ -1685,8 +3885,18 @@
   {
    "name": "beetles-vs-brawlers",
    "groups": [
-    ["beetle", 0, 2, 6],
-    ["brawler", 1, 6, 6]
+    [
+     "beetle",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.465,
@@ -1697,10 +3907,30 @@
   {
    "name": "beetle-vs-archers",
    "groups": [
-    ["beetle", 0, 2, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 3, 6],
-    ["archer", 1, 5, 10]
+    [
+     "beetle",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.785,
@@ -1711,9 +3941,24 @@
   {
    "name": "wasps-vs-brawlers",
    "groups": [
-    ["wasp", 0, 4, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "wasp",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.64,
@@ -1724,9 +3969,24 @@
   {
    "name": "queen-vs-brawlers",
    "groups": [
-    ["queen", 0, 1, 11],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 4, 6]
+    [
+     "queen",
+     0,
+     1,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.71,
@@ -1737,8 +3997,18 @@
   {
    "name": "cicadas-vs-brawlers",
    "groups": [
-    ["cicada", 0, 5, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "cicada",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.67,
@@ -1749,9 +4019,24 @@
   {
    "name": "mosquitoes-vs-brawlers",
    "groups": [
-    ["mosquito", 0, 3, 6],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "mosquito",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.355,
@@ -1762,9 +4047,24 @@
   {
    "name": "sprayers-vs-brawlers",
    "groups": [
-    ["sprayer", 0, 3, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "sprayer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.26,
@@ -1775,16 +4075,66 @@
   {
    "name": "insects-vs-people",
    "groups": [
-    ["beetle", 0, 1, 6],
-    ["wasp", 0, 1, 6],
-    ["queen", 0, 1, 11],
-    ["cicada", 0, 1, 6],
-    ["mosquito", 0, 1, 6],
-    ["sprayer", 0, 1, 10],
-    ["brawler", 1, 6, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "beetle",
+     0,
+     1,
+     6
+    ],
+    [
+     "wasp",
+     0,
+     1,
+     6
+    ],
+    [
+     "queen",
+     0,
+     1,
+     11
+    ],
+    [
+     "cicada",
+     0,
+     1,
+     6
+    ],
+    [
+     "mosquito",
+     0,
+     1,
+     6
+    ],
+    [
+     "sprayer",
+     0,
+     1,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.25,
@@ -1795,8 +4145,18 @@
   {
    "name": "amanitas-vs-brawlers",
    "groups": [
-    ["amanita", 0, 6, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "amanita",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -1807,9 +4167,24 @@
   {
    "name": "puffballs-vs-brawlers",
    "groups": [
-    ["puffball", 0, 3, 10],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "puffball",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.715,
@@ -1820,9 +4195,24 @@
   {
    "name": "bolete-vs-brawlers",
    "groups": [
-    ["bolete", 0, 1, 6],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 6, 6]
+    [
+     "bolete",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.655,
@@ -1833,8 +4223,18 @@
   {
    "name": "deathcaps-vs-brawlers",
    "groups": [
-    ["deathcap", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "deathcap",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.26,
@@ -1845,9 +4245,24 @@
   {
    "name": "dizzycaps-vs-brawlers",
    "groups": [
-    ["dizzycap", 0, 3, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 13, 6]
+    [
+     "dizzycap",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.635,
@@ -1858,8 +4273,18 @@
   {
    "name": "tinders-vs-brawlers",
    "groups": [
-    ["tinder", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "tinder",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.67,
@@ -1870,16 +4295,66 @@
   {
    "name": "shrooms-vs-people",
    "groups": [
-    ["amanita", 0, 2, 6],
-    ["puffball", 0, 1, 10],
-    ["bolete", 0, 1, 6],
-    ["deathcap", 0, 1, 6],
-    ["dizzycap", 0, 1, 6],
-    ["tinder", 0, 1, 6],
-    ["brawler", 1, 12, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11]
+    [
+     "amanita",
+     0,
+     2,
+     6
+    ],
+    [
+     "puffball",
+     0,
+     1,
+     10
+    ],
+    [
+     "bolete",
+     0,
+     1,
+     6
+    ],
+    [
+     "deathcap",
+     0,
+     1,
+     6
+    ],
+    [
+     "dizzycap",
+     0,
+     1,
+     6
+    ],
+    [
+     "tinder",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.24,
@@ -1890,9 +4365,24 @@
   {
    "name": "icewitches-vs-brawlers",
    "groups": [
-    ["icewitch", 0, 4, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "icewitch",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.345,
@@ -1903,9 +4393,24 @@
   {
    "name": "icegolem-vs-brawlers",
    "groups": [
-    ["icegolem", 0, 1, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 5, 6]
+    [
+     "icegolem",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     5,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -1916,8 +4421,18 @@
   {
    "name": "mammoth-vs-brawlers",
    "groups": [
-    ["mammoth", 0, 1, 6],
-    ["brawler", 1, 24, 6]
+    [
+     "mammoth",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     24,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.86,
@@ -1928,8 +4443,18 @@
   {
    "name": "skaters-vs-brawlers",
    "groups": [
-    ["skater", 0, 5, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "skater",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.205,
@@ -1940,9 +4465,24 @@
   {
    "name": "frostmasons-vs-brawlers",
    "groups": [
-    ["frostmason", 0, 4, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "frostmason",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.655,
@@ -1953,8 +4493,18 @@
   {
    "name": "anglers-vs-brawlers",
    "groups": [
-    ["angler", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "angler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.24,
@@ -1965,16 +4515,66 @@
   {
    "name": "ice-vs-people",
    "groups": [
-    ["icewitch", 0, 1, 10],
-    ["icegolem", 0, 1, 6],
-    ["mammoth", 0, 1, 6],
-    ["skater", 0, 1, 6],
-    ["frostmason", 0, 1, 6],
-    ["angler", 0, 1, 6],
-    ["brawler", 1, 14, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11]
+    [
+     "icewitch",
+     0,
+     1,
+     10
+    ],
+    [
+     "icegolem",
+     0,
+     1,
+     6
+    ],
+    [
+     "mammoth",
+     0,
+     1,
+     6
+    ],
+    [
+     "skater",
+     0,
+     1,
+     6
+    ],
+    [
+     "frostmason",
+     0,
+     1,
+     6
+    ],
+    [
+     "angler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.31,
@@ -1985,9 +4585,24 @@
   {
    "name": "weavers-vs-brawlers",
    "groups": [
-    ["weaver", 0, 2, 11],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "weaver",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.53,
@@ -1998,10 +4613,30 @@
   {
    "name": "weavers-vs-archers",
    "groups": [
-    ["weaver", 0, 2, 11],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 3, 6],
-    ["archer", 1, 5, 10]
+    [
+     "weaver",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.375,
@@ -2012,8 +4647,18 @@
   {
    "name": "whirls-vs-brawlers",
    "groups": [
-    ["whirl", 0, 4, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "whirl",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.47,
@@ -2024,8 +4669,18 @@
   {
    "name": "sandworm-vs-brawlers",
    "groups": [
-    ["sandworm", 0, 1, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "sandworm",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.65,
@@ -2036,9 +4691,24 @@
   {
    "name": "genies-vs-brawlers",
    "groups": [
-    ["genie", 0, 2, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "genie",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.79,
@@ -2049,10 +4719,30 @@
   {
    "name": "dusters-vs-archers",
    "groups": [
-    ["duster", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 4, 6],
-    ["archer", 1, 9, 10]
+    [
+     "duster",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     9,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.32,
@@ -2063,8 +4753,18 @@
   {
    "name": "sunpriests-vs-brawlers",
    "groups": [
-    ["sunpriest", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "sunpriest",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.875,
@@ -2075,16 +4775,66 @@
   {
    "name": "sand-vs-people",
    "groups": [
-    ["weaver", 0, 1, 11],
-    ["whirl", 0, 1, 6],
-    ["sandworm", 0, 1, 6],
-    ["genie", 0, 1, 6],
-    ["duster", 0, 1, 6],
-    ["sunpriest", 0, 1, 6],
-    ["brawler", 1, 14, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11]
+    [
+     "weaver",
+     0,
+     1,
+     11
+    ],
+    [
+     "whirl",
+     0,
+     1,
+     6
+    ],
+    [
+     "sandworm",
+     0,
+     1,
+     6
+    ],
+    [
+     "genie",
+     0,
+     1,
+     6
+    ],
+    [
+     "duster",
+     0,
+     1,
+     6
+    ],
+    [
+     "sunpriest",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.445,
@@ -2095,8 +4845,18 @@
   {
    "name": "weres-vs-brawlers",
    "groups": [
-    ["were", 0, 6, 10],
-    ["brawler", 1, 12, 6]
+    [
+     "were",
+     0,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.56,
@@ -2107,8 +4867,18 @@
   {
    "name": "alphas-vs-brawlers",
    "groups": [
-    ["alpha", 0, 3, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "alpha",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.495,
@@ -2119,11 +4889,36 @@
   {
    "name": "owls-vs-healers",
    "groups": [
-    ["owl", 0, 3, 10],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 6, 6],
-    ["healer", 1, 2, 11],
-    ["drummer", 1, 1, 11]
+    [
+     "owl",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "healer",
+     1,
+     2,
+     11
+    ],
+    [
+     "drummer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.65,
@@ -2134,9 +4929,24 @@
   {
    "name": "bears-vs-netters",
    "groups": [
-    ["bear", 0, 2, 6],
-    ["brawler", 1, 6, 6],
-    ["netter", 1, 3, 10]
+    [
+     "bear",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ],
+    [
+     "netter",
+     1,
+     3,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.47,
@@ -2147,9 +4957,24 @@
   {
    "name": "skunks-vs-shields",
    "groups": [
-    ["skunk", 0, 6, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 3, 10]
+    [
+     "skunk",
+     0,
+     6,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -2160,8 +4985,18 @@
   {
    "name": "wolverines-vs-brawlers",
    "groups": [
-    ["wolverine", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "wolverine",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.415,
@@ -2172,16 +5007,66 @@
   {
    "name": "wild-vs-people",
    "groups": [
-    ["were", 0, 1, 10],
-    ["alpha", 0, 1, 6],
-    ["owl", 0, 1, 10],
-    ["bear", 0, 1, 6],
-    ["skunk", 0, 1, 6],
-    ["wolverine", 0, 1, 6],
-    ["brawler", 1, 8, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "were",
+     0,
+     1,
+     10
+    ],
+    [
+     "alpha",
+     0,
+     1,
+     6
+    ],
+    [
+     "owl",
+     0,
+     1,
+     10
+    ],
+    [
+     "bear",
+     0,
+     1,
+     6
+    ],
+    [
+     "skunk",
+     0,
+     1,
+     6
+    ],
+    [
+     "wolverine",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.37,
@@ -2192,9 +5077,24 @@
   {
    "name": "scales-vs-archers",
    "groups": [
-    ["scale", 0, 3, 6],
-    ["brawler", 1, 4, 6],
-    ["archer", 1, 10, 10]
+    [
+     "scale",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     10,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.885,
@@ -2205,8 +5105,18 @@
   {
    "name": "drakelings-vs-brawlers",
    "groups": [
-    ["drakeling", 0, 3, 10],
-    ["brawler", 1, 10, 6]
+    [
+     "drakeling",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.385,
@@ -2217,8 +5127,18 @@
   {
    "name": "dragon-vs-brawlers",
    "groups": [
-    ["dragon", 0, 1, 10],
-    ["brawler", 1, 12, 6]
+    [
+     "dragon",
+     0,
+     1,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.465,
@@ -2229,8 +5149,18 @@
   {
    "name": "spikes-vs-brawlers",
    "groups": [
-    ["spike", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "spike",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.53,
@@ -2241,9 +5171,24 @@
   {
    "name": "flamepriests-vs-brawlers",
    "groups": [
-    ["flamepriest", 0, 3, 11],
-    ["scale", 0, 2, 6],
-    ["brawler", 1, 12, 6]
+    [
+     "flamepriest",
+     0,
+     3,
+     11
+    ],
+    [
+     "scale",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     12,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.375,
@@ -2254,8 +5199,18 @@
   {
    "name": "firetails-vs-brawlers",
    "groups": [
-    ["firetail", 0, 4, 6],
-    ["brawler", 1, 14, 6]
+    [
+     "firetail",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.635,
@@ -2266,16 +5221,66 @@
   {
    "name": "drake-vs-people",
    "groups": [
-    ["scale", 0, 1, 6],
-    ["drakeling", 0, 1, 10],
-    ["dragon", 0, 1, 10],
-    ["spike", 0, 1, 6],
-    ["flamepriest", 0, 1, 11],
-    ["firetail", 0, 1, 6],
-    ["brawler", 1, 14, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 5, 10],
-    ["healer", 1, 1, 11]
+    [
+     "scale",
+     0,
+     1,
+     6
+    ],
+    [
+     "drakeling",
+     0,
+     1,
+     10
+    ],
+    [
+     "dragon",
+     0,
+     1,
+     10
+    ],
+    [
+     "spike",
+     0,
+     1,
+     6
+    ],
+    [
+     "flamepriest",
+     0,
+     1,
+     11
+    ],
+    [
+     "firetail",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     5,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.45,
@@ -2286,9 +5291,24 @@
   {
    "name": "knights-vs-archers",
    "groups": [
-    ["knight", 0, 4, 6],
-    ["brawler", 1, 5, 6],
-    ["archer", 1, 6, 10]
+    [
+     "knight",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     5,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.325,
@@ -2299,9 +5319,24 @@
   {
    "name": "comets-vs-brawlers",
    "groups": [
-    ["comet", 0, 3, 11],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "comet",
+     0,
+     3,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.75,
@@ -2312,9 +5347,24 @@
   {
    "name": "titans-vs-brawlers",
    "groups": [
-    ["titan", 0, 1, 6],
-    ["brawler", 0, 7, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "titan",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.675,
@@ -2325,8 +5375,18 @@
   {
    "name": "stargazers-vs-brawlers",
    "groups": [
-    ["stargazer", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "stargazer",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.33,
@@ -2337,8 +5397,18 @@
   {
    "name": "lunas-vs-brawlers",
    "groups": [
-    ["luna", 0, 3, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "luna",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.6,
@@ -2349,9 +5419,24 @@
   {
    "name": "starspins-vs-brawlers",
    "groups": [
-    ["starspin", 0, 3, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "starspin",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.43,
@@ -2362,16 +5447,66 @@
   {
    "name": "star-vs-people",
    "groups": [
-    ["knight", 0, 1, 6],
-    ["comet", 0, 1, 11],
-    ["titan", 0, 1, 6],
-    ["stargazer", 0, 1, 6],
-    ["luna", 0, 1, 6],
-    ["starspin", 0, 1, 6],
-    ["brawler", 1, 14, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 11]
+    [
+     "knight",
+     0,
+     1,
+     6
+    ],
+    [
+     "comet",
+     0,
+     1,
+     11
+    ],
+    [
+     "titan",
+     0,
+     1,
+     6
+    ],
+    [
+     "stargazer",
+     0,
+     1,
+     6
+    ],
+    [
+     "luna",
+     0,
+     1,
+     6
+    ],
+    [
+     "starspin",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     14,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.665,
@@ -2382,9 +5517,24 @@
   {
    "name": "windups-vs-brawlers",
    "groups": [
-    ["windup", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "windup",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.455,
@@ -2395,9 +5545,24 @@
   {
    "name": "clocks-vs-brawlers",
    "groups": [
-    ["clock", 0, 2, 11],
-    ["brawler", 0, 8, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "clock",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.6,
@@ -2408,9 +5573,24 @@
   {
    "name": "chimer-vs-brawlers",
    "groups": [
-    ["chimer", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "chimer",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.4,
@@ -2421,9 +5601,24 @@
   {
    "name": "alarms-vs-brawlers",
    "groups": [
-    ["alarm", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "alarm",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.66,
@@ -2434,9 +5629,24 @@
   {
    "name": "pendulums-vs-brawlers",
    "groups": [
-    ["pendulum", 0, 3, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "pendulum",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.6,
@@ -2447,9 +5657,24 @@
   {
    "name": "secondhands-vs-brawlers",
    "groups": [
-    ["secondhand", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "secondhand",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.39,
@@ -2460,16 +5685,66 @@
   {
    "name": "gear-vs-people",
    "groups": [
-    ["windup", 0, 1, 6],
-    ["clock", 0, 1, 11],
-    ["chimer", 0, 1, 6],
-    ["alarm", 0, 1, 6],
-    ["pendulum", 0, 1, 6],
-    ["secondhand", 0, 1, 6],
-    ["brawler", 1, 8, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "windup",
+     0,
+     1,
+     6
+    ],
+    [
+     "clock",
+     0,
+     1,
+     11
+    ],
+    [
+     "chimer",
+     0,
+     1,
+     6
+    ],
+    [
+     "alarm",
+     0,
+     1,
+     6
+    ],
+    [
+     "pendulum",
+     0,
+     1,
+     6
+    ],
+    [
+     "secondhand",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.6,
@@ -2480,9 +5755,24 @@
   {
    "name": "sunflowers-vs-brawlers",
    "groups": [
-    ["sunflower", 0, 5, 10],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "sunflower",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.525,
@@ -2493,9 +5783,24 @@
   {
    "name": "gardeners-vs-brawlers",
    "groups": [
-    ["gardener", 0, 2, 11],
-    ["brawler", 0, 9, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "gardener",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     9,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.425,
@@ -2506,9 +5811,24 @@
   {
    "name": "thorn-vs-brawlers",
    "groups": [
-    ["thorn", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "thorn",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.68,
@@ -2519,9 +5839,24 @@
   {
    "name": "bamboos-vs-brawlers",
    "groups": [
-    ["bamboo", 0, 4, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "bamboo",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.68,
@@ -2532,9 +5867,24 @@
   {
    "name": "burdocks-vs-brawlers",
    "groups": [
-    ["burdock", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "burdock",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.73,
@@ -2545,8 +5895,18 @@
   {
    "name": "nettles-vs-brawlers",
    "groups": [
-    ["nettle", 0, 5, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "nettle",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.4,
@@ -2557,16 +5917,66 @@
   {
    "name": "flora-vs-people",
    "groups": [
-    ["sunflower", 0, 1, 10],
-    ["gardener", 0, 1, 11],
-    ["thorn", 0, 1, 6],
-    ["bamboo", 0, 1, 6],
-    ["burdock", 0, 1, 6],
-    ["nettle", 0, 1, 6],
-    ["brawler", 1, 8, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "sunflower",
+     0,
+     1,
+     10
+    ],
+    [
+     "gardener",
+     0,
+     1,
+     11
+    ],
+    [
+     "thorn",
+     0,
+     1,
+     6
+    ],
+    [
+     "bamboo",
+     0,
+     1,
+     6
+    ],
+    [
+     "burdock",
+     0,
+     1,
+     6
+    ],
+    [
+     "nettle",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.745,
@@ -2577,9 +5987,24 @@
   {
    "name": "shards-vs-brawlers",
    "groups": [
-    ["shard", 0, 5, 10],
-    ["brawler", 0, 3, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "shard",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.45,
@@ -2590,9 +6015,24 @@
   {
    "name": "tuners-vs-brawlers",
    "groups": [
-    ["tuner", 0, 2, 11],
-    ["brawler", 0, 9, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "tuner",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     9,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.395,
@@ -2603,9 +6043,24 @@
   {
    "name": "druse-vs-brawlers",
    "groups": [
-    ["druse", 0, 1, 6],
-    ["brawler", 0, 6, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "druse",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.665,
@@ -2616,9 +6071,24 @@
   {
    "name": "prisms-vs-brawlers",
    "groups": [
-    ["prism", 0, 3, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "prism",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -2629,9 +6099,24 @@
   {
    "name": "spires-vs-brawlers",
    "groups": [
-    ["spire", 0, 3, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "spire",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.475,
@@ -2642,9 +6127,24 @@
   {
    "name": "diamonds-vs-brawlers",
    "groups": [
-    ["diamond", 0, 3, 6],
-    ["brawler", 0, 1, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "diamond",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.295,
@@ -2655,16 +6155,66 @@
   {
    "name": "gem-vs-people",
    "groups": [
-    ["shard", 0, 1, 10],
-    ["tuner", 0, 1, 11],
-    ["druse", 0, 1, 6],
-    ["prism", 0, 1, 6],
-    ["spire", 0, 1, 6],
-    ["diamond", 0, 1, 6],
-    ["brawler", 1, 17, 6],
-    ["shield", 1, 3, 6],
-    ["archer", 1, 3, 10],
-    ["healer", 1, 1, 11]
+    [
+     "shard",
+     0,
+     1,
+     10
+    ],
+    [
+     "tuner",
+     0,
+     1,
+     11
+    ],
+    [
+     "druse",
+     0,
+     1,
+     6
+    ],
+    [
+     "prism",
+     0,
+     1,
+     6
+    ],
+    [
+     "spire",
+     0,
+     1,
+     6
+    ],
+    [
+     "diamond",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     17,
+     6
+    ],
+    [
+     "shield",
+     1,
+     3,
+     6
+    ],
+    [
+     "archer",
+     1,
+     3,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.61,
@@ -2675,8 +6225,18 @@
   {
    "name": "pixies-vs-brawlers",
    "groups": [
-    ["pixie", 0, 8, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "pixie",
+     0,
+     8,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.63,
@@ -2687,9 +6247,24 @@
   {
    "name": "enchants-vs-brawlers",
    "groups": [
-    ["enchant", 0, 2, 11],
-    ["brawler", 0, 8, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "enchant",
+     0,
+     2,
+     11
+    ],
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.59,
@@ -2700,9 +6275,24 @@
   {
    "name": "stag-vs-brawlers",
    "groups": [
-    ["stag", 0, 1, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "stag",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.415,
@@ -2713,9 +6303,24 @@
   {
    "name": "shrinkers-vs-brawlers",
    "groups": [
-    ["shrinker", 0, 4, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "shrinker",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.435,
@@ -2726,8 +6331,18 @@
   {
    "name": "gatekeepers-vs-brawlers",
    "groups": [
-    ["gatekeeper", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "gatekeeper",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.63,
@@ -2738,8 +6353,18 @@
   {
    "name": "whispers-vs-brawlers",
    "groups": [
-    ["whisper", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "whisper",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.365,
@@ -2750,16 +6375,66 @@
   {
    "name": "fae-vs-people",
    "groups": [
-    ["pixie", 0, 2, 6],
-    ["enchant", 0, 1, 11],
-    ["stag", 0, 1, 6],
-    ["shrinker", 0, 1, 10],
-    ["gatekeeper", 0, 1, 6],
-    ["whisper", 0, 1, 6],
-    ["brawler", 1, 9, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "pixie",
+     0,
+     2,
+     6
+    ],
+    [
+     "enchant",
+     0,
+     1,
+     11
+    ],
+    [
+     "stag",
+     0,
+     1,
+     6
+    ],
+    [
+     "shrinker",
+     0,
+     1,
+     10
+    ],
+    [
+     "gatekeeper",
+     0,
+     1,
+     6
+    ],
+    [
+     "whisper",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.475,
@@ -2770,8 +6445,18 @@
   {
    "name": "slimes-vs-brawlers",
    "groups": [
-    ["slime", 0, 6, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "slime",
+     0,
+     6,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.725,
@@ -2782,9 +6467,24 @@
   {
    "name": "slingers-vs-brawlers",
    "groups": [
-    ["slinger", 0, 3, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "slinger",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.495,
@@ -2795,9 +6495,24 @@
   {
    "name": "jking-vs-brawlers",
    "groups": [
-    ["jking", 0, 1, 6],
-    ["brawler", 0, 7, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "jking",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.42,
@@ -2808,8 +6523,18 @@
   {
    "name": "droplets-vs-brawlers",
    "groups": [
-    ["droplet", 0, 12, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "droplet",
+     0,
+     12,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.435,
@@ -2820,9 +6545,24 @@
   {
    "name": "mimics-vs-hammers",
    "groups": [
-    ["mimic", 0, 4, 6],
-    ["brawler", 0, 1, 6],
-    ["hammer", 1, 5, 6]
+    [
+     "mimic",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     1,
+     6
+    ],
+    [
+     "hammer",
+     1,
+     5,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.365,
@@ -2833,9 +6573,24 @@
   {
    "name": "studens-vs-archers",
    "groups": [
-    ["studen", 0, 2, 6],
-    ["archer", 1, 12, 10],
-    ["brawler", 1, 3, 6]
+    [
+     "studen",
+     0,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     12,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.525,
@@ -2846,16 +6601,66 @@
   {
    "name": "jelly-vs-people",
    "groups": [
-    ["slime", 0, 1, 6],
-    ["slinger", 0, 1, 10],
-    ["jking", 0, 1, 6],
-    ["droplet", 0, 2, 6],
-    ["mimic", 0, 1, 6],
-    ["studen", 0, 1, 6],
-    ["brawler", 1, 9, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "slime",
+     0,
+     1,
+     6
+    ],
+    [
+     "slinger",
+     0,
+     1,
+     10
+    ],
+    [
+     "jking",
+     0,
+     1,
+     6
+    ],
+    [
+     "droplet",
+     0,
+     2,
+     6
+    ],
+    [
+     "mimic",
+     0,
+     1,
+     6
+    ],
+    [
+     "studen",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.615,
@@ -2866,8 +6671,18 @@
   {
    "name": "snippers-vs-brawlers",
    "groups": [
-    ["snipper", 0, 4, 6],
-    ["brawler", 1, 7, 6]
+    [
+     "snipper",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.63,
@@ -2878,9 +6693,24 @@
   {
    "name": "planers-vs-brawlers",
    "groups": [
-    ["planer", 0, 3, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "planer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.46,
@@ -2891,9 +6721,24 @@
   {
    "name": "pdragon-vs-brawlers",
    "groups": [
-    ["pdragon", 0, 1, 6],
-    ["brawler", 0, 5, 6],
-    ["brawler", 1, 11, 6]
+    [
+     "pdragon",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     11,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.215,
@@ -2904,8 +6749,18 @@
   {
    "name": "tellers-vs-brawlers",
    "groups": [
-    ["teller", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "teller",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.35,
@@ -2916,10 +6771,30 @@
   {
    "name": "screeners-vs-archers",
    "groups": [
-    ["screener", 0, 3, 4],
-    ["brawler", 0, 4, 8],
-    ["archer", 1, 8, 10],
-    ["brawler", 1, 2, 6]
+    [
+     "screener",
+     0,
+     3,
+     4
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     8
+    ],
+    [
+     "archer",
+     1,
+     8,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     2,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.3,
@@ -2930,8 +6805,18 @@
   {
    "name": "clerks-vs-brawlers",
    "groups": [
-    ["clerk", 0, 4, 6],
-    ["brawler", 1, 8, 6]
+    [
+     "clerk",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.415,
@@ -2942,16 +6827,66 @@
   {
    "name": "paper-vs-people",
    "groups": [
-    ["snipper", 0, 1, 6],
-    ["planer", 0, 1, 10],
-    ["pdragon", 0, 1, 6],
-    ["teller", 0, 1, 6],
-    ["screener", 0, 1, 6],
-    ["clerk", 0, 1, 6],
-    ["brawler", 1, 13, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "snipper",
+     0,
+     1,
+     6
+    ],
+    [
+     "planer",
+     0,
+     1,
+     10
+    ],
+    [
+     "pdragon",
+     0,
+     1,
+     6
+    ],
+    [
+     "teller",
+     0,
+     1,
+     6
+    ],
+    [
+     "screener",
+     0,
+     1,
+     6
+    ],
+    [
+     "clerk",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.7,
@@ -2962,9 +6897,24 @@
   {
    "name": "gummers-vs-brawlers",
    "groups": [
-    ["gummer", 0, 3, 10],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "gummer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.705,
@@ -2975,8 +6925,18 @@
   {
    "name": "toffees-vs-brawlers",
    "groups": [
-    ["toffee", 0, 7, 6],
-    ["brawler", 1, 13, 6]
+    [
+     "toffee",
+     0,
+     7,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     13,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.675,
@@ -2987,10 +6947,30 @@
   {
    "name": "ginger-vs-archers",
    "groups": [
-    ["ginger", 0, 1, 6],
-    ["archer", 0, 4, 10],
-    ["archer", 1, 6, 10],
-    ["brawler", 1, 5, 6]
+    [
+     "ginger",
+     0,
+     1,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "archer",
+     1,
+     6,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     5,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.515,
@@ -3001,9 +6981,24 @@
   {
    "name": "pinatas-vs-brawlers",
    "groups": [
-    ["pinata", 0, 3, 6],
-    ["brawler", 0, 2, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "pinata",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.39,
@@ -3014,9 +7009,24 @@
   {
    "name": "zefirs-vs-brawlers",
    "groups": [
-    ["zefir", 0, 3, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 9, 6]
+    [
+     "zefir",
+     0,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.47,
@@ -3027,9 +7037,24 @@
   {
    "name": "torts-vs-brawlers",
    "groups": [
-    ["tort", 0, 2, 6],
-    ["brawler", 0, 4, 6],
-    ["brawler", 1, 10, 6]
+    [
+     "tort",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.78,
@@ -3040,16 +7065,66 @@
   {
    "name": "candy-vs-people",
    "groups": [
-    ["gummer", 0, 1, 10],
-    ["toffee", 0, 2, 6],
-    ["ginger", 0, 1, 6],
-    ["pinata", 0, 1, 6],
-    ["zefir", 0, 1, 6],
-    ["tort", 0, 1, 6],
-    ["brawler", 1, 10, 6],
-    ["shield", 1, 2, 6],
-    ["archer", 1, 2, 10],
-    ["healer", 1, 1, 11]
+    [
+     "gummer",
+     0,
+     1,
+     10
+    ],
+    [
+     "toffee",
+     0,
+     2,
+     6
+    ],
+    [
+     "ginger",
+     0,
+     1,
+     6
+    ],
+    [
+     "pinata",
+     0,
+     1,
+     6
+    ],
+    [
+     "zefir",
+     0,
+     1,
+     6
+    ],
+    [
+     "tort",
+     0,
+     1,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     10,
+     6
+    ],
+    [
+     "shield",
+     1,
+     2,
+     6
+    ],
+    [
+     "archer",
+     1,
+     2,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.51,
@@ -3061,12 +7136,42 @@
    "name": "bridge-people",
    "map": "bridge",
    "groups": [
-    ["brawler", 0, 10, 10],
-    ["archer", 0, 6, 14],
-    ["rider", 0, 2, 16],
-    ["shield", 1, 5, 10],
-    ["archer", 1, 4, 14],
-    ["healer", 1, 1, 16]
+    [
+     "brawler",
+     0,
+     10,
+     10
+    ],
+    [
+     "archer",
+     0,
+     6,
+     14
+    ],
+    [
+     "rider",
+     0,
+     2,
+     16
+    ],
+    [
+     "shield",
+     1,
+     5,
+     10
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ],
+    [
+     "healer",
+     1,
+     1,
+     16
+    ]
    ],
    "prototype": {
     "blueWins": 0.23,
@@ -3078,10 +7183,30 @@
    "name": "bridge-fliers",
    "map": "bridge",
    "groups": [
-    ["harpy", 0, 3, 12],
-    ["brawler", 0, 5, 10],
-    ["brawler", 1, 6, 10],
-    ["archer", 1, 4, 14]
+    [
+     "harpy",
+     0,
+     3,
+     12
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     10
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ]
    ],
    "prototype": {
     "blueWins": 0.28,
@@ -3093,10 +7218,30 @@
    "name": "archipelago-mix",
    "map": "archipelago",
    "groups": [
-    ["spear", 0, 6, 16],
-    ["archer", 0, 4, 20],
-    ["brawler", 1, 8, 16],
-    ["bomber", 1, 2, 20]
+    [
+     "spear",
+     0,
+     6,
+     16
+    ],
+    [
+     "archer",
+     0,
+     4,
+     20
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     16
+    ],
+    [
+     "bomber",
+     1,
+     2,
+     20
+    ]
    ],
    "prototype": {
     "blueWins": 0.6,
@@ -3108,10 +7253,30 @@
    "name": "isthmus-riders",
    "map": "isthmus",
    "groups": [
-    ["rider", 0, 3, 14],
-    ["brawler", 0, 5, 10],
-    ["shield", 1, 5, 10],
-    ["archer", 1, 3, 14]
+    [
+     "rider",
+     0,
+     3,
+     14
+    ],
+    [
+     "brawler",
+     0,
+     5,
+     10
+    ],
+    [
+     "shield",
+     1,
+     5,
+     10
+    ],
+    [
+     "archer",
+     1,
+     3,
+     14
+    ]
    ],
    "prototype": {
     "blueWins": 0.555,
@@ -3123,11 +7288,36 @@
    "name": "ruins-people",
    "map": "ruins",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["archer", 0, 4, 10],
-    ["hammer", 1, 3, 6],
-    ["brawler", 1, 4, 6],
-    ["catapult", 1, 1, 12]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "hammer",
+     1,
+     3,
+     6
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     6
+    ],
+    [
+     "catapult",
+     1,
+     1,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.335,
@@ -3139,11 +7329,36 @@
    "name": "lanes-people",
    "map": "lanes",
    "groups": [
-    ["brawler", 0, 13, 14],
-    ["archer", 0, 6, 18],
-    ["shield", 1, 4, 14],
-    ["brawler", 1, 3, 16],
-    ["archer", 1, 4, 18]
+    [
+     "brawler",
+     0,
+     13,
+     14
+    ],
+    [
+     "archer",
+     0,
+     6,
+     18
+    ],
+    [
+     "shield",
+     1,
+     4,
+     14
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     16
+    ],
+    [
+     "archer",
+     1,
+     4,
+     18
+    ]
    ],
    "prototype": {
     "blueWins": 0.415,
@@ -3155,11 +7370,36 @@
    "name": "lanes-riders",
    "map": "lanes",
    "groups": [
-    ["rider", 0, 3, 18],
-    ["brawler", 0, 6, 14],
-    ["spear", 1, 3, 14],
-    ["brawler", 1, 4, 16],
-    ["archer", 1, 3, 18]
+    [
+     "rider",
+     0,
+     3,
+     18
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     14
+    ],
+    [
+     "spear",
+     1,
+     3,
+     14
+    ],
+    [
+     "brawler",
+     1,
+     4,
+     16
+    ],
+    [
+     "archer",
+     1,
+     3,
+     18
+    ]
    ],
    "prototype": {
     "blueWins": 0.685,
@@ -3171,12 +7411,42 @@
    "name": "lanes-races",
    "map": "lanes",
    "groups": [
-    ["brute", 0, 3, 14],
-    ["imp", 0, 2, 16],
-    ["archer", 0, 3, 18],
-    ["brawler", 1, 9, 14],
-    ["healer", 1, 1, 18],
-    ["archer", 1, 4, 18]
+    [
+     "brute",
+     0,
+     3,
+     14
+    ],
+    [
+     "imp",
+     0,
+     2,
+     16
+    ],
+    [
+     "archer",
+     0,
+     3,
+     18
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     14
+    ],
+    [
+     "healer",
+     1,
+     1,
+     18
+    ],
+    [
+     "archer",
+     1,
+     4,
+     18
+    ]
    ],
    "prototype": {
     "blueWins": 0.705,
@@ -3188,11 +7458,36 @@
    "name": "ford-people",
    "map": "ford",
    "groups": [
-    ["brawler", 0, 12, 10],
-    ["archer", 0, 4, 14],
-    ["shield", 1, 3, 10],
-    ["brawler", 1, 3, 12],
-    ["archer", 1, 4, 14]
+    [
+     "brawler",
+     0,
+     12,
+     10
+    ],
+    [
+     "archer",
+     0,
+     4,
+     14
+    ],
+    [
+     "shield",
+     1,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     3,
+     12
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ]
    ],
    "prototype": {
     "blueWins": 0.35,
@@ -3204,11 +7499,36 @@
    "name": "lake-people",
    "map": "lake",
    "groups": [
-    ["brawler", 0, 7, 10],
-    ["rider", 0, 1, 14],
-    ["archer", 0, 4, 16],
-    ["brawler", 1, 9, 10],
-    ["archer", 1, 4, 14]
+    [
+     "brawler",
+     0,
+     7,
+     10
+    ],
+    [
+     "rider",
+     0,
+     1,
+     14
+    ],
+    [
+     "archer",
+     0,
+     4,
+     16
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     10
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ]
    ],
    "prototype": {
     "blueWins": 0.735,
@@ -3220,10 +7540,30 @@
    "name": "swamp-people",
    "map": "swamp",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["archer", 0, 4, 10],
-    ["spear", 1, 6, 6],
-    ["archer", 1, 4, 10]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "spear",
+     1,
+     6,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.275,
@@ -3235,10 +7575,30 @@
    "name": "thicket-archers",
    "map": "thicket",
    "groups": [
-    ["archer", 0, 7, 8],
-    ["brawler", 0, 4, 6],
-    ["archer", 1, 6, 8],
-    ["brawler", 1, 6, 6]
+    [
+     "archer",
+     0,
+     7,
+     8
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.645,
@@ -3250,10 +7610,30 @@
    "name": "floe-hammers",
    "map": "floe",
    "groups": [
-    ["hammer", 0, 3, 10],
-    ["brawler", 0, 8, 12],
-    ["brawler", 1, 7, 10],
-    ["archer", 1, 4, 14]
+    [
+     "hammer",
+     0,
+     3,
+     10
+    ],
+    [
+     "brawler",
+     0,
+     8,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     10
+    ],
+    [
+     "archer",
+     1,
+     4,
+     14
+    ]
    ],
    "prototype": {
     "blueWins": 0.795,
@@ -3265,11 +7645,36 @@
    "name": "geyser-people",
    "map": "geyser",
    "groups": [
-    ["brawler", 0, 8, 6],
-    ["archer", 0, 4, 10],
-    ["brawler", 1, 8, 6],
-    ["archer", 1, 4, 10],
-    ["healer", 1, 1, 12]
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ],
+    [
+     "healer",
+     1,
+     1,
+     12
+    ]
    ],
    "prototype": {
     "blueWins": 0.695,
@@ -3281,11 +7686,36 @@
    "name": "arena-people",
    "map": "arena",
    "groups": [
-    ["brawler", 0, 8, 4],
-    ["hammer", 0, 2, 6],
-    ["archer", 0, 3, 8],
-    ["brawler", 1, 9, 4],
-    ["archer", 1, 4, 8]
+    [
+     "brawler",
+     0,
+     8,
+     4
+    ],
+    [
+     "hammer",
+     0,
+     2,
+     6
+    ],
+    [
+     "archer",
+     0,
+     3,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     4
+    ],
+    [
+     "archer",
+     1,
+     4,
+     8
+    ]
    ],
    "prototype": {
     "blueWins": 0.65,
@@ -3297,11 +7727,36 @@
    "name": "wind-people",
    "map": "wind",
    "groups": [
-    ["brawler", 0, 7, 6],
-    ["archer", 0, 4, 10],
-    ["hammer", 0, 1, 8],
-    ["brawler", 1, 8, 6],
-    ["archer", 1, 4, 10]
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "hammer",
+     0,
+     1,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.77,
@@ -3313,10 +7768,30 @@
    "name": "fog-archers",
    "map": "fog",
    "groups": [
-    ["archer", 0, 7, 8],
-    ["brawler", 0, 7, 6],
-    ["archer", 1, 8, 8],
-    ["brawler", 1, 6, 6]
+    [
+     "archer",
+     0,
+     7,
+     8
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     8,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
    ],
    "prototype": {
     "blueWins": 0.485,
@@ -3328,10 +7803,30 @@
    "name": "lava-people",
    "map": "lava",
    "groups": [
-    ["brawler", 0, 9, 6],
-    ["archer", 0, 4, 10],
-    ["brawler", 1, 8, 6],
-    ["archer", 1, 4, 10]
+    [
+     "brawler",
+     0,
+     9,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.635,
@@ -3343,10 +7838,30 @@
    "name": "lava-drakes",
    "map": "lava",
    "groups": [
-    ["scale", 0, 2, 6],
-    ["brawler", 0, 2, 8],
-    ["brawler", 1, 9, 6],
-    ["archer", 1, 4, 10]
+    [
+     "scale",
+     0,
+     2,
+     6
+    ],
+    [
+     "brawler",
+     0,
+     2,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     9,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
    ],
    "prototype": {
     "blueWins": 0.535,
@@ -3358,11 +7873,36 @@
    "name": "spring-people",
    "map": "spring",
    "groups": [
-    ["brawler", 0, 8, 7],
-    ["archer", 0, 4, 11],
-    ["brawler", 1, 7, 7],
-    ["shield", 1, 2, 9],
-    ["archer", 1, 4, 11]
+    [
+     "brawler",
+     0,
+     8,
+     7
+    ],
+    [
+     "archer",
+     0,
+     4,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     7
+    ],
+    [
+     "shield",
+     1,
+     2,
+     9
+    ],
+    [
+     "archer",
+     1,
+     4,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.23,
@@ -3374,14 +7914,180 @@
    "name": "quick-heavy",
    "map": "quick",
    "groups": [
-    ["hammer", 0, 3, 7],
-    ["brawler", 0, 7, 9],
-    ["brawler", 1, 8, 7],
-    ["archer", 1, 3, 11]
+    [
+     "hammer",
+     0,
+     3,
+     7
+    ],
+    [
+     "brawler",
+     0,
+     7,
+     9
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     7
+    ],
+    [
+     "archer",
+     1,
+     3,
+     11
+    ]
    ],
    "prototype": {
     "blueWins": 0.355,
     "time": 29.2,
+    "runs": 200
+   }
+  },
+  {
+   "name": "crumble-people",
+   "map": "crumble",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     12
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     12
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.485,
+    "time": 18.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bounce-people",
+   "map": "bounce",
+   "groups": [
+    [
+     "hammer",
+     0,
+     1,
+     9
+    ],
+    [
+     "brawler",
+     0,
+     6,
+     7
+    ],
+    [
+     "archer",
+     0,
+     3,
+     11
+    ],
+    [
+     "brawler",
+     1,
+     8,
+     7
+    ],
+    [
+     "archer",
+     1,
+     4,
+     11
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.575,
+    "time": 14.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "meteor-people",
+   "map": "meteor",
+   "groups": [
+    [
+     "brawler",
+     0,
+     8,
+     6
+    ],
+    [
+     "archer",
+     0,
+     4,
+     10
+    ],
+    [
+     "brawler",
+     1,
+     7,
+     6
+    ],
+    [
+     "archer",
+     1,
+     4,
+     10
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.705,
+    "time": 13,
+    "runs": 200
+   }
+  },
+  {
+   "name": "hills-archers",
+   "map": "hills",
+   "groups": [
+    [
+     "archer",
+     0,
+     7,
+     8
+    ],
+    [
+     "brawler",
+     0,
+     4,
+     6
+    ],
+    [
+     "archer",
+     1,
+     6,
+     8
+    ],
+    [
+     "brawler",
+     1,
+     6,
+     6
+    ]
+   ],
+   "prototype": {
+    "blueWins": 0.69,
+    "time": 19.6,
     "runs": 200
    }
   }

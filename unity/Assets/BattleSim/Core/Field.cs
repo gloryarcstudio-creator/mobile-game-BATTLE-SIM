@@ -62,6 +62,42 @@ namespace BattleSim.Core
         public bool InLava(double x, double z) => Lava.Any(f => f.Contains(x, z));
         public bool InSpring(double x, double z) => Springs.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         public bool InQuick(double x, double z) => Quick.Any(p => InCircle(x, z, p.X, p.Z, p.R));
+        /// <summary>«Остров обвалов»: rings round a firm core; each falls arc by arc (CrN arcs, CrStep s apart) from its time t on.</summary>
+        public (double r0, double r1, double t, double off)[] Rings = new (double, double, double, double)[0];
+        /// <summary>«Прыгучие грибы»: whoever steps on a mushroom flies PadD m on towards the foe's side.</summary>
+        public Circle[] Pads = new Circle[0];
+        /// <summary>«Звёздный дождь»: every StarEvery s a star is aimed at the thickest crowd and strikes StarWarn s later.</summary>
+        public bool Meteor => Flag("meteor");
+        /// <summary>«Холмы»: terraced hills; from the upper tier a shooter reaches HillK times farther and strikes HillDmg times as hard.</summary>
+        public (double x, double z, double rb, double rm, double rt, double h1, double h)[] Hills = new (double, double, double, double, double, double, double)[0];
+        public const int CrN = 6;
+        public const double CrStep = .25, PadD = 9, PadCd = 2.5, StarT0 = 3, StarEvery = 3, StarWarn = 1.2, StarR = 2, StarDmg = 40, StarKnock = 1.6, StarLift = 1.5, HillK = 1.5, HillDmg = 1.33;
+
+        /// <summary>Is this spot of the crumbling land still there? Whole before the battle (Battle.FieldClock &lt; 0).</summary>
+        public bool CrumbleUp(double x, double z)
+        {
+            double r = Math.Sqrt(x * x + z * z);
+            foreach (var g in Rings)
+                if (r >= g.r0 && r < g.r1)
+                {
+                    double a = ((Math.Atan2(z, x) - g.off) % 6.2832 + 6.2832) % 6.2832;
+                    int k = Math.Min(CrN - 1, (int)Math.Floor(a / (6.2832 / CrN)));
+                    double clock = Battle.FieldClock;
+                    return clock < 0 || clock < g.t + k * CrStep;
+                }
+            return false;
+        }
+
+        /// <summary>How high the ground stands here (0 off the hills); for drawing.</summary>
+        public double HillY(double x, double z)
+        {
+            foreach (var q in Hills)
+            {
+                double d = Math.Sqrt((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z)); if (d >= q.rb) continue;
+                return d <= q.rt ? q.h : d <= q.rm ? q.h1 + (q.h - q.h1) * (q.rm - d) / (q.rm - q.rt) : q.h1 * (q.rb - d) / (q.rb - q.rm);
+            }
+            return 0;
+        }
         bool Flag(string k) => Raw.TryGetValue(k, out var v) && v is bool on && on;
 
         public const double FordSlow = .6, BushK = .5, BushSlow = .8, IceKnock = 1.8;
@@ -83,7 +119,7 @@ namespace BattleSim.Core
         public Dictionary<string, object> Raw = new Dictionary<string, object>();
 
         /// <summary>Fields the C# battle plays like the prototype (the rest have specials still to port).</summary>
-        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick" };
+        public static readonly HashSet<string> Ported = new HashSet<string> { "island", "bridge", "archipelago", "lanes", "isthmus", "ruins", "ford", "lake", "swamp", "thicket", "floe", "geyser", "arena", "wind", "fog", "lava", "spring", "quick", "crumble", "bounce", "meteor", "hills" };
         public bool IsPorted => Ported.Contains(Id);
 
         /// <summary>Parallel bridges («Три моста»): fighters choose a bridge by walking length and crowding (see Battle.NavWalk).</summary>
@@ -149,6 +185,7 @@ namespace BattleSim.Core
         {
             if (InLake(x, z)) return false;
             foreach (var c in Circles) { double dx = x - c.X, dz = z - c.Z; if (dx * dx + dz * dz < c.R * c.R) return true; }
+            if (Rings.Length > 0 && CrumbleUp(x, z)) return true; // the rings round the core, till they fall
             foreach (var b in Bridges) if (b.Contains(x, z)) return true;
             foreach (var f in Fords) if (f.Contains(x, z)) return true;
             foreach (var f in Ice) if (f.Contains(x, z)) return true;
@@ -197,6 +234,9 @@ namespace BattleSim.Core
                 if (m.TryGetValue("lava", out var lv)) f.Lava = ((List<object>)lv).Select(R).ToArray();
                 if (m.TryGetValue("springs", out var sp)) f.Springs = ((List<object>)sp).Select(C).ToArray();
                 if (m.TryGetValue("quick", out var qk)) f.Quick = ((List<object>)qk).Select(C).ToArray();
+                if (m.TryGetValue("rings", out var rg)) f.Rings = ((List<object>)rg).Cast<Dictionary<string, object>>().Select(g => ((double)g["r0"], (double)g["r1"], (double)g["t"], (double)g["off"])).ToArray();
+                if (m.TryGetValue("pads", out var pd)) f.Pads = ((List<object>)pd).Select(C).ToArray();
+                if (m.TryGetValue("hills", out var hl)) f.Hills = ((List<object>)hl).Cast<Dictionary<string, object>>().Select(q => ((double)q["x"], (double)q["z"], (double)q["rb"], (double)q["rm"], (double)q["rt"], (double)q["h1"], (double)q["h"])).ToArray();
                 if (m.TryGetValue("bush", out var us)) f.Bush = ((List<object>)us).Select(C).ToArray();
                 if (m.TryGetValue("ruins", out var rs)) f.Ruins = ((List<object>)rs).Cast<List<object>>().Select(r => ((double)r[0], (double)r[1], (double)r[2])).ToArray();
                 foreach (var kv in m) if (!new[] { "id", "name", "theme", "circles", "zones", "bridges", "ruins", "fords", "lakes", "marsh", "bush", "ice", "geysers" }.Contains(kv.Key)) f.Raw[kv.Key] = kv.Value;

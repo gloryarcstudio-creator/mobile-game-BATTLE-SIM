@@ -53,6 +53,7 @@ namespace BattleSim.Core
             Dice = new BattleDice(seed);
             Loose = new Random((int)seed);
             Blockers.AddRange(Map.RuinBlockers()); // the field's colonnades are solid
+            FieldClock = 0;
         }
 
         /// <summary>Choices the prototype makes with Math.random (not its battle dice), such as which way a firetail darts round a foe.</summary>
@@ -112,6 +113,8 @@ namespace BattleSim.Core
 
         /// <summary>The field being fought on (the prototype's MAP). Set it before a battle is made.</summary>
         public static Field Map = Field.Island;
+        /// <summary>The battle clock as the field sees it (crumbling rings); -1 while placing, when the field is whole.</summary>
+        public static double FieldClock = -1;
         public static bool OnGround(double x, double z) => Map.OnGround(x, z);
 
         const double NavCrowdK = .35, NavCrowdMax = 4.5, NavStick = 1.5, NavTurn = 7;
@@ -195,13 +198,15 @@ namespace BattleSim.Core
             alive[0].Clear(); alive[1].Clear(); deep[0] = deep[1] = 0;
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) { if (u.Under) deep[u.Team]++; else alive[u.Team].Add(u); }
             Regs.Clear(); for (int t = 0; t < 2; t++) foreach (var u in alive[t]) if (u.Def.Stats.ContainsKey("regR")) Regs.Add(u); // the registrars on the field
-            Time += dt;
+            Time += dt; FieldClock = Time;
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
             if (Map.Geysers.Length > 0) TickGeysers(dt);
             if (Map.Wind) TickWind(dt);
             if (Map.Lava.Length > 0) TickLava(dt);
             if (Map.Springs.Length > 0) TickSpring(dt);
+            if (Map.Pads.Length > 0) TickPads(dt);
+            if (Map.Meteor) TickStars(dt);
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);
             Auras_(dt);
@@ -712,7 +717,7 @@ namespace BattleSim.Core
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
         public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null)
         {
-            var prev = Map; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
+            var prev = Map; var prevClock = FieldClock; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
             try
             {
                 var b = new Battle(data, seed);
@@ -729,7 +734,7 @@ namespace BattleSim.Core
                 int w = n1 == 0 && n0 > 0 ? 0 : n0 == 0 && n1 > 0 ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1;
                 return new BattleResult { Winner = w, Time = Math.Round(t, 1), BlueLeft = n0, RedLeft = n1 };
             }
-            finally { Map = prev; }
+            finally { Map = prev; FieldClock = prevClock; }
         }
 
         /// <summary>Fighters push each other apart, the heavier one moving less (the prototype's separate()).</summary>
@@ -856,6 +861,60 @@ namespace BattleSim.Core
                 if (u.Hp < u.MaxHp && !(u.BurnT > 0) && !(u.VenomT > 0)) u.Hp = Math.Min(u.MaxHp, u.Hp + Field.SpringH * .5);
             }
         }
+
+        /// <summary>Whoever steps on a mushroom flies PadD m on, toward his foe, else toward the foe's side.</summary>
+        void TickPads(double dt)
+        {
+            foreach (var u in Fighters) if (u.PadC > 0) u.PadC -= dt;
+            foreach (var p in Map.Pads)
+                foreach (var u in Fighters)
+                {
+                    if (Sq(u.X - p.X, u.Z - p.Z) > p.R * p.R) continue;
+                    if (u.Dead || u.Removed || u.Under || u.Inside != null || u.Def.Has("fly") || u.Def.Has("decoy") || u.Def.Stats.ContainsKey("segN") || u.Arc != null || u.ClingTo != null || u.RideH != null || u.Rooted || u.Hidden || u.Y > .3 || u.PadC > 0) continue;
+                    var tg = u.Target != null && !u.Target.Dead && !u.Target.Removed ? u.Target : null;
+                    double dir = tg != null && Math.Abs(tg.Z - u.Z) > .5 ? Math.Sign(tg.Z - u.Z) : u.Team == 0 ? -1 : 1, L = Field.PadD;
+                    u.Arc = new HeaveArc { X0 = u.X, Z0 = u.Z, Y0 = u.Y, X1 = u.X, Z1 = u.Z + dir * L, T = .55 + L * .045, H = 2 + L * .18, Pad = true };
+                    u.VY = 0; u.KX = u.KZ = 0; u.Target = null; u.PadC = Field.PadCd;
+                }
+        }
+
+        /// <summary>A star aimed and not fallen yet.</summary>
+        sealed class Star { public double X, Z, Th; }
+        readonly List<Star> stars = new List<Star>();
+        static bool StarHits(Fighter v) => !v.Dead && !v.Removed && !v.Under && v.Inside == null && !v.Def.Has("decoy");
+
+        /// <summary>
+        /// Every StarEvery s a star is aimed at the fighter with the most fighters, friend or foe, within StarR m (a tie goes to blue
+        /// and red by turns); StarWarn s later it strikes everyone there.
+        /// </summary>
+        void TickStars(double dt)
+        {
+            double t = Time, t0 = t - dt;
+            double k1 = Math.Floor((t - Field.StarT0) / Field.StarEvery), k0 = Math.Floor((t0 - Field.StarT0) / Field.StarEvery);
+            if (t >= Field.StarT0 && k1 != k0)
+            {
+                Fighter best = null; double bs = -1, R2 = Field.StarR * Field.StarR;
+                foreach (var u in Fighters)
+                {
+                    if (!StarHits(u)) continue;
+                    int n = 0; foreach (var v in Fighters) if (StarHits(v) && Sq(v.X - u.X, v.Z - u.Z) < R2) n++;
+                    double sc = n * 2 + (u.Team == ((long)k1 & 1) ? 1 : 0); if (sc > bs) { bs = sc; best = u; }
+                }
+                if (best != null) stars.Add(new Star { X = best.X, Z = best.Z, Th = t + Field.StarWarn });
+            }
+            while (stars.Count > 0 && stars[0].Th <= t)
+            {
+                var s = stars[0]; stars.RemoveAt(0);
+                foreach (var v in Fighters.ToList())
+                {
+                    if (!StarHits(v)) continue;
+                    double dx = v.X - s.X, dz = v.Z - s.Z; if (dx * dx + dz * dz > (Field.StarR + v.R) * (Field.StarR + v.R)) continue;
+                    v.Hurt(Field.StarDmg, dx != 0 ? dx : .01, dz, Field.StarKnock, Field.StarLift, false, null);
+                }
+            }
+        }
+        /// <summary>Stars aimed and not fallen yet: where, and when they strike (for drawing the warning).</summary>
+        public IEnumerable<(double x, double z, double t)> StarsFalling => stars.Select(s => (s.X, s.Z, s.Th));
 
         void TickFloes(double dt)
         {
@@ -1892,6 +1951,8 @@ namespace BattleSim.Core
         public Fighter By;
         /// <summary>Pulled out by a winchman (lands softly and drinks) rather than hurled by a heaver.</summary>
         public bool Resc;
+        /// <summary>Flung by a mushroom of «Прыгучие грибы»: a soft landing.</summary>
+        public bool Pad;
         /// <summary>A remora leaping onto her host's back.</summary>
         public bool Ride;
         public double Progress => Math.Min(1, Time / T);
@@ -1943,7 +2004,7 @@ namespace BattleSim.Core
         /// <summary>Flying through the air, hurled by a heaver.</summary>
         public HeaveArc Arc;
         /// <summary>Time in the lava toward its next burn; time in the spring toward its next heal.</summary>
-        internal double LavaK;
+        internal double LavaK, PadC;
         double? hvW;
         /// <summary>The one he fights in single combat (a duelist and the foe he called out), and its seconds left.</summary>
         public Fighter DuelW;
@@ -2234,6 +2295,7 @@ namespace BattleSim.Core
             if (MarkT > 0) amount *= 1 + MarkK; // a wasp's mark
             if (AcN > 0 && amount > 0) amount *= 1 + AcN * AcK; // armour eaten by a beetle's acid
             if (src != null && src.forged && src != this) amount *= src.ForgeK; // a weapon reforged by a smith
+            if (ranged && Battle.Map.Hills.Length > 0 && src != null && src != this && amount > 0 && src.Def.Range > 3 && src.OnHill()) amount *= Field.HillDmg; // a shot from a hill
             if (RideH != null && Def.Stats.ContainsKey("rideDR")) amount *= Def.Stat("rideDR"); // a remora on her host's back is half hidden behind him
             if (src != null && src.ShrT > 0 && src != this) amount *= src.ShrK; // a shrunk one strikes softer
             if (src != null && src.MrgK > 0 && src != this) amount *= src.MrgK; // a merged drop strikes harder
@@ -3397,7 +3459,19 @@ namespace BattleSim.Core
         }
 
         /// <summary>How far a shooter's strike reaches the foe he can see: in the fog no farther than FogSee m.</summary>
-        static double FogR(UnitDef d) => Battle.Map.Fog && d.Range > 3 ? Math.Min(d.Range, Field.FogSee) : d.Range;
+        double FogR(UnitDef d)
+        {
+            double r = Battle.Map.Fog && d.Range > 3 ? Math.Min(d.Range, Field.FogSee) : d.Range;
+            return Battle.Map.Hills.Length > 0 && d.Range > 3 && OnHill() ? r * Field.HillK : r; // farther from a hill
+        }
+
+        /// <summary>On a hill's upper tier or its top, and on his feet.</summary>
+        internal bool OnHill()
+        {
+            if (Def.Has("fly") || Y > .3 || Under || Inside != null) return false;
+            foreach (var q in Battle.Map.Hills) if (Battle.Sq(X - q.x, Z - q.z) < (q.rm + .05) * (q.rm + .05)) return true;
+            return false;
+        }
 
         void LakeWaypoint(ref double gx, ref double gz)
         {
@@ -4765,6 +4839,7 @@ namespace BattleSim.Core
             Arc = null; Y = 0;
             var by = a.By;
             if (a.Ride) { RideLand(by); return false; }
+            if (a.Pad) { Wake = Math.Max(Wake, .2); Retarget = 0; return false; } // a soft landing off a mushroom
             if (a.Resc)
             {
                 // a swig from the winchman's flask
