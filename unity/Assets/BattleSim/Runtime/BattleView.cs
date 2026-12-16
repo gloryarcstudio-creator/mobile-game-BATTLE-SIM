@@ -42,7 +42,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
+            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), gumPool = new List<Transform>(), candyPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -111,6 +111,8 @@ namespace BattleSim
             flamePool.Clear();
             cometPool.Clear();
             planePool.Clear();
+            gumPool.Clear();
+            candyPool.Clear();
             pastPool.Clear();
             bedPool.Clear();
             threadPool.Clear();
@@ -143,6 +145,7 @@ namespace BattleSim
             SyncFlames();
             SyncComets();
             SyncPlanes();
+            SyncSweets();
             SyncPast();
             SyncBeds();
             SyncThreads();
@@ -232,6 +235,27 @@ namespace BattleSim
         }
 
         /// <summary>A comet's ring: a pale gold disc that fills as the comet comes, and the comet itself streaking down in the last half second.</summary>
+        void SyncSweets()
+        {
+            // gum bubbles floating to their foes, and the pinatas' candies
+            var gs = battle.Gums;
+            for (int i = 0; i < Mathf.Max(gs.Count, gumPool.Count); i++)
+            {
+                if (i >= gs.Count) { gumPool[i].gameObject.SetActive(false); continue; }
+                var t = Pooled(gumPool, i, PrimitiveType.Sphere, Vector3.one * .45f, Hex(0xff8fc8), "Gum");
+                t.gameObject.SetActive(true); t.position = new Vector3((float)gs[i].X, (float)gs[i].Y, (float)gs[i].Z);
+            }
+            var cs = battle.Candies;
+            for (int i = 0; i < Mathf.Max(cs.Count, candyPool.Count); i++)
+            {
+                if (i >= cs.Count) { candyPool[i].gameObject.SetActive(false); continue; }
+                var c = cs[i]; float f = Mathf.Clamp01((float)c.T / .4f);
+                var t = Pooled(candyPool, i, PrimitiveType.Sphere, new Vector3(.3f, .18f, .18f), Hex(0xffd23f), "Candy");
+                t.gameObject.SetActive(true);
+                t.position = c.T < .4 ? new Vector3(Mathf.Lerp((float)c.X0, (float)c.X, f), .12f + 1.1f * (1 - f) + 1.4f * f * (1 - f), Mathf.Lerp((float)c.Z0, (float)c.Z, f)) : new Vector3((float)c.X, .12f, (float)c.Z);
+            }
+        }
+
         void SyncPlanes()
         {
             // a paper plane gliding out and back

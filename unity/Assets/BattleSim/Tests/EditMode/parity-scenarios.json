@@ -2958,6 +2958,104 @@
     "time": 26.5,
     "runs": 200
    }
+  },
+  {
+   "name": "gummers-vs-brawlers",
+   "groups": [
+    ["gummer", 0, 3, 10],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.705,
+    "time": 15.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "toffees-vs-brawlers",
+   "groups": [
+    ["toffee", 0, 7, 6],
+    ["brawler", 1, 13, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.675,
+    "time": 22.9,
+    "runs": 200
+   }
+  },
+  {
+   "name": "ginger-vs-archers",
+   "groups": [
+    ["ginger", 0, 1, 6],
+    ["archer", 0, 4, 10],
+    ["archer", 1, 6, 10],
+    ["brawler", 1, 5, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.515,
+    "time": 23.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "pinatas-vs-brawlers",
+   "groups": [
+    ["pinata", 0, 3, 6],
+    ["brawler", 0, 2, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.39,
+    "time": 16.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "zefirs-vs-brawlers",
+   "groups": [
+    ["zefir", 0, 3, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 9, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.47,
+    "time": 19.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "torts-vs-brawlers",
+   "groups": [
+    ["tort", 0, 2, 6],
+    ["brawler", 0, 4, 6],
+    ["brawler", 1, 10, 6]
+   ],
+   "prototype": {
+    "blueWins": 0.78,
+    "time": 13.6,
+    "runs": 200
+   }
+  },
+  {
+   "name": "candy-vs-people",
+   "groups": [
+    ["gummer", 0, 1, 10],
+    ["toffee", 0, 2, 6],
+    ["ginger", 0, 1, 6],
+    ["pinata", 0, 1, 6],
+    ["zefir", 0, 1, 6],
+    ["tort", 0, 1, 6],
+    ["brawler", 1, 10, 6],
+    ["shield", 1, 2, 6],
+    ["archer", 1, 2, 10],
+    ["healer", 1, 1, 11]
+   ],
+   "prototype": {
+    "blueWins": 0.51,
+    "time": 31.4,
+    "runs": 200
+   }
   }
  ]
 }

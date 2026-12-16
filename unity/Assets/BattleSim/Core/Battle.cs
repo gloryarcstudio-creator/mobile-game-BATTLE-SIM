@@ -92,6 +92,7 @@ namespace BattleSim.Core
             "pixie", "enchant", "stag", "shrinker", "gatekeeper", "whisper", // u29 fairy folk
             "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen", // u30 jelly folk
             "snipper", "planer", "pdragon", "teller", "screener", "clerk", // u31 paper folk
+            "gummer", "toffee", "ginger", "pinata", "zefir", "tort", // u32 candy folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -165,7 +166,9 @@ namespace BattleSim.Core
             UpdateBolts(dt);
             UpdateHooks(dt);
             UpdatePlanes(dt);
+            UpdateGumBubbles(dt);
             UpdateFalcons(dt);
+            UpdateCandies(dt);
             UpdateSwarms(dt);
             UpdateClouds(dt);
             UpdateFlames(dt);
@@ -173,6 +176,7 @@ namespace BattleSim.Core
             UpdateWards(dt);
             UpdateAlarms(dt);
             UpdateBeds(dt);
+            foreach (var u in Fighters) if (u.Dead && u.GumT > 0) u.GumT = 0; // a bubble is gone once its foe dies
             UpdateShards(dt);
             UpdateLinks(dt);
             UpdateFences(dt);
@@ -191,6 +195,7 @@ namespace BattleSim.Core
         void Auras_(double dt)
         {
             foreach (var u in Fighters) { u.Haste = false; u.Guard = 0; u.Lust = null; u.Hot = null; }
+            if (tortAny) foreach (var u in Fighters) if (!u.Dead && !u.Under && u.TortRu > Time) u.Haste = true; // out of a cake in a sugar rush
             // who stands in a sun priest's heat
             foreach (var sp in Fighters)
             {
@@ -283,7 +288,60 @@ namespace BattleSim.Core
         /// <summary>A resonator's link: harm to one of the linked is shared out among them all, and dulled.</summary>
         public sealed class Link { public List<Fighter> M; public double T, Total, Fx; public Fighter Src; public int Team; public bool On = true; }
         public readonly List<Link> Links = new List<Link>();
-        internal bool linkSharing, refracting, screening;
+        internal bool linkSharing, refracting, screening, boinging, tortAny;
+
+        /// <summary>A gum bubble floating to its foe.</summary>
+        public sealed class Gum { public int Team; public Fighter Src, Tgt; public double X, Y, Z, T, Dmg; }
+        public readonly List<Gum> Gums = new List<Gum>();
+        internal void BlowGum(Fighter from, Fighter t)
+        {
+            double s0 = Math.Sin(from.Face), c0 = Math.Cos(from.Face);
+            Gums.Add(new Gum { Team = from.Team, Src = from, Tgt = t, X = from.X + s0 * .55, Y = Fighter.HeadH(from) - .2, Z = from.Z + c0 * .55, Dmg = from.Def.Damage });
+        }
+        /// <summary>A foe a gum bubble can lift: on foot, light enough, not already afloat (nor, unless this is that bubble, one with a bubble on its way).</summary>
+        internal bool Gumable(Fighter f, UnitDef d, bool flying) => !f.Dead && !f.Removed && !f.Def.Has("fly") && !f.Def.Has("ethereal") && !f.Def.Has("decoy") && !f.Under && f.Inside == null && f.Def.Mass <= d.Stat("gumMass") && !(f.GumT > 0) && f.Y < .3 && !(f.StoneT > 0) && !(f.IceT > 0) && !(f.FrogT > 0)
+            && (flying || !Gums.Any(p => p.Tgt == f));
+        void UpdateGumBubbles(double dt)
+        {
+            for (int i = Gums.Count - 1; i >= 0; i--)
+            {
+                var p = Gums[i]; var t = p.Tgt; p.T += dt;
+                if (t.Dead || t.Removed || t.Under || p.T > 3) { Gums.RemoveAt(i); continue; }
+                double ty = t.Y + Fighter.HeadH(t) * .55, dx = t.X - p.X, dy = ty - p.Y, dz = t.Z - p.Z, L = Math.Sqrt(dx * dx + dy * dy + dz * dz), st = 8.5 * dt; if (L == 0) L = .001;
+                if (L <= st + t.R * .6)
+                {
+                    Gums.RemoveAt(i);
+                    if (!t.Dodged()) { double ux = dx / L; t.Hurt(p.Dmg * Rand(.9, 1.1), ux != 0 ? ux : .01, dz / L, 0, 0, true, p.Src); if (!t.Dead && Gumable(t, p.Src.Def, true)) t.FloatUp(p.Src); }
+                    continue;
+                }
+                p.X += dx / L * st; p.Y += dy / L * st; p.Z += dz / L * st;
+            }
+        }
+
+        /// <summary>A wrapped candy out of a pinata: it flies out for .4 s, then rolls to the nearest wounded friend within candyRoll m; one that touches it eats it.</summary>
+        public sealed class Candy { public int Team; public Fighter Src; public double X0, Z0, X, Z, T; }
+        public readonly List<Candy> Candies = new List<Candy>();
+        internal void DropCandy(Fighter u)
+        {
+            double x = u.X, z = u.Z;
+            for (int k = 0; k < 4; k++) { double a = Rand(0, Math.PI * 2), r = Rand(1, 2.2), cx = u.X + Math.Sin(a) * r, cz = u.Z + Math.Cos(a) * r; if (OnGround(cx, cz)) { x = cx; z = cz; break; } }
+            Candies.Add(new Candy { Team = u.Team, Src = u, X0 = u.X, Z0 = u.Z, X = x, Z = z });
+        }
+        void UpdateCandies(double dt)
+        {
+            for (int i = Candies.Count - 1; i >= 0; i--)
+            {
+                var c = Candies[i]; var d = c.Src.Def; c.T += dt;
+                if (c.T > d.Stat("candyT")) { Candies.RemoveAt(i); continue; }
+                if (c.T < .4) continue;
+                Fighter best = null; double bd = d.Stat("candyRoll") * d.Stat("candyRoll");
+                foreach (var v in alive[c.Team]) { if (v == c.Src || v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy") || v.Y > .6 || v.Hp >= v.MaxHp) continue; double q = Sq(v.X - c.X, v.Z - c.Z); if (q < bd) { bd = q; best = v; } }
+                if (best == null) continue;
+                double L = Math.Sqrt(bd);
+                if (L <= .35 + best.R) { double h = Math.Min(best.MaxHp - best.Hp, d.Stat("candyHeal")); best.Hp += h; Candies.RemoveAt(i); continue; }
+                double st = Math.Min(L, d.Stat("candyV") * dt); c.X += (best.X - c.X) / L * st; c.Z += (best.Z - c.Z) / L * st;
+            }
+        }
 
         bool LinkUp(Fighter tn)
         {
@@ -671,7 +729,7 @@ namespace BattleSim.Core
             }
         }
 
-        internal static bool OnIce(Fighter v) => !v.Dead && !v.Removed && !v.Under && !v.Def.Has("fly") && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && !v.Def.Stats.ContainsKey("segN") && !(v.PlgT > 0) && !(v.IceT > 0) && !(v.StoneT > 0) && v.RideH == null && v.Y < .3 && v.Y > -.1;
+        internal static bool OnIce(Fighter v) => !v.Dead && !v.Removed && !v.Under && !v.Def.Has("fly") && !v.Def.Has("ethereal") && !v.Def.Has("decoy") && !v.Def.Stats.ContainsKey("segN") && !(v.PlgT > 0) && !(v.IceT > 0) && !(v.StoneT > 0) && !(v.GumT > 0) && v.ClingTo == null && v.RideH == null && v.Y < .3 && v.Y > -.1;
 
         void TickFloes(double dt)
         {
@@ -1867,7 +1925,7 @@ namespace BattleSim.Core
         public Fighter RideH, RidR;
         double ridC;
         /// <summary>Up where no blade reaches: hurled through the air, or riding on a friend's back.</summary>
-        public bool Aloft => Arc != null || RideH != null;
+        public bool Aloft => GumT > 0 || ClingTo != null || Arc != null || RideH != null;
         /// <summary>Disarmed by a gust: no blow, no shot.</summary>
         public double DisarmT;
         double airRun;
@@ -1882,6 +1940,12 @@ namespace BattleSim.Core
         public bool Budded, Leaping;
         /// <summary>A paper copy cut by a snipper; a body already cut out; the plane she has out; a fortune's strength; the paper dragon's drums (x, z, dir x, dir z).</summary>
         public bool Paper, Copied;
+        /// <summary>Candy folk: afloat in a gum bubble (and its height, who blew it, the fall's harm); the toffee on whose back she rides / the one on his; dared by a giant; inside a cake.</summary>
+        public double GumT, GumH, GumFall, StickT, DareT, TortRu;
+        public bool GumDrop;
+        public Fighter GumBy, ClingTo, Clung, DareBy, TortBy, TortP;
+        double? dareW; double pinD; bool tortDone;
+        public Fighter ClungBy() { var v = Clung; return v != null && !v.Dead && !v.Removed && v.ClingTo == this ? v : null; }
         public Battle.Plane PlaneOut;
         public double FsT, FsK = 1;
         public double[][] SegP;
@@ -2080,6 +2144,12 @@ namespace BattleSim.Core
                 double L1 = Battle.Hypot(src.X - X, src.Z - Z); if (L1 == 0) L1 = 1;
                 src.Hurt(amount * Def.Stat("thorns"), (src.X - X) / L1, (src.Z - Z) / L1, .4, 0, false, this);
             }
+            if (Def.Stats.ContainsKey("softK") && !ranged && amount > 0 && src != null && src != this && !src.Dead && !src.Removed && src.Team != Team && !src.Def.Stats.ContainsKey("softK") && !b.boinging && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 2.5) * (R + src.R + 2.5))
+            {
+                // the blow sinks into the marshmallow, and she springs the striker back
+                amount *= Def.Stat("softK"); double L1 = Battle.Hypot(src.X - X, src.Z - Z); if (L1 == 0) L1 = 1;
+                b.boinging = true; try { src.Hurt(0, (src.X - X) / L1, (src.Z - Z) / L1, Def.Stat("boing"), Def.Stat("boingUp"), false, this); } finally { b.boinging = false; }
+            }
             if (Def.Stats.ContainsKey("grow") && amount > 0 && src != null && src != this && src.Team != Team)
             {
                 // a druse: his crystals dull the harm; the blow grows one more (at most one each growGap s)
@@ -2106,6 +2176,7 @@ namespace BattleSim.Core
             amount = Math.Min(amount, Hp);
             Hp -= amount;
             if (src != null && src.RhT > 0 && amount > 0 && src != this && src.Team != Team && (knock > 0 || lift > 0 || ranged) && !b.rashBusy) src.RashBack(amount); // an itching foe's blow burns him too
+            if (Def.Stats.ContainsKey("pinata") && amount > 0) { pinD += amount; while (pinD >= Def.Stat("pinata") && Hp > 0) { pinD -= Def.Stat("pinata"); b.DropCandy(this); } } // a blow knocks a candy out of the pinata
             if (CnstT > 0 && CnstG != null && amount > 0 && !b.starEchoing) StarEcho(amount, src); // the constellation's echo
             if (Def.Stats.ContainsKey("grudge") && amount > 0 && src != null && src != this && src.Team != Team) Grudge = Math.Min(Def.Stat("grudgeMax"), Grudge + amount * Def.Stat("grudge")); // the avenger remembers
             double L = Battle.Hypot(dx, dz); if (L == 0) L = 1;
@@ -2156,6 +2227,7 @@ namespace BattleSim.Core
             if (RootT > .02) RootT = .02;
             if (MarkT > .02) MarkT = .02;
             if (DoomD > .02) DoomD = .02;
+            if (StickT > .02) StickT = .02;
             KX += dx * 4; KZ += dz * 4; VY += 4;
         }
 
@@ -2490,6 +2562,7 @@ namespace BattleSim.Core
             if (Def.Stats.ContainsKey("spores") && Y > -.5) SporeBurst();
             if (DuelW != null) DuelEnd();
             if (Def.Has("curse")) CurseKiller();
+            if (Def.Stats.ContainsKey("pinata") && Y > -.5) for (int k = 0; k < Def.Stat("pinBurst"); k++) b.DropCandy(this); // the broken pinata spills its sweets
             b.SoulFeed(this);
             if (BcV != null) BoaEnd(); // a fallen boa lets go
             if (RideH != null || (Arc != null && Arc.Ride)) RideOff(); // a fallen remora frees her seat
@@ -2594,8 +2667,10 @@ namespace BattleSim.Core
         internal void Update(double dt)
         {
             var d = Def;
+            if (ClingTo != null && (Dead || Inside != null || !HoldOn())) Unstick(); // the toffee lets go
             if (Arc != null && ArcTick(dt)) return;
             if (Inside != null) { InsideTick(dt); return; } // swallowed
+            if (TortBy != null) { TortRide(); return; } // inside a cake
             if (LagT > 0)
             {
                 // time slowed by a bell: this one lives at LagK of the speed
@@ -2614,8 +2689,8 @@ namespace BattleSim.Core
             if (d.Has("mount") && !Dead && Y > -.05 && KX * KX + KZ * KZ < 10.24 && Battle.OnGround(X, Z) && !Battle.OnGround(X + KX * dt, Z + KZ * dt)) KX = KZ = 0;
             X += KX * dt; Z += KZ * dt;
             bool g = Y > -1 && (Battle.OnGround(X, Z) || (d.Has("fly") && !Dead)), sinking = Dead && DeadT > 6;
-            if (RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; }
-            if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); if (Leaping) LeapLand(); Y = 0; VY = 0; } // a flung foe crashes down
+            if (!(GumT > 0) && ClingTo == null && RideH == null && (Y > 0 || VY > 0 || !g)) { VY -= 24 * dt; Y += VY * dt; } // afloat in a gum bubble, no falling
+            if (g && !sinking && Y < 0) { if (Flung != null) FlingLand(); if (GumDrop) GumLand(); if (Leaping) LeapLand(); Y = 0; VY = 0; } // a flung foe crashes down
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-(SlickT > 0 ? SlickFr : 6) * dt) : Math.Exp(-.3 * dt); // on a skater's glaze he slides on
             KX *= fr; KZ *= fr;
@@ -2643,6 +2718,8 @@ namespace BattleSim.Core
             if (FearT > 0) { FearT -= dt; if (Fearer != null && Fearer.Dead) FearT = Math.Min(FearT, .3); }
             if (SilT > 0) SilT -= dt; // hushed by an owl
             if (MoonT > 0) MoonT -= dt; // moonlit by a stag
+            if (DareT > 0) DareT -= dt; // dared by a gingerbread giant
+            if (StickT > 0) StickT -= dt; // a toffee just shaken loose does not leap again at once
             if (DzT > 0) DzT -= dt; // fairy dust in his eyes
             if (BribeT > 0)
             {
@@ -2678,6 +2755,7 @@ namespace BattleSim.Core
                 }
             }
             if (d.Has("unstop") && !Dead) UnstopTick(); // nothing holds a bear
+            if (d.Stats.ContainsKey("tortR") && !Dead && !Under && !tortDone) { tortDone = true; var v = TortPick(); if (v != null) TortHide(v); } // the cake takes a friend in
             if (d.Stats.ContainsKey("jcK") && !Dead && JcS != null && JcS.Count > 0 && (jcT -= dt) <= 0) JellyFling(); // the aspic shakes the shots out
             if (d.Stats.ContainsKey("tail") && !Dead) TailTick(dt); // a spiked tail sweeps those at his side and back
             if (d.Stats.ContainsKey("fort") && !Dead) FortTick(dt); // the fortune teller opens
@@ -2750,7 +2828,16 @@ namespace BattleSim.Core
                 skinUsed = selfStone = true; StoneT = d.Stat("stoneDur"); KX = KZ = 0; MoveX = MoveZ = 0;
             }
             if (StoneT > 0 && selfStone) { Hp = Math.Min(MaxHp, Hp + MaxHp * d.Stat("stoneHeal") / d.Stat("stoneDur") * dt); if (StoneT <= dt) selfStone = false; }
+            if (GumT > 0)
+            {
+                // afloat in a gum bubble: no step, no blow; up he rises and bobs there
+                GumT -= dt; MoveX = MoveZ = 0; KX = KZ = 0; VY = 0;
+                Y += (GumH + Math.Sin(GumT * 3) * .12 - Y) * Math.Min(1, dt * 2.4);
+                if (GumT > 0) return;
+                GumT = 0; GumDrop = true; VY = 0; // the bubble pops and down he falls
+            }
             if (RideH != null) { if (RideOk()) { RemRide(dt); return; } RideOff(); }
+            if (ClingTo != null) { Riding(dt); return; } // a toffee on a foe's back
             if (SunT > 0) { SunT -= dt; MoveX = MoveZ = 0; if (SunT > 0) return; Wake = Math.Max(Wake, .2); } // fainted in the heat
             if (PlgT > 0) { PlungeTick(dt); if (Dead) return; if (PlgT > 0) return; } // in the icy water to the waist
             if (FrogT > 0) { FrogT -= dt; MoveX = MoveZ = 0; KX = KZ = 0; if (FrogT > 0) return; FrogT = 0; } // a frog: no step, no blow, no spell (fire and venom still work)
@@ -2781,6 +2868,7 @@ namespace BattleSim.Core
                 if (vs.Count > 0) { foreach (var v in vs) { v.StoneT = d.Stat("stone"); v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; } gazeT = d.Stat("gazeCd"); }
                 else gazeT = .3;
             }
+            if (d.Stats.ContainsKey("dare") && grounded && !(SilT > 0) && (dareW = (dareW ?? 2) - dt) <= 0) dareW = DareCall() ? d.Stat("dare") : .4; // the gingerbread giant
             if (d.Stats.ContainsKey("moon") && grounded && !(SilT > 0) && (moonW = (moonW ?? 3) - dt) <= 0) moonW = MoonCall() ? d.Stat("moon") : .4; // the moon stag
             if (d.Stats.ContainsKey("hex") && grounded && !(SilT > 0) && (hexW = (hexW ?? 2.5) - dt) <= 0) { var v = PickHex(); if (v != null) { Hex(v); hexW = d.Stat("hex"); } else hexW = .3; } // the enchantress
             if (d.Stats.ContainsKey("bribe") && grounded && !(SilT > 0) && !(Net > 0) && !(SleepT > 0) && (bbT = (bbT ?? 3) - dt) <= 0)
@@ -3028,7 +3116,7 @@ namespace BattleSim.Core
 
             if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
             Retarget -= dt;
-            if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Hidden && !Hidden) || (Target.Aloft && d.Kind == "melee")) { PickTarget(); Retarget = b.Rand(.35, .6); }
+            if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Hidden && !Hidden) || (Target.Aloft && d.Kind == "melee") || Target == ClungBy()) { PickTarget(); Retarget = b.Rand(.35, .6); }
             var t = Target;
             if (t == null) return;
 
@@ -3226,6 +3314,7 @@ namespace BattleSim.Core
             var d = Def;
             if (Hot != null) HeatUp(); // struck in a sun priest's heat
             if (d.Stats.ContainsKey("wind")) Spr = Math.Max(0, Spr - 1 / d.Stat("wind")); // every blow lets the spring run down a little
+            if (d.Stats.ContainsKey("stick") && !(StickT > 0) && CanStick(t) && t.Team != Team) { StickOn(t); return; } // a toffee leaps on his back
             if (d.Stats.ContainsKey("toss") && !(tsT > 0) && !t.Def.Has("fly") && !t.Def.Has("ethereal") && t.Def.Mass <= 2.5 && t.Y < .3)
             {
                 // a beetle's horn throws the foe high into the air
@@ -3326,6 +3415,9 @@ namespace BattleSim.Core
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
                     break;
+                case "gum":
+                    Attacking = .3; b.BlowGum(this, t);
+                    break;
                 case "plane":
                     if (PlaneOut != null) { Cd = .15; break; } // one plane at a time
                     Attacking = .3; b.ThrowPlane(this, t);
@@ -3383,6 +3475,7 @@ namespace BattleSim.Core
         {
             if (DuelW != null && DuelOk()) { Target = DuelW; return; } // in a duel there is no one else
             if (ConfT > 0) { var cf = ConfusedPick(); if (cf != null) { Target = cf; return; } } // befuddled by a dizzycap's spores: he turns on his own side
+            if (DareT > 0 && DareOk()) { Target = DareBy; return; } // dared by a gingerbread giant
             Fighter best = null; double bd = 1e9;
             IReadOnlyList<Fighter> foes = b.Alive(1 - Team);
             // the rest of the field leaves two in a duel be; a blade does not go for one in the air
@@ -3395,6 +3488,7 @@ namespace BattleSim.Core
             }
             if (foes.Any(f => f.Hidden) && foes.Any(f => !f.Hidden)) foes = foes.Where(f => !f.Hidden).ToList(); // the hidden are looked past while anyone else is in sight
             if (Def.Kind == "melee" && foes.Any(f => f.Aloft) && foes.Any(f => !f.Aloft)) foes = foes.Where(f => !f.Aloft).ToList();
+            var rd = ClungBy(); if (rd != null) foes = foes.Where(f => f != rd).ToList(); // not the toffee on his own back
             // shooters whose shots pass through a ghost aim at someone else while they can
             if (ThruKind.Contains(Def.Kind) && foes.Any(f => f.Def.Has("ethereal")) && foes.Any(f => !f.Def.Has("ethereal"))) foes = foes.Where(f => !f.Def.Has("ethereal")).ToList();
             if (Def.Kind == "heal" || Def.Kind == "aura")
@@ -3526,6 +3620,22 @@ namespace BattleSim.Core
                         foreach (var o in foes) if (Battle.Sq(o.X - f.X, o.Z - f.Z) < A2) score -= 3;
                         if (Def.Id == "bee" ? b.InSwarm(f, Team) : b.InCloud(f, Team)) score += 6;
                     }
+                    if (score < bd) { bd = score; best = f; }
+                }
+            }
+            else if (Def.Id == "toffee")
+            {
+                // the nearest foe she can stick to (counted 4 m nearer), else the nearest foe
+                foreach (var f in foes) { double dd = Battle.Hypot(f.X - X, f.Z - Z) + b.Rand(0, .8) - (CanStick(f) ? 4 : 0); if (dd < bd) { bd = dd; best = f; } }
+            }
+            else if (Def.Id == "gummer")
+            {
+                // the most valuable foe in reach she can lift, the nearest of equals; else the nearest foe
+                double R0 = Def.Range + R;
+                foreach (var f in foes)
+                {
+                    double dd = Battle.Hypot(f.X - X, f.Z - Z), score = dd + b.Rand(0, .8) + 100;
+                    if (dd < R0 + f.R && b.Gumable(f, Def, false)) score = dd * .05 - f.Def.Cost * .1;
                     if (score < bd) { bd = score; best = f; }
                 }
             }
@@ -3772,7 +3882,7 @@ namespace BattleSim.Core
             foreach (var f in b.Alive(1 - Team))
             {
                 if (f.Dead || f.Removed || f.Under || f.Hidden || f.Arc != null || f.BcBy != null || f.BcV != null || f.DuelW != null || f.Def.Has("fly") || f.Def.Has("decoy") || f.Def.Stats.ContainsKey("segN") ||
-                    f.Def.Has("ethereal") || f.Def.Mass > d.Stat("coilMass") || f.Y > .3 || f.StoneT > 0 || f.IceT > 0 || f.InShT > 0) continue;
+                    f.Def.Has("ethereal") || f.Def.Mass > d.Stat("coilMass") || f.Y > .3 || f.StoneT > 0 || f.IceT > 0 || f.GumT > 0 || f.ClingTo != null || f.ClungBy() != null || f.InShT > 0) continue;
                 double dd = Battle.Hypot(f.X - X, f.Z - Z);
                 if (dd > d.Range + R + f.R + .5) continue;
                 double sc = f.Def.Cost - dd * 5;
@@ -3792,7 +3902,7 @@ namespace BattleSim.Core
         {
             var v = BcV;
             return v != null && v.BcBy == this && !v.Dead && !v.Removed && !v.Under && v.Arc == null && !(v.Y > .5) && !Dead && !Removed && Arc == null && !(Y > .5) &&
-                !(SilT > 0) && !(FrogT > 0) && !(Net > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(FearT > 0);
+                !(SilT > 0) && !(FrogT > 0) && !(Net > 0) && !(StoneT > 0) && !(IceT > 0) && !(GumT > 0) && !(SleepT > 0) && !(FearT > 0);
         }
 
         void BoaEnd()
@@ -3993,7 +4103,7 @@ namespace BattleSim.Core
             foreach (var h in b.Alive(Team))
             {
                 if (h == this || h.Dead || h.Removed || h.Under || h.Arc != null || h.Hidden || h.Def.Has("fly") || h.Def.Has("decoy") || h.Def.Stats.ContainsKey("segN") || h.Def.Mass < d.Stat("rideMass") ||
-                    h.Y > .3 || h.Y < -.2 || h.FrogT > 0 || RideTaken(h)) continue;
+                    h.Y > .3 || h.Y < -.2 || h.FrogT > 0 || h.GumT > 0 || h.ClingTo != null || RideTaken(h)) continue;
                 double dd = Battle.Hypot(h.X - X, h.Z - Z);
                 if (dd > d.Stat("ride") + h.R) continue;
                 if (dd < bd) { bd = dd; best = h; }
@@ -4012,15 +4122,15 @@ namespace BattleSim.Core
         /// <summary>On his back if he is still there to ride, else on her feet.</summary>
         void RideLand(Fighter h)
         {
-            if (!Dead && h != null && !h.Dead && !h.Removed && !h.Under && h.Arc == null && !(h.FrogT > 0) && h.RidR == this) { RideH = h; Y = h.Y + HeadH(h) * .55; Target = null; }
+            if (!Dead && h != null && !h.Dead && !h.Removed && !h.Under && h.Arc == null && !(h.FrogT > 0) && !(h.GumT > 0) && h.RidR == this) { RideH = h; Y = h.Y + HeadH(h) * .55; Target = null; }
             else { if (h != null && h.RidR == this) h.RidR = null; Retarget = 0; }
         }
 
         bool RideOk()
         {
             var h = RideH;
-            return h != null && h.RidR == this && !h.Dead && !h.Removed && !h.Under && h.Arc == null && !(h.FrogT > 0) &&
-                !Dead && !Removed && !Under && Arc == null && !(FrogT > 0) && !(Net > 0) && !(GrabT > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(FearT > 0) && !b.HookOn(this);
+            return h != null && h.RidR == this && !h.Dead && !h.Removed && !h.Under && h.Arc == null && !(h.FrogT > 0) && !(h.GumT > 0) && h.ClingTo == null &&
+                !Dead && !Removed && !Under && Arc == null && !(FrogT > 0) && !(GumT > 0) && !(Net > 0) && !(GrabT > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(FearT > 0) && !b.HookOn(this);
         }
 
         void RideOff()
@@ -4139,7 +4249,7 @@ namespace BattleSim.Core
 
         /// <summary>Under some harm the cloud maiden's rain washes away (the timers run out on the next step).</summary>
         static bool Baned(Fighter f) =>
-            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03 || f.SilT > .03 || f.LagT > .03;
+            f.CurseK < 1 || f.BurnT > .03 || f.VenomT > .03 || f.Slow > .03 || f.Net > .03 || f.RootT > .03 || f.SleepT > .03 || f.Blind > .03 || f.DisarmT > .03 || f.FearT > .03 || f.MarkT > .03 || f.DoomD > .03 || f.ConfT > .03 || f.FrostT > .03 || f.SlickT > .03 || f.SilT > .03 || f.LagT > .03 || f.StickT > .03;
 
         /// <summary>If a friend within rainR is harmed, or three are hurt below 70%, rain on all of them: every harm ends, each is healed rainHeal.</summary>
         bool RainOn()
@@ -4166,6 +4276,7 @@ namespace BattleSim.Core
                 if (f.ConfT > 0) f.ConfT = Math.Min(f.ConfT, .02);
                 if (f.FrostT > 0) f.FrostT = Math.Min(f.FrostT, .02);
                 if (f.SlickT > 0) f.SlickT = Math.Min(f.SlickT, .02);
+                if (f.StickT > 0) f.StickT = Math.Min(f.StickT, .02);
                 if (f.CurseK < 1 || f.CurseS < 1) { f.CurseK = 1; f.CurseS = 1; }
                 if (f.Hp < f.MaxHp) f.Hp = Math.Min(f.MaxHp, f.Hp + d.Stat("rainHeal"));
             }
@@ -4385,8 +4496,8 @@ namespace BattleSim.Core
             foreach (var a in b.Alive(Team))
             {
                 var k = a.Def.Kind;
-                if (a == this || a.Def.Stats.ContainsKey("heave") || a.Dead || a.Arc != null || a.Def.Has("fly") || a.Def.Mass > d.Stat("heaveMass") || a.Y > .2 ||
-                    !(k == "melee" || k == "smash" || k == "spin") || a.FrogT > 0 || a.StoneT > 0 || a.IceT > 0 || a.SleepT > 0 || a.Net > 0) continue;
+                if (a == this || a.Def.Stats.ContainsKey("heave") || a.Dead || a.Arc != null || a.ClingTo != null || a.GumT > 0 || a.Def.Has("fly") || a.Def.Mass > d.Stat("heaveMass") || a.Y > .2 ||
+                    !(k == "melee" || k == "smash" || k == "spin") || a.FrogT > 0 || a.StoneT > 0 || a.IceT > 0 || a.SleepT > 0 || a.GumT > 0 || a.Net > 0) continue;
                 double dd = Battle.Sq(a.X - X, a.Z - Z);
                 if (dd < ad) { ad = dd; ally = a; }
             }
@@ -4450,7 +4561,7 @@ namespace BattleSim.Core
             Fighter best = null; double bs = 1e9;
             foreach (var f in b.Alive(1 - Team))
             {
-                if (f.Dead || f.Removed || f.Arc != null || f.Def.Has("fly") || f.Hidden || f.Y > .3 || f.Def.Mass > d.Stat("swapMass")) continue;
+                if (f.Dead || f.Removed || f.Arc != null || f.ClingTo != null || f.ClungBy() != null || f.GumT > 0 || f.Def.Has("fly") || f.Hidden || f.Y > .3 || f.Def.Mass > d.Stat("swapMass")) continue;
                 double dd = Battle.Hypot(f.X - X, f.Z - Z);
                 if (dd < d.Stat("swapMin") || dd > d.Stat("swapR")) continue;
                 bool back = f.Def.Range >= 3 || f.Def.Kind == "heal" || f.Def.Kind == "aura";
@@ -4599,6 +4710,84 @@ namespace BattleSim.Core
         static bool Hushable(Fighter v) => v.Def.Kind == "heal" || v.Def.Kind == "aura";
 
         /// <summary>The owl's screech: every foe within hushR of the mark is struck, the casters there are hushed, the hidden shown.</summary>
+        internal void FloatUp(Fighter s)
+        {
+            var d = s.Def; GumT = d.Stat("gumT"); GumH = d.Stat("gumH"); GumBy = s; GumFall = d.Stat("gumFall"); VY = 0; KX = KZ = 0; Attacking = 0;
+        }
+        void GumLand() { GumDrop = false; if (Dead) return; Hurt(GumFall * b.Rand(.9, 1.1), .01, 0, 0, 0, false, GumBy); }
+
+        static bool CanStick(Fighter f) => !f.Dead && !f.Removed && !f.Def.Has("fly") && !f.Def.Has("ethereal") && !f.Def.Has("decoy") && !f.Under && f.Inside == null && f.ClingTo == null && f.Arc == null && f.ClungBy() == null && !(f.GumT > 0) && !(f.FrogT > 0) && f.Y < .3 && f.Y > -.2;
+        void StickOn(Fighter h) { ClingTo = h; h.Clung = this; VY = 0; KX = KZ = 0; Attacking = .3; Cd = Def.Cooldown * .6; Target = h; }
+        bool HoldOn()
+        {
+            var h = ClingTo;
+            return !h.Dead && !h.Removed && !h.Under && h.Inside == null && !(h.GumT > 0) && !(h.FrogT > 0) && h.Team != Team && h.Y > -.3 && h.Y < 1.5 &&
+                !Under && Flung == null && !(FrogT > 0) && !(StoneT > 0) && !(IceT > 0) && !(SleepT > 0) && !(Net > 0) && !(FearT > 0) && !(GumT > 0);
+        }
+        void Unstick()
+        {
+            var h = ClingTo; ClingTo = null; if (h != null && h.Clung == this) h.Clung = null; Target = null; Retarget = 0;
+            if (Dead || Inside != null) return;
+            double f = h != null ? h.Face : Face; VY = 2.5; KX = -Math.Sin(f) * 1.6; KZ = -Math.Cos(f) * 1.6; StickT = .8; Wake = Math.Max(Wake, .3);
+        }
+        void Riding(double dt)
+        {
+            // on his back, facing his way, gnawing him every cd s
+            var h = ClingTo; double o = h.R * .55 + R * .2, f = h.Face;
+            X = h.X - Math.Sin(f) * o; Z = h.Z - Math.Cos(f) * o; KX = KZ = 0; VY = 0; Face = f;
+            Y += (h.Y + HeadH(h) * .5 - Y) * Math.Min(1, dt * 14);
+            Cd -= dt * (Haste ? 1.3 : 1);
+            if (Cd <= 0) { Cd = Def.Cooldown * b.Rand(.9, 1.1); Attacking = .3; if (!h.Dodged()) h.Hurt(Def.Damage * b.Rand(.85, 1.15), Math.Sin(f) * .01, Math.Cos(f) * .01, 0, 0, false, this); }
+        }
+
+        bool DareOk() { var g = DareBy; return g != null && !g.Dead && !g.Removed && !g.Under && g.Inside == null && g.Team != Team; }
+        /// <summary>«Catch me!»: every foe within dareR m (two at least) drops his foe and goes for the giant for dareT s; healers, drummers and banners pay no heed.</summary>
+        bool DareCall()
+        {
+            var d = Def; var vs = new List<Fighter>();
+            foreach (var v in b.Alive(1 - Team)) { if (v.Dead || v.Under || v.Inside != null || v.ClingTo != null || v.Def.Has("decoy") || v.Def.Kind == "heal" || v.Def.Kind == "aura" || v.Def.Id == "healer" || Battle.Sq(v.X - X, v.Z - Z) > (d.Stat("dareR") + v.R) * (d.Stat("dareR") + v.R)) continue; vs.Add(v); }
+            if (vs.Count < 2) return false;
+            foreach (var v in vs) { v.DareT = d.Stat("dareT"); v.DareBy = this; v.Target = this; }
+            Attacking = .5;
+            return true;
+        }
+
+        /// <summary>The dearest friend fighting close in within tortR m of the cake: on foot, not too big, free.</summary>
+        Fighter TortPick()
+        {
+            Fighter best = null; double bv = -1e9, R0 = Def.Stat("tortR");
+            foreach (var u in b.Alive(Team))
+            {
+                var ud = u.Def;
+                if (u == this || u.Dead || u.Removed || u.Under || u.Inside != null || u.TortBy != null || ud.Stats.ContainsKey("tortR") || !(ud.Kind == "melee" || ud.Kind == "smash" || ud.Kind == "spin" || ud.Kind == "bomb") || ud.Has("pet") || ud.Has("decoy") || ud.Has("fly") || ud.Stats.ContainsKey("dig") || ud.Has("stealth") || u.R > Def.Stat("tortMaxR") || !Battle.HumanRig(ud.Id) || u.ClingTo != null || u.RideH != null || u.Arc != null || u.Team0 != null) continue;
+                double dd = Battle.Sq(u.X - X, u.Z - Z); if (dd > R0 * R0) continue;
+                double v = ud.Cost - dd * .01; if (v > bv) { bv = v; best = u; }
+            }
+            return best;
+        }
+        void TortHide(Fighter v) { v.Under = true; v.TortBy = this; v.tortDone = true; TortP = v; v.Target = null; v.KX = v.KZ = v.VY = 0; v.Y = 0; }
+        bool TortFoe() { double R0 = Def.Stat("tortPop"); foreach (var f in b.Alive(1 - Team)) if (!f.Dead && !f.Removed && !f.Under && !f.Hidden && !f.Def.Has("decoy") && Battle.Sq(f.X - X, f.Z - Z) < (R + f.R + R0) * (R + f.R + R0)) return true; return false; }
+        void TortRide()
+        {
+            var c = TortBy; X = c.X; Z = c.Z; Y = 0; KX = KZ = VY = 0; MoveX = MoveZ = 0; Face = c.Face;
+            if (c.Dead || c.Removed || c.Under || c.Inside != null || c.Team != Team || c.TortP != this || c.TortFoe()) c.TortPop(this);
+        }
+        /// <summary>«Surprise!»: the friend jumps out before the cake, and the foes close by take a blow and stand dazed a moment.</summary>
+        void TortPop(Fighter v)
+        {
+            v.TortBy = null; v.Under = false; if (TortP == v) TortP = null; b.tortAny = true;
+            double x = X + Math.Sin(Face) * (R + v.R + .1), z = Z + Math.Cos(Face) * (R + v.R + .1); if (!Battle.OnGround(x, z)) { x = X; z = Z; }
+            v.X = x; v.Z = z; v.Y = .4; v.VY = 5; v.Face = Face; v.Target = null; v.Retarget = 0; v.TortRu = b.Time + Def.Stat("tortRush"); // full of cake, he comes out in a sugar rush
+            var d = Def;
+            foreach (var f in b.Alive(1 - Team).ToList())
+            {
+                if (f.Dead || f.Removed || f.Under || f.Def.Has("decoy")) continue;
+                double dx = f.X - X, dz = f.Z - Z, L = Battle.Hypot(dx, dz); if (L == 0) L = 1; if (L > d.Stat("tortBR") + f.R) continue;
+                f.Hurt(d.Stat("tortDmg"), dx / L, dz / L, d.Stat("tortKnock"), .6, false, this);
+                if (!f.Dead) { f.Wake = Math.Max(f.Wake, d.Stat("tortDaze")); f.Attacking = 0; }
+            }
+        }
+
         /// <summary>The head's path, newest first, a point every .25 m; the drums lie along it, segGap apart, each facing the one before.</summary>
         void DragonTrail()
         {
@@ -4671,7 +4860,7 @@ namespace BattleSim.Core
             Fighter best = null; double bd = 1e9, ax = src.X - X, az = src.Z - Z, L = Battle.Hypot(ax, az); if (L < 1) return null; double ux = ax / L, uz = az / L;
             foreach (var u in b.Alive(Team))
             {
-                if (u == this || !u.Def.Stats.ContainsKey("screenK") || u.Dead || u.Removed || u.Under || u.Inside != null || u.FrogT > 0) continue;
+                if (u == this || !u.Def.Stats.ContainsKey("screenK") || u.Dead || u.Removed || u.Under || u.Inside != null || u.FrogT > 0 || u.GumT > 0) continue;
                 double rx = u.X - X, rz = u.Z - Z, along = rx * ux + rz * uz; if (along < .3 || along > u.Def.Stat("screenR") || along > L - .5) continue;
                 if (Math.Abs(rx * uz - rz * ux) > u.Def.Stat("screenW") || Math.Sin(u.Face) * ux + Math.Cos(u.Face) * uz < .2) continue;
                 if (along < bd) { bd = along; best = u; }
@@ -4685,7 +4874,7 @@ namespace BattleSim.Core
             Fighter near = null, busy = null; double now = b.Time;
             foreach (var r in b.Regs)
             {
-                if (r.Team == Team || r.Dead || r.Removed || r.Under || r.Inside != null || r.SleepT > 0 || r.IceT > 0 || r.StoneT > 0 || r.FrogT > 0 || Battle.Sq(r.X - X, r.Z - Z) > r.Def.Stat("regR") * r.Def.Stat("regR")) continue;
+                if (r.Team == Team || r.Dead || r.Removed || r.Under || r.Inside != null || r.SleepT > 0 || r.IceT > 0 || r.StoneT > 0 || r.FrogT > 0 || r.GumT > 0 || Battle.Sq(r.X - X, r.Z - Z) > r.Def.Stat("regR") * r.Def.Stat("regR")) continue;
                 near = near ?? r; if (r.rgNext > now) { busy = r; break; }
             }
             if (near == null) return false;
@@ -4728,11 +4917,11 @@ namespace BattleSim.Core
         void MergeTick(double dt)
         {
             var d = Def; if ((mrgCk -= dt) > 0) return; mrgCk = .25;
-            if (Hp > MaxHp * d.Stat("mergeAt") || Inside != null || Under || FrogT > 0 || Y > .3) return;
+            if (Hp > MaxHp * d.Stat("mergeAt") || Inside != null || Under || ClingTo != null || GumT > 0 || FrogT > 0 || Y > .3) return;
             Fighter best = null; double bd = d.Stat("mergeR") * d.Stat("mergeR");
             foreach (var v in b.Alive(Team))
             {
-                if (v == this || v.Def.Id != Def.Id || v.Dead || v.Removed || v.Inside != null || v.Under || v.FrogT > 0 || v.Y > .3 || MrgL + v.MrgL + 1 > d.Stat("merge")) continue;
+                if (v == this || v.Def.Id != Def.Id || v.Dead || v.Removed || v.Inside != null || v.Under || v.ClingTo != null || v.GumT > 0 || v.FrogT > 0 || v.Y > .3 || MrgL + v.MrgL + 1 > d.Stat("merge")) continue;
                 double q = Battle.Sq(v.X - X, v.Z - Z); if (q < bd) { bd = q; best = v; }
             }
             if (best != null) MergeInto(best);
@@ -4812,7 +5001,7 @@ namespace BattleSim.Core
             ShrT = 0; ShrS = 1; Mass = Def.Mass * (MrgL + 1); // a merged drop keeps its bulk
         }
 
-        static bool GateOk(Fighter v) => !(v.Dead || v.Removed || v.Under || v.Inside != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Hidden || v.Rooted || v.Y > .3 || !Battle.OnGround(v.HomeX, v.HomeZ));
+        static bool GateOk(Fighter v) => !(v.Dead || v.Removed || v.Under || v.Inside != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Hidden || v.Rooted || v.GumT > 0 || v.ClingTo != null || v.ClungBy() != null || v.Y > .3 || !Battle.OnGround(v.HomeX, v.HomeZ));
 
         /// <summary>Of the foes within her reach (and a little more), the dearest for what health he has left.</summary>
         Fighter GatePick()
@@ -4873,6 +5062,8 @@ namespace BattleSim.Core
             if (DisarmT > .02) DisarmT = .02;
             if (ConfT > .02) ConfT = .02;
             if (SlickT > .02) SlickT = .02;
+            if (StickT > .02) StickT = .02;
+            if (DareT > .02) DareT = .02;
             if (CharmT > .02) CharmT = .02;
             if (PlgT > .02) PlgT = .02;
             if (SunT > .02) SunT = .02;
@@ -5271,7 +5462,7 @@ namespace BattleSim.Core
             Fighter best = null;
             foreach (var a in b.Alive(Team))
             {
-                if (a == this || a.Dead || a.Removed || a.Rescued || a.Arc != null || a.Hidden || a.Def.Has("fly") || a.Def.Has("decoy") || a.Def.Stats.ContainsKey("segN") || a.StoneT > 0 || a.IceT > 0 || a.Def.Mass > d.Stat("rescMass") || a.Y > .2 || a.Hp > a.MaxHp * d.Stat("rescAt")) continue;
+                if (a == this || a.Dead || a.Removed || a.Rescued || a.Arc != null || a.Hidden || a.Def.Has("fly") || a.Def.Has("decoy") || a.Def.Stats.ContainsKey("segN") || a.ClingTo != null || a.GumT > 0 || a.StoneT > 0 || a.IceT > 0 || a.Def.Mass > d.Stat("rescMass") || a.Y > .2 || a.Hp > a.MaxHp * d.Stat("rescAt")) continue;
                 double dd = Battle.Sq(a.X - X, a.Z - Z);
                 if (dd > R2 || dd < 4) continue;
                 bool near = false;
@@ -5310,7 +5501,7 @@ namespace BattleSim.Core
             foreach (var v in b.Alive(1 - Team))
             {
                 var k = v.Def.Kind;
-                if (v.Dead || v.Removed || v.DuelW != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.Hidden || v.Y > .3 || DuelNo.Contains(k) || v.Def.Id == "healer") continue;
+                if (v.Dead || v.Removed || v.DuelW != null || v.Arc != null || v.Def.Has("decoy") || v.Def.Stats.ContainsKey("segN") || v.ClingTo != null || v.ClungBy() != null || v.GumT > 0 || v.Hidden || v.Y > .3 || DuelNo.Contains(k) || v.Def.Id == "healer") continue;
                 double L = d.Stat("duelR") + R + v.R;
                 if (Battle.Sq(v.X - X, v.Z - Z) > L * L) continue;
                 double sc = v.Def.Cost * v.Hp / v.MaxHp;
