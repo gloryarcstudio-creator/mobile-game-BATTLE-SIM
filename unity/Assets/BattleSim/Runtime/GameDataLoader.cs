@@ -15,6 +15,10 @@ namespace BattleSim
         /// <summary>Every field of the prototype (maps.json), by id.</summary>
         public static Dictionary<string, Field> Fields => fields ?? (fields = Field.FromJson(Text("BattleSim/maps")));
 
+        static List<Level> levels;
+        /// <summary>The campaign of the prototype (levels.json), the sandbox last.</summary>
+        public static List<Level> Levels => levels ?? (levels = Level.FromJson(Text("BattleSim/levels"), Data));
+
         static string Text(string path)
         {
             var asset = Resources.Load<TextAsset>(path);

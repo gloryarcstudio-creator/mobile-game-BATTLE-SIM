@@ -21,9 +21,16 @@ namespace BattleSim
         static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Place, Battle }
+        enum Mode { Menu, Place, Battle }
         Mode mode;
         Level[] levels;
+        Campaign campaign;
+        /// <summary>The fighters the level allows, and the types each side has told to hold their spot (the order «Стоять»).</summary>
+        string[] cards;
+        readonly HashSet<string>[] holds = { new HashSet<string>(), new HashSet<string>() };
+        bool recorded;
+        Vector2 menuScroll;
+        const string StarsKey = "battlesim-stars";
         int levelIdx;
         Level level;
         Army army;
@@ -51,19 +58,25 @@ namespace BattleSim
         {
             Application.targetFrameRate = 60;
             var data = GameDataLoader.Data;
-            levels = new[] { Level.First(data), Level.Sandbox(data) };
+            levels = GameDataLoader.Levels.ToArray();
+            campaign = new Campaign(levels);
+            campaign.Load(PlayerPrefs.GetString(StarsKey, ""));
             BuildWorld();
             LoadLevel(0);
+            mode = Mode.Menu;
         }
 
         void LoadLevel(int i)
         {
             levelIdx = i;
             level = levels[i];
-            SetField(level.IsSandbox ? Battle.Map : Field.Island); // the levels so far are fought on the island
+            SetField(level.IsSandbox ? Battle.Map : GameDataLoader.Fields.TryGetValue(level.Map, out var fl) ? fl : Field.Island);
             army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
-            selected = level.Unlock[0];
+            cards = Level.Cards(levels, i, GameDataLoader.Data).Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray();
+            selected = cards[0];
+            holds[0].Clear(); holds[1].Clear();
+            Toast(level.BanNote ?? level.Hint);
             editTeam = 0; erase = false;
             undo.Clear();
             ToPlacement();
@@ -96,8 +109,8 @@ namespace BattleSim
             zoneMark.gameObject.SetActive(false);
             ClearBattle();
             battle = new Battle(GameDataLoader.Data, seed++);
-            foreach (var p in army.Units) battle.Add(p);
-            acc = 0; overFor = 0;
+            foreach (var p in army.Units) battle.Add(new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type)));
+            acc = 0; overFor = 0; recorded = false;
         }
 
         void ClearBattle()
@@ -133,6 +146,7 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
+            if (mode == Mode.Menu) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -627,14 +641,39 @@ namespace BattleSim
             }
             float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
             if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
-            if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+        }
+
+        /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won.</summary>
+        void MenuGUI(float W, float H, float h)
+        {
+            GUI.Label(new Rect(0, h * .2f, W, h), $"Поход   ★ {campaign.Total}", big);
+            int perRow = W > H ? 5 : 3; float cw = (W - 16) / perRow, ch = h * 1.5f;
+            int rows = 0; var cells = new List<(int i, int row, int col)>(); var heads = new List<int>(); int col = 0;
+            for (int i = 0; i < levels.Length; i++)
+            {
+                if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus) || levels[i].IsSandbox) { if (col > 0) rows++; col = 0; heads.Add(rows); rows++; }
+                cells.Add((i, rows, col)); if (++col == perRow) { col = 0; rows++; }
+            }
+            menuScroll = GUI.BeginScrollView(new Rect(0, h * 1.4f, W, H - h * 1.6f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
+            int hk = 0;
+            foreach (var r in heads) GUI.Label(new Rect(0, r * ch, W - 20, ch), hk++ == 0 ? "После финала: испытания мастера" : "", small);
+            foreach (var (i, row, c) in cells)
+            {
+                var L = levels[i]; bool open = campaign.Open(i);
+                string label = L.IsSandbox ? $"<b>{L.Name}</b>" : $"<b>{i + 1}. {L.Name}</b>\n{new string('★', campaign.Stars(i))}{new string('☆', 3 - campaign.Stars(i))}";
+                GUI.enabled = open;
+                if (GUI.Button(new Rect(8 + c * cw + 3, row * ch + 3, cw - 6, ch - 6), open ? label : $"{i + 1}. закрыт", button)) { LoadLevel(i); ToPlacement(); }
+                GUI.enabled = true;
+            }
+            GUI.EndScrollView();
         }
 
         void PlaceGUI(float W, float H, float h)
         {
             var data = GameDataLoader.Data;
             int spent = army.Spent;
-            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Сменить уровень", button)) { LoadLevel((levelIdx + 1) % levels.Length); return; }
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Уровни", button)) { ClearBattle(); mode = Mode.Menu; foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); return; }
             if (level.IsSandbox)
             {
                 if (GUI.Button(new Rect(W * .03f, h * 2.1f, W * .4f, h * .8f), "Поле: " + Battle.Map.Name, button)) NextField();
@@ -650,14 +689,13 @@ namespace BattleSim
             }
 
             // the cards: one per fighter the level allows, then the eraser
-            var cards = level.Unlock;
             int perRow = Mathf.Min(cards.Length + 1, cards.Length > 20 ? 7 : 5), rows = (cards.Length + 1 + perRow - 1) / perRow;
             float cw = W / perRow, top = H - h * 1.6f - rows * h * 1.35f;
             for (int i = 0; i < cards.Length; i++)
             {
                 var d = data.Unit(cards[i]);
                 bool on = !erase && selected == cards[i];
-                string label = (on ? "<b>▶ " : "") + d.Name + (on ? "</b>" : "") + $"\n{d.Cost} зол.";
+                string label = (on ? "<b>▶ " : "") + d.Name + (on ? "</b>" : "") + $"\n{d.Cost} зол." + (holds[editTeam].Contains(cards[i]) ? " · стоять" : "");
                 if (GUI.Button(new Rect(i % perRow * cw + 4, top + i / perRow * h * 1.35f, cw - 8, h * 1.3f), label, button)) { selected = cards[i]; erase = false; }
             }
             int ei = cards.Length;
@@ -666,7 +704,9 @@ namespace BattleSim
             float bw = W / 3.3f, y = H - h * 1.4f;
             if (GUI.Button(new Rect(W * .03f, y, bw * .8f, h), "Отменить", button)) Undo();
             if (GUI.Button(new Rect(W * .03f + bw * .85f, y, bw * .8f, h), "Очистить", button)) { army.Units.RemoveAll(u => u.Team == editTeam); undo.Clear(); }
-            if (GUI.Button(new Rect(W * .97f - bw * 1.2f, y, bw * 1.2f, h), "<b>В бой!</b>", button)) { StartBattle(); return; }
+            if (!erase && GUI.Button(new Rect(W * .03f + bw * 1.7f, y, bw * .8f, h), holds[editTeam].Contains(selected) ? "<b>Приказ: стоять</b>" : "Приказ: в атаку", button)) // the order for every fighter of the chosen card
+            { if (!holds[editTeam].Remove(selected)) holds[editTeam].Add(selected); }
+            if (GUI.Button(new Rect(W * .97f - bw * .9f, y, bw * .9f, h), "<b>В бой!</b>", button)) { StartBattle(); return; }
 
             // a press on the field, below the title and above the cards, places (or erases) fighters
             var e = Event.current;
@@ -690,11 +730,13 @@ namespace BattleSim
             {
                 bool won = b > 0 && r == 0;
                 int stars = level.StarsFor(won, army.Spent);
+                if (!recorded) { recorded = true; if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); } }
                 string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
                 string starLine = level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
                 GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
-                if (GUI.Button(new Rect(W * .5f - bw * .6f, y, bw * 1.2f, h), "<b>К расстановке</b>", button)) ToPlacement();
+                if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) ToPlacement();
+                if (won && !level.IsSandbox && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
                 return;
             }
             if (GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement();

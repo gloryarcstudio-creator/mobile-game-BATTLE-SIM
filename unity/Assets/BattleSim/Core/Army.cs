@@ -19,6 +19,13 @@ namespace BattleSim.Core
     public sealed class Level
     {
         public string Name, Hint;
+        /// <summary>The field it is fought on (a maps.json id), its look, and its colour on the level list (#rrggbb).</summary>
+        public string Map = "island", Theme = "meadow", Color = "#5fa83a";
+        /// <summary>Fighters not allowed here, and the line that says so.</summary>
+        public string[] Ban = new string[0];
+        public string BanNote;
+        /// <summary>A master's trial (after the finale): the field challenges are these.</summary>
+        public bool Bonus;
         public int Budget;
         /// <summary>★★ for spending at most Stars[0] gold, ★★★ for at most Stars[1].</summary>
         public int[] Stars;
@@ -53,6 +60,38 @@ namespace BattleSim.Core
             Unlock = data.Order.Select(data.Unit).Where(Battle.IsSupported).Select(u => u.Id).ToArray(),
             Enemy = new List<Placement>(),
         };
+
+        /// <summary>The campaign of the prototype (levels.json: LEVELS, the sandbox last); the enemy is the red side.</summary>
+        public static List<Level> FromJson(string json, GameData data)
+        {
+            var root = (Dictionary<string, object>)MiniJson.Parse(json);
+            var list = new List<Level>();
+            static string[] Strs(object o) => ((List<object>)o).Cast<string>().ToArray();
+            foreach (Dictionary<string, object> m in (List<object>)root["levels"])
+            {
+                bool sandbox = m.ContainsKey("sandbox");
+                if (sandbox) { var sb = Sandbox(data); sb.Name = (string)m["name"]; sb.Hint = (string)m["hint"]; sb.Color = (string)m["color"]; list.Add(sb); continue; }
+                var st = (List<object>)m["stars"];
+                list.Add(new Level
+                {
+                    Name = (string)m["name"], Hint = (string)m["hint"], Map = (string)m["map"], Theme = (string)m["theme"], Color = (string)m["color"],
+                    Budget = (int)(double)m["budget"], Stars = new[] { (int)(double)st[0], (int)(double)st[1] },
+                    Unlock = m.TryGetValue("unlock", out var u) ? Strs(u) : new string[0],
+                    Ban = m.TryGetValue("ban", out var bn) ? Strs(bn) : new string[0], BanNote = m.TryGetValue("banNote", out var bnn) ? (string)bnn : null,
+                    Bonus = m.ContainsKey("bonus"),
+                    Enemy = ((List<object>)m["enemy"]).Cast<List<object>>().Select(e => new Placement((string)e[0], 1, (double)e[1], (double)e[2], (double)e[3] != 0)).ToList(),
+                });
+            }
+            return list;
+        }
+
+        /// <summary>The fighters the player may use on level idx: what the campaign has unlocked up to it (in card order), less its bans.</summary>
+        public static string[] Cards(IReadOnlyList<Level> levels, int idx, GameData data)
+        {
+            var L = levels[idx]; if (L.IsSandbox) return L.Unlock;
+            var set = new HashSet<string>(); for (int i = 0; i <= idx; i++) foreach (var k in levels[i].Unlock) set.Add(k);
+            return data.Order.Where(k => set.Contains(k) && !L.Ban.Contains(k)).ToArray();
+        }
 
         /// <summary>The first level of the prototype, «Зелёная опушка» (LEVELS[0]).</summary>
         public static Level First(GameData data) => new Level
