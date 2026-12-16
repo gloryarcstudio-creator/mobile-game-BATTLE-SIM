@@ -550,8 +550,8 @@ namespace BattleSim
                 arrowPool[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice" || p.Kind == "seed");
-                arrowPool[i].GetChild(0).localScale = p.Kind == "seed" ? new Vector3(.07f, .05f, .14f) : p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart, a sunflower seed
+                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice" || p.Kind == "seed" || p.Kind == "shard");
+                arrowPool[i].GetChild(0).localScale = p.Kind == "seed" ? new Vector3(.07f, .05f, .14f) : p.Kind == "shard" ? new Vector3(.07f, .07f, .22f) : p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart, a sunflower seed
                 arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
                 arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive" || p.Kind == "spore"); // a hive or a puffball's spore ball
                 arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");

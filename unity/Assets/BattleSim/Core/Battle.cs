@@ -88,6 +88,7 @@ namespace BattleSim.Core
             "knight", "comet", "titan", "stargazer", "luna", "starspin", // u25 star folk
             "windup", "clock", "chimer", "alarm", "pendulum", "secondhand", // u26 clockwork folk
             "sunflower", "gardener", "thorn", "bamboo", "burdock", "nettle", // u27 flower folk
+            "shard", "tuner", "druse", "prism", "spire", "diamond", // u28 crystal folk
         };
 
         public static bool IsSupported(UnitDef d) => Ported.Contains(d.Id);
@@ -163,6 +164,8 @@ namespace BattleSim.Core
             UpdateWards(dt);
             UpdateAlarms(dt);
             UpdateBeds(dt);
+            UpdateShards(dt);
+            UpdateLinks(dt);
             UpdateFences(dt);
             UpdateTraps();
             foreach (var z in Zaps) z.T += dt;
@@ -226,10 +229,125 @@ namespace BattleSim.Core
                 gd.bdT = (gd.bdT ?? 1.5) - dt;
                 if (gd.bdT <= 0) gd.bdT = PlantBed(gd) ? gd.Def.Stat("bed") : .4;
             }
+            foreach (var tn in Fighters)
+            {
+                // the resonator links his friends
+                if (!tn.Def.Stats.ContainsKey("link") || tn.Dead || tn.Removed || tn.Under || tn.Inside != null || tn.SleepT > 0 || tn.IceT > 0 || tn.StoneT > 0 || tn.SilT > 0 || tn.Net > 0) continue;
+                tn.lkT = (tn.lkT ?? 1.5) - dt;
+                if (tn.lkT <= 0) tn.lkT = LinkUp(tn) ? tn.Def.Stat("link") : .4;
+            }
         }
 
         double hpTick;
         internal bool rashBusy;
+
+        /// <summary>Foes with crystal shards stuck in them (they melt shardDur s after the last one struck).</summary>
+        public readonly List<Fighter> Shards = new List<Fighter>();
+
+        internal void StickShard(Fighter u, Fighter src)
+        {
+            // one more shard sticks in u; the shardN-th shatters them all
+            var D = Data.Unit("shard");
+            u.ShN++; u.ShT = D.Stat("shardDur");
+            if (u.ShN >= D.Stat("shardN")) { u.ShN = 0; Shatter(u, src); return; }
+            if (!Shards.Contains(u)) Shards.Add(u);
+        }
+
+        void Shatter(Fighter u, Fighter src)
+        {
+            // the shards burst: shBurst to him, half of it to his friends within shBurstR; a blow from within (no armour dulls it)
+            var D = Data.Unit("shard"); double x = u.X, z = u.Z, R0 = D.Stat("shBurstR");
+            var near = alive[u.Team].Where(v => v != u && !v.Dead && !v.Under && v.Inside == null && !v.Def.Has("ethereal") && Sq(v.X - x, v.Z - z) < (R0 + v.R) * (R0 + v.R)).ToList();
+            u.Hurt(D.Stat("shBurst") * Rand(.9, 1.1), .01, 0, .6, 0, false, src);
+            foreach (var v in near) if (!v.Dead) { double dx = v.X - x; v.Hurt(D.Stat("shBurst") * .5 * Rand(.9, 1.1), dx != 0 ? dx : .01, v.Z - z, .8, 0, false, src); }
+        }
+
+        void UpdateShards(double dt)
+        {
+            for (int i = 0; i < Shards.Count; i++)
+            {
+                var u = Shards[i];
+                if (u.Dead || u.Removed || u.Under || u.Inside != null || !(u.ShN > 0) || (u.ShT -= dt) <= 0) { u.ShN = 0; Shards.RemoveAt(i--); }
+            }
+        }
+
+        /// <summary>A resonator's link: harm to one of the linked is shared out among them all, and dulled.</summary>
+        public sealed class Link { public List<Fighter> M; public double T, Total, Fx; public Fighter Src; public int Team; public bool On = true; }
+        public readonly List<Link> Links = new List<Link>();
+        internal bool linkSharing, refracting;
+
+        bool LinkUp(Fighter tn)
+        {
+            // links up to linkN of his friends standing by the one of them nearest the foe (that one within linkR of him); at least linkMin, none linked already, one link of his at a time
+            var d = tn.Def; if (Links.Any(k => k.Src == tn)) return false;
+            Fighter front = null; double fd = 64, lr = d.Stat("linkR");
+            foreach (var a in alive[tn.Team])
+            {
+                if (a == tn || a.Dead || a.Under || a.Inside != null || a.Def.Has("decoy") || a.Lnk != null || Sq(a.X - tn.X, a.Z - tn.Z) > lr * lr) continue;
+                foreach (var f in alive[1 - tn.Team]) { if (f.Dead || f.Under || f.Def.Has("decoy")) continue; double q = Sq(f.X - a.X, f.Z - a.Z); if (q < fd) { fd = q; front = a; } }
+            }
+            if (front == null) return false;
+            var ms = alive[tn.Team].Where(a => a != tn && !a.Dead && !a.Under && a.Inside == null && !a.Def.Has("decoy") && a.Lnk == null && Sq(a.X - front.X, a.Z - front.Z) < 16)
+                .OrderBy(a => Sq(a.X - front.X, a.Z - front.Z)).Take((int)d.Stat("linkN")).ToList();
+            if (ms.Count < d.Stat("linkMin")) return false;
+            var k = new Link { M = ms, T = d.Stat("linkDur"), Total = d.Stat("linkDur"), Src = tn, Team = tn.Team };
+            Links.Add(k); foreach (var u in ms) u.Lnk = k;
+            tn.Attacking = .3;
+            return true;
+        }
+
+        void UpdateLinks(double dt)
+        {
+            // a link holds linkDur s (and while two of the linked stand)
+            for (int i = 0; i < Links.Count; i++)
+            {
+                var k = Links[i]; k.T -= dt;
+                int n = k.M.Count(u => !u.Dead && !u.Removed && u.Lnk == k);
+                if (k.T <= 0 || n < 2) { foreach (var u in k.M) if (u.Lnk == k) u.Lnk = null; k.On = false; k.Src = null; Links.RemoveAt(i--); continue; }
+                if (k.Fx > 0) k.Fx -= dt;
+            }
+        }
+
+        void DruseBurst(Fighter u)
+        {
+            // the druse's crystals burst: growDmg and a hard shove to every foe within growR; he is bare again
+            var d = u.Def; double R0 = d.Stat("growR"); u.gN = 0; u.Attacking = .3;
+            foreach (var f in alive[1 - u.Team].ToList())
+            {
+                if (f.Dead || f.Under || f.Inside != null || f.Def.Has("ethereal") || f.Y > 1.5) continue;
+                double dx = f.X - u.X, dz = f.Z - u.Z; if (dx * dx + dz * dz > (R0 + f.R) * (R0 + f.R)) continue;
+                f.Hurt(d.Stat("growDmg") * Rand(.9, 1.1), dx != 0 ? dx : .01, dz, 4, 1.2, false, u);
+            }
+        }
+        internal void DruseTick(Fighter u, double dt)
+        {
+            u.age += dt;
+            if (u.gW > 0 && (u.gW -= dt) <= 0) { u.gW = 0; DruseBurst(u); }
+        }
+
+        internal double RefractHit(Fighter u, double amount, Fighter src)
+        {
+            // refract of the blow goes as a ray into the nearest other foe within refractR of the prism; she keeps the rest (all of it with no one to send it to)
+            var d = u.Def; Fighter best = null; double bd = d.Stat("refractR") * d.Stat("refractR");
+            foreach (var v in alive[1 - u.Team]) { if (v == src || v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue; double q = Sq(v.X - u.X, v.Z - u.Z); if (q < bd) { bd = q; best = v; } }
+            if (best == null) return amount;
+            double k = amount * d.Stat("refract"), L = Math.Sqrt(bd); if (L == 0) L = 1;
+            refracting = true; try { best.Hurt(k, (best.X - u.X) / L, (best.Z - u.Z) / L, .3, 0, false, u); } finally { refracting = false; }
+            return amount - k;
+        }
+
+        internal void SpireHit(Fighter u, Fighter t, double dmg)
+        {
+            // the lancer's thrust goes through t: each other foe in the line up to spireL m behind t takes spireK of the blow
+            var d = u.Def; double ax = t.X - u.X, az = t.Z - u.Z, L = Hypot(ax, az); if (L == 0) L = 1; double ux = ax / L, uz = az / L;
+            foreach (var v in alive[1 - u.Team].ToList())
+            {
+                if (v == t || v.Dead || v.Removed || v.Under || v.Inside != null || v.Def.Has("decoy")) continue;
+                double rx = v.X - t.X, rz = v.Z - t.Z, along = rx * ux + rz * uz; if (along <= 0 || along > d.Stat("spireL") + v.R) continue;
+                double side = Math.Abs(rx * uz - rz * ux); if (side > .45 + v.R) continue;
+                v.Hurt(dmg * d.Stat("spireK"), ux, uz, d.Stat("knock") * .6, 0, false, u);
+            }
+        }
 
         /// <summary>A gardener's healing bed: her side's fighters standing in it heal every half second.</summary>
         public sealed class Bed { public int Team; public Fighter Src; public double X, Z, R, T, Total, Heal, Tick; }
@@ -648,15 +766,15 @@ namespace BattleSim.Core
 
         internal void Shoot(Fighter from, Fighter t, string kind)
         {
-            bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire", seed = kind == "seed", dart = kind == "dart" || kind == "ice" || seed;
-            double speed = arrow ? 20 : kind == "dart" ? 22 : seed ? 24 : kind == "ice" ? 18 : axe || fire ? 15 : 13;
+            bool arrow = kind == "arrow", axe = kind == "axe", fire = kind == "fire", seed = kind == "seed", shard = kind == "shard", dart = kind == "dart" || kind == "ice" || seed || shard;
+            double speed = arrow ? 20 : kind == "dart" ? 22 : seed ? 24 : shard ? 21 : kind == "ice" ? 18 : axe || fire ? 15 : 13;
             double dist = Hypot(t.X - from.X, t.Z - from.Z), T = Math.Max(.25, dist / speed);
-            double err = arrow ? (.5 + dist * .03) * from.Def.Stat("aim", 1) : seed ? .25 + dist * .025 : dart ? .2 + dist * .02 : axe ? .25 + dist * .02 : fire ? .35 + dist * .03 : .8 + dist * .04;
+            double err = arrow ? (.5 + dist * .03) * from.Def.Stat("aim", 1) : seed ? .25 + dist * .025 : shard ? .25 + dist * .028 : dart ? .2 + dist * .02 : axe ? .25 + dist * .02 : fire ? .35 + dist * .03 : .8 + dist * .04;
             double tx = t.X + t.MoveX * T + Rand(-err, err), tz = t.Z + t.MoveZ * T + Rand(-err, err);
             Arrows.Add(new Arrow
             {
                 Team = from.Team, Source = from, SX = from.X, SZ = from.Z, TX = tx, TZ = tz, T = T, Kind = kind,
-                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : kind == "dart" ? 1.5 : seed ? 1.6 : kind == "ice" ? 2.0 : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = dart ? dist * .06 + .15 : axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
+                SY = arrow ? (from.Def.Has("mount") ? 2.1 : 1.35) : kind == "dart" ? 1.5 : seed ? 1.6 : shard ? 1.7 : kind == "ice" ? 2.0 : axe ? 1.7 : fire ? 1.6 : 2.0, Peak = dart ? dist * .06 + .15 : axe || fire ? dist * .18 + .6 : dist * (arrow ? .24 : .35) + 1,
                 Damage = from.Def.Damage * (from.Def.Stats.ContainsKey("focus") ? from.FcK : 1), Aoe = from.Def.Stat("aoe"), Pin = from.Def.Stat("pin"), Dur = from.Def.Stat("dur"), Bounce = (int)from.Def.Stat("bounce"),
             });
         }
@@ -1148,6 +1266,23 @@ namespace BattleSim.Core
                         double sx = p.TX - p.SX;
                         ih.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .2, 0, true, p.Source);
                         if (!ih.Dead) ih.Frost(p.Source);
+                    }
+                    continue;
+                }
+                if (p.Kind == "shard")
+                {
+                    // the shard strikes the foe it lands on (a shot) and sticks in him; a ghost lets it through, a dancer may slip it
+                    Fighter hh = null; double hd0 = 1e9;
+                    foreach (var u in alive[1 - p.Team])
+                    {
+                        if (u.Dead || u.Def.Has("ethereal")) continue;
+                        double dd = Hypot(u.X - p.TX, u.Z - p.TZ);
+                        if (dd < u.R + .4 && dd < hd0) { hd0 = dd; hh = u; }
+                    }
+                    if (hh != null && !hh.Dodged())
+                    {
+                        double sx = p.TX - p.SX; hh.Hurt(p.Damage * Rand(.85, 1.15), sx != 0 ? sx : .01, p.TZ - p.SZ, .15, 0, true, p.Source);
+                        if (!hh.Dead && !hh.Removed && !hh.Def.Has("decoy")) StickShard(hh, p.Source);
                     }
                     continue;
                 }
@@ -1669,6 +1804,13 @@ namespace BattleSim.Core
         /// <summary>The alarm clock ticking on him.</summary>
         public Battle.Alarm AlarmA;
         double alarmCdT;
+        /// <summary>Crystal shards stuck in him, and seconds before they melt.</summary>
+        public int ShN; public double ShT;
+        /// <summary>The resonator's link he is in.</summary>
+        public Battle.Link Lnk;
+        internal double? lkT;
+        /// <summary>A druse's grown crystals; gW counts down to their burst.</summary>
+        public int gN; internal double gW, age; double gLast;
         /// <summary>Harm a pendulum is holding back, to come through over pendT s.</summary>
         public double PndS;
         double pndR, pndAcc;
@@ -1797,9 +1939,28 @@ namespace BattleSim.Core
                 double L1 = Battle.Hypot(src.X - X, src.Z - Z); if (L1 == 0) L1 = 1;
                 src.Hurt(amount * Def.Stat("thorns"), (src.X - X) / L1, (src.Z - Z) / L1, .4, 0, false, this);
             }
+            if (Def.Stats.ContainsKey("grow") && amount > 0 && src != null && src != this && src.Team != Team)
+            {
+                // a druse: his crystals dull the harm; the blow grows one more (at most one each growGap s)
+                amount *= 1 - gN * Def.Stat("growK");
+                if (!(gW > 0) && gN < Def.Stat("grow") && !((gLast != 0 ? gLast : -9) > age - Def.Stat("growGap"))) { gN++; gLast = age; if (gN >= Def.Stat("grow")) gW = .35; }
+            }
+            if (Lnk != null && amount > 0 && !b.linkSharing)
+            {
+                // a resonator's link shares the harm out evenly among the linked
+                var k = Lnk; var ms = k.On ? k.M.Where(u => u != this && !u.Dead && !u.Removed && u.Lnk == k).ToList() : new List<Fighter>();
+                if (ms.Count > 0)
+                {
+                    amount *= (k.Src != null ? k.Src.Def.Stat("linkK") : 1) / (ms.Count + 1);
+                    b.linkSharing = true; try { foreach (var u in ms) u.Hurt(amount, .01, 0, 0, 0, false, src); } finally { b.linkSharing = false; }
+                    k.Fx = .3;
+                }
+            }
             if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
+            if (Def.Stats.ContainsKey("refract") && amount > 0 && (knock > 0 || ranged) && src != null && src != this && src.Team != Team && !b.refracting) amount = b.RefractHit(this, amount, src); // the prism sends a share of the blow into another foe
             if (Def.Stats.ContainsKey("pendK") && amount > 0 && !pndDrain) { double k = amount * Def.Stat("pendK"); amount -= k; PndS += k; pndR = PndS / Def.Stat("pendT"); } // the pendulum takes its share, to give it back later
             if (src != null && src.Def.Stats.ContainsKey("fell") && amount > Hp) b.fellOver = amount - Hp; // what is left of a woodcutter's blow
+            if (Def.Stats.ContainsKey("hitCap") && amount > Def.Stat("hitCap")) amount = Def.Stat("hitCap"); // the diamond takes no more than hitCap from any one blow
             amount = Math.Min(amount, Hp);
             Hp -= amount;
             if (src != null && src.RhT > 0 && amount > 0 && src != this && src.Team != Team && (knock > 0 || lift > 0 || ranged) && !b.rashBusy) src.RashBack(amount); // an itching foe's blow burns him too
@@ -2630,6 +2791,7 @@ namespace BattleSim.Core
                 snT = (snT ?? 2) - dt;
                 if (snT <= 0) { var t0 = Target; if (CanSnatch(t0)) { Snatch(t0); snT = d.Stat("snatch"); } else snT = .3; }
             }
+            if (d.Stats.ContainsKey("grow")) b.DruseTick(this, dt); // a druse: the eighth crystal bursts them all
             if (d.Stats.ContainsKey("prick") && (prT = (prT ?? .5) - dt) <= 0)
             {
                 // a thorn bush: every second his thorns prick each foe pressed against him
@@ -2744,7 +2906,7 @@ namespace BattleSim.Core
                 }
             }
             double fx = tdx, fz = tdz, fd = dist;
-            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch" || d.Id == "comet" || d.Id == "sunflower")
+            if (d.Id == "archer" || d.Id == "falcon" || d.Id == "ranger" || d.Id == "darter" || d.Id == "icewitch" || d.Id == "comet" || d.Id == "sunflower" || d.Id == "shard")
             {
                 // an archer steps back from whoever comes too close
                 var n = Near;
@@ -2937,6 +3099,7 @@ namespace BattleSim.Core
                     if (d.Stats.ContainsKey("stink") && hp0 > t.Hp && !t.Dead) StinkOn(t);
                     if (d.Stats.ContainsKey("alarmT") && hp0 > t.Hp && !t.Dead) AlarmOn(t);
                     if (d.Stats.ContainsKey("hitchDmg") && hp0 > t.Hp && !t.Dead) t.HitchOn(this, 1);
+                    if (d.Stats.ContainsKey("spireL") && hp0 > t.Hp) b.SpireHit(this, t, hp0 - t.Hp);
                     if (d.Stats.ContainsKey("pendK") && hp0 > t.Hp && PndS > 0) { double c = Math.Min(PndS, d.Stat("pendCut")); PndS -= c; } // his blow swings the pendulum back
                     if (d.Stats.ContainsKey("rash") && !t.Dead) RashOn(t);
                     if (d.Stats.ContainsKey("pastT")) b.Past.Add(new Battle.PastThrust { U = this, Team = Team, X = t.X, Z = t.Z, PX = X, PZ = Z, W = d.Stat("pastT") }); // her shadow will thrust here again
@@ -2999,6 +3162,7 @@ namespace BattleSim.Core
                 case "axe":
                 case "fire":
                 case "dart":
+                case "shard":
                     Attacking = .3;
                     b.Shoot(this, t, d.Kind);
                     break;
