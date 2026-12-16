@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BattleSim.Core;
 using UnityEngine;
 
@@ -9,6 +10,17 @@ namespace BattleSim
         static GameData cached;
 
         public static GameData Data => cached ?? (cached = Load());
+
+        static Dictionary<string, Field> fields;
+        /// <summary>Every field of the prototype (maps.json), by id.</summary>
+        public static Dictionary<string, Field> Fields => fields ?? (fields = Field.FromJson(Text("BattleSim/maps")));
+
+        static string Text(string path)
+        {
+            var asset = Resources.Load<TextAsset>(path);
+            if (asset == null) throw new System.IO.FileNotFoundException("Resources/" + path + ".json is missing");
+            return asset.text;
+        }
 
         static GameData Load()
         {

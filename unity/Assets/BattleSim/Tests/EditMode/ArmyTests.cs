@@ -12,6 +12,29 @@ namespace BattleSim.Tests
         public void Load() => data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
 
         [Test]
+        public void FieldsHaveTheirOwnZones()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"));
+            var prev = Battle.Map;
+            try
+            {
+                Battle.Map = fields["bridge"];
+                var army = new Army(data, 1000);
+                Assert.That(army.Check(0, "brawler", 0, 12), Is.EqualTo(PlaceCheck.Ok), "on the blue island");
+                Assert.That(army.Check(0, "brawler", 10, 5), Is.EqualTo(PlaceCheck.Zone), "the sea beside the bridge");
+                Battle.Map = fields["archipelago"];
+                army = new Army(data, 1000);
+                Assert.That(army.Check(0, "brawler", 0, 20), Is.EqualTo(PlaceCheck.Ok));
+                Assert.That(army.Check(0, "brawler", 0, 6), Is.EqualTo(PlaceCheck.Zone), "the middle islet is nobody's zone");
+                Battle.Map = fields["ruins"];
+                army = new Army(data, 1000);
+                Assert.That(army.Check(0, "brawler", 3.5, 5), Is.EqualTo(PlaceCheck.Ok), "the colonnades stand in the middle, outside the zones");
+                Assert.That(new Battle(data, 1).Blockers.Count, Is.EqualTo(12), "and they are solid in battle");
+            }
+            finally { Battle.Map = prev; }
+        }
+
+        [Test]
         public void PlacesOnlyInOwnZone()
         {
             var a = new Army(data, 340);

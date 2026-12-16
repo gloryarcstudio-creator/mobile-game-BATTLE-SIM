@@ -80,7 +80,7 @@ namespace BattleSim.Core
 
         public Army(GameData data, int budget, Zone[] zones = null)
         {
-            this.data = data; Budget = budget; this.zones = zones ?? IslandZones;
+            this.data = data; Budget = budget; this.zones = zones ?? Battle.Map.Zones;
         }
 
         /// <summary>Gold spent by the player's side (team 0); the enemy is free.</summary>
@@ -94,6 +94,8 @@ namespace BattleSim.Core
             double r = data.Unit(type).Radius;
             foreach (var u in Units)
                 if (Battle.Hypot(u.X - x, u.Z - z) < (data.Unit(u.Type).Radius + r) * .95) return PlaceCheck.Busy;
+            foreach (var (bx, bz) in Battle.Map.RuinBlockers())
+                if (Battle.Hypot(bx - x, bz - z) < r + .7) return PlaceCheck.Busy; // not on top of the ruins
             if (team == 0 && Spent + data.Unit(type).Cost > Budget) return PlaceCheck.Gold;
             return PlaceCheck.Ok;
         }

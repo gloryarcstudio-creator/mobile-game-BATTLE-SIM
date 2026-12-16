@@ -18,6 +18,7 @@ namespace BattleSim.Tests
 
         static GameData data;
         static List<Dictionary<string, object>> scenarios;
+        static Dictionary<string, Field> fields;
 
         [OneTimeSetUp]
         public void Load()
@@ -25,6 +26,7 @@ namespace BattleSim.Tests
             data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
             var root = (Dictionary<string, object>)MiniJson.Parse(TestFiles.Read("Tests/EditMode/parity-scenarios.json"));
             scenarios = ((List<object>)root["scenarios"]).Cast<Dictionary<string, object>>().ToList();
+            fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"));
         }
 
         static List<Placement> Setup(Dictionary<string, object> sc)
@@ -46,22 +48,25 @@ namespace BattleSim.Tests
         {
             var report = new List<string>();
             bool ok = true;
+            var only = Environment.GetEnvironmentVariable("PARITY_ONLY"); // e.g. PARITY_ONLY=bridge,ruins: just the scenarios whose names start so
             foreach (var sc in scenarios)
             {
+                if (!string.IsNullOrEmpty(only) && !only.Split(',').Any(p => ((string)sc["name"]).StartsWith(p))) continue;
                 var proto = (Dictionary<string, object>)sc["prototype"];
                 double pw = (double)proto["blueWins"], pt = (double)proto["time"];
                 var setup = Setup(sc);
+                var field = fields[sc.TryGetValue("map", out var m) ? (string)m : "island"];
                 int w = 0; double t = 0;
                 for (uint seed = 1; seed <= Runs; seed++)
                 {
-                    var r = Battle.Simulate(data, setup, seed);
+                    var r = Battle.Simulate(data, setup, seed, field: field);
                     if (r.Winner == 0) w++;
                     t += r.Time;
                 }
                 double cw = (double)w / Runs, ct = t / Runs;
                 bool good = Math.Abs(cw - pw) <= WinTolerance && Math.Abs(ct - pt) <= pt * TimeTolerance;
                 ok &= good;
-                report.Add($"{(good ? "ok " : "BAD")} {sc["name"]}: blue wins {cw:P0} (prototype {pw:P0}), time {ct:F1} s (prototype {pt:F1} s)");
+                report.Add($"{(good ? "ok " : "BAD")} {sc["name"]}{(field.Id != "island" ? " (" + field.Name + ")" : "")}: blue wins {cw:P0} (prototype {pw:P0}), time {ct:F1} s (prototype {pt:F1} s)");
             }
             TestContext.Out.WriteLine(string.Join("\n", report));
             Assert.That(ok, Is.True, string.Join("\n", report));

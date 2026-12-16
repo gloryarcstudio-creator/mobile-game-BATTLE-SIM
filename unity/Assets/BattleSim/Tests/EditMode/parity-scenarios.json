@@ -1,5 +1,5 @@
 {
- "about": "Battles on «Остров»: groups are [type, team, count, first row z]; rows of 10, 2 m apart. 'prototype' is filled by tools/unity/prototype-parity.js.",
+ "about": "Battles on «Остров» unless 'map' names another field: groups are [type, team, count, first row z]; rows of 10, 2 m apart. 'prototype' is filled by tools/unity/prototype-parity.js.",
  "source": "v367",
  "scenarios": [
   {
@@ -3054,6 +3054,84 @@
    "prototype": {
     "blueWins": 0.51,
     "time": 31.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bridge-people",
+   "map": "bridge",
+   "groups": [
+    ["brawler", 0, 10, 10],
+    ["archer", 0, 6, 14],
+    ["rider", 0, 2, 16],
+    ["shield", 1, 5, 10],
+    ["archer", 1, 4, 14],
+    ["healer", 1, 1, 16]
+   ],
+   "prototype": {
+    "blueWins": 0.23,
+    "time": 28.3,
+    "runs": 200
+   }
+  },
+  {
+   "name": "bridge-fliers",
+   "map": "bridge",
+   "groups": [
+    ["harpy", 0, 3, 12],
+    ["brawler", 0, 5, 10],
+    ["brawler", 1, 6, 10],
+    ["archer", 1, 4, 14]
+   ],
+   "prototype": {
+    "blueWins": 0.28,
+    "time": 11.4,
+    "runs": 200
+   }
+  },
+  {
+   "name": "archipelago-mix",
+   "map": "archipelago",
+   "groups": [
+    ["spear", 0, 6, 16],
+    ["archer", 0, 4, 20],
+    ["brawler", 1, 8, 16],
+    ["bomber", 1, 2, 20]
+   ],
+   "prototype": {
+    "blueWins": 0.6,
+    "time": 13.5,
+    "runs": 200
+   }
+  },
+  {
+   "name": "isthmus-riders",
+   "map": "isthmus",
+   "groups": [
+    ["rider", 0, 3, 14],
+    ["brawler", 0, 5, 10],
+    ["shield", 1, 5, 10],
+    ["archer", 1, 3, 14]
+   ],
+   "prototype": {
+    "blueWins": 0.555,
+    "time": 31.1,
+    "runs": 200
+   }
+  },
+  {
+   "name": "ruins-people",
+   "map": "ruins",
+   "groups": [
+    ["brawler", 0, 8, 6],
+    ["archer", 0, 4, 10],
+    ["hammer", 1, 3, 6],
+    ["brawler", 1, 4, 6],
+    ["catapult", 1, 1, 12]
+   ],
+   "prototype": {
+    "blueWins": 0.335,
+    "time": 28.4,
     "runs": 200
    }
   }

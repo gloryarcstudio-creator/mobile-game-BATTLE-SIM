@@ -58,5 +58,21 @@ namespace BattleSim.Tests
             Assert.That(data.Unit("spear").Versus["rider"], Is.EqualTo(3));
             Assert.That(data.Race("candy").Name, Is.EqualTo("Сладкий народ"));
         }
+
+        [Test]
+        public void ReadsTheFields()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"));
+            Assert.That(fields.Count, Is.EqualTo(48), "every field of the prototype's sandbox");
+            var island = fields["island"];
+            Assert.That(island.Name, Is.EqualTo(Field.Island.Name));
+            Assert.That(island.Circles.Single().R, Is.EqualTo(Field.Island.Circles[0].R));
+            Assert.That(island.Zones[0].Z0, Is.EqualTo(Field.Island.Zones[0].Z0));
+            foreach (var id in Field.Ported) Assert.That(fields.ContainsKey(id), id);
+            var bridge = fields["bridge"];
+            Assert.That(bridge.OnGround(0, 0), Is.True, "on the bridge");
+            Assert.That(bridge.OnGround(4, 0), Is.False, "beside it, in the sea");
+            Assert.That(fields["ruins"].RuinBlockers().Count(), Is.EqualTo(12), "four colonnades of three circles");
+        }
     }
 }

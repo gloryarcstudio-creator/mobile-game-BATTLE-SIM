@@ -33,7 +33,6 @@ namespace BattleSim.Core
     {
         public const double Step = 1.0 / 60;
         /// <summary>The «Остров» field: one round island of this radius around the centre.</summary>
-        public const double IslandRadius = 25.5;
         /// <summary>Height of the sea below the island (the prototype's WATER_Y).</summary>
         public const double WaterY = -14;
 
@@ -53,6 +52,7 @@ namespace BattleSim.Core
             Data = data;
             Dice = new BattleDice(seed);
             Loose = new Random((int)seed);
+            Blockers.AddRange(Map.RuinBlockers()); // the field's colonnades are solid
         }
 
         /// <summary>Choices the prototype makes with Math.random (not its battle dice), such as which way a firetail darts round a foe.</summary>
@@ -110,7 +110,9 @@ namespace BattleSim.Core
 
         public IReadOnlyList<Fighter> Alive(int team) => alive[team];
 
-        public static bool OnGround(double x, double z) => x * x + z * z < IslandRadius * IslandRadius;
+        /// <summary>The field being fought on (the prototype's MAP). Set it before a battle is made.</summary>
+        public static Field Map = Field.Island;
+        public static bool OnGround(double x, double z) => Map.OnGround(x, z);
 
         /// <summary>Healers, drummers and banners alone cannot hurt anyone: a side with only them has lost.</summary>
         bool Armed(int team) => deep[team] > 0 || alive[team].Any(u => u.Def.Kind != "heal" && u.Def.Kind != "decoy" && (u.Def.Kind != "aura" || u.Def.Stats.ContainsKey("brood")));
@@ -651,21 +653,26 @@ namespace BattleSim.Core
         public bool Over => !(alive[0].Count + deep[0] > 0 && alive[1].Count + deep[1] > 0 && Armed(0) && Armed(1));
 
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
-        public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150)
+        public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null)
         {
-            var b = new Battle(data, seed);
-            foreach (var p in setup) b.Add(p);
-            b.Tick();
-            double t = 0;
-            while (t < maxT)
+            var prev = Map; Map = field ?? Field.Island; // the island unless a field is named; the field in use before comes back after
+            try
             {
-                b.Tick(); t += Step;
-                if (b.Over) break;
+                var b = new Battle(data, seed);
+                foreach (var p in setup) b.Add(p);
+                b.Tick();
+                double t = 0;
+                while (t < maxT)
+                {
+                    b.Tick(); t += Step;
+                    if (b.Over) break;
+                }
+                int n0 = b.alive[0].Count + b.deep[0], n1 = b.alive[1].Count + b.deep[1];
+                bool a0 = b.Armed(0), a1 = b.Armed(1);
+                int w = n1 == 0 && n0 > 0 ? 0 : n0 == 0 && n1 > 0 ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1;
+                return new BattleResult { Winner = w, Time = Math.Round(t, 1), BlueLeft = n0, RedLeft = n1 };
             }
-            int n0 = b.alive[0].Count + b.deep[0], n1 = b.alive[1].Count + b.deep[1];
-            bool a0 = b.Armed(0), a1 = b.Armed(1);
-            int w = n1 == 0 && n0 > 0 ? 0 : n0 == 0 && n1 > 0 ? 1 : a0 && !a1 ? 0 : a1 && !a0 ? 1 : -1;
-            return new BattleResult { Winner = w, Time = Math.Round(t, 1), BlueLeft = n0, RedLeft = n1 };
+            finally { Map = prev; }
         }
 
         /// <summary>Fighters push each other apart, the heavier one moving less (the prototype's separate()).</summary>
@@ -3177,10 +3184,12 @@ namespace BattleSim.Core
             if (away) { mx = -fx / fd; mz = -fz / fd; }
             else
             {
-                mx = t.X - X; mz = t.Z - Z;
+                double gx = t.X, gz = t.Z;
+                if (!d.Has("fly") && Battle.Map.Bridges.Length > 0) BridgeWaypoint(t, ref gx, ref gz); // over the bridge, not into the sea
+                mx = gx - X; mz = gz - Z;
                 double ml = Battle.Hypot(mx, mz); if (ml == 0) ml = .001;
                 mx /= ml; mz /= ml;
-                if (rider) RiderSteer(t, tdx, tdz, dist, ref mx, ref mz, dt);
+                if (rider) RiderSteer(t, tdx, tdz, dist, gx == t.X && gz == t.Z, ref mx, ref mz, dt);
                 if (ftOn)
                 {
                     // round the foe, a little in toward him if she drifts off
@@ -3241,14 +3250,37 @@ namespace BattleSim.Core
 
         internal void LoseRunUp() { Run = 0; rpx = null; }
 
+        /// <summary>
+        /// Bridges run along z: on a bridge, walk off its far end; else head for the nearest bridge between us and the target
+        /// (the prototype's bridgeWaypoint).
+        /// </summary>
+        void BridgeWaypoint(Fighter t, ref double gx, ref double gz)
+        {
+            Area? best = null; double bd = 1e9;
+            foreach (var br in Battle.Map.Bridges)
+            {
+                double bz = (br.Z0 + br.Z1) / 2, hl = (br.Z1 - br.Z0) / 2;
+                if (X > br.X0 && X < br.X1 && Math.Abs(Z - bz) < hl + .2)
+                {
+                    if (Math.Abs(t.Z - bz) > hl) { gx = Clamp(X, br.X0 + .7, br.X1 - .7); gz = bz + Math.Sign(t.Z - bz) * (hl + 1.5); }
+                    return;
+                }
+                bool across = Math.Sign(t.Z - bz) != Math.Sign(Z - bz) || (Math.Abs(t.Z - bz) < hl && t.X > br.X0 && t.X < br.X1);
+                if (across && Math.Abs(Z - bz) < bd) { bd = Math.Abs(Z - bz); best = br; }
+            }
+            if (best == null) return;
+            var q = best.Value; double qz = (q.Z0 + q.Z1) / 2;
+            gx = Clamp(X, q.X0 + .9, q.X1 - .9); gz = qz + Math.Sign(Z - qz) * ((q.Z1 - q.Z0) / 2 - .6);
+        }
+
         static bool Roomy(double x, double z, double m) =>
             Battle.OnGround(x, z) && Battle.OnGround(x + m, z) && Battle.OnGround(x - m, z) && Battle.OnGround(x, z + m) && Battle.OnGround(x, z - m);
 
         /// <summary>
         /// A rider's path: wheeling away it turns aside from the target; charging it swings round the foes in its way,
-        /// to the side where they are fewer (the prototype's riderSteer; the island has no bridges).
+        /// to the side where they are fewer (the prototype's riderSteer). Near a bridge, or while heading for one, it rides straight.
         /// </summary>
-        void RiderSteer(Fighter t, double dx, double dz, double dist, ref double mx, ref double mz, double dt)
+        void RiderSteer(Fighter t, double dx, double dz, double dist, bool direct, ref double mx, ref double mz, double dt)
         {
             flankT -= dt;
             if (Peel > 0)
@@ -3258,11 +3290,11 @@ namespace BattleSim.Core
                 {
                     double c = Math.Cos(a), sn = Math.Sin(a);
                     mx = ax * c - az * sn; mz = ax * sn + az * c;
-                    if (a == 0 || Roomy(X + mx * 2.5, Z + mz * 2.5, 1.3)) { if (a != 0) peelS = Math.Sign(a); break; }
+                    if (a == 0 || (!Battle.Map.ByBridge(X, Z) && Roomy(X + mx * 2.5, Z + mz * 2.5, 1.3))) { if (a != 0) peelS = Math.Sign(a); break; }
                 }
                 return;
             }
-            if (dist < 3.5) { if (flankT <= 0) flank = 0; return; }
+            if (!direct || dist < 3.5 || Battle.Map.ByBridge(X, Z)) { if (flankT <= 0) flank = 0; return; }
             double px = -mz, pz = mx, lat = 0; int n = 0;
             foreach (var f in b.Alive(1 - Team))
             {
@@ -3283,7 +3315,7 @@ namespace BattleSim.Core
             {
                 double sx = mx + px * flank * 1.3, sz = mz + pz * flank * 1.3, L = Battle.Hypot(sx, sz);
                 sx /= L; sz /= L;
-                if (Roomy(X + sx * 2.5, Z + sz * 2.5, 1.6)) { mx = sx; mz = sz; return; }
+                if (Roomy(X + sx * 2.5, Z + sz * 2.5, 1.6) && !Battle.Map.ByBridge(X + sx * 2.5, Z + sz * 2.5)) { mx = sx; mz = sz; return; }
                 flank = -flank; flankT = 1.2; // no room that way: try the other side, else ride straight
             }
         }

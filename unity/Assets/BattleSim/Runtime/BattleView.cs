@@ -43,7 +43,7 @@ namespace BattleSim
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
             swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), gumPool = new List<Transform>(), candyPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
-        Transform root, ghost, zoneMark;
+        Transform root, ghost, zoneMark, land;
         GUIStyle big, small, button;
 
         void Start()
@@ -59,6 +59,7 @@ namespace BattleSim
         {
             levelIdx = i;
             level = levels[i];
+            SetField(level.IsSandbox ? Battle.Map : Field.Island); // the levels so far are fought on the island
             army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
             selected = level.Unlock[0];
@@ -78,7 +79,7 @@ namespace BattleSim
 
         void ShowZone()
         {
-            var z = Army.IslandZones[editTeam];
+            var z = Battle.Map.Zones[editTeam];
             zoneMark.localScale = new Vector3((float)(z.X1 - z.X0), .02f, (float)(z.Z1 - z.Z0));
             zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
         }
@@ -629,6 +630,7 @@ namespace BattleSim
             if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Сменить уровень", button)) { LoadLevel((levelIdx + 1) % levels.Length); return; }
             if (level.IsSandbox)
             {
+                if (GUI.Button(new Rect(W * .03f, h * 2.1f, W * .4f, h * .8f), "Поле: " + Battle.Map.Name, button)) NextField();
                 GUI.Label(new Rect(W * .33f, h * .2f, W * .34f, h), level.Name, big);
                 if (GUI.Button(new Rect(W * .67f, h * .2f, W * .3f, h * .8f), editTeam == 0 ? "<color=#3d6fd6><b>Ставлю синих</b></color>" : "<color=#d6463d><b>Ставлю красных</b></color>", button))
                 { editTeam = 1 - editTeam; ShowZone(); }
@@ -692,14 +694,66 @@ namespace BattleSim
             if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), $"Скорость ×{speed:0.#}", button)) speed = speed >= 2 ? 1 : 2;
         }
 
+        /// <summary>The sandbox's next field (of those the battle plays like the prototype); fighters outside the new zones go.</summary>
+        void NextField()
+        {
+            var ids = Field.Ported.Where(GameDataLoader.Fields.ContainsKey).ToList();
+            var next = GameDataLoader.Fields[ids[(ids.IndexOf(Battle.Map.Id) + 1) % ids.Count]];
+            SetField(next);
+            var keep = army.Units.ToList();
+            army = new Army(GameDataLoader.Data, level.Budget);
+            int gone = 0;
+            foreach (var u in keep) if (army.Place(u.Team, u.Type, u.X, u.Z) != PlaceCheck.Ok) gone++;
+            undo.Clear(); placedFor = -1; ShowZone();
+            Toast(gone > 0 ? $"{next.Name}: убрано не влезших {gone}" : next.Name);
+        }
+
+        void SetField(Field f)
+        {
+            Battle.Map = f;
+            if (land != null) Destroy(land.gameObject);
+            land = new GameObject("Land").transform;
+            var grass = Materials.Get(Hex(0x7cc35a));
+            foreach (var c in f.Circles)
+            {
+                var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                top.name = "Island"; top.transform.SetParent(land);
+                float d = (float)c.R * 2;
+                top.transform.localScale = new Vector3(d, 1.5f, d);
+                top.transform.position = new Vector3((float)c.X, -1.5f, (float)c.Z);
+                top.GetComponent<Renderer>().sharedMaterial = grass;
+            }
+            foreach (var b in f.Bridges)
+            {
+                // planks between the islands, a little below the grass
+                var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                deck.name = "Bridge"; deck.transform.SetParent(land);
+                deck.transform.localScale = new Vector3((float)(b.X1 - b.X0), .3f, (float)(b.Z1 - b.Z0));
+                deck.transform.position = new Vector3((float)(b.X0 + b.X1) / 2, -.15f, (float)(b.Z0 + b.Z1) / 2);
+                deck.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9a6a40));
+            }
+            foreach (var r in f.Ruins)
+            {
+                // a broken colonnade: a base slab and three columns of uneven height
+                var g = new GameObject("Ruin").transform; g.SetParent(land);
+                g.position = new Vector3((float)r.x, 0, (float)r.z); g.rotation = Quaternion.Euler(0, (float)r.yaw * Mathf.Rad2Deg, 0);
+                var stone = Materials.Get(Hex(0xc9c2b2));
+                var slab = GameObject.CreatePrimitive(PrimitiveType.Cube).transform; slab.SetParent(g, false);
+                slab.localScale = new Vector3(3.4f, .35f, 1.1f); slab.localPosition = new Vector3(0, .17f, 0);
+                slab.GetComponent<Renderer>().sharedMaterial = stone;
+                for (int k = -1; k <= 1; k++)
+                {
+                    var col = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform; col.SetParent(g, false);
+                    float hgt = k == 0 ? 1.1f : k < 0 ? 2.2f : 1.6f;
+                    col.localScale = new Vector3(.55f, hgt / 2, .55f); col.localPosition = new Vector3(k * 1.1f, .35f + hgt / 2, 0);
+                    col.GetComponent<Renderer>().sharedMaterial = stone;
+                }
+            }
+        }
+
         void BuildWorld()
         {
-            var island = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            island.name = "Island";
-            float d = (float)Battle.IslandRadius * 2;
-            island.transform.localScale = new Vector3(d, 1.5f, d);
-            island.transform.position = new Vector3(0, -1.5f, 0);
-            island.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x7cc35a));
+            SetField(Battle.Map);
 
             var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
             sea.name = "Sea";
@@ -713,7 +767,7 @@ namespace BattleSim
             ghost.gameObject.SetActive(false);
 
             // the blue set-up zone, a pale square on the grass
-            var z = Army.IslandZones[0];
+            var z = Battle.Map.Zones[0];
             zoneMark = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
             zoneMark.name = "Zone";
             Destroy(zoneMark.GetComponent<Collider>());
