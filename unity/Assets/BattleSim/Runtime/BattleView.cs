@@ -18,10 +18,10 @@ namespace BattleSim
         public uint seed = 1;
         [Range(0.25f, 4f)] public float speed = 1f;
 
-        static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
+        static Color Blue = Hex(0x3d6fd6); static readonly Color Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Menu, Place, Battle, RacePick, Medals, Codex }
+        enum Mode { Menu, Place, Battle, RacePick, Medals, Codex, Shop }
         Mode mode;
         Level[] levels;
         Campaign campaign;
@@ -44,6 +44,16 @@ namespace BattleSim
         Chronicle chron;
         string medalLine;
         Vector2 medalScroll, codexScroll, sumScroll;
+        const string SparksKey = "battlesim-sparks", ShopKey = "battlesim-shop", AdsKey = "battlesim-ads", IapKey = "battlesim-iap";
+        /// <summary>The wallet, the shop, the ads and the paid items; this battle's pay (for the ×2 video); a stand-in video or payment on screen.</summary>
+        Sparks sparks; Shop shop; Ads ads; Iap iap;
+        int lastPay; bool lastPaid; string sparkLine;
+        string standIn; float standInT; Action<bool> standInDone; string askBuy; float askBuyT;
+        Vector2 shopScroll;
+        /// <summary>The victory effect: falling bits for a few seconds after a win.</summary>
+        float fxT; readonly List<Vector4> fxBits = new List<Vector4>(); readonly List<Color> fxCols = new List<Color>();
+        static string Today => DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         /// <summary>The battle summary over the result screen.</summary>
         bool sumOpen;
         /// <summary>«Битва рас»: the picker's choices and the record, whether a race battle is being played, and its result lines.</summary>
@@ -94,6 +104,11 @@ namespace BattleSim
             raceRec = RaceWar.Record.Load(PlayerPrefs.GetString(RaceKey, ""), GameDataLoader.RaceWar.List);
             medalsGot = Medals.Load(PlayerPrefs.GetString(MedalsKey, ""));
             chron = Chronicle.Load(PlayerPrefs.GetString(ChronKey, ""));
+            sparks = Sparks.Load(PlayerPrefs.GetString(SparksKey, "")) // first open: the stars and medals already won turn into sparks
+                ?? Sparks.First(Enumerable.Range(0, levels.Length).Where(i => !levels[i].IsSandbox).Sum(i => campaign.Stars(i)), medalsGot.Count, Today);
+            shop = Shop.Load(PlayerPrefs.GetString(ShopKey, "")); ads = Ads.Load(PlayerPrefs.GetString(AdsKey, "")); iap = Iap.Load(PlayerPrefs.GetString(IapKey, ""));
+            ads.Off = iap.AdsOff; Blue = Hex((int)shop.Wearing.Main);
+            SaveShop();
             BuildWorld();
             LoadLevel(0);
             mode = Mode.Menu;
@@ -106,7 +121,7 @@ namespace BattleSim
         }
 
         /// <summary>The career totals and the medals after a battle (the prototype's Chron.add and checkMedals, in that order).</summary>
-        void RecordMedals(bool won, bool cupDone)
+        int RecordMedals(bool won, bool cupDone)
         {
             string today = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
             chron.Add(battle, won, today); PlayerPrefs.SetString(ChronKey, chron.Save());
@@ -125,6 +140,7 @@ namespace BattleSim
             var fresh = Medals.Check(c, medalsGot, today);
             if (fresh.Count > 0) { PlayerPrefs.SetString(MedalsKey, Medals.Save(medalsGot)); medalLine = (fresh.Count > 1 ? "Новые награды: " : "Новая награда: ") + string.Join(", ", fresh.Select(m => m.Icon + " " + m.Name)); }
             PlayerPrefs.Save();
+            return fresh.Count;
         }
 
         /// <summary>The medals screen: the chronicle on top, then every medal, won or not.</summary>
@@ -224,6 +240,136 @@ namespace BattleSim
                 }
             }
             GUI.EndScrollView();
+        }
+
+        void SaveShop()
+        {
+            PlayerPrefs.SetString(SparksKey, sparks.Save()); PlayerPrefs.SetString(ShopKey, shop.Save());
+            PlayerPrefs.SetString(AdsKey, ads.Save()); PlayerPrefs.SetString(IapKey, iap.Save()); PlayerPrefs.Save();
+        }
+
+        /// <summary>A stand-in for the platform's video or the store's payment sheet (the prototype's stub screens) until they are linked.</summary>
+        void StandIn(string what, Action<bool> done) { standIn = what; standInT = 0; standInDone = done; }
+
+        /// <summary>A rewarded video (at most 10 a day); with «Без рекламы» the reward comes at once.</summary>
+        void Rewarded(Action pay)
+        {
+            if (ads.Off) { pay(); return; }
+            if (ads.Left(Today) <= 0) { Toast("На сегодня ролики закончились. Загляни завтра"); return; }
+            StandIn("Здесь будет реклама\nЭто заглушка. В приложении на этом месте покажется короткий ролик, а потом придёт награда.", ok =>
+            { if (ok) { ads.Watched1(Today, NowMs); SaveShop(); pay(); } else Toast("Награда придёт, если досмотреть ролик"); });
+        }
+
+        /// <summary>Leaving the result screen: an ad between battles first, when one is due.</summary>
+        void Leave(Action next)
+        {
+            int won = Enumerable.Range(0, levels.Length).Count(i => !levels[i].IsSandbox && campaign.Stars(i) >= 1);
+            if (level != null && !level.IsSandbox && ads.Due(Today, NowMs, won))
+            { ads.ShownBetween(NowMs); SaveShop(); StandIn("Реклама между боями\nЭто заглушка. В приложении здесь иногда будет короткая реклама. Купи «Без рекламы» в магазине, и её не будет.", _ => next()); return; }
+            next();
+        }
+
+        void StandInGUI(float W, float H, float h)
+        {
+            standInT += Time.unscaledDeltaTime;
+            GUI.Box(new Rect(0, 0, W, H), ""); GUI.Box(new Rect(0, 0, W, H), "");
+            bool pay = standIn.StartsWith("Купить");
+            GUI.Label(new Rect(W * .1f, H * .3f, W * .8f, h * 3), standIn, small);
+            if (pay)
+            {
+                if (GUI.Button(new Rect(W * .15f, H * .55f, W * .32f, h), "<b>Оплатить (тест)</b>", button)) { var d = standInDone; standIn = null; d(true); }
+                if (GUI.Button(new Rect(W * .53f, H * .55f, W * .32f, h), "Отмена", button)) { var d = standInDone; standIn = null; d(false); }
+                return;
+            }
+            GUI.Box(new Rect(W * .2f, H * .55f, W * .6f * Mathf.Clamp01(standInT / 3), h * .3f), "", button);
+            if (GUI.Button(new Rect(W * .85f, H * .05f, W * .1f, h * .8f), "✕", button)) { var d = standInDone; standIn = null; d(false); return; }
+            if (standInT >= 3) { var d = standInDone; standIn = null; d(true); }
+        }
+
+        /// <summary>The shop: the balance, army colours, victory effects, paid items, and the daily gift.</summary>
+        void ShopGUI(float W, float H, float h)
+        {
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Уровни", button)) { mode = Mode.Menu; return; }
+            GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), $"Магазин   ✦ {sparks.N}", big);
+            if (askBuy != null && Time.unscaledTime > askBuyT) askBuy = null;
+            int per = W > H ? 3 : 2; float cw = (W - 24) / per, ch = h * 1.5f;
+            int rowsC = (Shop.Colours.Length + per - 1) / per, rowsF = (Shop.Effects.Length + per - 1) / per;
+            float total = h * .9f * 4 + (rowsC + rowsF) * ch + Iap.Items.Length * ch + h * 1.2f;
+            shopScroll = GUI.BeginScrollView(new Rect(0, h * 1.2f, W, H - h * 1.4f), shopScroll, new Rect(0, 0, W - 20, total));
+            float y = 0;
+            if (ads.GiftReady(Today) && GUI.Button(new Rect(8, y, W - 36, h * .8f), $"🎁 Подарок дня: +{Ads.Gift} Искр за ролик", button))
+                Rewarded(() => { ads.TookGift(Today); sparks.Add(Ads.Gift); SaveShop(); Toast($"🎁 Подарок дня: +{Ads.Gift} Искр"); });
+            y += h * .9f;
+            GUI.Label(new Rect(8, y, W - 36, h * .8f), "Цвет армии", small); y += h * .9f;
+            for (int i = 0; i < Shop.Colours.Length; i++)
+            {
+                var c = Shop.Colours[i]; bool own = shop.Own.Contains(c.Id), on = shop.Col == c.Id;
+                string st = on ? "выбран" : own ? "выбрать" : askBuy == c.Id ? "<b>купить?</b>" : $"✦ {c.Price}";
+                var hex = c.Main.ToString("x6");
+                if (GUI.Button(new Rect(8 + i % per * cw, y + i / per * ch, cw - 6, ch - 6), $"<color=#{hex}>■■</color> <b>{c.Name}</b>\n{st}", button) && !on)
+                {
+                    if (own) { shop.Wear(c.Id); Blue = Hex((int)c.Main); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
+                    else if (sparks.N < c.Price) Toast($"Не хватает {c.Price - sparks.N} {Chronicle.Plural(c.Price - sparks.N, "Искры", "Искр", "Искр")}. Их дают за звёзды, награды и победы");
+                    else if (askBuy != c.Id) { askBuy = c.Id; askBuyT = Time.unscaledTime + 3; } // a second tap within 3 s buys
+                    else { askBuy = null; shop.BuyColour(c.Id, sparks); Blue = Hex((int)c.Main); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
+                }
+            }
+            y += rowsC * ch;
+            GUI.Label(new Rect(8, y, W - 36, h * .8f), "Эффект победы", small); y += h * .9f;
+            for (int i = 0; i < Shop.Effects.Length; i++)
+            {
+                var f = Shop.Effects[i]; bool own = shop.FxOwn.Contains(f.Id), on = shop.Fx == f.Id;
+                string st = on ? "выбран" : own ? "выбрать" : askBuy == "fx:" + f.Id ? "<b>купить?</b>" : $"✦ {f.Price}";
+                if (GUI.Button(new Rect(8 + i % per * cw, y + i / per * ch, cw - 6, ch - 6), $"{f.Icon} <b>{f.Name}</b>\n{st}", button))
+                {
+                    StartFx(f.Id); // a look at it either way
+                    if (on) { }
+                    else if (own) { shop.Show(f.Id); SaveShop(); }
+                    else if (sparks.N < f.Price) Toast($"Не хватает {f.Price - sparks.N} {Chronicle.Plural(f.Price - sparks.N, "Искры", "Искр", "Искр")}. Их дают за звёзды, награды и победы");
+                    else if (askBuy != "fx:" + f.Id) { askBuy = "fx:" + f.Id; askBuyT = Time.unscaledTime + 3; }
+                    else { askBuy = null; shop.BuyEffect(f.Id, sparks); SaveShop(); Toast($"{f.Icon} Теперь после победы: {f.Name}"); }
+                }
+            }
+            y += rowsF * ch;
+            GUI.Label(new Rect(8, y, W - 36, h * .8f), "Покупки", small); y += h * .9f;
+            foreach (var it in Iap.Items)
+            {
+                bool got = iap.Got(it.Id);
+                GUI.enabled = !got;
+                if (GUI.Button(new Rect(8, y, W - 36, ch - 6), $"{it.Icon} <b>{it.Name}</b> · {(got ? "куплено" : it.Price)}\n{it.Desc}", button))
+                    StandIn($"Купить «{it.Name}» за {it.Price}?\nЭто тестовая покупка: деньги не списываются. В приложении здесь откроется оплата магазина.", ok =>
+                    { if (ok && iap.Grant(it.Id, sparks, shop, ads)) { SaveShop(); Toast(it.Id == "starter" ? "🎒 Набор новичка: +1000 Искр, золотой цвет, без рекламы" : "🚫 Реклама между боями выключена"); } });
+                GUI.enabled = true; y += ch;
+            }
+            if (GUI.Button(new Rect(8, y, W - 36, h), "Восстановить покупки", button)) Toast(iap.Own.Count > 0 ? "Покупки на месте" : "Покупок пока нет. В приложении здесь вернутся покупки с другого телефона");
+            GUI.EndScrollView();
+        }
+
+        /// <summary>Starts the victory effect: falling bits in its colours (the prototype's Confetti styles, drawn flat).</summary>
+        void StartFx(string id)
+        {
+            fxT = 3.6f; fxBits.Clear(); fxCols.Clear();
+            uint[] cols = id == "gold" ? new uint[] { 0xffd23f, 0xf6b21a, 0xfff1a8 } : id == "petals" ? new uint[] { 0xff9ec7, 0xffc4dc, 0xff7eb6, 0xffffff } : id == "stars" ? new uint[] { 0xffe26a, 0xffffff, 0xfff6b8 } : id == "salute" ? new uint[] { 0xff5a5a, 0x5ee07a, 0x5ab0ff, 0xffd23f, 0xff7eb6 } : new uint[] { 0xffd23f, 0xffffff, 0xff7eb6, 0x5ee07a, 0xffa53d };
+            var rnd = new System.Random();
+            for (int i = 0; i < 140; i++)
+            {
+                fxBits.Add(new Vector4((float)rnd.NextDouble(), -(float)rnd.NextDouble() * .4f, .15f + (float)rnd.NextDouble() * .25f, (float)rnd.NextDouble() * 6.3f));
+                fxCols.Add(i % 4 == 3 ? Blue : Hex((int)cols[rnd.Next(cols.Length)]));
+            }
+        }
+
+        void FxGUI(float W, float H)
+        {
+            if (fxT <= 0) return;
+            fxT -= Time.unscaledDeltaTime; float t = 3.6f - fxT, sz = Mathf.Max(6, Mathf.Min(W, H) / 60);
+            var old = GUI.color;
+            for (int i = 0; i < fxBits.Count; i++)
+            {
+                var b = fxBits[i]; float x = (b.x + Mathf.Sin(t * 2 + b.w) * .02f) * W, yy = (b.y + t * b.z) * H;
+                var c = fxCols[i]; c.a = Mathf.Clamp01(fxT / .6f); GUI.color = c;
+                GUI.DrawTexture(new Rect(x, yy, sz, sz * (.55f + .45f * Mathf.Abs(Mathf.Sin(t * 3 + b.w)))), Texture2D.whiteTexture);
+            }
+            GUI.color = old;
         }
 
         void SaveRace() { PlayerPrefs.SetString(RaceKey, raceRec.Save()); PlayerPrefs.Save(); }
@@ -413,7 +559,7 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
-            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex) return;
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -908,7 +1054,9 @@ namespace BattleSim
             }
             float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
             if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
-            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Codex) CodexGUI(W, H, h); else if (mode == Mode.Medals) MedalsGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+            if (standIn != null) { StandInGUI(W, H, h); return; }
+            FxGUI(W, H);
+            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Shop) ShopGUI(W, H, h); else if (mode == Mode.Codex) CodexGUI(W, H, h); else if (mode == Mode.Medals) MedalsGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
         }
 
         /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won.</summary>
@@ -917,6 +1065,7 @@ namespace BattleSim
             GUI.Label(new Rect(0, h * .2f, W, h), $"Поход   ★ {campaign.Total}", big);
             if (GUI.Button(new Rect(W * .72f, h * .2f, W * .25f, h * .8f), $"🏅 Награды {medalsGot.Count}/{Medals.All.Length}", button)) { medalScroll = Vector2.zero; mode = Mode.Medals; return; }
             if (GUI.Button(new Rect(W * .03f, h * .2f, W * .25f, h * .8f), "📖 Бойцы", button)) { codexScroll = Vector2.zero; mode = Mode.Codex; return; }
+            if (GUI.Button(new Rect(W * .25f, H - h * .95f, W * .5f, h * .85f), $"✦ {sparks.N} · Магазин" + (ads.GiftReady(Today) ? " 🎁" : ""), button)) { askBuy = null; shopScroll = Vector2.zero; mode = Mode.Shop; return; }
             int perRow = W > H ? 5 : 3; float cw = (W - 16) / perRow, ch = h * 1.5f;
             int rows = 0; var cells = new List<(int i, int row, int col)>(); var heads = new List<int>(); int col = 0;
             for (int i = 0; i < levels.Length; i++)
@@ -942,7 +1091,7 @@ namespace BattleSim
                 }
                 if (GUI.Button(new Rect(W * .03f, h * 2.65f, W * .94f, h * 1.3f), $"<b>Битва рас</b>\n{RaceSub()}", button)) { OpenRacePick(); return; } // after the rush, as in the prototype
             }
-            menuScroll = GUI.BeginScrollView(new Rect(0, top0, W, H - top0 - h * .2f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
+            menuScroll = GUI.BeginScrollView(new Rect(0, top0, W, H - top0 - h * 1.1f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
             int hk = 0;
             foreach (var r in heads) GUI.Label(new Rect(0, r * ch, W - 20, ch), hk++ == 0 ? "После финала: испытания мастера" : "", small);
             foreach (var (i, row, c) in cells)
@@ -1048,6 +1197,7 @@ namespace BattleSim
                 {
                     recorded = true; dailyLine = null; medalLine = null;
                     bool cupBefore = raceOn && raceRec.Fight.Cup && raceRec.Cup != null;
+                    bool camp = dailyDay == null && !rushOn && !raceOn && !level.IsSandbox; int st0 = camp ? campaign.Stars(levelIdx) : 0;
                     if (dailyDay != null) // the day's record and the streak
                     {
                         bool better = dailyRec.Result(dailyDay, won, stars, army.Spent); PlayerPrefs.SetString(DailyKey, dailyRec.Save()); PlayerPrefs.Save();
@@ -1060,32 +1210,44 @@ namespace BattleSim
                     else if (raceOn) { dailyLine = string.Join("\n", GameDataLoader.RaceWar.Result(raceRec, raceRec.Fight, won)); SaveRace(); } // races beaten, the tournament
                     else if (rushOn) { rushLines = rush.Result(rushRec, won, battleSetup, battle, army.Spent, rushWave.Value, cards); SaveRush(); } // survivors and gold go on, or the run ends
                     else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
-                    if (!level.IsSandbox) RecordMedals(won, cupBefore && won && raceRec.Cup == null); // never in the sandbox, where both sides are the player's
+                    sparkLine = null; lastPay = 0; lastPaid = false;
+                    if (!level.IsSandbox) // never in the sandbox, where both sides are the player's
+                    {
+                        int fresh = RecordMedals(won, cupBefore && won && raceRec.Cup == null);
+                        var parts = new List<string>(); // the sparks for this battle, after the medals
+                        int pay = sparks.Result(won, camp && won ? Math.Max(0, stars - st0) : 0, fresh, dailyDay, dailyRec.Streak, Today, parts);
+                        ads.Battle(won); SaveShop();
+                        if (pay > 0) { sparkLine = $"✦ +{pay} {Sparks.Word(pay)} · всего {sparks.N}\n{string.Join(" · ", parts)}"; lastPay = won ? pay : 0; }
+                    }
+                    if (won) StartFx(level.IsSandbox ? "confetti" : shop.Fx);
                 }
                 string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
                 if (rushOn) text = won ? $"Натиск: волна {battleWave} отбита" : $"Натиск: пройдено волн {battleWave - 1}" + (rushRec.Best > 0 ? $" · рекорд {rushRec.Best}" : "");
                 string starLine = rushOn ? string.Join("\n", rushLines ?? new List<string>()) : level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
-                GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
-                GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
-                if (dailyLine != null) GUI.Label(new Rect(0, H * .36f + h * 3f, W, h * 1.6f), dailyLine, small);
-                if (medalLine != null) GUI.Label(new Rect(0, H * .36f + h * 4.7f, W, h * 1.4f), medalLine, small);
+                GUI.Label(new Rect(0, H * .2f, W, h * 1.3f), text, big);
+                GUI.Label(new Rect(0, H * .2f + h * 1.3f, W, h * 1.6f), starLine, small);
+                if (dailyLine != null) GUI.Label(new Rect(0, H * .2f + h * 3f, W, h * 1.6f), dailyLine, small);
+                if (medalLine != null) GUI.Label(new Rect(0, H * .2f + h * 4.7f, W, h * 1.4f), medalLine, small);
+                if (sparkLine != null) GUI.Label(new Rect(0, H * .2f + h * 6.1f, W, h * 1.4f), sparkLine, small);
+                if (lastPay > 0 && !lastPaid && GUI.Button(new Rect(W * .25f, H * .2f + h * 7.5f, W * .5f, h * .8f), $"📺 Ещё +{lastPay}: посмотреть рекламу", button))
+                    Rewarded(() => { lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)} · всего {sparks.N}"; Toast($"📺 Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); });
                 if (sumOpen) SummaryGUI(W, H, h);
                 if (GUI.Button(new Rect(W * .5f - bw * .4f, y, bw * .8f, h), sumOpen ? "Скрыть сводку" : "Сводка боя", button)) sumOpen = !sumOpen;
                 if (rushOn) // the rush: its run already moved on (or ended), so both open the next wave (or wave 1)
                 {
-                    if (GUI.Button(new Rect(W * .05f, y, bw, h), "Уровни", button)) { ClearBattle(); mode = Mode.Menu; }
-                    if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), won ? "<b>Следующая волна</b>" : "<b>Новый натиск</b>", button)) { LoadRush(); ToPlacement(); }
+                    if (GUI.Button(new Rect(W * .05f, y, bw, h), "Уровни", button)) Leave(() => { ClearBattle(); mode = Mode.Menu; });
+                    if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), won ? "<b>Следующая волна</b>" : "<b>Новый натиск</b>", button)) Leave(() => { LoadRush(); ToPlacement(); });
                     return;
                 }
-                if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) ToPlacement();
+                if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) Leave(ToPlacement);
                 if (raceOn) // a race battle: the tournament's next stage, or the picker for a new battle
                 {
                     var c = raceRec.Cup; bool next = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me;
                     if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), next ? $"<b>Этап {c.I + 1} ▶</b>" : "<b>Новая битва</b>", button))
-                    { if (next) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }
+                    Leave(() => { if (next) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); });
                     return;
                 }
-                if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
+                if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) Leave(() => { LoadLevel(levelIdx + 1); ToPlacement(); });
                 return;
             }
             if (!rushOn && GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement(); // a rush wave is fought to the end
