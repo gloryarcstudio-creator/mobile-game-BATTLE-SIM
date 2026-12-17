@@ -23,6 +23,10 @@ namespace BattleSim
         /// <summary>The daily challenge's generator (daily.json).</summary>
         public static Daily Daily => daily ?? (daily = new Daily(Text("BattleSim/daily"), Data, Fields));
 
+        static RaceWar raceWar;
+        /// <summary>«Битва рас»: the foe armies' generator (racewar.json).</summary>
+        public static RaceWar RaceWar => raceWar ?? (raceWar = new RaceWar(Text("BattleSim/racewar"), Data, Daily));
+
         static string Text(string path)
         {
             var asset = Resources.Load<TextAsset>(path);

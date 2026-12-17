@@ -21,7 +21,7 @@ namespace BattleSim
         static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Menu, Place, Battle }
+        enum Mode { Menu, Place, Battle, RacePick }
         Mode mode;
         Level[] levels;
         Campaign campaign;
@@ -38,6 +38,12 @@ namespace BattleSim
         Rush.Wave rushWave;
         List<string> rushLines;
         float rushNewAsk;
+        const string RaceKey = "battlesim-race";
+        /// <summary>«Битва рас»: the picker's choices and the record, whether a race battle is being played, and its result lines.</summary>
+        RaceWar.Record raceRec;
+        bool raceOn;
+        Vector2 raceScroll;
+        readonly System.Random raceDice = new System.Random();
         /// <summary>Who stood at the start of the battle, in the order they were added (the rush keeps its survivors from it).</summary>
         List<Placement> battleSetup;
         int battleWave;
@@ -78,6 +84,7 @@ namespace BattleSim
             dailyRec = DailyRecord.Load(PlayerPrefs.GetString(DailyKey, ""));
             rush = new Rush(data, GameDataLoader.Daily);
             rushRec = Rush.Record.Load(PlayerPrefs.GetString(RushKey, ""));
+            raceRec = RaceWar.Record.Load(PlayerPrefs.GetString(RaceKey, ""), GameDataLoader.RaceWar.List);
             BuildWorld();
             LoadLevel(0);
             mode = Mode.Menu;
@@ -85,8 +92,84 @@ namespace BattleSim
 
         void LoadLevel(int i)
         {
-            levelIdx = i; dailyDay = null; rushOn = false;
+            levelIdx = i; dailyDay = null; rushOn = false; raceOn = false;
             Setup(levels[i], Level.Cards(levels, i, GameDataLoader.Data));
+        }
+
+        void SaveRace() { PlayerPrefs.SetString(RaceKey, raceRec.Save()); PlayerPrefs.Save(); }
+
+        string RaceSub()
+        {
+            var war = GameDataLoader.RaceWar; var d = raceRec;
+            var parts = new List<string> { d.Cup != null ? $"🏆 Турнир: {war.ChipOf(d.Cup.Me)}, этап {d.Cup.I + 1}/{d.Cup.Order.Count}" : d.Fight != null ? $"Последняя: {war.ChipOf(d.Fight.Me)} ⚔️ {war.ChipOf(d.Fight.Foe)}" : "Твоя раса против армии другой" };
+            if (d.Wins > 0) parts.Add($"побед {d.Wins}");
+            return string.Join(" · ", parts);
+        }
+
+        void OpenRacePick()
+        {
+            ClearBattle(); foreach (var f in placed) Destroy(f.gameObject); placed.Clear();
+            ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false);
+            raceScroll = Vector2.zero; mode = Mode.RacePick;
+        }
+
+        /// <summary>The current race fight: the foe's army on the map from its seed, the player's race's own cards.</summary>
+        void LoadRace()
+        {
+            dailyDay = null; rushOn = false; raceOn = true;
+            if (raceRec.Fight == null) { GameDataLoader.RaceWar.Go(raceRec, raceDice); SaveRace(); }
+            var L = GameDataLoader.RaceWar.Level(raceRec.Fight, out _, out int value);
+            Setup(L, L.Unlock);
+            var f = raceRec.Fight; var war = GameDataLoader.RaceWar;
+            Toast($"{war.ChipOf(f.Me)} ⚔️ {war.ChipOf(f.Foe)} · {value} зол. · {war.Diffs[f.Diff].Icon} {war.Diffs[f.Diff].Name}" + (f.Cup && raceRec.Cup != null ? $" · 🏆 этап {raceRec.Cup.I + 1} из {raceRec.Cup.Order.Count}" : ""));
+        }
+
+        /// <summary>The race picker: your race, the foe (any, one race or a tournament), the difficulty.</summary>
+        void RacePickGUI(float W, float H, float h)
+        {
+            var war = GameDataLoader.RaceWar; var d = raceRec;
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Уровни", button)) { mode = Mode.Menu; return; }
+            GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), "Битва рас", big);
+            int per = W > H ? 6 : 4; float cw = (W - 24) / per, chh = h * 1.1f;
+            int meRows = (war.List.Count + per - 1) / per, foeRows = (war.List.Count + 2 + per - 1) / per;
+            float total = h * .8f + meRows * chh + h * .9f + foeRows * chh + h * .9f + h * 1.2f + h * 2.4f;
+            raceScroll = GUI.BeginScrollView(new Rect(0, h * 1.2f, W, H - h * 1.2f - h * 1.6f), raceScroll, new Rect(0, 0, W - 20, total));
+            float y = 0;
+            GUI.Label(new Rect(0, y, W - 20, h * .8f), "Твоя армия", small); y += h * .8f;
+            for (int i = 0; i < war.List.Count; i++)
+            {
+                var r = war.List[i]; var R = war.Race(r); int n = d.Beaten(r);
+                string label = (r == d.Me ? "<b>▶ " : "") + R.Icon + " " + war.ChipOf(r) + (r == d.Me ? "</b>" : "") + (n > 0 ? $"\n{n}/{war.List.Count}" : "");
+                if (GUI.Button(new Rect(8 + i % per * cw, y + i / per * chh, cw - 4, chh - 4), label, button)) { d.Me = r; SaveRace(); }
+            }
+            y += meRows * chh + h * .1f;
+            GUI.Label(new Rect(0, y, W - 20, h * .8f), "Против", small); y += h * .8f;
+            var foes = new List<string> { "any" }; foes.AddRange(war.List); foes.Add("cup");
+            d.Won.TryGetValue(d.Me, out var mine);
+            for (int i = 0; i < foes.Count; i++)
+            {
+                var r = foes[i]; bool on = r == d.Foe;
+                string name = r == "any" ? "🎲 Любая" : r == "cup" ? "🏆 Турнир" : war.Race(r).Icon + " " + war.ChipOf(r);
+                string mark = r == "cup" ? (d.Cups.TryGetValue(d.Me, out var cu) ? war.Diffs[cu - 1].Icon : "") : mine != null && mine.TryGetValue(r, out var wd) ? war.Diffs[wd - 1].Icon : "";
+                GUI.enabled = r != d.Me;
+                if (GUI.Button(new Rect(8 + i % per * cw, y + i / per * chh, cw - 4, chh - 4), (on ? "<b>▶ " : "") + name + (on ? "</b>" : "") + (mark != "" ? "\n" + mark : ""), button)) { d.Foe = r; SaveRace(); }
+                GUI.enabled = true;
+            }
+            y += foeRows * chh + h * .1f;
+            for (int k = 0; k < war.Diffs.Count; k++)
+            {
+                var D = war.Diffs[k]; float bw = (W - 24) / 3;
+                if (GUI.Button(new Rect(8 + k * bw, y, bw - 4, h * 1.1f), (k == d.Diff ? "<b>▶ " : "") + D.Icon + " " + D.Name + (k == d.Diff ? "</b>" : "") + "\n" + D.Note, button)) { d.Diff = k; SaveRace(); }
+            }
+            y += h * 1.2f;
+            int nOthers = war.List.Count - 1; bool cont = RaceWar.CupFits(d);
+            string info = d.Foe == "cup" ? $"🏆 {war.NameOf(d.Me)} против всех {nOthers} рас подряд\n" + (cont ? $"Пройдено {d.Cup.I} из {nOthers} · дальше {war.NameOf(d.Cup.Order[d.Cup.I])}" : d.Cup != null ? $"Турнир {war.ManyOf(d.Cup.Me)} (этап {d.Cup.I + 1}) начнётся заново" : "Проигранный этап можно переиграть")
+                : $"{war.NameOf(d.Me)} против {(d.Foe == "any" ? "случайной расы" : war.ManyOf(d.Foe))}\nУ тебя {war.Budget} зол." + (d.Foe == "any" ? "" : $", у врага около {war.ValueOf(d.Me, d.Foe, d.Diff)} зол.");
+            GUI.Label(new Rect(0, y, W - 20, h * 2.2f), info, small);
+            GUI.EndScrollView();
+            if (d.Foe == d.Me) { d.Foe = "any"; SaveRace(); }
+            string go = d.Foe != "cup" ? "<b>В бой!</b>" : cont ? $"<b>▶ Турнир: этап {d.Cup.I + 1} из {nOthers}</b>" : "<b>🏆 Начать турнир</b>";
+            if (GUI.Button(new Rect(W * .2f, H - h * 1.4f, W * .6f, h * 1.1f), go, button)) { war.Go(d, raceDice); SaveRace(); LoadRace(); ToPlacement(); }
         }
 
         /// <summary>The rush's cards: what the campaign has opened so far.</summary>
@@ -102,7 +185,7 @@ namespace BattleSim
         void LoadRush()
         {
             if (rushRec.Run == null) { rushRec.Run = Rush.NewRun((uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue)); SaveRush(); }
-            dailyDay = null; rushOn = true;
+            dailyDay = null; rushOn = true; raceOn = false;
             var run = rushRec.Run; var L = rush.Level(run, RushCards(), out rushWave);
             Setup(L, L.Unlock);
             army.Units.AddRange(L.Mine);
@@ -113,7 +196,7 @@ namespace BattleSim
         /// <summary>Today's challenge (a new one every calendar day).</summary>
         void LoadDaily()
         {
-            dailyDay = Daily.DayKey(DateTime.Now); rushOn = false;
+            dailyDay = Daily.DayKey(DateTime.Now); rushOn = false; raceOn = false;
             var g = GameDataLoader.Daily.Gen(dailyDay);
             Setup(g.ToLevel(), g.Cards);
             if (g.Mod != "") Toast("Сегодня: " + g.Mod.ToLowerInvariant());
@@ -200,7 +283,7 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
-            if (mode == Mode.Menu) return;
+            if (mode == Mode.Menu || mode == Mode.RacePick) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -695,7 +778,7 @@ namespace BattleSim
             }
             float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
             if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
-            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
         }
 
         /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won.</summary>
@@ -709,8 +792,7 @@ namespace BattleSim
                 if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus) || levels[i].IsSandbox) { if (col > 0) rows++; col = 0; heads.Add(rows); rows++; }
                 cells.Add((i, rows, col)); if (++col == perRow) { col = 0; rows++; }
             }
-            float top0 = campaign.All || campaign.Stars(2) >= 1 ? h * 2.7f : h * 1.4f;
-            menuScroll = GUI.BeginScrollView(new Rect(0, top0, W, H - top0 - h * .2f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
+            float top0 = campaign.All || campaign.Stars(2) >= 1 ? h * 4.1f : h * 1.4f; // the modes above the scrolling list of levels
             if (campaign.All || campaign.Stars(2) >= 1) // the daily challenge, once level 3 is won
             {
                 string day = Daily.DayKey(DateTime.Now); var g = GameDataLoader.Daily.Gen(day); var rec = dailyRec.Of(day); int s = dailyRec.StreakOn(day);
@@ -726,7 +808,9 @@ namespace BattleSim
                     if (Time.unscaledTime < rushNewAsk) { rushRec.Run = null; SaveRush(); rushNewAsk = 0; LoadRush(); ToPlacement(); return; } // a second tap within 3 s
                     rushNewAsk = Time.unscaledTime + 3;
                 }
+                if (GUI.Button(new Rect(W * .03f, h * 2.65f, W * .94f, h * 1.3f), $"<b>Битва рас</b>\n{RaceSub()}", button)) { OpenRacePick(); return; } // after the rush, as in the prototype
             }
+            menuScroll = GUI.BeginScrollView(new Rect(0, top0, W, H - top0 - h * .2f), menuScroll, new Rect(0, 0, W - 20, (rows + 1) * ch));
             int hk = 0;
             foreach (var r in heads) GUI.Label(new Rect(0, r * ch, W - 20, ch), hk++ == 0 ? "После финала: испытания мастера" : "", small);
             foreach (var (i, row, c) in cells)
@@ -840,6 +924,7 @@ namespace BattleSim
                             : s > 0 ? $"Серия {s} {DailyRecord.Plural(s)}. Победи сегодня, чтобы продлить" : "Победи, чтобы начать серию";
                         dailyLine = $"{(better ? "Новый рекорд дня" : "Лучшее сегодня")}: {best}\n{ser}";
                     }
+                    else if (raceOn) { dailyLine = string.Join("\n", GameDataLoader.RaceWar.Result(raceRec, raceRec.Fight, won)); SaveRace(); } // races beaten, the tournament
                     else if (rushOn) { rushLines = rush.Result(rushRec, won, battleSetup, battle, army.Spent, rushWave.Value, cards); SaveRush(); } // survivors and gold go on, or the run ends
                     else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
                 }
@@ -856,6 +941,13 @@ namespace BattleSim
                     return;
                 }
                 if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) ToPlacement();
+                if (raceOn) // a race battle: the tournament's next stage, or the picker for a new battle
+                {
+                    var c = raceRec.Cup; bool next = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me;
+                    if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), next ? $"<b>Этап {c.I + 1} ▶</b>" : "<b>Новая битва</b>", button))
+                    { if (next) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }
+                    return;
+                }
                 if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
                 return;
             }
