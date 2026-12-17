@@ -229,14 +229,14 @@ namespace BattleSim.Core
         public List<string> Result(Record rec, bool win, IReadOnlyList<Placement> setup, Battle b, int spent, int waveValue, IReadOnlyCollection<string> have)
         {
             var run = rec.Run; int n = run.Wave; var lines = new List<string>();
-            var mine = b.Fighters.Take(setup.Count).Where(u => u.Team == 0).ToList();
+            var mine = b.Roster.Take(setup.Count).Where(u => u.Team == 0).ToList();
             int kills = run.Kills + mine.Sum(u => u.Kills), lost = run.Lost + mine.Count(u => u.Dead && !u.Def.Has("pet"));
             if (win)
             {
                 var keep = new List<(string, double, double, int)>();
                 for (int i = 0; i < setup.Count; i++)
                 {
-                    var s = setup[i]; var u = b.Fighters[i];
+                    var s = setup[i]; var u = b.Roster[i];
                     if (s.Team == 0 && !u.Dead) keep.Add((s.Type, JsRound(s.X * 100) / 100, JsRound(s.Z * 100) / 100, Math.Min(VetMax, VetOf(s.Boost) + 1)));
                 }
                 int kept = keep.Sum(a => data.Unit(a.Item1).Cost), reward = R10(waveValue * Reward);

@@ -17,6 +17,17 @@ namespace BattleSim.Core
         public Placement(string type, int team, double x, double z, bool hold = false, double boost = 1) { Type = type; Team = team; X = x; Z = z; Hold = hold; Boost = boost; }
     }
 
+    /// <summary>
+    /// What a battle's records count for the result lines and the medals (the prototype's stats): fallen into the sea per side,
+    /// the blue side's best bolt, net and swarm, what its banners spared, foes off the ford into the waterfall, falcon dazes.
+    /// </summary>
+    public sealed class BattleTally
+    {
+        public readonly int[] Rings = new int[2];
+        public int Pierce, Net, Sting, Fall, Lake, Blind;
+        public double Saved;
+    }
+
     /// <summary>What a battle ended with (the prototype's simulate() result).</summary>
     public sealed class BattleResult
     {
@@ -121,7 +132,7 @@ namespace BattleSim.Core
             var f = new Fighter(this, def, p.Team, p.X, p.Z);
             if (p.Boost > 1) { f.Hp = f.MaxHp = def.Hp * p.Boost; f.Boost = p.Boost; }
             if (p.Hold) { f.Hold = true; f.Held0 = true; }
-            Fighters.Add(f);
+            Fighters.Add(f); Roster.Add(f);
             return f;
         }
 
@@ -129,6 +140,13 @@ namespace BattleSim.Core
 
         /// <summary>The field being fought on (the prototype's MAP). Set it before a battle is made.</summary>
         public static Field Map = Field.Island;
+        /// <summary>The records for the result lines and the medals.</summary>
+        public readonly BattleTally Tally = new BattleTally();
+        /// <summary>
+        /// Everyone who ever stood in this battle, in the order added (the prototype's roster): the setup first, then summons.
+        /// Unlike Fighters, the fallen into the sea stay in it.
+        /// </summary>
+        public readonly List<Fighter> Roster = new List<Fighter>();
         /// <summary>The battle clock as the field sees it (crumbling rings); -1 while placing, when the field is whole.</summary>
         public static double FieldClock = -1;
         /// <summary>The broken floes of «Хрупкий лёд» in the battle under way (null off it), and whether the drawbridge of «Цепной мост» is down.</summary>
@@ -1621,6 +1639,8 @@ namespace BattleSim.Core
             public int Team;
             public Fighter Source;
             public double X, Z, R, T, Dps, Tick;
+            /// <summary>Every foe it has stung.</summary>
+            public readonly HashSet<Fighter> Hit = new HashSet<Fighter>();
         }
         public readonly List<Swarm> Swarms = new List<Swarm>();
         /// <summary>A blow a boa passes on to his captive is not passed on again.</summary>
@@ -1693,8 +1713,9 @@ namespace BattleSim.Core
                         if (u.Dead || Sq(u.X - s.X, u.Z - s.Z) > (s.R + u.R) * (s.R + u.R)) continue;
                         double dx = u.X - s.X;
                         u.Hurt(s.Dps * .5, dx != 0 ? dx : .01, u.Z - s.Z, 0, 0, false, s.Source);
-                        u.Slow = Math.Max(u.Slow, .8);
+                        u.Slow = Math.Max(u.Slow, .8); s.Hit.Add(u);
                     }
+                    if (s.Team == 0 && s.Hit.Count > Tally.Sting) Tally.Sting = s.Hit.Count; // medal «Пчелиный переполох»
                 }
                 if (s.T <= 0) Swarms.RemoveAt(i);
             }
@@ -1734,6 +1755,15 @@ namespace BattleSim.Core
         /// Claws count as a shot (armour turns most of it); the dive puts the mark and everyone close by off their stroke:
         /// each one's next shot, heal or blow waits `blind` s longer. Armour stands firm.
         /// </summary>
+        /// <summary>One fell off the land (the prototype's ringOut): counted per side, and off a ford's open side down the waterfall.</summary>
+        internal void RingOut(Fighter u)
+        {
+            Tally.Rings[u.HomeTeam]++;
+            bool fall = Map.Fords.Any(f => u.Z > f.Z0 + .4 && u.Z < f.Z1 - .4 && (u.X <= f.X0 || u.X >= f.X1));
+            if (fall && u.HomeTeam == 1) Tally.Fall++;
+            // the prototype counts foes drowned in a lake (medal «Круги на воде») on a line it has commented out since v339, so Lake stays 0
+        }
+
         void FalconHit(Fighter s, Fighter t)
         {
             var d = s.Def;
@@ -1745,6 +1775,7 @@ namespace BattleSim.Core
                 {
                     u.Cd = Math.Min(Math.Max(u.Cd, 0) + blind, blind * 1.5 + u.Def.Cooldown);
                     u.Blind = Math.Max(u.Blind, blind);
+                    if (s.Team == 0) Tally.Blind++; // the blue falcons' tally
                 }
         }
 
@@ -2281,15 +2312,18 @@ namespace BattleSim.Core
                 {
                     // the net falls over every foe within aoe: tangled for dur s (a beast tears it in half the time, a rider loses its run-up)
                     if (!OnGround(p.TX, p.TZ)) continue;
+                    int caught = 0;
                     foreach (var u in alive[1 - p.Team].ToList())
                     {
                         if (u.Dead || Sq(u.X - p.TX, u.Z - p.TZ) > (p.Aoe + u.R) * (p.Aoe + u.R)) continue;
+                        caught++;
                         double T = p.Dur * (u.Def.Id == "beast" || u.Def.Id == "mammoth" || u.Def.Id == "sandworm" ? .5 : 1);
                         double dx = u.X - p.TX;
                         u.Hurt(p.Damage, dx != 0 ? dx : .01, u.Z - p.TZ, 0, 0, true, p.Source);
                         if (!(u.Net > T)) u.Net = T;
                         if (u.Def.Id == "rider") u.LoseRunUp();
                     }
+                    if (p.Team == 0 && caught > Tally.Net) Tally.Net = caught; // medal «Богатый улов»
                     continue;
                 }
                 // volley: full damage to the one it lands on, 40% to everyone around; all but braced shields get pinned
@@ -2456,6 +2490,7 @@ namespace BattleSim.Core
                     if (Math.Abs(ox * p.UZ - oz * p.UX) > u.R + .3) continue;
                     u.Hurt(p.Damage * Math.Pow(p.Fall, p.N) * (u.Def.Stats.ContainsKey("armor") ? p.Anti : 1) * Rand(.9, 1.1), p.UX, p.UZ, 3.5, .3, false, p.Source);
                     p.Hit.Add(u); p.N++;
+                    if (p.Team == 0 && p.N > Tally.Pierce) Tally.Pierce = p.N; // the most foes one blue bolt went through (medal «Страйк»)
                     if (p.N >= p.Max) { done = true; break; }
                 }
                 if (done || p.Left <= 0) Bolts.RemoveAt(i);
@@ -2944,7 +2979,7 @@ namespace BattleSim.Core
             if (ranged && SpinT > 0 && Def.Stats.ContainsKey("spinArmor")) amount *= Def.Stat("spinArmor"); // the whirl of sand turns shots aside
             if (ranged && Def.Has("fly")) amount *= 1.5; // a flier is an easy mark for shots and stones
             if (Braced) { knock *= .35; lift *= .35; if (src != null && src.Def.Id == "beast") amount *= .75; }
-            if (Guard > 0) { amount *= 1 - Guard; knock *= .6; lift *= .6; }
+            if (Guard > 0) { double a0 = amount; amount *= 1 - Guard; knock *= .6; lift *= .6; if (Team == 0) b.Tally.Saved += a0 - amount; } // what the banner spared the blue side
             if (Def.Stats.ContainsKey("lull") && LulT > 0 && amount > 0 && (knock > 0 || lift > 0 || ranged)) { LulT = 0; lulW = Math.Max(lulW, .4); } // a blow or a shot breaks the harpist's tune
             if (SleepT > 0 && (knock > 0 || lift > 0 || ranged)) { amount *= 2; SleepT = 0; Wake = Math.Max(Wake, .3); } // a blow or a shot wakes a sleeper and lands twice as hard
             if (Def.Has("chillHit") && src != null && src != this && !ranged && knock > 0 && src.Team != Team && !src.Dead && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 1.5) * (R + src.R + 1.5)) src.Frost(this); // who strikes the ice golem is frosted
@@ -3509,7 +3544,7 @@ namespace BattleSim.Core
             bool grounded = Y <= .001 && g;
             double fr = grounded ? Math.Exp(-(SlickT > 0 ? SlickFr : 6) * dt) : Math.Exp(-.3 * dt); // on a skater's glaze he slides on
             KX *= fr; KZ *= fr;
-            if (!Fell && Y < -2.5 && !g) { Fell = true; if (LastBy != null && !Dead) LastBy.Kills++; Die(); }
+            if (!Fell && Y < -2.5 && !g) { Fell = true; b.RingOut(this); if (LastBy != null && !Dead) LastBy.Kills++; Die(); }
             if (Y < Battle.WaterY + .3) { if (Team0 != null) b.Uncharm(this); Removed = true; Dead = true; return; } // into the sea
             if (Removed) return; // burst (a mirage) or gone in this very update
             if (Dead)
