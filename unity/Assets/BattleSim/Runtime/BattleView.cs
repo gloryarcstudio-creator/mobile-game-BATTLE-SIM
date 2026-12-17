@@ -21,7 +21,7 @@ namespace BattleSim
         static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Menu, Place, Battle, RacePick }
+        enum Mode { Menu, Place, Battle, RacePick, Medals }
         Mode mode;
         Level[] levels;
         Campaign campaign;
@@ -38,7 +38,12 @@ namespace BattleSim
         Rush.Wave rushWave;
         List<string> rushLines;
         float rushNewAsk;
-        const string RaceKey = "battlesim-race";
+        const string RaceKey = "battlesim-race", MedalsKey = "battlesim-medals", ChronKey = "battlesim-chron";
+        /// <summary>The medals won (id to the day), the career totals, and the line about medals won in the battle just over.</summary>
+        Dictionary<string, string> medalsGot;
+        Chronicle chron;
+        string medalLine;
+        Vector2 medalScroll;
         /// <summary>«Битва рас»: the picker's choices and the record, whether a race battle is being played, and its result lines.</summary>
         RaceWar.Record raceRec;
         bool raceOn;
@@ -85,6 +90,8 @@ namespace BattleSim
             rush = new Rush(data, GameDataLoader.Daily);
             rushRec = Rush.Record.Load(PlayerPrefs.GetString(RushKey, ""));
             raceRec = RaceWar.Record.Load(PlayerPrefs.GetString(RaceKey, ""), GameDataLoader.RaceWar.List);
+            medalsGot = Medals.Load(PlayerPrefs.GetString(MedalsKey, ""));
+            chron = Chronicle.Load(PlayerPrefs.GetString(ChronKey, ""));
             BuildWorld();
             LoadLevel(0);
             mode = Mode.Menu;
@@ -94,6 +101,67 @@ namespace BattleSim
         {
             levelIdx = i; dailyDay = null; rushOn = false; raceOn = false;
             Setup(levels[i], Level.Cards(levels, i, GameDataLoader.Data));
+        }
+
+        /// <summary>The career totals and the medals after a battle (the prototype's Chron.add and checkMedals, in that order).</summary>
+        void RecordMedals(bool won, bool cupDone)
+        {
+            string today = DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            chron.Add(battle, won, today); PlayerPrefs.SetString(ChronKey, chron.Save());
+            var c = Medals.FromBattle(battle, battleSetup, won);
+            c.Spent = army.Spent; c.Budget = level.Budget; c.Rush = rushOn; c.Wave = rushOn && won ? battleWave : 0;
+            c.Daily = dailyDay != null; c.Streak = dailyDay != null && won ? dailyRec.Streak : 0;
+            int finalIdx = Array.FindIndex(levels, l => l.Name == "Последний рубеж");
+            c.Final = dailyDay == null && !rushOn && !raceOn && levelIdx == finalIdx;
+            c.Three = levels.Where((l, i) => !l.IsSandbox && campaign.Stars(i) >= 3).Count();
+            c.Bonus = levels.Where((l, i) => l.Bonus && campaign.Stars(i) >= 1).Count(); c.BonusAll = levels.Count(l => l.Bonus);
+            if (raceOn)
+            {
+                var ns = raceRec.Won.Values.Select(o => o.Count).ToList();
+                c.Race = true; c.RaceDiff = raceRec.Fight.Diff; c.RaceCup = cupDone; c.RaceRaces = ns.Count(n => n > 0); c.RaceBest = ns.Count > 0 ? ns.Max() : 0; c.RaceCount = GameDataLoader.RaceWar.List.Count;
+            }
+            var fresh = Medals.Check(c, medalsGot, today);
+            if (fresh.Count > 0) { PlayerPrefs.SetString(MedalsKey, Medals.Save(medalsGot)); medalLine = (fresh.Count > 1 ? "Новые награды: " : "Новая награда: ") + string.Join(", ", fresh.Select(m => m.Icon + " " + m.Name)); }
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The medals screen: the chronicle on top, then every medal, won or not.</summary>
+        void MedalsGUI(float W, float H, float h)
+        {
+            var data = GameDataLoader.Data;
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Уровни", button)) { mode = Mode.Menu; return; }
+            GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), "Награды", big);
+            float rowH = h * 1.25f, top = h * 1.2f;
+            int chronRows = chron.Battles == 0 ? 2 : 5;
+            medalScroll = GUI.BeginScrollView(new Rect(0, top, W, H - top - h * .2f), medalScroll, new Rect(0, 0, W - 20, chronRows * h * .75f + h + Medals.All.Length * rowH));
+            float y = 0;
+            if (chron.Battles == 0) { GUI.Label(new Rect(8, y, W - 36, h * 1.5f), "📜 Летопись\nЗдесь появятся твои итоги: бои, победы, побеждённые враги и любимые бойцы. Считаются бои в походе, испытаниях, испытании дня, натиске и битве рас.", small); y += h * 1.5f; }
+            else
+            {
+                int b = chron.Battles, w = chron.Wins, mins = (int)Math.Round(chron.Seconds / 60);
+                string time = chron.Seconds < 60 ? $"{chron.Seconds:0} с" : mins < 60 ? $"{mins} мин" : $"{mins / 60} ч {mins % 60} мин";
+                string since = chron.Since.Length == 10 ? " с " + string.Join(".", chron.Since.Split('-').Reverse()) : "";
+                var lines = new List<string>
+                {
+                    $"📜 Летопись{since}",
+                    $"{b} {Chronicle.Plural(b, "бой", "боя", "боёв")} · {w} {Chronicle.Plural(w, "победа", "победы", "побед")} ({Math.Round(100.0 * w / b)}%) · врагов побеждено {chron.Kills}",
+                    $"сброшено в море {chron.Sea} · в бою {time} · рекорд натиска {(rushRec.Best > 0 ? rushRec.Best.ToString() : "—")}",
+                };
+                var fav = chron.Favourite; var hard = chron.Hardest;
+                if (fav != null) lines.Add($"Чаще всех в бой идёт {data.Unit(fav).Name}: {chron.Used[fav]} {Chronicle.Plural(chron.Used[fav], "раз", "раза", "раз")}");
+                if (hard != null) lines.Add(hard != fav ? $"Больше всех урона: {data.Unit(hard).Name}, {chron.Dealt[hard]}" : $"Он же нанёс больше всех урона: {chron.Dealt[hard]}");
+                GUI.Label(new Rect(8, y, W - 36, lines.Count * h * .75f), string.Join("\n", lines), small); y += chronRows * h * .75f;
+            }
+            GUI.Label(new Rect(8, y, W - 36, h * .9f), $"Получено {medalsGot.Count} из {Medals.All.Length}. Награды дают за победы в походе, испытаниях, натиске и битве рас.", small); y += h;
+            foreach (var m in Medals.All)
+            {
+                bool got = medalsGot.TryGetValue(m.Id, out var day);
+                string when = got ? "получена " + string.Join(".", day.Split('-').Reverse()) : "ещё нет";
+                GUI.enabled = got;
+                GUI.Box(new Rect(8, y, W - 36, rowH - 4), $"{m.Icon} <b>{m.Name}</b> · {when}\n{m.How}", button);
+                GUI.enabled = true; y += rowH;
+            }
+            GUI.EndScrollView();
         }
 
         void SaveRace() { PlayerPrefs.SetString(RaceKey, raceRec.Save()); PlayerPrefs.Save(); }
@@ -283,7 +351,7 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
-            if (mode == Mode.Menu || mode == Mode.RacePick) return;
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -778,13 +846,14 @@ namespace BattleSim
             }
             float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
             if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
-            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Medals) MedalsGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
         }
 
         /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won.</summary>
         void MenuGUI(float W, float H, float h)
         {
             GUI.Label(new Rect(0, h * .2f, W, h), $"Поход   ★ {campaign.Total}", big);
+            if (GUI.Button(new Rect(W * .72f, h * .2f, W * .25f, h * .8f), $"🏅 Награды {medalsGot.Count}/{Medals.All.Length}", button)) { medalScroll = Vector2.zero; mode = Mode.Medals; return; }
             int perRow = W > H ? 5 : 3; float cw = (W - 16) / perRow, ch = h * 1.5f;
             int rows = 0; var cells = new List<(int i, int row, int col)>(); var heads = new List<int>(); int col = 0;
             for (int i = 0; i < levels.Length; i++)
@@ -914,7 +983,8 @@ namespace BattleSim
                 int stars = level.StarsFor(won, army.Spent);
                 if (!recorded)
                 {
-                    recorded = true; dailyLine = null;
+                    recorded = true; dailyLine = null; medalLine = null;
+                    bool cupBefore = raceOn && raceRec.Fight.Cup && raceRec.Cup != null;
                     if (dailyDay != null) // the day's record and the streak
                     {
                         bool better = dailyRec.Result(dailyDay, won, stars, army.Spent); PlayerPrefs.SetString(DailyKey, dailyRec.Save()); PlayerPrefs.Save();
@@ -927,6 +997,7 @@ namespace BattleSim
                     else if (raceOn) { dailyLine = string.Join("\n", GameDataLoader.RaceWar.Result(raceRec, raceRec.Fight, won)); SaveRace(); } // races beaten, the tournament
                     else if (rushOn) { rushLines = rush.Result(rushRec, won, battleSetup, battle, army.Spent, rushWave.Value, cards); SaveRush(); } // survivors and gold go on, or the run ends
                     else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
+                    if (!level.IsSandbox) RecordMedals(won, cupBefore && won && raceRec.Cup == null); // never in the sandbox, where both sides are the player's
                 }
                 string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
                 if (rushOn) text = won ? $"Натиск: волна {battleWave} отбита" : $"Натиск: пройдено волн {battleWave - 1}" + (rushRec.Best > 0 ? $" · рекорд {rushRec.Best}" : "");
@@ -934,6 +1005,7 @@ namespace BattleSim
                 GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
                 if (dailyLine != null) GUI.Label(new Rect(0, H * .36f + h * 3f, W, h * 1.6f), dailyLine, small);
+                if (medalLine != null) GUI.Label(new Rect(0, H * .36f + h * 4.7f, W, h * 1.4f), medalLine, small);
                 if (rushOn) // the rush: its run already moved on (or ended), so both open the next wave (or wave 1)
                 {
                     if (GUI.Button(new Rect(W * .05f, y, bw, h), "Уровни", button)) { ClearBattle(); mode = Mode.Menu; }
