@@ -21,7 +21,7 @@ namespace BattleSim
         static readonly Color Blue = Hex(0x3d6fd6), Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Menu, Place, Battle, RacePick, Medals }
+        enum Mode { Menu, Place, Battle, RacePick, Medals, Codex }
         Mode mode;
         Level[] levels;
         Campaign campaign;
@@ -43,7 +43,9 @@ namespace BattleSim
         Dictionary<string, string> medalsGot;
         Chronicle chron;
         string medalLine;
-        Vector2 medalScroll;
+        Vector2 medalScroll, codexScroll, sumScroll;
+        /// <summary>The battle summary over the result screen.</summary>
+        bool sumOpen;
         /// <summary>«Битва рас»: the picker's choices and the record, whether a race battle is being played, and its result lines.</summary>
         RaceWar.Record raceRec;
         bool raceOn;
@@ -160,6 +162,66 @@ namespace BattleSim
                 GUI.enabled = got;
                 GUI.Box(new Rect(8, y, W - 36, rowH - 4), $"{m.Icon} <b>{m.Name}</b> · {when}\n{m.How}", button);
                 GUI.enabled = true; y += rowH;
+            }
+            GUI.EndScrollView();
+        }
+
+        /// <summary>The fighters' book: every fighter by race, its stats, whom it beats and fears, a tip, and when the campaign brings it.</summary>
+        void CodexGUI(float W, float H, float h)
+        {
+            var data = GameDataLoader.Data; var cx = GameDataLoader.Codex;
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .3f, h * .8f), "Уровни", button)) { mode = Mode.Menu; return; }
+            GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), "Бойцы", big);
+            int reach = 0; for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i)) reach = i;
+            var have = new HashSet<string>(Level.Cards(levels, reach, data));
+            string Names(string[] ks) => ks.Length == 0 ? "" : string.Join(", ", ks.Take(5).Select(k => data.Unit(k).Name)) + (ks.Length > 5 ? $" и ещё {ks.Length - 5}" : "");
+            float cardH = h * 3.6f, headH = h * .9f, top = h * 1.2f;
+            var races = data.Races.ToList();
+            float total = races.Sum(r => headH + data.FightersOf(r.Id).Count() * cardH);
+            codexScroll = GUI.BeginScrollView(new Rect(0, top, W, H - top - h * .2f), codexScroll, new Rect(0, 0, W - 20, total));
+            float y = 0, view0 = codexScroll.y - cardH, view1 = codexScroll.y + H;
+            foreach (var r in races)
+            {
+                GUI.Label(new Rect(8, y, W - 36, headH), $"{r.Icon} <b>{r.Name}</b>", big); y += headH;
+                foreach (var d in data.FightersOf(r.Id))
+                {
+                    if (y > view0 && y < view1) // only the cards in view are drawn
+                    {
+                        var e = cx.Of(d.Id); int at = Codex.FirstLevel(levels, d.Id);
+                        string head = $"<b>{d.Name}</b>  {d.Cost} зол." + (!have.Contains(d.Id) && at >= 0 ? $"  · в походе с уровня {at + 1}" : "");
+                        var lines = new List<string> { head, e?.Stat ?? "", d.Desc };
+                        if (e != null && e.Beats.Length > 0) lines.Add("Бьёт: " + Names(e.Beats));
+                        if (e != null && e.Fears.Length > 0) lines.Add("Боится: " + Names(e.Fears));
+                        if (e != null) lines.Add("💡 " + e.Tip);
+                        GUI.Box(new Rect(8, y, W - 36, cardH - 6), string.Join("\n", lines), button);
+                    }
+                    y += cardH;
+                }
+            }
+            GUI.EndScrollView();
+        }
+
+        /// <summary>The battle summary: per fighter type of each side, how many went in, harm done (healing for healers), foes beaten, losses.</summary>
+        void SummaryGUI(float W, float H, float h)
+        {
+            var data = GameDataLoader.Data;
+            var R = new[] { BattleSummary.Rows(battle, 0), BattleSummary.Rows(battle, 1) };
+            double t0 = R[0].Sum(e => e.Dealt), t1 = R[1].Sum(e => e.Dealt);
+            string[] names = level.IsSandbox ? new[] { "Синие", "Красные" } : new[] { "Твоя армия", "Враги" };
+            GUI.Box(new Rect(W * .03f, h * 1.2f, W * .94f, H - h * 2.9f), "");
+            GUI.Label(new Rect(W * .03f, h * 1.25f, W * .94f, h * .8f), $"<color=#3d6fd6>урон {t0:N0}</color>   ·   <color=#d6463d>{t1:N0}</color>", small);
+            int rows = Math.Max(R[0].Count, R[1].Count); float rh = h * .75f, top = h * 2.1f;
+            sumScroll = GUI.BeginScrollView(new Rect(W * .03f, top, W * .94f, H - top - h * 1.9f), sumScroll, new Rect(0, 0, W * .94f - 20, (rows + 1) * rh));
+            float cw = (W * .94f - 20) / 2;
+            for (int side = 0; side < 2; side++)
+            {
+                GUI.Label(new Rect(side * cw, 0, cw, rh), $"<b>{names[side]}</b> · побед · потери", small);
+                for (int i = 0; i < R[side].Count; i++)
+                {
+                    var e = R[side][i]; bool heal = e.Healed > e.Dealt; double v = heal ? e.Healed : e.Dealt;
+                    string val = v >= .5 ? (heal ? "+" : "") + v.ToString("N0") : "—";
+                    GUI.Label(new Rect(side * cw, (i + 1) * rh, cw, rh), $"{data.Unit(e.Type).Name} ×{e.N}: {val} · {e.Kills} · {e.Lost}", small);
+                }
             }
             GUI.EndScrollView();
         }
@@ -315,7 +377,7 @@ namespace BattleSim
             battleSetup = army.Units.Select(p => new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type), p.Boost)).ToList();
             foreach (var p in battleSetup) battle.Add(p);
             if (rushOn) { Rush.ApplyBoons(battle, rushRec.Run.Boons); battleWave = rushRec.Run.Wave; } // the run's gifts, once everyone stands
-            acc = 0; overFor = 0; recorded = false;
+            acc = 0; overFor = 0; recorded = false; sumOpen = false;
         }
 
         void ClearBattle()
@@ -351,7 +413,7 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
-            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals) return;
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -846,7 +908,7 @@ namespace BattleSim
             }
             float h = Screen.height / 14f, W = Screen.width, H = Screen.height;
             if (toastFor > 0) GUI.Label(new Rect(0, H * .22f, W, h), toast, small);
-            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Medals) MedalsGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
+            if (mode == Mode.Menu) MenuGUI(W, H, h); else if (mode == Mode.Codex) CodexGUI(W, H, h); else if (mode == Mode.Medals) MedalsGUI(W, H, h); else if (mode == Mode.RacePick) RacePickGUI(W, H, h); else if (mode == Mode.Place) PlaceGUI(W, H, h); else BattleGUI(W, H, h);
         }
 
         /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won.</summary>
@@ -854,6 +916,7 @@ namespace BattleSim
         {
             GUI.Label(new Rect(0, h * .2f, W, h), $"Поход   ★ {campaign.Total}", big);
             if (GUI.Button(new Rect(W * .72f, h * .2f, W * .25f, h * .8f), $"🏅 Награды {medalsGot.Count}/{Medals.All.Length}", button)) { medalScroll = Vector2.zero; mode = Mode.Medals; return; }
+            if (GUI.Button(new Rect(W * .03f, h * .2f, W * .25f, h * .8f), "📖 Бойцы", button)) { codexScroll = Vector2.zero; mode = Mode.Codex; return; }
             int perRow = W > H ? 5 : 3; float cw = (W - 16) / perRow, ch = h * 1.5f;
             int rows = 0; var cells = new List<(int i, int row, int col)>(); var heads = new List<int>(); int col = 0;
             for (int i = 0; i < levels.Length; i++)
@@ -1006,6 +1069,8 @@ namespace BattleSim
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
                 if (dailyLine != null) GUI.Label(new Rect(0, H * .36f + h * 3f, W, h * 1.6f), dailyLine, small);
                 if (medalLine != null) GUI.Label(new Rect(0, H * .36f + h * 4.7f, W, h * 1.4f), medalLine, small);
+                if (sumOpen) SummaryGUI(W, H, h);
+                if (GUI.Button(new Rect(W * .5f - bw * .4f, y, bw * .8f, h), sumOpen ? "Скрыть сводку" : "Сводка боя", button)) sumOpen = !sumOpen;
                 if (rushOn) // the rush: its run already moved on (or ended), so both open the next wave (or wave 1)
                 {
                     if (GUI.Button(new Rect(W * .05f, y, bw, h), "Уровни", button)) { ClearBattle(); mode = Mode.Menu; }

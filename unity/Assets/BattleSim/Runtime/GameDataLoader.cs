@@ -27,6 +27,10 @@ namespace BattleSim
         /// <summary>«Битва рас»: the foe armies' generator (racewar.json).</summary>
         public static RaceWar RaceWar => raceWar ?? (raceWar = new RaceWar(Text("BattleSim/racewar"), Data, Daily));
 
+        static Codex codex;
+        /// <summary>The fighters' book (codex.json).</summary>
+        public static Codex Codex => codex ?? (codex = new Codex(Text("BattleSim/codex")));
+
         static string Text(string path)
         {
             var asset = Resources.Load<TextAsset>(path);
