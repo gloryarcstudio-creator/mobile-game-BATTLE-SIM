@@ -30,7 +30,17 @@ namespace BattleSim
         readonly HashSet<string>[] holds = { new HashSet<string>(), new HashSet<string>() };
         bool recorded;
         Vector2 menuScroll;
-        const string StarsKey = "battlesim-stars", DailyKey = "battlesim-daily";
+        const string StarsKey = "battlesim-stars", DailyKey = "battlesim-daily", RushKey = "battlesim-rush";
+        /// <summary>«Натиск»: the run kept between visits, whether a wave is being played, that wave, and the result lines.</summary>
+        Rush rush;
+        Rush.Record rushRec;
+        bool rushOn;
+        Rush.Wave rushWave;
+        List<string> rushLines;
+        float rushNewAsk;
+        /// <summary>Who stood at the start of the battle, in the order they were added (the rush keeps its survivors from it).</summary>
+        List<Placement> battleSetup;
+        int battleWave;
         /// <summary>The daily challenge: the day being played (null on a campaign level), its record, and a line for the result screen.</summary>
         string dailyDay;
         DailyRecord dailyRec;
@@ -66,6 +76,8 @@ namespace BattleSim
             campaign = new Campaign(levels);
             campaign.Load(PlayerPrefs.GetString(StarsKey, ""));
             dailyRec = DailyRecord.Load(PlayerPrefs.GetString(DailyKey, ""));
+            rush = new Rush(data, GameDataLoader.Daily);
+            rushRec = Rush.Record.Load(PlayerPrefs.GetString(RushKey, ""));
             BuildWorld();
             LoadLevel(0);
             mode = Mode.Menu;
@@ -73,14 +85,35 @@ namespace BattleSim
 
         void LoadLevel(int i)
         {
-            levelIdx = i; dailyDay = null;
+            levelIdx = i; dailyDay = null; rushOn = false;
             Setup(levels[i], Level.Cards(levels, i, GameDataLoader.Data));
+        }
+
+        /// <summary>The rush's cards: what the campaign has opened so far.</summary>
+        string[] RushCards()
+        {
+            int reach = 0; for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i)) reach = i;
+            return Level.Cards(levels, reach, GameDataLoader.Data);
+        }
+
+        void SaveRush() { PlayerPrefs.SetString(RushKey, rushRec.Save()); PlayerPrefs.Save(); }
+
+        /// <summary>The run's current wave (a new run at wave 1 if none); the veterans stand where they started.</summary>
+        void LoadRush()
+        {
+            if (rushRec.Run == null) { rushRec.Run = Rush.NewRun((uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue)); SaveRush(); }
+            dailyDay = null; rushOn = true;
+            var run = rushRec.Run; var L = rush.Level(run, RushCards(), out rushWave);
+            Setup(L, L.Unlock);
+            army.Units.AddRange(L.Mine);
+            Toast(run.Wave == 1 ? "Натиск: держись как можно больше волн" : rushWave.Boss > 0 ? $"👑 Волна {run.Wave}: {(rushWave.Boss > 1 ? "ведут Вожди" : "ведёт Вождь")}! Бей издалека"
+                : rushWave.Fort ? $"🚩 Волна {run.Wave}: застава ждёт на месте. Наступай под прикрытием щитов" : $"Волна {run.Wave}. Выжившие на месте, докупи бойцов");
         }
 
         /// <summary>Today's challenge (a new one every calendar day).</summary>
         void LoadDaily()
         {
-            dailyDay = Daily.DayKey(DateTime.Now);
+            dailyDay = Daily.DayKey(DateTime.Now); rushOn = false;
             var g = GameDataLoader.Daily.Gen(dailyDay);
             Setup(g.ToLevel(), g.Cards);
             if (g.Mod != "") Toast("Сегодня: " + g.Mod.ToLowerInvariant());
@@ -128,7 +161,9 @@ namespace BattleSim
             zoneMark.gameObject.SetActive(false);
             ClearBattle();
             battle = new Battle(GameDataLoader.Data, seed++);
-            foreach (var p in army.Units) battle.Add(new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type)));
+            battleSetup = army.Units.Select(p => new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type), p.Boost)).ToList();
+            foreach (var p in battleSetup) battle.Add(p);
+            if (rushOn) { Rush.ApplyBoons(battle, rushRec.Run.Boons); battleWave = rushRec.Run.Wave; } // the run's gifts, once everyone stands
             acc = 0; overFor = 0; recorded = false;
         }
 
@@ -681,7 +716,16 @@ namespace BattleSim
                 string day = Daily.DayKey(DateTime.Now); var g = GameDataLoader.Daily.Gen(day); var rec = dailyRec.Of(day); int s = dailyRec.StreakOn(day);
                 string sub = string.Join(" · ", new[] { g.Title, g.Mod, s > 0 ? $"серия {s}" : "" }.Where(x => x != ""));
                 string st = rec != null && rec.Stars > 0 ? new string('★', rec.Stars) + new string('☆', 3 - rec.Stars) : "☆☆☆";
-                if (GUI.Button(new Rect(W * .1f, h * 1.25f, W * .8f, h * 1.3f), $"<b>Испытание дня</b>  {st}\n{sub}", button)) { LoadDaily(); ToPlacement(); return; }
+                if (GUI.Button(new Rect(W * .03f, h * 1.25f, W * .46f, h * 1.3f), $"<b>Испытание дня</b>  {st}\n{sub}", button)) { LoadDaily(); ToPlacement(); return; }
+                var run = rushRec.Run != null && rushRec.Run.Wave > 1 ? rushRec.Run : null; // the rush, beside it
+                string rsub = string.Join(" · ", new[] { run != null ? $"продолжить: волна {run.Wave}" : "волна за волной", rushRec.Best > 0 ? $"рекорд {rushRec.Best}" : "" }.Where(x => x != ""));
+                float rw = run != null ? W * .34f : W * .46f;
+                if (GUI.Button(new Rect(W * .51f, h * 1.25f, rw, h * 1.3f), $"<b>Натиск</b>\n{rsub}", button)) { LoadRush(); ToPlacement(); return; }
+                if (run != null && GUI.Button(new Rect(W * .51f + rw + 4, h * 1.25f, W * .97f - (W * .51f + rw + 4), h * 1.3f), Time.unscaledTime < rushNewAsk ? "Точно?" : "↺ С волны 1", button))
+                {
+                    if (Time.unscaledTime < rushNewAsk) { rushRec.Run = null; SaveRush(); rushNewAsk = 0; LoadRush(); ToPlacement(); return; } // a second tap within 3 s
+                    rushNewAsk = Time.unscaledTime + 3;
+                }
             }
             int hk = 0;
             foreach (var r in heads) GUI.Label(new Rect(0, r * ch, W - 20, ch), hk++ == 0 ? "После финала: испытания мастера" : "", small);
@@ -708,6 +752,13 @@ namespace BattleSim
                 if (GUI.Button(new Rect(W * .67f, h * .2f, W * .3f, h * .8f), editTeam == 0 ? "<color=#3d6fd6><b>Ставлю синих</b></color>" : "<color=#d6463d><b>Ставлю красных</b></color>", button))
                 { editTeam = 1 - editTeam; ShowZone(); }
                 GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), level.Hint, small);
+            }
+            else if (rushOn)
+            {
+                GUI.Label(new Rect(W * .33f, h * .2f, W * .64f, h), $"{level.Name}   золото {spent} / {level.Budget}", big);
+                string gifts = Rush.BoonLine(rushRec.Run.Boons);
+                GUI.Label(new Rect(W * .05f, h * 1.1f, W * .9f, h * .9f), rushWave.Title + (rushWave.Boost > 1 ? $" · закалка ❤×{rushWave.Boost:0.##}" : "") + (gifts != "" ? "   дары: " + gifts : ""), small);
+                if (rushRec.Run.Offer != null) { GiftGUI(W, H, h); return; } // the wave's gift comes first
             }
             else
             {
@@ -748,6 +799,26 @@ namespace BattleSim
             if (e.type == EventType.MouseUp) { EndPaint(); ghost.gameObject.SetActive(false); }
         }
 
+        /// <summary>The rush's gift before a wave: one of three, for the rest of the run.</summary>
+        void GiftGUI(float W, float H, float h)
+        {
+            var run = rushRec.Run;
+            GUI.Box(new Rect(W * .05f, H * .2f, W * .9f, H * .6f), "");
+            GUI.Label(new Rect(W * .05f, H * .21f, W * .9f, h * 1.4f), $"Волна {run.Wave}. Выбери один дар.\nУсиления действуют до конца натиска и складываются.", small);
+            for (int i = 0; i < run.Offer.Count; i++)
+            {
+                var k = run.Offer[i]; var B = Rush.BoonOf(k);
+                string had = run.Boons.TryGetValue(k, out var c) && c > 0 ? $"  (уже взят ×{c})" : "";
+                if (GUI.Button(new Rect(W * .1f, H * .2f + h * 1.7f + i * h * 1.7f, W * .8f, h * 1.5f), $"{B.Icon} <b>{B.Name}</b>{had}\n{Rush.BoonDesc(k, run.Wave)}", button))
+                {
+                    string desc = Rush.BoonDesc(k, run.Wave).TrimEnd('.');
+                    Rush.Pick(run, k); SaveRush(); LoadRush(); ToPlacement(); // the wave again: new gold, new veterans
+                    Toast($"{B.Icon} {B.Name}: {desc}");
+                    return;
+                }
+            }
+        }
+
         void BattleGUI(float W, float H, float h)
         {
             int b = battle.Alive(0).Count, r = battle.Alive(1).Count;
@@ -769,18 +840,26 @@ namespace BattleSim
                             : s > 0 ? $"Серия {s} {DailyRecord.Plural(s)}. Победи сегодня, чтобы продлить" : "Победи, чтобы начать серию";
                         dailyLine = $"{(better ? "Новый рекорд дня" : "Лучшее сегодня")}: {best}\n{ser}";
                     }
+                    else if (rushOn) { rushLines = rush.Result(rushRec, won, battleSetup, battle, army.Spent, rushWave.Value, cards); SaveRush(); } // survivors and gold go on, or the run ends
                     else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
                 }
                 string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья";
-                string starLine = level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
+                if (rushOn) text = won ? $"Натиск: волна {battleWave} отбита" : $"Натиск: пройдено волн {battleWave - 1}" + (rushRec.Best > 0 ? $" · рекорд {rushRec.Best}" : "");
+                string starLine = rushOn ? string.Join("\n", rushLines ?? new List<string>()) : level.IsSandbox ? "" : won ? new string('★', stars) + new string('☆', 3 - stars) + $"\nпотрачено {army.Spent} золота" : "Попробуй другую расстановку";
                 GUI.Label(new Rect(0, H * .36f, W, h * 1.3f), text, big);
                 GUI.Label(new Rect(0, H * .36f + h * 1.3f, W, h * 1.6f), starLine, small);
                 if (dailyLine != null) GUI.Label(new Rect(0, H * .36f + h * 3f, W, h * 1.6f), dailyLine, small);
+                if (rushOn) // the rush: its run already moved on (or ended), so both open the next wave (or wave 1)
+                {
+                    if (GUI.Button(new Rect(W * .05f, y, bw, h), "Уровни", button)) { ClearBattle(); mode = Mode.Menu; }
+                    if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), won ? "<b>Следующая волна</b>" : "<b>Новый натиск</b>", button)) { LoadRush(); ToPlacement(); }
+                    return;
+                }
                 if (GUI.Button(new Rect(W * .05f, y, bw, h), "К расстановке", button)) ToPlacement();
                 if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) { LoadLevel(levelIdx + 1); ToPlacement(); }
                 return;
             }
-            if (GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement();
+            if (!rushOn && GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement(); // a rush wave is fought to the end
             if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), $"Скорость ×{speed:0.#}", button)) speed = speed >= 2 ? 1 : 2;
         }
 
