@@ -31,6 +31,27 @@ namespace BattleSim
         /// <summary>The fighters' book (codex.json).</summary>
         public static Codex Codex => codex ?? (codex = new Codex(Text("BattleSim/codex")));
 
+        /// <summary>A look of the field (the prototype's THEMES): sky, grass, cliffs, water, rocks.</summary>
+        public sealed class Look { public Color SkyTop, SkyBot, Grass, Grass2, Cliff, Water, Rock; }
+        static Dictionary<string, Look> looks;
+        /// <summary>Every look of the prototype (themes.json), by id.</summary>
+        public static Dictionary<string, Look> Looks
+        {
+            get
+            {
+                if (looks != null) return looks;
+                looks = new Dictionary<string, Look>();
+                var r = (Dictionary<string, object>)MiniJson.Parse(Text("BattleSim/themes"));
+                static Color C(object o) { ColorUtility.TryParseHtmlString((string)o, out var c); return c; }
+                foreach (var kv in (Dictionary<string, object>)r["themes"])
+                {
+                    var t = (Dictionary<string, object>)kv.Value;
+                    looks[kv.Key] = new Look { SkyTop = C(t["skyTop"]), SkyBot = C(t["skyBot"]), Grass = C(t["grass"]), Grass2 = C(t["grass2"]), Cliff = C(t["cliff"]), Water = C(t["water"]), Rock = C(t["rock"]) };
+                }
+                return looks;
+            }
+        }
+
         static string Text(string path)
         {
             var asset = Resources.Load<TextAsset>(path);

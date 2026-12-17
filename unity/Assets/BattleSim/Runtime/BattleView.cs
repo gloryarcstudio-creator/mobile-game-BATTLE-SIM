@@ -481,6 +481,7 @@ namespace BattleSim
         void Setup(Level L, string[] allowed)
         {
             level = L;
+            SetLook(L.IsSandbox ? "meadow" : L.Theme); // the level's look: grass, water and sky
             SetField(level.IsSandbox ? Battle.Map : GameDataLoader.Fields.TryGetValue(level.Map, out var fl) ? fl : Field.Island);
             army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
@@ -1395,15 +1396,27 @@ namespace BattleSim
             if (r) r.sharedMaterial = Materials.Get(Hex(col));
         }
 
+        /// <summary>The look the field is drawn in (the level's theme), and the sea's renderer to tint with it.</summary>
+        GameDataLoader.Look look;
+        Renderer seaR;
+
+        void SetLook(string id)
+        {
+            look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
+            if (seaR != null) seaR.sharedMaterial = Materials.Get(Color.Lerp(look.Water, Color.black, .12f));
+            var cam = Camera.main; if (cam != null) cam.backgroundColor = Color.Lerp(look.SkyTop, look.SkyBot, .35f);
+        }
+
         void SetField(Field f)
         {
+            if (look == null) SetLook("meadow");
             Battle.Map = f;
             tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear(); hiveBits.Clear(); cageBits.Clear();
             turnBeam = whirlSwirl = null; trapHeads.Clear(); gunBarrels.Clear();
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
-            var grass = Materials.Get(Hex(0x7cc35a));
+            var grass = Materials.Get(look.Grass);
             foreach (var c in f.Circles)
             {
                 var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -1694,7 +1707,7 @@ namespace BattleSim
             sea.name = "Sea";
             sea.transform.localScale = new Vector3(40, 1, 40);
             sea.transform.position = new Vector3(0, (float)Battle.WaterY, 0);
-            sea.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x2f8fd0));
+            seaR = sea.GetComponent<Renderer>(); SetLook("meadow");
 
             ghost = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
             ghost.name = "Ghost";
@@ -1722,7 +1735,7 @@ namespace BattleSim
             var cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Hex(0x9fd6f2);
+            cam.backgroundColor = Color.Lerp(look.SkyTop, look.SkyBot, .35f);
             cam.fieldOfView = 45;
             // the blue side (z > 0) is the player's: it stands nearest the camera, at the bottom of the screen
             bool portrait = Screen.height > Screen.width;
