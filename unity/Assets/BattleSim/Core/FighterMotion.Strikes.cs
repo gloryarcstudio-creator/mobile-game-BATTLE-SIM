@@ -77,6 +77,12 @@ namespace BattleSim.Core
         {
             held = holds ? Stance.Mix(held, want, Math.Min(1, dt * (atk > 0 ? 38 : 16))) : want; holds = true; aR = held.Arm;
             if (atk > 0) held.Way = want.Way;
+            Lay(held);
+        }
+
+        /// <summary>Lays such a pose over the one he stands in.</summary>
+        void Lay(in Stance held)
+        {
             Arm(armR, elbR, held.Arm, held.Bend); armR.RZ = (float)held.Side;
             if (held.Both > .01) { double e = held.Both, al = armL.RX, el = elbL.RX; Arm(armL, elbL, held.ArmL, held.BendL); armL.RX = (float)(al + (armL.RX - al) * e); elbL.RX = (float)(el + (elbL.RX - el) * e); armL.RZ += (float)((held.SideL - armL.RZ) * e); }
             wriR.RX = (float)held.Wrist; body.RY += (float)held.Twist; body.RX += (float)held.Lean; Footed(held.Lean * .8, 0); body.Z += (float)held.Push;

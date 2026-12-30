@@ -144,6 +144,7 @@ namespace BattleSim.Core
                 else if (won) to = .62;
                 else if (atk > 0) to = .78;
             }
+            else if (drowsy > .05) { to = 1 - .92 * drowsy; rate = 9; }
             Open = (float)To(Open, to, dt, rate);
             bool still = f != null && (dead || f.IceT > 0 || f.StoneT > 0); double lid = still ? 1 : 1 - .92 * Sin(blink * Math.PI), y = Math.Max(.08, Math.Min(Open, Open * lid));
             eyes.SY *= (float)y; double wide = 1 + .12 * (1 - Clamp(y)) + .3 * Math.Max(0, Open - 1); eyes.SX *= (float)wide;
@@ -245,6 +246,7 @@ namespace BattleSim.Core
             else if (rig == "rider") Rider(f, dt);
             else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f); }
             else Beast(f, dt);
+            drowsy = 0; if (f == null) Wait(dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
         }
 

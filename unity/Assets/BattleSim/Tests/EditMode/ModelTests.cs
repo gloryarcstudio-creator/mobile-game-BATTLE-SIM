@@ -127,6 +127,25 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void WaitingTheyKeepThemselvesBusy()
+        {
+            var bad = new List<string>(); int moved = 0;
+            foreach (var id in data.Order)
+            {
+                var m = models[id]; int body = m.Find("body"), head = m.Find("headB") < 0 ? m.Find("headP") : m.Find("headB"); if (body < 0) continue;
+                var mo = new FighterMotion(m, id, 4) { Race = data.Unit(id).Race ?? "people" }; double most = 0, far = 0; float[] was = null, first = null;
+                for (int i = 0; i < 60 * 40; i++)
+                {
+                    mo.Step(null, 1 / 60.0); var now = new float[8]; for (int k = 0; k < 2; k++) { if (k == 1 && head < 0) continue; var p = mo.Bones[k == 0 ? body : head]; FighterMotion.Turn(p.RX, p.RY, p.RZ, out now[k * 4], out now[k * 4 + 1], out now[k * 4 + 2], out now[k * 4 + 3]); }
+                    double Apart(float[] q) { double w = 0; for (int k = 0; k < (head < 0 ? 1 : 2); k++) { double d = 0; for (int a = 0; a < 4; a++) d += now[k * 4 + a] * q[k * 4 + a]; w = Math.Max(w, 2 * Math.Acos(Math.Min(1, Math.Abs(d)))); } return w; }
+                    first = first ?? now; if (was != null) most = Math.Max(most, Apart(was)); far = Math.Max(far, Apart(first)); was = now;
+                }
+                if (most > .3) bad.Add($"{id}: {most:0.00}"); if (far > .3) moved++;
+            }
+            Assert.That(bad, Is.Empty, "nobody jerks"); Assert.That(moved, Is.GreaterThan(100));
+        }
+
+        [Test]
         public void NobodyFallsApartInAFight()
         {
             foreach (var kv in models)
@@ -191,7 +210,7 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double left = 9, right = -9, jump = 0, was = double.NaN;
                 for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[t[2]].RY; left = Math.Min(left, y); right = Math.Max(right, y); if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(y - was)); was = y; }
                 var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 400; i++) { still.Step(null, 1 / 60.0); double y = still.Bones[t[0]].RY + still.Bones[t[1]].RY + still.Bones[t[2]].RY; low = Math.Min(low, y); high = Math.Max(high, y); }
-                TestContext.WriteLine($"{k}: {left:0.00} to {right:0.00} at a run, jump {jump:0.00}, {low:0.00} to {high:0.00} at rest"); Assert.That(right - left, Is.GreaterThan(.1), k); Assert.That(jump, Is.LessThan(.25), k); Assert.That(high - low, Is.InRange(.15, 1.2), k);
+                TestContext.WriteLine($"{k}: {left:0.00} to {right:0.00} at a run, jump {jump:0.00}, {low:0.00} to {high:0.00} at rest"); Assert.That(right - left, Is.GreaterThan(.1), k); Assert.That(jump, Is.LessThan(.25), k); Assert.That(high - low, Is.InRange(.15, 2.4), k); // more when he tries a blow to pass the time
             }
         }
 
@@ -264,7 +283,7 @@ namespace BattleSim.Tests
                 var still = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; double a = 0; for (int i = 0; i < 240; i++) { still.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(still); if (Math.Abs(l) > Math.Abs(a)) a = l; } }
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double hi = -9, lo = 9;
                 for (int i = 0; i < 140; i++) { b.Tick(); mo.Step(f, Battle.Step); if (i > 30 && i % 2 == 0 && f.Y < .01) { double l = Low(mo); hi = Math.Max(hi, l); lo = Math.Min(lo, l); } }
-                if (Math.Abs(a) > .03 || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk");
+                if (a < -.03 || a > .12 /* he may hop on his toes while he waits */ || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk");
             }
             Assert.That(bad, Is.Empty);
         }

@@ -75,6 +75,14 @@ static class Preview
         {
             var ids = a.Length > 2 ? a[2].Split(',') : data.Order.ToArray(); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[" + string.Join(",", ids.Select(t => { var m = new FighterMotion(Of(t), t, 1) { Race = data.Unit(t).Race ?? "people" }; m.Step(null, 0); m.Step(null, 1.0 / 30); return "{\"u\":[" + One(t, 0, 0, 0, 0, 0, m, false) + "],\"a\":[]}"; })) + "]}"); return;
         }
+        if (a[1] == "waiting") // they wait for the battle: <types> <secs> <rate> [habit]; with a habit all do that at once
+        {
+            var ids = a[2].Split(','); var all = ids.Select((t, i) => new FighterMotion(Of(t), t, i + 1) { Race = data.Unit(t).Race ?? "people" }).ToArray(); int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3]) * rate); var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":[");
+            void Set(FighterMotion m, string field, object v) => typeof(FighterMotion).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(m, v);
+            foreach (var m in all) { m.Step(null, 0); if (a.Length > 5) { Set(m, "habit", Enum.Parse(typeof(FighterMotion).GetNestedType("Fidget", System.Reflection.BindingFlags.NonPublic), a[5])); Set(m, "restT", 0.0); Set(m, "restLen", a[5] == "Doze" ? 5.0 : a[5] == "Swing" ? 1.9 : a[5] == "Twirl" ? 1.5 : a[5] == "Hop" || a[5] == "Crack" ? 2.2 : 3.0); } }
+            for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { all[i].Step(null, 1.0 / rate); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i], false)); } text.Append("],\"a\":[]}"); }
+            File.WriteAllText(a[0], text.Append("]}").ToString()); return;
+        }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
         if (a[1] == "scene")
