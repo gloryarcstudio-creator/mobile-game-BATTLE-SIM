@@ -146,6 +146,22 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheBowstringGoesWithTheHand()
+        {
+            foreach (var id in new[] { "archer", "ranger", "hawkeye", "were" })
+            {
+                var m = models[id]; int cord = m.Find("string"), nock = m.Find("nock"); Assert.That(Math.Min(cord, nock), Is.GreaterThan(0), id); double rest = m.Bones[cord].Pos[2];
+                var b = new Battle(data, 4); b.Add(new Placement(id, 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); double most = 0, last = 0; int shots = 0, bare = 0, was = f.Blows;
+                for (int i = 0; i < 60 * 8 && !b.Over && !f.Dead && !f.Shifted; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double back = rest - mo.Bones[cord].Z; most = Math.Max(most, back);
+                    if (f.Blows != was) { was = f.Blows; if (last > .15) shots++; if (mo.Bones[nock].Off) bare++; } last = back;
+                }
+                TestContext.WriteLine($"{id}: drawn {most:0.00}, {shots} shots with the string drawn, {bare} arrows gone"); Assert.That(most, Is.InRange(.25, .6), id); Assert.That(shots, Is.GreaterThan(1), id); Assert.That(bare, Is.GreaterThanOrEqualTo(shots), id);
+            }
+        }
+
+        [Test]
         public void NobodyFallsApartInAFight()
         {
             foreach (var kv in models)

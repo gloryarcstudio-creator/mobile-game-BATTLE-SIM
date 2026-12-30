@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BattleSim.Core
 {
@@ -89,6 +90,60 @@ namespace BattleSim.Core
             if (held.Aim > .01) Point(held.Way, held.Aim);
             if (held.Crouch > .01) Knees(held.Crouch * .7);
             legL.RX -= (float)(.28 * held.Step); kneeL.RX += (float)(.25 * held.Step); legR.RX += (float)(.22 * held.Step);
+        }
+
+        /* ---- throws ---- */
+
+        enum Hurl { Over, Net, Bowl, Dart, Flick, Nod }
+
+        static readonly Dictionary<string, Hurl> Hurls = new Dictionary<string, Hurl>
+        {
+            ["axer"] = Hurl.Over, ["bee"] = Hurl.Over, ["puffball"] = Hurl.Over, ["slinger"] = Hurl.Over, ["remora"] = Hurl.Over, ["netter"] = Hurl.Net, ["hurler"] = Hurl.Bowl, ["planer"] = Hurl.Dart, ["shard"] = Hurl.Flick, ["sunflower"] = Hurl.Nod
+        };
+        double raised; // how far an archer leans back to shoot high
+
+        double grip, hum = 9; // how firmly he holds the string; how long ago he let go
+
+        /// <summary>The string goes with his hand, the arrow lies on it and points past the bow; let go, the string snaps back and hums.</summary>
+        void Bowstring(Fighter f, double dt)
+        {
+            if (cord == none) return; int at = Model.Find("string"); double rest = Model.Bones[at].Pos[2], cd = f?.Cd ?? 0, CD = f?.Def.Cooldown ?? 1, gone = (CD - cd) / CD; bool ready = f != null && !dead && !wolf && aim > .5 && (atk > 0 ? 1 - atk > .55 && CD < 1.1 : gone > (CD < 1.1 ? .3 : .6));
+            if (atk > 0 && grip > .3 && !ready) { grip = 0; hum = 0; } hum += dt; grip = To(grip, ready ? 1 : 0, dt, 11); nock.Off = !ready;
+            double hx = 0, hy = -.29, hz = .03; Carry(elbR, ref hx, ref hy, ref hz); Carry(armR, ref hx, ref hy, ref hz); // his hand, as the trunk sees it
+            double[] o = Off(0, 0, 0), ex = Off(1, 0, 0), ey = Off(0, 1, 0), ez = Off(0, 0, 1); double Along(double[] e) => (hx - o[0]) * (e[0] - o[0]) + (hy - o[1]) * (e[1] - o[1]) + (hz - o[2]) * (e[2] - o[2]);
+            double x = Clamp(Along(ex), -.12, .12), y = Clamp(Along(ey), -.12, .12), z = Clamp(Along(ez), rest - .5, rest), buzzing = hum < .5 ? Math.Exp(-hum * 11) * Sin(hum * 95) * .06 : 0;
+            cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(rest + (z - rest) * grip + buzzing); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z);
+        }
+
+        /// <summary>A point of the bow, as the trunk sees it.</summary>
+        double[] Off(double x, double y, double z)
+        {
+            for (int i = Model.Find("bow"), b = Model.Find("body"); i > b && i >= 0; i = Model.Bones[i].Parent) Carry(Bones[i], ref x, ref y, ref z);
+            return new[] { x, y, z };
+        }
+
+        /// <summary>Something thrown: the other hand points at the foe, the whole body goes after the arm.</summary>
+        void Fling(double dt, double sw, double rest = -.42)
+        {
+            Stance from, to; Hurls.TryGetValue(k, out var way);
+            switch (way)
+            {
+                case Hurl.Net: // both hands, spun out from the hip
+                    from = new Stance { Arm = -.9, Side = .75, Bend = .7, Both = 1, ArmL = -1.1, SideL = .45, BendL = .5, Twist = .75, Lean = .05, Crouch = .9 }; to = new Stance { Arm = -1.75, Side = .3, Bend = .05, Both = 1, ArmL = -1.7, SideL = -.35, BendL = .05, Twist = -.35, Lean = .2, Push = .2, Step = 1.2, Hop = .04 }; break;
+                case Hurl.Bowl: // rolled along the ground
+                    from = new Stance { Arm = .85, Side = .2, Bend = .1, Both = 1, ArmL = -1.35, SideL = -.2, BendL = .1, Twist = .5, Lean = .16, Crouch = .9 }; to = new Stance { Arm = -1.75, Side = .02, Bend = .05, Both = 1, ArmL = .45, SideL = -.7, BendL = .2, Twist = -.3, Lean = .48, Push = .3, Crouch = 1.5, Step = 1.3 }; break;
+                case Hurl.Dart: // a paper plane wants a light hand
+                    from = new Stance { Arm = -2.35, Side = .3, Bend = 1.35, Both = .7, ArmL = -1.45, SideL = -.2, BendL = .1, Twist = .4, Lean = -.12 }; to = new Stance { Arm = -1.6, Side = .02, Both = .7, ArmL = .35, SideL = -.45, BendL = .2, Twist = -.35, Lean = .16, Push = .16, Step = 1, Hop = .05 }; break;
+                case Hurl.Flick: // from the other shoulder, right and left in turn
+                    from = new Stance { Arm = -1.7, Side = -.75, Bend = 1.6, Both = 1, ArmL = -.9, SideL = -.2, BendL = 1, Twist = -.5, Lean = .02, Crouch = .4 }; to = new Stance { Arm = -1.5, Side = .75, Bend = .02, Both = 1, ArmL = -.6, SideL = -.35, BendL = 1, Twist = .4, Lean = .12, Push = .1, Step = .9 }; if (blow % 2 == (atk > 0 ? 1 : 0)) { from = from.Other(); to = to.Other(); } break;
+                case Hurl.Nod: // the seeds fly out of the flower's face
+                    from = new Stance { Arm = -.15, Side = .5, Bend = .5, Both = 1, ArmL = -.15, SideL = -.5, BendL = .5, Lean = -.28, Crouch = .3 }; to = new Stance { Arm = .55, Side = .6, Bend = .3, Both = 1, ArmL = .55, SideL = -.6, BendL = .3, Lean = .3, Push = .08, Crouch = .6 }; break;
+                default: // over the shoulder
+                    from = new Stance { Arm = -3.35, Side = .3, Bend = 1.35, Both = 1, ArmL = -1.6, SideL = -.12, BendL = .05, Twist = .65, Lean = -.22, Push = -.06, Crouch = .3 }; to = new Stance { Arm = -.8, Side = -.2, Bend = .05, Both = 1, ArmL = .5, SideL = -.35, BendL = .5, Twist = -.6, Lean = .36, Push = .25, Step = 1.5 }; break;
+            }
+            double u = 1 - atk; var guarding = new Stance { Arm = rest + sw * .55, Side = .07, Bend = .55, ArmL = atk > 0 ? to.ArmL : from.ArmL, SideL = atk > 0 ? to.SideL : from.SideL, BendL = atk > 0 ? to.BendL : from.BendL };
+            Take(dt, atk > 0 ? Stance.Mix(Stance.Mix(from, to, Ease(u / .24)), guarding, Ease((u - .45) / .55)) : Stance.Mix(guarding, from, wind));
+            if (special > 0) { double p = Sin(Math.Min(1, special) * Math.PI); Arm(armL, elbL, armL.RX + elbL.RX + (-2.3 - armL.RX - elbL.RX) * p, .3 * (1 - p)); Arm(armR, elbR, armR.RX + elbR.RX + (-2.3 - armR.RX - elbR.RX) * p, .3 * (1 - p)); body.RX -= (float)(.12 * p); }
         }
 
         /* ---- spells ---- */

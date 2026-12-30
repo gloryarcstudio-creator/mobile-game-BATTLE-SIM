@@ -192,7 +192,7 @@ window.ModelKit = (() => {
         m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.b0.push(b0); m.b1.push(b1); m.w.push(w); m.c.push(o.vcol ? o.vcol(k/3, s) : c0); m.t.push(t); m.k.push(kd); }
       for(const i of s.i) m.i.push(i + f); };
     const ctx = {add, eyesAt, covered, type, rig, race, facet, parts, emit, W, bones, by, head:headW && {c:V(headW.p.x, headW.neck, headW.p.z)}, headW, headB, human};
-    if(CLOTHED.has(type)) drape(ctx);
+    if(CLOTHED.has(type)) drape(ctx); if(human && by('bow') > 0) strung(ctx);
     if(GAITS[type]) fourLegs(ctx); if(type === 'rider' || type === 'steppe'){ bridle(ctx); horseman(ctx); }
     if(PLUMED[type]) plumes(ctx); if(LEATHER[type]) leather(ctx); if(CRAWLERS[type]){ crawl(ctx); bugs(ctx); } if(type === 'kraken') arms(ctx);
     if(race === 'shroom' && human){ for(const e of new Set(parts.filter(p => p.eye).map(p => p.eye))) e.y += .16*head.scale.y; caps(ctx); } if(VANED[type]) vanes(ctx); if(type === 'skeleton' || type === 'bones') ribs(ctx); if(human) yoke(ctx); if(type === 'sunflower') petals(ctx); if(race === 'flora' && human) foliage(ctx); if(race === 'shroom' && human) veil(ctx); if(race === 'gem' && human) jewels(ctx); if(race === 'gear' && human) clockwork(ctx); if(race === 'paper' && human) folds(ctx); if(race === 'paper' && human || type === 'secondhand') sashes(ctx); if(type === 'colossus') pillar(ctx); if(type === 'bear') belly(ctx); if(type === 'icegolem'){ emit(moved(hard(ball(.44, .3, .3, 1)), 0, 1.47, -.01), I4(), by('body'), 0x9fd0ea, 0x9fd0ea, {team:0}); if(!LOD) for(const sg of [-1, 1]) for(const [n, dx, y, z, l, w, rz, c] of [[0, .06, .12, 0, .36, .12, -.5, 0xc4ecfc], [0, .16, .04, .05, .28, .1, -1.0, 0x8ed4f2], [0, .05, .08, -.12, .3, .1, -.4, 0xe4f7ff]]) emit(moved(hard(turned([[-l/2, .72, 1], [l*.16, 1, 1], [l/2, 0]], 6, w, w, true)), sg*dx, y, z, z*2, 0, sg*rz), I4(), by(sg < 0 ? 'armR' : 'armL'), c, c, {team:0, bend:'top'}); } if(BRAWNY[type]) brawn(ctx); if(human) forge(ctx); if(type === 'hammer' || type === 'rider') heavy(ctx); if(human) features(ctx); if(TAILS[type]) wag(ctx); if(FIRES[type]) fires(ctx); if(type === 'varan') sail(ctx); if(type === 'ghost' || type === 'genie') wisp(ctx); if(race === 'jelly' && !human) quiver(ctx); if(head) beard(ctx); if(human) clothe(ctx); if(race === 'gem' && human) brooch(ctx); if(type === 'catapult' || type === 'ballista') cart(ctx); if(type === 'shield' || type === 'warden') board(ctx); if(type === 'angler' || type === 'frostmason') smock(ctx); if(human){ mantle(ctx); hood(ctx); crest(ctx); } if(type === 'pinata') fringes(ctx); if(type === 'angler') warm(ctx);
@@ -209,6 +209,16 @@ window.ModelKit = (() => {
     if(human) extras(ctx);
     /* into the space of the whole model, standing in its rest pose */
     rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
+  }
+
+  /* ---- a bow: the string is drawn back by the hand (bone `string`) with an arrow on it (bone `nock`) ---- */
+  function strung(x){
+    const b = x.by('bow'), old = x.parts.filter(p => p.bone === b && p.kind === 'box' && Math.max(p.sx, p.sy, p.sz) > .4 && Math.min(p.sx, p.sy, p.sz) < .03); if(!old.length) throw new Error('no string on the bow of ' + x.type);
+    const L = Math.max(old[0].sx, old[0].sy, old[0].sz)/2, z = V().setFromMatrixPosition(old[0].R).z, F = new THREE.Matrix4(), str = x.add('string', null, b, V(0, 0, z)), nock = x.add('nock', null, str, V()), col = old[0].c0; for(const p of old) p.skip = true;
+    const one = (line, seg) => tube(line, seg, [{c0:0, c1:0}])[0].s, s = one([[0, L, z, .008], [0, L*.5, z, .008], [0, 0, z, .008], [0, -L*.5, z, .008], [0, -L, z, .008]], LOD ? 3 : 4); x.emit(s, F, b, col, col, {skin:k => { const w = Math.min(1, Math.abs(s.p[k*3 + 1])/L); return w > .5 ? [b, str, w] : [str, b, 1 - w]; }});
+    const on = {skin:() => [nock, nock, 1]}, put = (q, c, k = {}) => x.emit(q, F, b, c, c, Object.assign({}, on, k)), far = z + .88;
+    put(one([[0, 0, z, .013], [0, 0, far, .013]], LOD ? 3 : 5), 0xb98a4e); put(one([[0, 0, far - .02, .03], [0, 0, far + .1, .002]], LOD ? 3 : 4), 0xd6dce4, {k:1});
+    if(!LOD) for(const a of [0, 2.1, 4.2]){ const c = Math.cos(a), n = Math.sin(a); put(one([[c*.012, n*.012, z + .03, .006], [c*.05, n*.05, z + .05, .008], [c*.045, n*.045, z + .13, .008], [c*.012, n*.012, z + .19, .004]], 3), 0xd9483b); }
   }
 
   /* ---- a saddle cloth: the prototype's boxes stood half inside the round bodies; this one lies over the back and hangs down the sides ---- */
