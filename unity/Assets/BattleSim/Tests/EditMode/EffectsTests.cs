@@ -32,5 +32,19 @@ namespace BattleSim.Tests
             }
             Assert.That(tris, Is.LessThan(16000)); Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
         }
+
+        [Test]
+        public void EveryArtIsSeen()
+        {
+            // the battle notes what is to be seen, and Effects knows how to draw every name it uses
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var code = TestFiles.Read("Core/Battle.cs");
+            var names = System.Text.RegularExpressions.Regex.Matches(code, "Show\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().ToList(); Assert.That(names.Count, Is.GreaterThan(30));
+            foreach (var n in names)
+            {
+                var b = new Battle(data, 1); b.Add(new Placement("brawler", 0, 0, 9)); b.Flares = new List<Battle.Flare> { new Battle.Flare(n, 0, 0, 0, 1.5, 0, 1.6) }; var fx = new Effects(); int most = 0;
+                for (int i = 0; i < 40; i++) { fx.Step(b, 1 / 60.0); most = Math.Max(most, fx.Count); }
+                Assert.That(b.Flares, Is.Empty); Assert.That(most, Is.GreaterThan(2), n);
+            }
+        }
     }
 }

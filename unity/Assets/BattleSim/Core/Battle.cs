@@ -219,6 +219,13 @@ namespace BattleSim.Core
         /// </summary>
         public List<string> Cues;
         internal void Cue(string sound) { if (Cues != null && Cues.Count < 48) Cues.Add(sound); }
+        /// <summary>What is to be seen of someone's art or of a burst: what, where, how wide, which way.</summary>
+        public readonly struct Flare { public readonly string What; public readonly double X, Y, Z, R, Face, Head; public Flare(string what, double x, double y, double z, double r, double face, double head) { What = what; X = x; Y = y; Z = z; R = r; Face = face; Head = head; } }
+        /// <summary>The same for the eye (Effects): null and silent unless someone draws the battle, emptied by him, never read by the rules.</summary>
+        public List<Flare> Flares;
+        internal void Show(string what, double x, double y, double z, double r = 0, double face = 0, double head = 1.6) { if (Flares != null && Flares.Count < 64) Flares.Add(new Flare(what, x, y, z, r, face, head)); }
+        /// <summary>r: how far it reaches; 0: about himself.</summary>
+        internal void Show(string what, Fighter u, double r = 0, double face = 0) { if (Flares != null) Show(what, u.X, u.Y, u.Z, r > 0 ? r : u.R, face != 0 ? face : u.Face, Fighter.HeadH(u)); }
         int seldom;
         /// <summary>For what happens at every shot: heard one time in three.</summary>
         internal void CueSeldom(string sound) { if (Cues != null && seldom++ % 3 == 0) Cue(sound); }
@@ -429,7 +436,7 @@ namespace BattleSim.Core
         void Shatter(Fighter u, Fighter src)
         {
             // the shards burst: shBurst to him, half of it to his friends within shBurstR; a blow from within (no armour dulls it)
-            Cue("shatter"); var D = Data.Unit("shard"); double x = u.X, z = u.Z, R0 = D.Stat("shBurstR");
+            Cue("shatter"); var D = Data.Unit("shard"); double x = u.X, z = u.Z, R0 = D.Stat("shBurstR"); Show("shards", u, R0);
             var near = alive[u.Team].Where(v => v != u && !v.Dead && !v.Under && v.Inside == null && !v.Def.Has("ethereal") && Sq(v.X - x, v.Z - z) < (R0 + v.R) * (R0 + v.R)).ToList();
             u.Hurt(D.Stat("shBurst") * Rand(.9, 1.1), .01, 0, .6, 0, false, src);
             foreach (var v in near) if (!v.Dead) { double dx = v.X - x; v.Hurt(D.Stat("shBurst") * .5 * Rand(.9, 1.1), dx != 0 ? dx : .01, v.Z - z, .8, 0, false, src); }
@@ -482,7 +489,7 @@ namespace BattleSim.Core
         public readonly List<Candy> Candies = new List<Candy>();
         internal void DropCandy(Fighter u)
         {
-            Cue("candy"); double x = u.X, z = u.Z;
+            Cue("candy"); Show("confetti", u); double x = u.X, z = u.Z;
             for (int k = 0; k < 4; k++) { double a = Rand(0, Math.PI * 2), r = Rand(1, 2.2), cx = u.X + Math.Sin(a) * r, cz = u.Z + Math.Cos(a) * r; if (OnGround(cx, cz)) { x = cx; z = cz; break; } }
             Candies.Add(new Candy { Team = u.Team, Src = u, X0 = u.X, Z0 = u.Z, X = x, Z = z });
         }
@@ -536,7 +543,7 @@ namespace BattleSim.Core
 
         void DruseBurst(Fighter u)
         {
-            Cue("shatter"); // the druse's crystals burst: growDmg and a hard shove to every foe within growR; he is bare again
+            Cue("shatter"); Show("shards", u, u.Def.Stat("growR")); // the druse's crystals burst: growDmg and a hard shove to every foe within growR; he is bare again
             var d = u.Def; double R0 = d.Stat("growR"); u.gN = 0; u.Attacking = .3;
             foreach (var f in alive[1 - u.Team].ToList())
             {
@@ -682,7 +689,7 @@ namespace BattleSim.Core
         /// <summary>The clock rings: every foe of its maker within alarmR of it is struck and thrown out.</summary>
         void RingAlarm(Alarm a)
         {
-            Cue("bell"); var d = a.By.Def; double R0 = d.Stat("alarmR");
+            Cue("bell"); if (a.V.Dead || a.V.Removed) Show("chime", a.X, .6, a.Z, a.By.Def.Stat("alarmR")); else Show("chime", a.V, a.By.Def.Stat("alarmR")); var d = a.By.Def; double R0 = d.Stat("alarmR");
             if (a.V.AlarmA == a) a.V.AlarmA = null;
             foreach (var v in alive[1 - a.By.Team].ToList())
             {
@@ -728,7 +735,7 @@ namespace BattleSim.Core
                 c.Raised = true; c.Removed = true;
             }
             rv.Attacking = .8;
-            Cue("chime"); return true;
+            Cue("chime"); Show("bless", rv); return true;
         }
 
         /// <summary>A skeleton's bones stand up where it fell (once): not from the sea, nor when a hammer or a stomp crushed them.</summary>
@@ -1486,7 +1493,7 @@ namespace BattleSim.Core
                     if (u.Dead || u.Removed || u.Under || u.Inside != null || u.ClingTo != null || u.ClungBy() != null || u.Arc != null || u.Def.Has("fly") || u.Def.Has("decoy") || u.Rooted || u.Net > 0 || u.RootT > 0 || u.Y >= .3 || u.PtT > Time) continue;
                     if (Sq(u.X - p.x, u.Z - p.z) >= Field.PtR * Field.PtR) continue;
                     var (x, z, ox, oz) = PtOut(Field.PtP[1 - i], ptN);
-                    Cue("blink"); u.X = x; u.Z = z; u.KX = u.KZ = 0; u.VY = 0; u.Y = 0; u.MoveX = u.MoveZ = 0; u.Face = Math.Atan2(ox, oz);
+                    Cue("blink"); Show("blink", u); Show("blink", x, 0, z, u.R); u.X = x; u.Z = z; u.KX = u.KZ = 0; u.VY = 0; u.Y = 0; u.MoveX = u.MoveZ = 0; u.Face = Math.Atan2(ox, oz);
                     u.Target = null; u.Retarget = 0; u.PtT = Time + Field.PtSafe; ptN++;
                 }
             }
@@ -1902,7 +1909,7 @@ namespace BattleSim.Core
             if (!OnGround(x, z)) { x = q.X; z = q.Z; }
             var a0 = Add(new Placement("ant", q.Team, x, z));
             a0.Master = q; a0.Face = q.Face;
-            Cue("pop"); q.Attacking = .8; q.Hatched++;
+            Cue("pop"); Show("pop", a0); q.Attacking = .8; q.Hatched++;
             q.BroodT = q.Def.Stat("brood");
         }
 
@@ -1973,7 +1980,7 @@ namespace BattleSim.Core
         /// <summary>A slimelet jumps out at the wounded slime's side (where that is off the land, at his feet), and the slime shrinks a little.</summary>
         void Bud(Fighter u)
         {
-            u.Budded = true; Cue("pop"); double a = u.Face + 1.6;
+            u.Budded = true; Cue("pop"); Show("goo", u); double a = u.Face + 1.6;
             double x = u.X + Math.Sin(a) * .9, z = u.Z + Math.Cos(a) * .9; if (!OnGround(x, z)) { x = u.X; z = u.Z; }
             var g = Add(new Placement(u.Def.Texts["splitOf"], u.Team, x, z));
             g.Master = u; g.Face = u.Face; g.VY = 4;
@@ -1983,7 +1990,7 @@ namespace BattleSim.Core
         void Sprout(Fighter u)
         {
             u.Sprouted = true;
-            if (u.Y < -.2 || !OnGround(u.X, u.Z)) return; Cue("pop");
+            if (u.Y < -.2 || !OnGround(u.X, u.Z)) return; Cue("pop"); Show("pop", u);
             int n = (int)u.Def.Stat("spawnN");
             for (int i = 0; i < n; i++)
             {
@@ -2040,7 +2047,7 @@ namespace BattleSim.Core
         /// <summary>Every foe in the ring is hurt (less toward the edge) and thrown back from its heart; a hidden foe there is shown.</summary>
         void CometHit(Comet c)
         {
-            Cue("cometHit"); int hits = 0; var s = c.Src; var d = s.Def;
+            Cue("cometHit"); Show("star", c.X, 0, c.Z, c.R); int hits = 0; var s = c.Src; var d = s.Def;
             foreach (var v in alive[1 - c.Team].ToList())
             {
                 if (v.Dead || v.Under || v.Inside != null) continue;
@@ -2166,7 +2173,7 @@ namespace BattleSim.Core
         /// <summary>A barrel-man blows up: foes near him are hurt and thrown, friends only pushed; he is gone.</summary>
         internal void Explode(Fighter u)
         {
-            Cue("boom"); int hits = 0; var d = u.Def;
+            Cue("boom"); Show("blast", u, u.Def.Stat("aoe")); int hits = 0; var d = u.Def;
             double aoe = d.Stat("aoe"), knock = d.Stat("knock"), lift = d.Stat("lift");
             foreach (var v in Fighters.ToList())
             {
@@ -2371,7 +2378,7 @@ namespace BattleSim.Core
                         double dx = u.X - p.TX, dz = u.Z - p.TZ;
                         if (dx * dx + dz * dz < (p.Aoe + u.R) * (p.Aoe + u.R)) u.Hurt(p.Damage * Rand(.85, 1.15), dx != 0 ? dx : .01, dz, .5, 0, true, p.Source);
                     }
-                    Cue("pop"); var s0 = p.Source;
+                    Cue("pop"); Show("goo", p.TX, 0, p.TZ, p.Aoe); var s0 = p.Source;
                     if (Fighters.Count(a => a.Master == s0 && !a.Dead && !a.Removed) < s0.Def.Stat("lobMax"))
                     {
                         var g = Add(new Placement("slimelet", p.Team, p.TX, p.TZ));
@@ -2540,7 +2547,7 @@ namespace BattleSim.Core
         /// <summary>The chief's war cry: every close foe is hurt and thrown straight away from him, harder the closer.</summary>
         internal void Roar(Fighter u, List<Fighter> near)
         {
-            Cue("horn"); Cue("stomp"); if (near.Count >= 4) Say("Рёв Вождя!", u.Team, 2); HoldBreath(1, 1, .06); var d = u.Def;
+            Cue("horn"); Cue("stomp"); Show("roar", u, u.Def.Stat("roarR")); if (near.Count >= 4) Say("Рёв Вождя!", u.Team, 2); HoldBreath(1, 1, .06); var d = u.Def;
             double R0 = d.Stat("roarR");
             u.Attacking = .7;
             foreach (var f in near)
@@ -2591,7 +2598,7 @@ namespace BattleSim.Core
         /// <summary>The hammer lands: the nearest foes (up to cleave) in a short arc in front, armour ignored, a shield's stance broken.</summary>
         internal void Smash(Fighter u)
         {
-            Cue("smash"); var d = u.Def;
+            Cue("smash"); Show("slam", u.X + Math.Sin(u.Face) * (u.R + 1.1), u.Y, u.Z + Math.Cos(u.Face) * (u.R + 1.1), 1.3); var d = u.Def;
             double fx = Math.Sin(u.Face), fz = Math.Cos(u.Face);
             var hits = new List<(double dd, Fighter v, double dx, double dz)>();
             foreach (var v in alive[1 - u.Team])
@@ -3080,7 +3087,7 @@ namespace BattleSim.Core
             if (Def.Stats.ContainsKey("lull") && LulT > 0 && amount > 0 && (knock > 0 || lift > 0 || ranged)) { if (LulT > .3) b.Cue("snap"); LulT = 0; lulW = Math.Max(lulW, .4); } // a blow or a shot breaks the harpist's tune
             if (SleepT > 0 && (knock > 0 || lift > 0 || ranged)) { amount *= 2; SleepT = 0; Wake = Math.Max(Wake, .3); } // a blow or a shot wakes a sleeper and lands twice as hard
             if (Def.Has("chillHit") && src != null && src != this && !ranged && knock > 0 && src.Team != Team && !src.Dead && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 1.5) * (R + src.R + 1.5)) src.Frost(this); // who strikes the ice golem is frosted
-            if (IceT > 0) { amount *= Brittle; if (knock >= 2 || lift > 0) { IceT = 0; b.Cue("shatter"); } } // frozen, a foe takes harder blows; a heavy one shatters the ice
+            if (IceT > 0) { amount *= Brittle; if (knock >= 2 || lift > 0) { IceT = 0; b.Cue("shatter"); b.Show("ice", this); } } // frozen, a foe takes harder blows; a heavy one shatters the ice
             if (Def.Stats.ContainsKey("thorns") && !ranged && amount > 0 && src != null && src != this && !src.Dead && !src.Removed && src.Team != Team && !src.Def.Stats.ContainsKey("thorns") && Battle.Sq(src.X - X, src.Z - Z) < (R + src.R + 2.5) * (R + src.R + 2.5))
             {
                 // a blow struck close in pricks the striker back
@@ -3163,7 +3170,7 @@ namespace BattleSim.Core
         /// <summary>The old skin splits: she leaps out of it away from the blow, winged and quicker, with molt of her health and her banes shaken off.</summary>
         void Molt(double dx, double dz)
         {
-            b.Cue("pop"); var d = Def;
+            b.Cue("pop"); b.Show("pop", this); var d = Def;
             Molted = true; Hp = MaxHp * d.Stat("molt"); Speed *= d.Stat("moltSpd"); Attacking = 0; Target = null;
             if (BurnT > .02) BurnT = .02;
             if (VenomT > .02) VenomT = .02;
@@ -3186,7 +3193,7 @@ namespace BattleSim.Core
         internal void PopMirage(bool fade)
         {
             Remove();
-            if (fade) return; b.Cue("poof");
+            if (fade) return; b.Cue("poof"); b.Show("mirage", this);
             var D = Def;
             foreach (var v in b.Alive(1 - Team))
             {
@@ -3256,7 +3263,7 @@ namespace BattleSim.Core
         /// <summary>Out it comes a few paces before the worm (or where the worm fell), slimed and dazed.</summary>
         void Spit(Fighter w)
         {
-            b.Cue("spit"); Under = false; Inside = null; if (w.Gulp == this) w.Gulp = null;
+            b.Cue("spit"); b.Show("goo", w); Under = false; Inside = null; if (w.Gulp == this) w.Gulp = null;
             double x = w.X + Math.Sin(w.Face) * (w.R + 1.4), z = w.Z + Math.Cos(w.Face) * (w.R + 1.4);
             if (w.Dead || !Battle.OnGround(x, z)) { x = w.X; z = w.Z; }
             X = x; Z = z; Y = .6; VY = 4; KX = Math.Sin(w.Face) * 3 / Mass; KZ = Math.Cos(w.Face) * 3 / Mass; Wake = Math.Max(Wake, 1); Target = null; Retarget = 0;
@@ -3280,7 +3287,7 @@ namespace BattleSim.Core
         /// <summary>The friend lives on with wishHp of his health (at most wishMax), and nothing hurts him for wishT s.</summary>
         void GrantWish(Fighter g)
         {
-            b.Cue("chime"); var gd = g.Def;
+            b.Cue("chime"); b.Show("bless", this); var gd = g.Def;
             double h = Math.Max(1, Math.Floor(Math.Min(MaxHp * gd.Stat("wishHp"), gd.Stat("wishMax")) + .5));
             Hp = h; WishT = gd.Stat("wishT"); g.wishUsed++; g.Healed += h; g.Attacking = .3;
         }
@@ -3304,7 +3311,7 @@ namespace BattleSim.Core
             if (Dead || Under || NoFrost(this) || StoneT > 0 || IceT > 0) return;
             FrostN = (FrostT > 0 ? FrostN : 0) + 1; FrostT = d.Stat("fdur");
             if (FrostN < d.Stat("freezeAt") || Y > .05) return;
-            b.Cue("freeze"); FrostN = 0; FrostT = 0; IceT = d.Stat("freeze") * (Def.Mass >= 5 ? .5 : 1); Brittle = d.Stat("brittle"); KX = KZ = 0; MoveX = MoveZ = 0;
+            b.Cue("freeze"); b.Show("ice", this, 1); FrostN = 0; FrostT = 0; IceT = d.Stat("freeze") * (Def.Mass >= 5 ? .5 : 1); Brittle = d.Stat("brittle"); KX = KZ = 0; MoveX = MoveZ = 0;
             if (d.Stats.ContainsKey("frostR"))
                 foreach (var o in b.Alive(Team))
                 {
@@ -3517,7 +3524,7 @@ namespace BattleSim.Core
         {
             var v = LastBy;
             if (v == null || v.Dead || v.Removed || v.HomeTeam == HomeTeam) return;
-            b.Cue("howl"); v.CurseK = Math.Min(v.CurseK, Def.Stat("curseK")); v.CurseS = Math.Min(v.CurseS, Def.Stat("curseS"));
+            b.Cue("howl"); b.Show("curse", v); v.CurseK = Math.Min(v.CurseK, Def.Stat("curseK")); v.CurseS = Math.Min(v.CurseS, Def.Stat("curseS"));
         }
 
         /// <summary>With soulN souls and a foe within novaR m, a reaper lets them all go: novaDmg to the novaMax nearest foes around.</summary>
@@ -3560,7 +3567,7 @@ namespace BattleSim.Core
         /// <summary>The body bursts in a cloud of plague: every foe near it is hurt (less towards the edge) and thrown back; the body is gone.</summary>
         void PestBurst(Fighter c)
         {
-            b.Cue("pest"); var d = Def;
+            b.Cue("pest"); b.Show("plague", c, Def.Stat("pestR") > 0 ? Def.Stat("pestB") : 2); var d = Def;
             double B = d.Stat("pestB"), x = c.X, z = c.Z;
             c.Removed = true;
             foreach (var v in b.Alive(1 - Team).ToList())
@@ -3576,7 +3583,7 @@ namespace BattleSim.Core
         /// <summary>A dying imp bursts into flame: every foe within burstR m is burned, less towards the edge (armour does not help).</summary>
         void FireBurst()
         {
-            b.Cue("burst"); double R0 = Def.Stat("burstR");
+            b.Cue("burst"); b.Show("fire", this, Def.Stat("burstR")); double R0 = Def.Stat("burstR");
             foreach (var v in b.Alive(1 - Team).ToList())
             {
                 if (v.Dead) continue;
@@ -3589,7 +3596,7 @@ namespace BattleSim.Core
         /// <summary>A devourer swallows the foe he has finished: health back and a stronger blow.</summary>
         internal void Devour()
         {
-            b.Cue("rage"); Hp = Math.Min(MaxHp, Hp + MaxHp * Def.Stat("devour"));
+            b.Cue("rage"); b.Show("rage", this); Hp = Math.Min(MaxHp, Hp + MaxHp * Def.Stat("devour"));
             if (Feast < Def.Stat("feasts")) Feast++;
         }
 
@@ -3781,7 +3788,7 @@ namespace BattleSim.Core
                 GumT -= dt; MoveX = MoveZ = 0; KX = KZ = 0; VY = 0;
                 Y += (GumH + Math.Sin(GumT * 3) * .12 - Y) * Math.Min(1, dt * 2.4);
                 if (GumT > 0) return;
-                b.Cue("pop"); GumT = 0; GumDrop = true; VY = 0; // the bubble pops and down he falls
+                b.Cue("pop"); b.Show("bubble", this); GumT = 0; GumDrop = true; VY = 0; // the bubble pops and down he falls
             }
             if (RideH != null) { if (RideOk()) { RemRide(dt); return; } RideOff(); }
             if (ClingTo != null) { Riding(dt); return; } // a toffee on a foe's back
@@ -3897,9 +3904,9 @@ namespace BattleSim.Core
             {
                 // a siren's song: the foe fights for her side for a while
                 var v = PickCharm();
-                if (v != null) { b.Cue("song"); b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
+                if (v != null) { b.Cue("song"); b.Show("charm", v); b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
             }
-            if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) { Raged = true; b.Cue("rage"); }
+            if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) { Raged = true; b.Cue("rage"); b.Show("rage", this); }
             if (d.Stats.ContainsKey("howl") && !Dead && !(Net > 0) && (howlT -= dt) <= 0 && b.Alive(1 - Team).Count(v => Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("howlR") + v.R) * (d.Stat("howlR") + v.R)) >= 2) HowlAt(); // the pack leader howls
             if (d.Stats.ContainsKey("wind") && !Dead)
             {
@@ -4358,7 +4365,7 @@ namespace BattleSim.Core
             }
             else if (charged)
             {
-                b.Cue("lance"); t.Hurt(d.Stat("charge") * b.Rand(.9, 1.1), nx, nz, d.Stat("cknock"), d.Stat("clift"), false, this);
+                b.Cue("lance"); b.Show("lance", t, 0, Math.Atan2(nx, nz)); t.Hurt(d.Stat("charge") * b.Rand(.9, 1.1), nx, nz, d.Stat("cknock"), d.Stat("clift"), false, this);
                 Rc = d.Stat("rc");
             }
             else { b.Cue("clack"); t.Hurt(d.Damage * b.Rand(.85, 1.15), nx, nz, d.Stat("knock"), .8, false, this); }
@@ -4389,7 +4396,7 @@ namespace BattleSim.Core
                     if (t.Dodged()) break; b.Cue("clack");
                     if (d.Stats.ContainsKey("chill")) t.Slow = Math.Max(t.Slow, d.Stat("chill")); // a ghost's icy touch
                     bool cull = d.Stats.ContainsKey("cull") && t.Hp < t.MaxHp * d.Stat("cull");
-                    double hp0 = t.Hp; b.fellOver = 0; if (cull) b.Cue("smash");
+                    double hp0 = t.Hp; b.fellOver = 0; if (cull) { b.Cue("smash"); b.Show("cull", t); }
                     bool bst = d.Stats.ContainsKey("backstab") && BackOf(t, this);
                     t.Hurt(d.Damage * (bst ? d.Stat("backstab") : 1) * amb * b.Rand(.85, 1.15) * (d.Versus.TryGetValue(t.Def.Id, out var vs) ? vs : 1) * (cull ? d.Stat("cullK") : 1) * (Feast > 0 ? 1 + d.Stat("feast") * Feast : 1) * (TallN > 0 ? 1 + d.Stat("tallK") * TallN : 1)
                         * (d.Stats.ContainsKey("mob") ? 1 + d.Stat("mob") * MobCount() : 1) * (CnN > 0 ? 1 + d.Stat("cornK") * CnN : 1) * (d.Stats.ContainsKey("bounty") ? BountyK(t) : 1) * (d.Stats.ContainsKey("jack") ? DiceRoll() : 1) + (d.Stats.ContainsKey("grudge") ? SpendGrudge() : 0),
@@ -5273,7 +5280,7 @@ namespace BattleSim.Core
         /// <summary>Talons seize the foe: hurt, then hurled toward the nearest drop within `edge` m (16 directions), 1.6 m past it into the sea; with none so near, throwD m over the griffin.</summary>
         void Snatch(Fighter t)
         {
-            b.Cue("screech"); var d = Def;
+            b.Cue("screech"); b.Show("gust", t); var d = Def;
             double bx = 0, bz = 0, be = 99;
             for (int i = 0; i < 16; i++)
             {
@@ -5431,7 +5438,7 @@ namespace BattleSim.Core
 
         void Bribe(Fighter v)
         {
-            b.Cue("chime"); var d = Def;
+            b.Cue("chime"); b.Show("coins", v); var d = Def;
             purse -= v.Def.Cost;
             v.BribeT = d.Stat("bribeT"); v.FearT = Math.Max(v.FearT, d.Stat("bribeT")); v.Fearer = this; v.DisarmT = Math.Max(v.DisarmT, d.Stat("bribeT")); v.Target = null;
             Attacking = .6; Face = Math.Atan2(v.X - X, v.Z - Z);
@@ -5441,7 +5448,7 @@ namespace BattleSim.Core
         internal void Eject()
         {
             ejected = true;
-            if (Y < -.2 || !Battle.OnGround(X, Z)) return; b.Cue("boom");
+            if (Y < -.2 || !Battle.OnGround(X, Z)) return; b.Cue("boom"); b.Show("steam", this, Def.Stat("blastR"));
             var d = Def; double R0 = d.Stat("blastR");
             foreach (var v in b.Alive(1 - Team).ToList())
             {
@@ -5550,7 +5557,7 @@ namespace BattleSim.Core
             }
             if (!any) return;
             foreach (var f in foes) if (InStrip(f, bcx, bcz)) f.Hurt(d.Stat("toppleDmg"), bcx, bcz, d.Stat("toppleKnock"), 2.5, false, this);
-            FallX = bcx; FallZ = bcz;
+            FallX = bcx; FallZ = bcz; b.Show("topple", this, L, Math.Atan2(bcx, bcz));
         }
         /// <summary>The way a toppled colossus fell (for drawing).</summary>
         public double FallX, FallZ;
@@ -5642,7 +5649,7 @@ namespace BattleSim.Core
             foreach (var v in new[] { this, best }) { v.KX = v.KZ = 0; v.VY = 0; v.Y = 0; }
             best.Wake = Math.Max(best.Wake, d.Stat("swapDaze")); best.Target = null; best.Retarget = 0; best.SwapT = d.Stat("swapDaze");
             Target = null; Retarget = 0; Attacking = .5;
-            b.Cue("blink"); return true;
+            b.Cue("blink"); b.Show("blink", this); b.Show("blink", best); return true;
         }
         /// <summary>Seconds left dazed after a changeling's swap (for drawing).</summary>
         public double SwapT;
@@ -5659,7 +5666,7 @@ namespace BattleSim.Core
             {
                 if (f.Dead) continue;
                 double rest = f.BurnRate * f.BurnT * (f.Def.Has("wood") ? 2 : f.Def.Stat("melt", 1));
-                f.BurnT = 0; f.BurnRate = 0;
+                f.BurnT = 0; f.BurnRate = 0; b.Show("fire", f, 1.4);
                 double L = Battle.Hypot(f.X - X, f.Z - Z); if (L == 0) L = 1;
                 f.Hurt(rest * d.Stat("flareK"), (f.X - X) / L, (f.Z - Z) / L, 1, .6, false, this);
                 foreach (var v in b.Alive(1 - Team).ToList())
@@ -5769,7 +5776,7 @@ namespace BattleSim.Core
         /// <summary>The werewolf howls and is a great wolf for the rest of the fight: bigger, healed a little, his card becomes the wolf form's.</summary>
         void Shapeshift()
         {
-            b.Cue("howl"); var d = Def;
+            b.Cue("howl"); b.Show("curse", this); b.Show("howl", this, 3); var d = Def;
             MaxHp = Math.Floor(MaxHp * d.Stat("shiftGrow") + .5); Hp = Math.Min(MaxHp, Hp + MaxHp * d.Stat("shiftHeal"));
             var nd = Def = b.Data.Unit(d.Texts["shift"]); R = nd.Radius; Mass = nd.Mass; Speed = nd.Speed * b.Rand(.92, 1.08);
             Cd = Math.Max(Cd, .5); Wake = Math.Max(Wake, .5); Target = null; Retarget = 0; Shifted = true;
@@ -5781,7 +5788,7 @@ namespace BattleSim.Core
         /// <summary>The pack leader's howl: every foe within howlR that can be frightened (up to fearMass) runs from him for `fear` s.</summary>
         void HowlAt()
         {
-            b.Cue("howl"); var d = Def; howlT = d.Stat("howl"); HowlA = .8; Cd = Math.Max(Cd, .5);
+            b.Cue("howl"); b.Show("howl", this, Def.Stat("howlR")); var d = Def; howlT = d.Stat("howl"); HowlA = .8; Cd = Math.Max(Cd, .5);
             double hr = d.Stat("howlR");
             foreach (var v in b.Alive(1 - Team))
                 if (Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (hr + v.R) * (hr + v.R)) { v.FearT = Math.Max(v.FearT, d.Stat("fear")); v.Fearer = this; }
@@ -5830,7 +5837,7 @@ namespace BattleSim.Core
             if (vs.Count < 2) return false;
             foreach (var v in vs) { v.DareT = d.Stat("dareT"); v.DareBy = this; v.Target = this; }
             Attacking = .5;
-            b.Cue("horn"); return true;
+            b.Cue("horn"); b.Show("dare", this, Def.Stat("dareR")); return true;
         }
 
         /// <summary>The dearest friend fighting close in within tortR m of the cake: on foot, not too big, free.</summary>
@@ -5856,7 +5863,7 @@ namespace BattleSim.Core
         /// <summary>«Surprise!»: the friend jumps out before the cake, and the foes close by take a blow and stand dazed a moment.</summary>
         void TortPop(Fighter v)
         {
-            b.Cue("popper"); v.TortBy = null; v.Under = false; if (TortP == v) TortP = null; b.tortAny = true;
+            b.Cue("popper"); b.Show("confetti", this, 1); v.TortBy = null; v.Under = false; if (TortP == v) TortP = null; b.tortAny = true;
             double x = X + Math.Sin(Face) * (R + v.R + .1), z = Z + Math.Cos(Face) * (R + v.R + .1); if (!Battle.OnGround(x, z)) { x = X; z = Z; }
             v.X = x; v.Z = z; v.Y = .4; v.VY = 5; v.Face = Face; v.Target = null; v.Retarget = 0; v.TortRu = b.Time + Def.Stat("tortRush"); // full of cake, he comes out in a sugar rush
             var d = Def;
@@ -6025,7 +6032,7 @@ namespace BattleSim.Core
         /// <summary>He shakes, and every stuck shot flies out at the foes within jcR m, nearest first and round again, for jcOut of its harm.</summary>
         void JellyFling()
         {
-            b.Cue("fling"); var d = Def; double R2 = d.Stat("jcR") * d.Stat("jcR");
+            b.Cue("fling"); b.Show("goo", this, Def.Stat("jcR") * .5); var d = Def; double R2 = d.Stat("jcR") * d.Stat("jcR");
             var fs = b.Alive(1 - Team).Where(f => !f.Dead && !f.Removed && !f.Under && f.Inside == null && !f.Def.Has("decoy") && Battle.Sq(f.X - X, f.Z - Z) < R2).ToList();
             if (fs.Count == 0) { jcT = .3; return; }
             fs = fs.OrderBy(f => Battle.Sq(f.X - X, f.Z - Z)).ToList();
@@ -6046,7 +6053,7 @@ namespace BattleSim.Core
             if (fs.Count < d.Stat("moonMin")) return false;
             foreach (var a in fs) a.MoonT = d.Stat("moonDur");
             Attacking = .5;
-            b.Cue("moon"); return true;
+            b.Cue("moon"); b.Show("moon", this, Def.Stat("moonR")); return true;
         }
 
         /// <summary>The most valuable foe within her reach, close ones first.</summary>
@@ -6065,7 +6072,7 @@ namespace BattleSim.Core
         /// <summary>The foe is a frog for hexDur s (half for a costly one).</summary>
         void Hex(Fighter v)
         {
-            b.Cue("hex"); var d = Def; if (v.Hold) b.HoldRelease(v);
+            b.Cue("hex"); b.Show("hex", v); var d = Def; if (v.Hold) b.HoldRelease(v);
             v.FrogT = d.Stat("hexDur") * (v.Def.Cost >= d.Stat("hexBig") ? .5 : 1); v.KX = v.KZ = 0; v.MoveX = v.MoveZ = 0; v.Target = null; Attacking = .5;
         }
 
@@ -6073,7 +6080,7 @@ namespace BattleSim.Core
         internal void ShrinkOn(Fighter u)
         {
             var d = u.Def; if (Dead || Removed || Under || Inside != null || Def.Has("decoy")) return;
-            if (!(ShrT > 0)) { b.Cue("shrink"); ShrS = d.Stat("shrS"); ShrM = d.Stat("shrM"); ShrK = d.Stat("shrK"); Mass *= ShrM; }
+            if (!(ShrT > 0)) { b.Cue("shrink"); b.Show("fairy", this); ShrS = d.Stat("shrS"); ShrM = d.Stat("shrM"); ShrK = d.Stat("shrK"); Mass *= ShrM; }
             ShrT = d.Stat("shrT");
         }
         void ShrinkTick(double dt)
@@ -6099,7 +6106,7 @@ namespace BattleSim.Core
         /// <summary>A fairy ring opens under v: he stands where he began the battle, dazed a moment.</summary>
         void GateSend(Fighter v)
         {
-            b.Cue("gate"); var d = Def;
+            b.Cue("gate"); b.Show("gate", v); b.Show("gate", v.HomeX, 0, v.HomeZ, v.R); var d = Def;
             v.X = v.HomeX; v.Z = v.HomeZ; v.KX = v.KZ = 0; v.VY = 0; v.Y = 0; v.MoveX = v.MoveZ = 0;
             v.Wake = Math.Max(v.Wake, d.Stat("gateDaze")); v.Target = null; v.Retarget = 0;
             gateT = d.Stat("gate"); if (Target == v) { Target = null; Retarget = 0; }
@@ -6115,7 +6122,7 @@ namespace BattleSim.Core
 
         void HushAt(Fighter t)
         {
-            b.Cue("hoot"); var d = Def; Attacking = .6;
+            b.Cue("hoot"); b.Show("hush", t, Def.Stat("hushR")); var d = Def; Attacking = .6;
             double hr = d.Stat("hushR");
             foreach (var v in b.Alive(1 - Team).ToList())
             {
@@ -6154,7 +6161,7 @@ namespace BattleSim.Core
         /// <summary>A cone of flame toward the target: every foe within range and inside the cone is scorched and set alight; a dragon sets the ground alight along it.</summary>
         void BreathAt(Fighter t)
         {
-            b.Cue("breath"); var d = Def;
+            b.Cue("breath"); b.Show("flames", this, Def.Range, Math.Atan2(t.X - X, t.Z - Z)); var d = Def;
             double L = Battle.Hypot(t.X - X, t.Z - Z); if (L == 0) L = 1;
             double fx = (t.X - X) / L, fz = (t.Z - Z) / L, Rr = d.Range + R, cone = d.Stat("cone");
             Attacking = .5;
@@ -6201,7 +6208,7 @@ namespace BattleSim.Core
                 if (BackOf(this, v)) hit.Add(v);
             }
             if (hit.Count == 0) return;
-            b.Cue("smash"); tailT = d.Stat("tailCd"); TailA = .4;
+            b.Cue("smash"); b.Show("sweep", this, Def.Stat("tailR")); tailT = d.Stat("tailCd"); TailA = .4;
             foreach (var v in hit)
             {
                 double dx = v.X - X, dz = v.Z - Z, dd = Battle.Hypot(dx, dz); if (dd == 0) dd = 1;
@@ -6248,7 +6255,7 @@ namespace BattleSim.Core
             double nx = v.X - X, nz = v.Z - Z, L = Battle.Hypot(nx, nz); if (L == 0) L = .01;
             Face = Math.Atan2(nx, nz); Target = v; Retarget = 1.2; Attacking = .3; Cd = Math.Max(Cd, Def.Cooldown * .6);
             v.Hurt(Def.Stat("blinkDmg") * b.Rand(.9, 1.1), nx / L, nz / L, 2, 0, false, this);
-            b.Cue("blink"); return true;
+            b.Cue("blink"); b.Show("blink", this); return true;
         }
 
         /// <summary>Star shields on the wardN friends within wardR who need them most; none while no foe is near.</summary>
@@ -6293,7 +6300,7 @@ namespace BattleSim.Core
             var g = new Battle.Constellation { By = this, M = new List<Fighter> { seed } };
             g.M.AddRange(cs.OrderBy(c => c.q).Take((int)d.Stat("cnstN") - 1).Select(c => c.v));
             foreach (var v in g.M) { v.CnstG = g; v.CnstT = d.Stat("cnst"); }
-            b.Cue("chime"); cnstCdT = d.Stat("cnstCd"); Attacking = .3;
+            b.Cue("chime"); foreach (var v in g.M) b.Show("bless", v); cnstCdT = d.Stat("cnstCd"); Attacking = .3;
         }
 
         /// <summary>The harm this star took echoes on each other star of its constellation.</summary>
@@ -6338,7 +6345,7 @@ namespace BattleSim.Core
             if (vs.Count < 2) return false;
             BellA = 1; Attacking = Math.Max(Attacking, .3);
             foreach (var v in vs) { v.LagT = d.Stat("bellDur"); v.lagDur = d.Stat("bellImm"); v.LagK = d.Stat("bellK"); }
-            b.Cue("bell"); return true;
+            b.Cue("bell"); b.Show("chime", this, Def.Stat("bellR")); return true;
         }
 
         /// <summary>His blow winds a ticking alarm clock onto the foe (one at a time on a foe; one every alarmCd s from him).</summary>

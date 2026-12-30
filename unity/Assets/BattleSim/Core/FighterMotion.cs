@@ -228,7 +228,7 @@ namespace BattleSim.Core
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
             if (f.Dead && !dead)
             {
-                dead = true; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare);
+                dead = true; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare); if (f.FallX != 0 || f.FallZ != 0) { kneel = flung = 0; fallBack = 1; fallRoll = fallTwist = 0; fallV = .9; }
             }
             else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; kneltAt = kneel = flung = 0; } // raised again
         }
@@ -615,6 +615,7 @@ namespace BattleSim.Core
                 if (k == "hammer") { maul.X = .35f * (float)e; maul.Rot(-3.4, 0, .5); } if (k == "reaper") { hook.Off = maul.Off = true; } if (k == "ghost" || k == "genie") thick = .3;
             }
             else { double side = hitX >= 0 ? -1 : 1; root.RZ = (float)(side * fall); root.RX = (float)(fallRoll * .4 * e); for (int i = 0; i < 4; i++) { leg[i].RX = (float)((i % 2 == 0 ? .3 : -.2) * e - (i < 2 ? .35 : 0) * e); shin[i].RX = (float)((i < 2 ? .8 + .25 * i : -.35 - .12 * i) * e); } headP.RX = (float)(.3 * e); wingL.RZ -= (float)(.5 * e); wingR.RZ += (float)(.5 * e); lance.RX = -.06f; }
+            if (f.FallX != 0 || f.FallZ != 0) Fell(Math.Atan2(f.FallX, f.FallZ) - f.Face, fall, e);
             root.Y += (float)(thick * Sin(fall)); if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen") { root.RZ = root.RX = 0; root.Y = 0; body.Size(1 + .55 * e, 1 - .72 * e, 1 + .55 * e); } // a jelly melts flat
         }
 

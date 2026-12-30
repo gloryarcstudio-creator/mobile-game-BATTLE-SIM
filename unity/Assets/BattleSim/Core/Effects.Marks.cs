@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+
+namespace BattleSim.Core
+{
+    /// <summary>
+    /// What a blow leaves behind for a while: scorched earth, craters, cracks, frost, arrows stuck in the ground; and what takes longer than a spark:
+    /// clods of earth, rolling smoke, the ribbons of light round someone healed.
+    /// </summary>
+    public sealed partial class Effects
+    {
+        enum Trace : byte { Crater, Scorch, Cracks, Frost, Arrow }
+        struct Mark { public double X, Z, R, Turn, Age, Life, DX, DZ, Tilt; public Trace What; public int Seed; public bool Fire; }
+        /// <summary>The oldest marks give way to new ones.</summary>
+        public const int MostMarks = 26;
+        readonly List<Mark> marks = new List<Mark>(MostMarks); int made;
+        public int Marks => marks.Count;
+
+        void Leave(Trace what, double x, double z, double r, double life, double turn = 0, double dx = 0, double dz = 0, double tilt = 0, bool fire = false)
+        {
+            if (!Battle.OnGround(x, z) || Battle.Map.Wading(x, z)) return;
+            if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
+            marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
+        }
+        /// <summary>Lumps of earth or stone thrown up: they fall, bounce and lie a moment.</summary>
+        void Clods(double x, double z, int n, double r, double size, int col)
+        {
+            for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = r * R(.7, 1.9); Put(Form.Clod, x + Math.Cos(a) * r * .2, .15, z + Math.Sin(a) * r * .2, Math.Cos(a) * v, R(3, 6.4), Math.Sin(a) * v, R(.9, 1.6), size * R(.55, 1.2), size * .7, Look.Times(col, R(.8, 1.1)), Look.Times(col, .85), 13, .5, 0, R(0, 6.283)); }
+        }
+        /// <summary>Smoke or dust that rolls out and climbs.</summary>
+        void Billow(double x, double y, double z, int n, double r, int from, int to, double up, double life)
+        {
+            for (int i = 0; i < n; i++) { double a = i * 6.283 / n + R(-.4, .4), v = r * R(.7, 1.5); Put(Form.Cloud, x + Math.Cos(a) * r * .22, y + R(.05, .3), z + Math.Sin(a) * r * .22, Math.Cos(a) * v, up * R(.5, 1.2), Math.Sin(a) * v, life * R(.7, 1.15), r * R(.1, .16), r * R(.24, .36), from, to, -.35, 2.6, 0, R(0, 6.283)); }
+        }
+
+        void Wear(double dt)
+        {
+            for (int i = marks.Count - 1; i >= 0; i--) { var m = marks[i]; m.Age += dt; if (m.Age >= m.Life) { marks.RemoveAt(i); continue; } marks[i] = m; }
+        }
+
+        void Traces(Shape s)
+        {
+            foreach (var m in marks)
+            {
+                double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
+                switch (m.What)
+                {
+                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Blot(s, m, m.R * k, lie, Look.Times(earth, .5), Look.Times(earth, .78), .16); Rim(s, m, m.R * k, earth); } break;
+                    case Trace.Scorch: Blot(s, m, m.R * k, lie, 0x40342a, Look.Mix(Dust, 0x5a4a38, .62), .26); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
+                    case Trace.Frost: Blot(s, m, m.R * k, lie, 0xf4fcff, 0xc4e8f8, .5); break;
+                    case Trace.Cracks: Rifts(s, m, m.R * grow, left, lie, Look.Times(Dust, .42)); break;
+                    case Trace.Arrow:
+                        {
+                            double shake = Math.Exp(-m.Age * 7) * Math.Sin(m.Age * 46) * .16, c = Math.Cos(m.Tilt + shake), e = Math.Sin(m.Tilt + shake), sink = (1 - left) * .5, len = .3, x = m.X - m.DX * c * len * .8, y = e * len * .8 - sink, z = m.Z - m.DZ * c * len * .8, dx = -m.DX * c, dy = e, dz = -m.DZ * c;
+                            Dart(s, x, y, z, dx, dy, dz, len, .017, 0x9b6a43, 0); double bx = x + dx * len * .72, by = y + dy * len * .72, bz = z + dz * len * .72; Dart(s, bx, by, bz, dx, dy, dz, .085, .042, m.Fire ? 0xff9a2a : 0xf4efe2, 0); break; // the feathers
+                        }
+                }
+            }
+        }
+        static double Rough(int seed, int i) { double v = Math.Sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.Floor(v); }
+        /// <summary>A flat blot with a ragged edge: dark within, paler without; ragged: how far its rays reach.</summary>
+        static void Blot(Shape s, Mark m, double r, double y, int dark, int pale, double ragged, int kind = 0)
+        {
+            const int n = 18; int mid = s.Vertex(m.X, y, m.Z, 0, 1, 0, dark, 1, kind), at = s.Count;
+            for (int ring = 0; ring < 2; ring++) for (int i = 0; i < n; i++) { double a = m.Turn + i * 2 * Math.PI / n, f = ring == 0 ? .56 + .1 * Rough(m.Seed, i + 40) : 1 - ragged * (i % 2 == 0 ? .75 + .25 * Rough(m.Seed, i) : .35 * Rough(m.Seed, i)); s.Vertex(m.X + Math.Cos(a) * r * f, y, m.Z + Math.Sin(a) * r * f, 0, 1, 0, ring == 0 ? Look.Mix(dark, pale, .3) : pale, 1, kind); }
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); s.Tri(at + i, at + j, at + n + i); s.Tri(at + j, at + n + j, at + n + i); }
+        }
+        /// <summary>The lip of a crater: a low wall of earth, uneven all the way round.</summary>
+        static void Rim(Shape s, Mark m, double r, int col)
+        {
+            const int n = 18; int at = s.Count;
+            for (int i = 0; i < n; i++)
+            {
+                double a = m.Turn + i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), high = r * (.1 + .13 * Rough(m.Seed, i)), f = .84 + .12 * Rough(m.Seed, i + 60);
+                s.Vertex(m.X + c * r * f * .8, .01, m.Z + e * r * f * .8, -c * .7, .7, -e * .7, col, .66); s.Vertex(m.X + c * r * f, high, m.Z + e * r * f, 0, 1, 0, col, 1); s.Vertex(m.X + c * r * f * 1.2, 0, m.Z + e * r * f * 1.2, c * .7, .7, e * .7, col, .84);
+            }
+            for (int i = 0; i < n; i++) { int a = at + i * 3, b = at + (i + 1) % n * 3; for (int k = 0; k < 2; k++) { s.Tri(a + k, b + k, a + k + 1); s.Tri(b + k, b + k + 1, a + k + 1); } }
+        }
+        /// <summary>Cracks that run out from where a hammer or a giant's foot came down.</summary>
+        static void Rifts(Shape s, Mark m, double r, double left, double y, int col)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                double a = m.Turn + (i + .7 * Rough(m.Seed, i)) * 2 * Math.PI / 7, x = m.X, z = m.Z, len = r * (.65 + .5 * Rough(m.Seed, i + 9)) / 4, w = r * .055 * left; int at = s.Count;
+                for (int j = 0; j <= 4; j++)
+                {
+                    double q = a + (j % 2 == 0 ? .5 : -.5) * (.6 + .5 * Rough(m.Seed, i * 5 + j)), c = Math.Cos(a), e = Math.Sin(a), t = j == 4 ? 0 : w * (1.15 - j * .24); s.Vertex(x - e * t, y, z + c * t, 0, 1, 0, col); s.Vertex(x + e * t, y, z - c * t, 0, 1, 0, col); x += Math.Cos(q) * len; z += Math.Sin(q) * len;
+                    if (j > 0) { int p = at + j * 2; s.Tri(p - 2, p, p - 1); s.Tri(p - 1, p, p + 1); }
+                }
+            }
+        }
+        /// <summary>Two ribbons of light that wind up round someone healed.</summary>
+        static void Ribbons(Shape s, Bit q, double k, int col)
+        {
+            const int n = 14; double from = Math.Max(0, k * 1.5 - .5), to = Math.Min(1, k * 1.7);
+            if (to - from > .03) for (int b = 0; b < 2; b++)
+            {
+                int at = s.Count; for (int i = 0; i <= n; i++) { double u = i / (double)n, t = from + (to - from) * u, a = q.Turn + b * Math.PI + t * 7.5, r = q.S0 * (1.08 - .38 * t), w = .075 * Math.Sin(u * Math.PI) + .004, c = Math.Cos(a), e = Math.Sin(a), y = q.Y + .08 + q.S1 * t; foreach (int o in new[] { -1, 1 }) s.Vertex(q.X + c * r, y + o * w, q.Z + e * r, c, 0, e, Look.Mix(col, 0xffffff, .5 * u), 1, 2); }
+                for (int i = 0; i < n; i++) { int p = at + i * 2; s.Tri(p, p + 1, p + 2); s.Tri(p + 1, p + 3, p + 2); s.Tri(p, p + 2, p + 1); s.Tri(p + 1, p + 2, p + 3); }
+            }
+        }
+    }
+}

@@ -183,6 +183,14 @@ namespace BattleSim.Core
 
         /* ---- the ways down ---- */
 
+        /// <summary>A giant comes down like a tree, his full length to the side d, and turns his face that way: Y(d) * X(a) * Y(-d * what is left), told as X, Y, Z.</summary>
+        void Fell(double d, double a, double e)
+        {
+            d = Math.Atan2(Sin(d), Math.Cos(d)); double g = -d * (1 - e), sd = Sin(d), cd = Math.Cos(d), sa = Sin(a), ca = Math.Cos(a), sg = Sin(g), cg = Math.Cos(g);
+            double xz = cd * sg + sd * ca * cg, yz = -sa * cg, zz = -sd * sg + cd * ca * cg, xx = cd * cg - sd * ca * sg, xy = sd * sa; // the turned axes, as far as they are needed
+            root.RX = (float)Math.Atan2(-yz, zz); root.RY = (float)Math.Asin(Clamp(xz, -1, 1)); root.RZ = (float)Math.Atan2(-xy, xx);
+        }
+
         double kneel, flung; // kneel: he sinks to his knees before he falls, for so long; flung: how high the blow throws him
 
         /// <summary>Chosen when he dies: a hard blow throws him, a light one may bring him to his knees first.</summary>
