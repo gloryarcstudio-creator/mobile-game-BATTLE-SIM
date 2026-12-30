@@ -68,6 +68,18 @@ namespace BattleSim.Core
             }
             foreach (var i in m.Index) Index.Add(from + i);
         }
+        /// <summary>The same, turned every way (about the upright, then its own x, then its own z) and stretched along each of its sides.</summary>
+        public void Put(ModelData.Mesh m, double x, double y, double z, double yaw, double tilt, double roll, double sx, double sy, double sz, int paint = 0xffffff)
+        {
+            double cy = Math.Cos(yaw), sn = Math.Sin(yaw), ct = Math.Cos(tilt), st = Math.Sin(tilt), cr = Math.Cos(roll), sr = Math.Sin(roll); int from = Count; int pr = paint >> 16 & 255, pg = paint >> 8 & 255, pb = paint & 255;
+            for (int i = 0; i < m.Count; i++)
+            {
+                double a = m.Pos[i * 3] * sx, b = m.Pos[i * 3 + 1] * sy, c = m.Pos[i * 3 + 2] * sz, x1 = a * cr - b * sr, y1 = a * sr + b * cr, y2 = y1 * ct - c * st, z2 = y1 * st + c * ct;
+                double u = m.Normal[i * 3] / sx, v = m.Normal[i * 3 + 1] / sy, w = m.Normal[i * 3 + 2] / sz, l = 1 / Math.Sqrt(u * u + v * v + w * w + 1e-12), u1 = (u * cr - v * sr) * l, v1 = (u * sr + v * cr) * l, v2 = v1 * ct - w * l * st, w2 = v1 * st + w * l * ct; var p = m.Palette[m.Colour[i]];
+                Vertex(x + x1 * cy + z2 * sn, y + y2, z - x1 * sn + z2 * cy, u1 * cy + w2 * sn, v2, -u1 * sn + w2 * cy, paint == 0xffffff ? p[0] << 16 | p[1] << 8 | p[2] : p[0] * pr / 255 << 16 | p[1] * pg / 255 << 8 | p[2] * pb / 255, m.Shade[i], p[4]);
+            }
+            foreach (var i in m.Index) Index.Add(from + i);
+        }
     }
 
     /// <summary>The things of one look (Resources/BattleSim/props/*.bytes, written by tools/unity/export-props.js): trees, ground cover, far scenery, ruins.</summary>

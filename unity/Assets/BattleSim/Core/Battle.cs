@@ -1659,7 +1659,7 @@ namespace BattleSim.Core
         internal bool boaShield;
 
         /// <summary>A triton's wave rolling out (for drawing).</summary>
-        public sealed class WaveFx { public double X, Z, DX, DZ, T; }
+        public sealed class WaveFx { public double X, Z, DX, DZ, T, L, W; }
         public readonly List<WaveFx> Waves = new List<WaveFx>();
 
         /// <summary>A stormcaller's bolt, from him through each foe it struck (for drawing, about .3 s).</summary>
@@ -2766,6 +2766,8 @@ namespace BattleSim.Core
         double bcT, bcS, bcC;
         /// <summary>Held by a kraken's tentacles (while held by roots).</summary>
         public double GrabT;
+        /// <summary>The kraken that last seized him (for drawing its tentacle).</summary>
+        public Fighter GrabBy { get; private set; }
         double? grabW, waveT, vcT;
         /// <summary>A whirlpool priestess: seconds of her whirlpool left, and its middle.</summary>
         public double VxT, VX, VZ;
@@ -4925,7 +4927,7 @@ namespace BattleSim.Core
             if (ok) for (double f = D, f0 = Math.Max(0, k * air - .6); f >= f0; f -= .3) if (!Battle.OnGround(t.X + dx * f, t.Z + dz * f)) { ok = false; break; }
             if (ok) { t.KX = dx * k; t.KZ = dz * k; t.VY = vy; }
             if (t.Def.Id == "rider") t.LoseRunUp();
-            t.RootT = Math.Max(t.RootT, Def.Stat("hold") + (ok ? air : 0)); t.GrabT = t.RootT;
+            t.RootT = Math.Max(t.RootT, Def.Stat("hold") + (ok ? air : 0)); t.GrabT = t.RootT; t.GrabBy = this;
             Attacking = .7;
         }
 
@@ -4954,7 +4956,7 @@ namespace BattleSim.Core
         {
             var d = Def; Attacking = .6; Face = Math.Atan2(dx, dz);
             foreach (var f in hit) f.Hurt(d.Stat("waveDmg") * b.Rand(.85, 1.15), dx, dz, d.Stat("waveKnock"), d.Stat("waveLift"), false, this);
-            b.Waves.Add(new Battle.WaveFx { X = X, Z = Z, DX = dx, DZ = dz });
+            b.Waves.Add(new Battle.WaveFx { X = X, Z = Z, DX = dx, DZ = dz, L = d.Stat("wave"), W = d.Stat("waveW") });
         }
 
         /// <summary>The foe with the most foes within vortexR of it (at least vortexN, itself counted), within 10 m of the priestess; ties to the nearer.</summary>
@@ -5311,11 +5313,14 @@ namespace BattleSim.Core
         /// <summary>The bounty hunter's blow, by the foe's worth.</summary>
         double BountyK(Fighter t) => Math.Min(Def.Stat("bountyMax"), 1 + t.Def.Cost * Def.Stat("bounty"));
 
+        /// <summary>The card-sharp's last roll and when he rolled it (for drawing the die).</summary>
+        public int DieFace { get; private set; }
+        public double DieAt { get; private set; } = -9;
         /// <summary>The card-sharp's die for this blow: a six strikes jack times as hard, a one is a fumble (no harm, and a pause).</summary>
         double DiceRoll()
         {
             var d = Def; int r = 1 + Math.Min(5, (int)Math.Floor(b.Rand(0, 6)));
-            dc6 = r == 6; dc1 = r == 1;
+            dc6 = r == 6; dc1 = r == 1; DieFace = r; DieAt = b.Time;
             if (r == 6) return d.Stat("jack");
             if (r == 1) { Wake = Math.Max(Wake, d.Stat("fumble")); return 0; }
             return 1;

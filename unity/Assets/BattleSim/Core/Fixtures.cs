@@ -35,7 +35,7 @@ namespace BattleSim.Core
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
         static double Frac(double v) => v - Math.Floor(v);
         /// <summary>A number of its own for each i, always the same.</summary>
-        static double H(int i, int k = 0) => Frac(Math.Sin(i * 127.1 + k * 311.7) * 43758.5453);
+        static double H(int i, int k = 0) => Sketch.H(i, k);
         static double Clamp(double v) => Math.Max(0, Math.Min(1, v));
 
         public Fixtures(Field field, Look look, PropData pieces, Func<double, double, int> groundAt)
@@ -108,11 +108,7 @@ namespace BattleSim.Core
         {
             var s = new Shape(); int n = dashes > 0 ? dashes : 1, m = dashes > 0 ? 3 : 64; for (int d = 0; d < n; d++) Arc(s, 0, 0, 0, r - w / 2, r + w / 2, d * Tau / n, (dashes > 0 ? part : 1) * Tau / n, m, 0xffffff, kind); return s;
         }
-        static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0)
-        {
-            int at = s.Count; for (int i = 0; i <= n; i++) { double a = from + span * i / n, c = Math.Cos(a), e = Math.Sin(a); s.Vertex(x + c * r0, y, z + e * r0, 0, 1, 0, rgb, 1, kind); s.Vertex(x + c * r1, y, z + e * r1, 0, 1, 0, rgb, 1, kind); }
-            for (int i = 0; i < n; i++) { int a = at + i * 2; s.Tri(a, a + 2, a + 1); s.Tri(a + 2, a + 3, a + 1); }
-        }
+        static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0) => Sketch.Arc(s, x, y, z, r0, r1, from, span, n, rgb, kind);
         Shape Named(string name, Func<Shape> make) { if (!shapes.TryGetValue(name, out var s)) shapes[name] = s = make(); return s; }
         Part Hoop(double x, double z, double r, double w, int dashes, int tint, double y = .045) => Put("hoop", Named("hoop" + r + "/" + w + "/" + dashes, () => Hoop(r, w, dashes)), x, y, z, 0, 1, tint, null, false);
         int Dim(double k) => Look.Times(look.Grass, k * .84);
@@ -253,16 +249,7 @@ namespace BattleSim.Core
             int id = (int)(x * 13 + z * 7); Tongue(x, y, z, .62 * size, 1.75 * size * (1 + .1 * Math.Sin(now * 9 + id)), outer, inner, id);
             for (int i = 0; i < 4; i++) { double a = i * Tau / 4 + .5 + id, u = Frac(now * 1.5 + i * .29), r = .4 * size; Tongue(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r, .34 * size * (1.1 - u * .5), size * (.5 + .6 * u), outer, inner, id + i * 2 + 1); }
         }
-        static readonly double[] Lick = { .55, .92, 1, .84, .56, .27, 0 };
-        void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id)
-        {
-            const int n = 7; int at = Air.Count; for (int k = 0; k < Lick.Length; k++)
-            {
-                double u = k / (Lick.Length - 1.0), sx = Math.Sin(now * 6 - u * 4 + id) * .26 * u * r, sz = Math.Cos(now * 5 - u * 4 + id) * .26 * u * r, w = Lick[k] * r; int col = Look.Mix(inner, outer, Clamp(u * 1.7 - .25));
-                for (int i = 0; i < n; i++) { double a = i * Tau / n + u * 1.2 + now * .6; Air.Vertex(x + sx + Math.Cos(a) * w, y + h * u, z + sz + Math.Sin(a) * w, Math.Cos(a), .3, Math.Sin(a), col, 1, 2); }
-            }
-            for (int k = 0; k + 1 < Lick.Length; k++) for (int i = 0; i < n; i++) { int a = at + k * n + i, b = at + k * n + (i + 1) % n; Air.Tri(a, a + n, b); Air.Tri(b, a + n, b + n); }
-        }
+        void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id) => Sketch.Tongue(Air, now, x, y, z, r, h, outer, inner, id);
         void Fire()
         {
             foreach (var l in f.Lava)
@@ -393,8 +380,7 @@ namespace BattleSim.Core
                         bool mad = b != null && b.HiveSwarming(n); double hot = b == null ? 0 : b.HiveAnger(n); hoop.Tint = mad ? 0xe8402a : hot > .66 ? 0xff8a2a : hot > .33 ? 0xffb035 : 0xffd23f; int bees = mad ? 34 : 6 + (int)(hot * 8); double wide = mad ? Field.HvR : 1.15;
                         for (int j = 0; j < bees; j++)
                         {
-                            double way = j % 2 == 0 ? -1 : 1, a = now * (2 + j % 5 * .6) * way + j * 2.4, r = wide * (mad ? .15 + .85 * Frac(j * .37) : .75 + .25 * Frac(j * .37)), y = (mad ? .4 + 1.6 * Frac(j * .61) : 1.2 + .8 * Frac(j * .61)) + Math.Sin(now * 7 + j) * .15, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r, dx = -Math.Sin(a) * way, dz = Math.Cos(a) * way;
-                            Effects.Ball(Air, px, y, pz, .085, 0xffcf3a, 0); Effects.Ball(Air, px - dx * .08, y, pz - dz * .08, .07, 0x3a2c16, 0); Air.Box(px, y + .09, pz, .2, .012, .07, 0xffffff, a, .5 * Math.Sin(now * 60 + j));
+                            double r = wide * (mad ? .15 + .85 * Frac(j * .37) : .75 + .25 * Frac(j * .37)), y = mad ? .4 + 1.6 * Frac(j * .61) : 1.2 + .8 * Frac(j * .61); Sketch.Bee(Air, now, x, y, z, r, j, 1);
                         }
                     });
                 }
@@ -543,11 +529,7 @@ namespace BattleSim.Core
                 moves.Add((b, t) => { for (int k = 0; k < 12; k++) { double u = Frac(now * .2 + H(k, id)), a = H(k, id + 1) * 6, r = p.R * Math.Sqrt(H(k, id + 2)); Blob(p.X + Math.Cos(a) * r + Math.Sin(now * .9 + k) * .4, .5 + u * 1.6, p.Z + Math.Sin(a) * r, .055 * Math.Sin(u * Math.PI), 0xffeeb0, 2); } });
             }
         }
-        /// <summary>A jagged bolt from one place to another.</summary>
-        void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int seed)
-        {
-            double px = x0, py = y0, pz = z0; for (int i = 1; i <= n; i++) { double k = i / (double)n, s = i == n ? 0 : wild; double x = x0 + (x1 - x0) * k + (H(seed, i) - .5) * 2 * s, y = y0 + (y1 - y0) * k + (H(seed, i + 20) - .5) * s * .6, z = z0 + (z1 - z0) * k + (H(seed, i + 40) - .5) * 2 * s; Streak((x + px) / 2, (y + py) / 2, (z + pz) / 2, x - px + 1e-6, y - py, z - pz, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)) * .62, w, 0xfffbe0, 2); px = x; py = y; pz = z; }
-        }
+        void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int seed) => Sketch.Bolt(Air, x0, y0, z0, x1, y1, z1, n, wild, w, 0xfffbe0, seed);
 
         /* ---- the living and the dead ---- */
         void Beasts()

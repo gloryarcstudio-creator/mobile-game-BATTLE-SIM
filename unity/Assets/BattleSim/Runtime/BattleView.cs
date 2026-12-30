@@ -86,8 +86,6 @@ namespace BattleSim
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
-        readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
-            swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), gumPool = new List<Transform>(), candyPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
         Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
@@ -531,23 +529,6 @@ namespace BattleSim
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
             figures.Clear();
-            arrowPool.Clear();
-            boltPool.Clear();
-            hookPool.Clear();
-            swarmPool.Clear();
-            cloudPool.Clear();
-            flamePool.Clear();
-            cometPool.Clear();
-            planePool.Clear();
-            gumPool.Clear();
-            candyPool.Clear();
-            pastPool.Clear();
-            bedPool.Clear();
-            threadPool.Clear();
-            wallPool.Clear();
-            floePool.Clear();
-            falconPool.Clear();
-            shotPool.Clear();
             battle = null;
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
         }
@@ -566,334 +547,6 @@ namespace BattleSim
             }
             else overFor += Time.deltaTime;
             SyncFighters();
-            SyncArrows();
-            SyncBolts();
-            SyncShots();
-            SyncHooks();
-            SyncSwarms();
-            SyncClouds();
-            SyncFlames();
-            SyncComets();
-            SyncPlanes();
-            SyncSweets();
-            SyncPast();
-            SyncBeds();
-            SyncThreads();
-            SyncWalls();
-            SyncFalcons();
-        }
-
-        Transform Pooled(List<Transform> pool, int i, PrimitiveType shape, Vector3 scale, Color c, string name)
-        {
-            while (pool.Count <= i)
-            {
-                var g = GameObject.CreatePrimitive(shape);
-                Destroy(g.GetComponent<Collider>());
-                g.name = name;
-                g.transform.SetParent(root, false);
-                g.transform.localScale = scale;
-                g.GetComponent<Renderer>().sharedMaterial = Materials.Get(c);
-                pool.Add(g.transform);
-            }
-            return pool[i];
-        }
-
-        /// <summary>A thunderer's iron ball, flat and fast, dropping a little towards the end of its reach.</summary>
-        void SyncShots()
-        {
-            var sh = battle.Shots;
-            for (int i = 0; i < Mathf.Max(sh.Count, shotPool.Count); i++)
-            {
-                bool on = i < sh.Count;
-                if (!on) { shotPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(shotPool, i, PrimitiveType.Sphere, Vector3.one * .26f, Hex(0x3a3a42), "Shot");
-                t.gameObject.SetActive(true);
-                var p = sh[i];
-                t.position = new Vector3((float)p.X, 1f - (1 - (float)(p.Left / p.Far)) * .35f, (float)p.Z);
-            }
-        }
-
-        /// <summary>A swarm: a low golden disc where it stings, shrinking as it runs out.</summary>
-        void SyncSwarms()
-        {
-            var sw = battle.Swarms;
-            for (int i = 0; i < Mathf.Max(sw.Count, swarmPool.Count); i++)
-            {
-                bool on = i < sw.Count;
-                if (!on) { swarmPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(swarmPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xf2c14e), "Swarm");
-                t.gameObject.SetActive(true);
-                var s = sw[i];
-                float d = (float)s.R * 2 * Mathf.Clamp01((float)s.T * 2);
-                t.position = new Vector3((float)s.X, .05f + Mathf.Sin(Time.time * 20 + i) * .03f, (float)s.Z);
-                t.localScale = new Vector3(d, .03f, d);
-            }
-        }
-
-        /// <summary>A spore cloud: a low pale dome where the foe coughs, shrinking as it runs out.</summary>
-        void SyncClouds()
-        {
-            var cs = battle.Clouds;
-            for (int i = 0; i < Mathf.Max(cs.Count, cloudPool.Count); i++)
-            {
-                bool on = i < cs.Count;
-                if (!on) { cloudPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(cloudPool, i, PrimitiveType.Sphere, Vector3.one, Hex(0xe6d8b0), "Cloud");
-                t.gameObject.SetActive(true);
-                var c = cs[i];
-                float d = (float)c.R * 2 * Mathf.Clamp01((float)c.T * 2);
-                t.position = new Vector3((float)c.X, .1f, (float)c.Z);
-                t.localScale = new Vector3(d, .9f * Mathf.Clamp01((float)c.T * 2), d);
-            }
-        }
-
-        /// <summary>Burning ground: a flat orange disc that flickers and shrinks as it dies down.</summary>
-        void SyncFlames()
-        {
-            var fs = battle.Flames;
-            for (int i = 0; i < Mathf.Max(fs.Count, flamePool.Count); i++)
-            {
-                bool on = i < fs.Count;
-                if (!on) { flamePool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(flamePool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xff7a1a), "Flame");
-                t.gameObject.SetActive(true);
-                var f = fs[i];
-                float d = (float)f.R * 2 * Mathf.Clamp01((float)f.T * 2) * (.9f + .1f * Mathf.Sin(Time.time * 20 + i));
-                t.position = new Vector3((float)f.X, .06f, (float)f.Z);
-                t.localScale = new Vector3(d, .03f, d);
-            }
-        }
-
-        /// <summary>A comet's ring: a pale gold disc that fills as the comet comes, and the comet itself streaking down in the last half second.</summary>
-        void SyncSweets()
-        {
-            // gum bubbles floating to their foes, and the pinatas' candies
-            var gs = battle.Gums;
-            for (int i = 0; i < Mathf.Max(gs.Count, gumPool.Count); i++)
-            {
-                if (i >= gs.Count) { gumPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(gumPool, i, PrimitiveType.Sphere, Vector3.one * .45f, Hex(0xff8fc8), "Gum");
-                t.gameObject.SetActive(true); t.position = new Vector3((float)gs[i].X, (float)gs[i].Y, (float)gs[i].Z);
-            }
-            var cs = battle.Candies;
-            for (int i = 0; i < Mathf.Max(cs.Count, candyPool.Count); i++)
-            {
-                if (i >= cs.Count) { candyPool[i].gameObject.SetActive(false); continue; }
-                var c = cs[i]; float f = Mathf.Clamp01((float)c.T / .4f);
-                var t = Pooled(candyPool, i, PrimitiveType.Sphere, new Vector3(.3f, .18f, .18f), Hex(0xffd23f), "Candy");
-                t.gameObject.SetActive(true);
-                t.position = c.T < .4 ? new Vector3(Mathf.Lerp((float)c.X0, (float)c.X, f), .12f + 1.1f * (1 - f) + 1.4f * f * (1 - f), Mathf.Lerp((float)c.Z0, (float)c.Z, f)) : new Vector3((float)c.X, .12f, (float)c.Z);
-            }
-        }
-
-        void SyncPlanes()
-        {
-            // a paper plane gliding out and back
-            var ps = battle.Planes;
-            for (int i = 0; i < Mathf.Max(ps.Count, planePool.Count); i++)
-            {
-                if (i >= ps.Count) { planePool[i].gameObject.SetActive(false); continue; }
-                var p = ps[i];
-                var t = Pooled(planePool, i, PrimitiveType.Cube, new Vector3(.5f, .04f, .7f), Hex(0xfbf7ee), "Plane");
-                t.gameObject.SetActive(true);
-                t.position = new Vector3((float)p.X, 1.55f + Mathf.Sin(Time.time * 5 + i) * .06f, (float)p.Z);
-                t.rotation = Quaternion.Euler(0, Mathf.Atan2((float)p.UX, (float)p.UZ) * Mathf.Rad2Deg, 0);
-            }
-        }
-
-        void SyncComets()
-        {
-            var cs = battle.Comets;
-            for (int i = 0; i < Mathf.Max(cs.Count * 2, cometPool.Count); i++)
-            {
-                bool on = i < cs.Count * 2;
-                if (!on) { cometPool[i].gameObject.SetActive(false); continue; }
-                var c = cs[i / 2];
-                float k = Mathf.Clamp01(1 - (float)(c.T / c.Total));
-                if (i % 2 == 0)
-                {
-                    var t = Pooled(cometPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xffe066), "CometRing");
-                    t.gameObject.SetActive(true);
-                    float d = (float)c.R * 2 * (.3f + .7f * k);
-                    t.position = new Vector3((float)c.X, .05f, (float)c.Z);
-                    t.localScale = new Vector3(d, .02f, d);
-                }
-                else
-                {
-                    var t = Pooled(cometPool, i, PrimitiveType.Sphere, Vector3.one * .5f, Hex(0xfff2b0), "Comet");
-                    float f = 1 - (float)c.T / .55f;
-                    t.gameObject.SetActive(f > 0);
-                    t.position = new Vector3((float)c.X, 11 - 10.7f * Mathf.Clamp01(f), (float)c.Z);
-                }
-            }
-        }
-
-        /// <summary>A second hand's shadow from the past: a pale blue dial on the spot her shadow will thrust at.</summary>
-        void SyncPast()
-        {
-            var ps = battle.Past;
-            for (int i = 0; i < Mathf.Max(ps.Count, pastPool.Count); i++)
-            {
-                bool on = i < ps.Count;
-                if (!on) { pastPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(pastPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0x7fe8ff), "Past");
-                t.gameObject.SetActive(true);
-                var e = ps[i];
-                float d = ((float)e.U.Def.Stat("pastR") + .25f) * 2;
-                t.position = new Vector3((float)e.X, .06f, (float)e.Z);
-                t.localScale = new Vector3(d, .02f, d);
-            }
-        }
-
-        /// <summary>A gardener's healing bed: a green disc that grows in and wilts.</summary>
-        void SyncBeds()
-        {
-            var bs = battle.Beds;
-            for (int i = 0; i < Mathf.Max(bs.Count, bedPool.Count); i++)
-            {
-                bool on = i < bs.Count;
-                if (!on) { bedPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(bedPool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0x6fb84a), "Bed");
-                t.gameObject.SetActive(true);
-                var q = bs[i];
-                float k = Mathf.Max(.01f, Mathf.Min(1, (float)q.T / .4f, (float)(q.Total - q.T) / .6f)), d = (float)q.R * 2 * k;
-                t.position = new Vector3((float)q.X, .05f, (float)q.Z);
-                t.localScale = new Vector3(d, .03f, d);
-            }
-        }
-
-        /// <summary>A star spinner's thread: a thin pale beam from her to the friend it runs to.</summary>
-        void SyncThreads()
-        {
-            int n = 0;
-            foreach (var u in battle.Fighters)
-            {
-                var a = u.ThrP;
-                if (a == null || u.Dead) continue;
-                var t = Pooled(threadPool, n++, PrimitiveType.Cube, Vector3.one, Hex(0xfff4c0), "Thread");
-                t.gameObject.SetActive(true);
-                Vector3 p0 = new Vector3((float)u.X, 1.05f, (float)u.Z), p1 = new Vector3((float)a.X, 1.05f, (float)a.Z);
-                t.position = (p0 + p1) / 2;
-                t.rotation = Quaternion.LookRotation(p1 - p0 + new Vector3(0, 0, 1e-4f));
-                t.localScale = new Vector3(.05f, .05f, Vector3.Distance(p0, p1));
-            }
-            for (int i = n; i < threadPool.Count; i++) threadPool[i].gameObject.SetActive(false);
-        }
-
-        /// <summary>An ice mason's wall: a block of ice on each of its points, rising at first and sinking as it melts; a fisher's thin ice: a pale disc, dark once it broke.</summary>
-        void SyncWalls()
-        {
-            int n = 0;
-            foreach (var w in battle.Walls)
-            {
-                float k = Mathf.Clamp01(Mathf.Min((float)(w.Total - w.T) / .25f, (float)w.T));
-                foreach (var (x, z) in w.B)
-                {
-                    var t = Pooled(wallPool, n++, PrimitiveType.Cube, Vector3.one, Hex(0xcfeeff), "IceBlock");
-                    t.gameObject.SetActive(true);
-                    t.position = new Vector3((float)x, .7f * k, (float)z);
-                    t.localScale = new Vector3(1.08f, 1.4f * Mathf.Max(.02f, k), .7f);
-                    t.rotation = Quaternion.LookRotation(new Vector3((float)(x - w.CX), 0, (float)(z - w.CZ)));
-                }
-            }
-            for (int i = n; i < wallPool.Count; i++) wallPool[i].gameObject.SetActive(false);
-            var fl = battle.Floes;
-            for (int i = 0; i < Mathf.Max(fl.Count, floePool.Count); i++)
-            {
-                bool on = i < fl.Count;
-                if (!on) { floePool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(floePool, i, PrimitiveType.Cylinder, Vector3.one, Hex(0xe6f6ff), "ThinIce");
-                t.gameObject.SetActive(true);
-                var f = fl[i];
-                t.position = new Vector3((float)f.X, .02f, (float)f.Z);
-                t.localScale = new Vector3((float)f.R * 2, .01f, (float)f.R * 2);
-                t.GetComponent<Renderer>().sharedMaterial = Materials.Get(f.Broke ? Hex(0x2a5a7a) : Hex(0xe6f6ff));
-            }
-        }
-
-        /// <summary>A falcon: out to one side in a curve, then down onto its mark.</summary>
-        void SyncFalcons()
-        {
-            var fs = battle.Falcons;
-            for (int i = 0; i < Mathf.Max(fs.Count, falconPool.Count); i++)
-            {
-                bool on = i < fs.Count;
-                if (!on) { falconPool[i].gameObject.SetActive(false); continue; }
-                var t = Pooled(falconPool, i, PrimitiveType.Cube, new Vector3(.9f, .08f, .35f), Hex(0x7a5a3a), "Falcon");
-                t.gameObject.SetActive(true);
-                var p = fs[i];
-                Vector3 At(float k)
-                {
-                    float dx = (float)(p.Target.X - p.X0), dz = (float)(p.Target.Z - p.Z0), L = Mathf.Max(1, Mathf.Sqrt(dx * dx + dz * dz));
-                    float arc = Mathf.Sin(k * Mathf.PI) * Mathf.Min(3, L * .25f) * p.Side;
-                    return new Vector3((float)p.X0 + dx * k - dz / L * arc, Mathf.Lerp((float)p.Y0, 1.6f, k) + Mathf.Sin(k * Mathf.PI) * 2.5f, (float)p.Z0 + dz * k + dx / L * arc);
-                }
-                float kk = (float)p.Progress;
-                t.position = At(kk);
-                var ahead = At(Mathf.Min(1, kk + .03f)) - t.position;
-                if (ahead.sqrMagnitude > 1e-6f) t.rotation = Quaternion.LookRotation(ahead) * Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 24) * 25);
-            }
-        }
-
-        /// <summary>A hook: a dark knot on a rope that runs back to the hooker's hand.</summary>
-        void SyncHooks()
-        {
-            var hooks = battle.Hooks;
-            while (hookPool.Count < hooks.Count)
-            {
-                var h = new GameObject("Hook").transform;
-                h.SetParent(root, false);
-                var knot = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(knot.GetComponent<Collider>());
-                knot.transform.SetParent(h, false);
-                knot.transform.localScale = Vector3.one * .22f;
-                knot.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x4a4a52));
-                var rope = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(rope.GetComponent<Collider>());
-                rope.transform.SetParent(h, false);
-                rope.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xb89a6a));
-                hookPool.Add(h);
-            }
-            for (int i = 0; i < hookPool.Count; i++)
-            {
-                bool on = i < hooks.Count;
-                hookPool[i].gameObject.SetActive(on);
-                if (!on) continue;
-                var p = hooks[i];
-                Vector3 at = new Vector3((float)p.X, (float)p.Y, (float)p.Z), hand = new Vector3((float)p.HX, (float)p.HY, (float)p.HZ);
-                hookPool[i].position = at;
-                var back = hand - at;
-                float len = back.magnitude;
-                if (len > 1e-3f) hookPool[i].rotation = Quaternion.LookRotation(back);
-                var rope = hookPool[i].GetChild(1);
-                rope.localScale = new Vector3(.04f, .04f, Mathf.Max(.01f, len));
-                rope.localPosition = new Vector3(0, 0, len / 2);
-            }
-        }
-
-        /// <summary>Ballista bolts fly flat at shoulder height.</summary>
-        void SyncBolts()
-        {
-            var bolts = battle.Bolts;
-            while (boltPool.Count < bolts.Count)
-            {
-                var a = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(a.GetComponent<Collider>());
-                a.name = "Bolt";
-                a.transform.SetParent(root, false);
-                a.transform.localScale = new Vector3(.1f, .1f, 1.4f);
-                a.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x5a3a1b));
-                boltPool.Add(a.transform);
-            }
-            for (int i = 0; i < boltPool.Count; i++)
-            {
-                bool on = i < bolts.Count;
-                boltPool[i].gameObject.SetActive(on);
-                if (!on) continue;
-                var p = bolts[i];
-                boltPool[i].position = new Vector3((float)p.X, 1.45f, (float)p.Z);
-                boltPool[i].rotation = Quaternion.LookRotation(new Vector3((float)p.UX, 0, (float)p.UZ));
-            }
         }
 
         /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>
@@ -993,64 +646,6 @@ namespace BattleSim
             {
                 Destroy(figures[gone].gameObject);
                 figures.Remove(gone);
-            }
-        }
-
-        /// <summary>Arrows and boulders in flight; each pooled object holds both shapes and shows the one it needs.</summary>
-        void SyncArrows()
-        {
-            var arrows = battle.Arrows;
-            while (arrowPool.Count < arrows.Count)
-            {
-                var a = new GameObject("Missile").transform;
-                a.SetParent(root, false);
-                var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(shaft.GetComponent<Collider>());
-                shaft.transform.SetParent(a, false);
-                shaft.transform.localScale = new Vector3(.06f, .06f, .7f);
-                shaft.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8a5a2b));
-                var stone = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(stone.GetComponent<Collider>());
-                stone.transform.SetParent(a, false);
-                stone.transform.localScale = Vector3.one * .9f;
-                stone.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x8c8478));
-                var hive = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(hive.GetComponent<Collider>());
-                hive.transform.SetParent(a, false);
-                hive.transform.localScale = new Vector3(.45f, .55f, .45f);
-                hive.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xe0a83a));
-                var net = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(net.GetComponent<Collider>());
-                net.transform.SetParent(a, false);
-                net.transform.localScale = new Vector3(1.2f, .05f, 1.2f);
-                net.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xe9dcb4));
-                var fire = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(fire.GetComponent<Collider>());
-                fire.transform.SetParent(a, false);
-                fire.transform.localScale = Vector3.one * .5f;
-                fire.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0xff8a2a));
-                arrowPool.Add(a);
-            }
-            for (int i = 0; i < arrowPool.Count; i++)
-            {
-                bool on = i < arrows.Count;
-                arrowPool[i].gameObject.SetActive(on);
-                if (!on) continue;
-                var p = arrows[i];
-                arrowPool[i].GetChild(0).gameObject.SetActive(p.Kind == "arrow" || p.Kind == "axe" || p.Kind == "dart" || p.Kind == "ice" || p.Kind == "seed" || p.Kind == "shard");
-                arrowPool[i].GetChild(0).localScale = p.Kind == "seed" ? new Vector3(.07f, .05f, .14f) : p.Kind == "shard" ? new Vector3(.07f, .07f, .22f) : p.Kind == "dart" || p.Kind == "ice" ? new Vector3(.04f, .04f, .4f) : new Vector3(.06f, .06f, .7f); // a short dart, a sunflower seed
-                arrowPool[i].GetChild(1).gameObject.SetActive(p.Kind == "boulder");
-                arrowPool[i].GetChild(2).gameObject.SetActive(p.Kind == "hive" || p.Kind == "spore" || p.Kind == "glob"); // a hive, a puffball's spore ball or a glob of jelly
-                arrowPool[i].GetChild(3).gameObject.SetActive(p.Kind == "net");
-                arrowPool[i].GetChild(4).gameObject.SetActive(p.Kind == "fire");
-                // the prototype's arc: from the thrower's height down to the ground, with a peak that grows with the distance
-                float s = (float)p.Progress, sy = (float)p.SY, peak = (float)p.Peak;
-                Vector3 At(float t) => new Vector3(Mathf.Lerp((float)p.SX, (float)p.TX, t), sy * (1 - t) + peak * 4 * t * (1 - t), Mathf.Lerp((float)p.SZ, (float)p.TZ, t));
-                var pos = At(s);
-                arrowPool[i].position = pos;
-                var ahead = At(Mathf.Min(1, s + .02f)) - pos;
-                if (ahead.sqrMagnitude > 1e-6f) arrowPool[i].rotation = Quaternion.LookRotation(ahead);
-                if (p.Kind == "axe") arrowPool[i].rotation *= Quaternion.Euler((float)p.Time * -900, 0, 0); // an axe turns end over end
             }
         }
 
@@ -1287,6 +882,7 @@ namespace BattleSim
         readonly SceneryView scenery = new SceneryView();
         readonly CameraRig rig = new CameraRig();
         readonly EffectsView fxs = new EffectsView();
+        readonly ConjuredView spells = new ConjuredView();
         readonly FixturesView things = new FixturesView();
 
         void SetLook(string id)
@@ -1319,7 +915,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f)
@@ -1366,6 +962,7 @@ namespace BattleSim
             if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Circle(cam, dt);
             scenery.Tick(cam.transform.position);
             things.Step(mode == Mode.Battle ? battle : null, dt * (mode == Mode.Battle && !battle.Over ? speed : 1)); // the field's own things
+            if (mode == Mode.Battle && battle != null) spells.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (mode == Mode.Battle && battle != null) { fxs.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }

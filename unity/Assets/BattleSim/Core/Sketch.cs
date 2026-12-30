@@ -1,0 +1,65 @@
+using System;
+
+namespace BattleSim.Core
+{
+    /// <summary>Strokes the live drawings share (Fixtures, Conjured): rings, cords, tongues of flame, lightning, bees. All of them are solid shapes put into a Shape.</summary>
+    static class Sketch
+    {
+        /// <summary>A number of its own for each i, 0 to 1, always the same.</summary>
+        public static double H(int i, int k = 0) { double v = Math.Sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.Floor(v); }
+
+        /// <summary>A flat band on the ground from r0 to r1, from one bearing over so much of the circle.</summary>
+        public static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0)
+        {
+            int at = s.Count; for (int i = 0; i <= n; i++) { double a = from + span * i / n, c = Math.Cos(a), e = Math.Sin(a); s.Vertex(x + c * r0, y, z + e * r0, 0, 1, 0, rgb, 1, kind); s.Vertex(x + c * r1, y, z + e * r1, 0, 1, 0, rgb, 1, kind); }
+            for (int i = 0; i < n; i++) { int a = at + i * 2; s.Tri(a, a + 2, a + 1); s.Tri(a + 2, a + 3, a + 1); }
+        }
+
+        /// <summary>A round cord through n + 1 places (at: how far along, 0 to 1), as thick as wide says there.</summary>
+        public static void Cord(Shape s, Func<double, (double x, double y, double z)> at, int n, Func<double, double> wide, int rgb, int kind = 0, int sides = 5)
+        {
+            int from = s.Count; for (int i = 0; i <= n; i++)
+            {
+                double u = i / (double)n; var p = at(u); var a = at(Math.Max(0, u - .5 / n)); var b = at(Math.Min(1, u + .5 / n)); double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; dx /= l; dy /= l; dz /= l;
+                double rx, ry, rz; if (Math.Abs(dy) > .93) { rx = 0; ry = -dz; rz = dy; } else { rx = dz; ry = 0; rz = -dx; } double q = Math.Sqrt(rx * rx + ry * ry + rz * rz) + 1e-9; rx /= q; ry /= q; rz /= q; double ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx, w = wide(u);
+                for (int k = 0; k < sides; k++) { double c = Math.Cos(k * 2 * Math.PI / sides), e = Math.Sin(k * 2 * Math.PI / sides), nx = rx * c + ux * e, ny = ry * c + uy * e, nz = rz * c + uz * e; s.Vertex(p.x + nx * w, p.y + ny * w, p.z + nz * w, nx, ny, nz, rgb, ny < -.3 ? .8 : 1, kind); }
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k < sides; k++) { int a = from + i * sides + k, b = from + i * sides + (k + 1) % sides; s.Tri(a, b, a + sides); s.Tri(b, b + sides, a + sides); }
+        }
+        /// <summary>A cord from one place to another that hangs by so much in the middle.</summary>
+        public static void Rope(Shape s, double x0, double y0, double z0, double x1, double y1, double z1, double sag, double w, int rgb, int n = 6, int kind = 0, int sides = 4) =>
+            Cord(s, u => (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - sag * 4 * u * (1 - u), z0 + (z1 - z0) * u), n, u => w, rgb, kind, sides);
+        /// <summary>A ring of cord lying about (x, y, z).</summary>
+        public static void Hoop(Shape s, double x, double y, double z, double r, double w, int rgb, int n = 14, int kind = 0, double tall = 0, double turn = 0) =>
+            Cord(s, u => (x + Math.Cos(u * 2 * Math.PI) * r, y + tall * Math.Sin(u * 2 * Math.PI + turn), z + Math.Sin(u * 2 * Math.PI) * r), n, u => w, rgb, kind, 4);
+
+        static readonly double[] Lick = { .55, .92, 1, .84, .56, .27, 0 };
+        /// <summary>One tongue of flame, bright at the foot, darker towards the tip, never still.</summary>
+        public static void Tongue(Shape s, double now, double x, double y, double z, double r, double h, int outer, int inner, double id)
+        {
+            const int n = 7; int at = s.Count; for (int k = 0; k < Lick.Length; k++)
+            {
+                double u = k / (Lick.Length - 1.0), sx = Math.Sin(now * 6 - u * 4 + id) * .26 * u * r, sz = Math.Cos(now * 5 - u * 4 + id) * .26 * u * r, w = Lick[k] * r; int col = Look.Mix(inner, outer, Math.Max(0, Math.Min(1, u * 1.7 - .25)));
+                for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n + u * 1.2 + now * .6; s.Vertex(x + sx + Math.Cos(a) * w, y + h * u, z + sz + Math.Sin(a) * w, Math.Cos(a), .3, Math.Sin(a), col, 1, 2); }
+            }
+            for (int k = 0; k + 1 < Lick.Length; k++) for (int i = 0; i < n; i++) { int a = at + k * n + i, b = at + k * n + (i + 1) % n; s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); }
+        }
+
+        /// <summary>A jagged bolt from one place to another.</summary>
+        public static void Bolt(Shape s, double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int rgb, int seed)
+        {
+            double px = x0, py = y0, pz = z0; for (int i = 1; i <= n; i++)
+            {
+                double k = i / (double)n, q = i == n ? 0 : wild, x = x0 + (x1 - x0) * k + (H(seed, i) - .5) * 2 * q, y = y0 + (y1 - y0) * k + (H(seed, i + 20) - .5) * q * .6, z = z0 + (z1 - z0) * k + (H(seed, i + 40) - .5) * 2 * q, dx = x - px + 1e-6, dy = y - py, dz = z - pz, l = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                Effects.Dart(s, (x + px) / 2, (y + py) / 2, (z + pz) / 2, dx / l, dy / l, dz / l, l * .62, w, rgb, 2); px = x; py = y; pz = z;
+            }
+        }
+
+        /// <summary>The j-th bee of a swarm, circling (x, z) at height y and r metres out.</summary>
+        public static void Bee(Shape s, double now, double x, double y, double z, double r, int j, double size)
+        {
+            double way = j % 2 == 0 ? -1 : 1, a = now * (2 + j % 5 * .6) * way + j * 2.4, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r, dx = -Math.Sin(a) * way, dz = Math.Cos(a) * way; y += Math.Sin(now * 7 + j) * .15;
+            Effects.Ball(s, px, y, pz, .085 * size, 0xffcf3a, 0); Effects.Ball(s, px - dx * .08 * size, y, pz - dz * .08 * size, .07 * size, 0x3a2c16, 0); s.Box(px, y + .09 * size, pz, .2 * size, .012, .07 * size, 0xffffff, a, .5 * Math.Sin(now * 60 + j));
+        }
+    }
+}
