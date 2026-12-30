@@ -183,10 +183,11 @@ namespace BattleSim.Tests
             double worstJoy = 0, worstFall = 0; string whoJoy = "", whoFall = ""; var ways = new HashSet<string>();
             foreach (var k in data.Order)
             {
-                var m = models[k]; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); var was = new float[m.Bones.Length * 3]; double moved = 0, step = 0; int bone = 0; string shape = "";
+                var m = models[k]; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); var was = new float[m.Bones.Length * 4]; double moved = 0, step = 0; int bone = 0; string shape = "";
                 void Look(bool first)
                 {
-                    step = 0; for (int i = 0; i < mo.Bones.Length; i++) { var p = mo.Bones[i]; for (int a = 0; a < 3; a++) { float r = a == 0 ? p.RX : a == 1 ? p.RY : p.RZ, y = p.Y; Assert.That(float.IsNaN(r) || float.IsNaN(y), Is.False, k + " " + m.Bones[i].Name); string n = m.Bones[i].Name; if (!first && !n.StartsWith("hook") && !n.StartsWith("maul") && !n.StartsWith("wing") && !n.StartsWith("vane")) { double d = Math.Abs(Math.IEEERemainder(r - was[i * 3 + a], Math.PI * 2)); if (d > step) { step = d; bone = i; } } was[i * 3 + a] = r; } }
+                    step = 0; for (int i = 0; i < mo.Bones.Length; i++) { var p = mo.Bones[i]; string n = m.Bones[i].Name; Assert.That(float.IsNaN(p.RX + p.RY + p.RZ + p.Y), Is.False, k + " " + n); FighterMotion.Turn(p.RX, p.RY, p.RZ, out var x, out var y, out var z, out var w); // the turn itself, not its three angles: they leap where the turn does not
+                        if (!first && !n.StartsWith("hook") && !n.StartsWith("maul") && !n.StartsWith("wing") && !n.StartsWith("vane")) { double d = 2 * Math.Acos(Math.Min(1, Math.Abs(x * was[i * 4] + y * was[i * 4 + 1] + z * was[i * 4 + 2] + w * was[i * 4 + 3]))); if (d > step) { step = d; bone = i; } } was[i * 4] = x; was[i * 4 + 1] = y; was[i * 4 + 2] = z; was[i * 4 + 3] = w; }
                 }
                 for (int i = 0; i < 60; i++) mo.Step(f, 1 / 60.0); Look(true);
                 for (int i = 0; i < 360; i++) { mo.Step(f, 1 / 60.0, true); Look(false); moved += step; if (step > worstJoy) { worstJoy = step; whoJoy = k + " " + m.Bones[bone].Name; } if (i % 45 == 44) shape += Math.Round(mo.Bones[Math.Max(0, m.Find("armR"))].RX, 1) + "/" + Math.Round(mo.Bones[Math.Max(0, m.Find("body"))].RX, 1) + " "; }
@@ -195,6 +196,44 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 180; i++) { mo.Step(f, 1 / 60.0); Look(false); if (step > worstFall) { worstFall = step; whoFall = k + " " + m.Bones[bone].Name + " at " + i; } } Assert.That(mo.Fallen, Is.EqualTo(1).Within(.02), k + " lies");
             }
             TestContext.WriteLine($"largest turn in a frame: joy {worstJoy:0.00} ({whoJoy}), fall {worstFall:0.00} ({whoFall}); {ways.Count} different dances"); Assert.That(worstJoy, Is.LessThan(.75)); Assert.That(worstFall, Is.LessThan(.75)); Assert.That(ways.Count, Is.GreaterThan(60));
+        }
+
+        /// <summary>Every folk walks in its own way: goblins take short quick steps bent double, the dead drag a foot, clockwork moves by ticks.</summary>
+        [Test]
+        public void EveryFolkWalksItsOwnWay()
+        {
+            (double steps, double bent, double left, double right, double still) Walk(string k)
+            {
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var m = models[k]; var mo = new FighterMotion(m, k, 3);
+                int L = m.Find("legL"), body = m.Find("body"), kl = m.Find("kneeL"), kr = m.Find("kneeR"), turns = 0, n = 0, rest = 0; double was = 0, bent = 0, a = 0, c = 0, way = 0, x = f.X, z = f.Z;
+                for (int i = 0; i < 170; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double r = mo.Bones[L].RX - mo.Bones[m.Find("legR")].RX; if (i < 20) { was = r; x = f.X; z = f.Z; continue; }
+                    if (r > 0 != was > 0) turns++; if (Math.Abs(r - was) < .012) rest++; was = r; n++; bent += mo.Bones[body].RX; a = Math.Max(a, mo.Bones[kl].RX); c = Math.Max(c, mo.Bones[kr].RX); way += Math.Sqrt((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z)); x = f.X; z = f.Z;
+                }
+                Assert.That(way, Is.GreaterThan(2), k + " walks"); return (turns / way * m.Scale, bent / n, a, c, (double)rest / n);
+            }
+            var man = Walk("brawler"); var goblin = Walk("goblin"); var dead = Walk("skeleton"); var gear = Walk("windup"); var elf = Walk("dancer");
+            Assert.That(goblin.steps, Is.GreaterThan(man.steps * 1.12), "a goblin takes more steps"); Assert.That(goblin.bent, Is.GreaterThan(man.bent + .06), "bent double"); Assert.That(elf.bent, Is.LessThan(goblin.bent), "an elf walks upright");
+            Assert.That(dead.right, Is.LessThan(dead.left * .8), "the dead drag a foot"); Assert.That(man.right, Is.EqualTo(man.left).Within(.12)); Assert.That(gear.still, Is.GreaterThan(man.still + .15), "clockwork stops between its ticks");
+        }
+
+        /// <summary>Whoever goes on two legs keeps a foot on the ground, standing or walking: he neither floats nor wades.</summary>
+        [Test]
+        public void FeetStandOnTheGround()
+        {
+            var bad = new List<string>();
+            foreach (var k in data.Order)
+            {
+                var m = models[k]; if (m.Find("legL") < 0 || data.Unit(k).Has("fly") || new[] { "ghost", "genie", "siren", "boa" }.Contains(k)) continue;
+                var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("leg") || n.StartsWith("knee"); }).ToArray();
+                double Low(FighterMotion mo) { var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); double low = 9; foreach (int i in feet) { double y = 0, w = fine.Share[i]; for (int e = 0; e < 2; e++) { var q = at[e == 0 ? fine.Bone0[i] : fine.Bone1[i]]; y += (e == 0 ? w : 1 - w) * (q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]); } low = Math.Min(low, y); } return low; }
+                var still = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; double a = 0; for (int i = 0; i < 240; i++) { still.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(still); if (Math.Abs(l) > Math.Abs(a)) a = l; } }
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double hi = -9, lo = 9;
+                for (int i = 0; i < 140; i++) { b.Tick(); mo.Step(f, Battle.Step); if (i > 30 && i % 2 == 0 && f.Y < .01) { double l = Low(mo); hi = Math.Max(hi, l); lo = Math.Min(lo, l); } }
+                if (Math.Abs(a) > .03 || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk");
+            }
+            Assert.That(bad, Is.Empty);
         }
 
         /// <summary>A slain horseman flies out of the saddle and comes to lie on the ground, apart from his horse.</summary>
@@ -230,6 +269,13 @@ namespace BattleSim.Tests
         }
 
         /// <summary>How far the farthest bone is from where he stands, in the model's own metres.</summary>
+        static double[] Inverse(double[] q)
+        {
+            double a = q[0], b = q[1], c = q[2], d = q[4], e = q[5], f = q[6], g = q[8], h = q[9], i = q[10], D = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+            var r = new[] { (e * i - f * h) / D, (c * h - b * i) / D, (b * f - c * e) / D, 0, (f * g - d * i) / D, (a * i - c * g) / D, (c * d - a * f) / D, 0, (d * h - e * g) / D, (b * g - a * h) / D, (a * e - b * d) / D, 0 };
+            for (int k = 0; k < 3; k++) r[k * 4 + 3] = -(r[k * 4] * q[3] + r[k * 4 + 1] * q[7] + r[k * 4 + 2] * q[11]); return q.Length > 12 ? r.Concat(new[] { 0.0, 0, 0, 1 }).ToArray() : r;
+        }
+
         static double Reach(ModelData m, FighterMotion mo, bool rest)
         {
             double far = 0; foreach (var q in Places(m, mo, rest)) { double l = Math.Sqrt(q[3] * q[3] + q[7] * q[7] + q[11] * q[11]); if (double.IsNaN(l)) return l; far = Math.Max(far, l); }

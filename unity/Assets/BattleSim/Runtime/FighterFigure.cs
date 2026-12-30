@@ -18,7 +18,7 @@ namespace BattleSim
         Transform[] bones;
         Vector3[] sizes;
         SkinnedMeshRenderer skin;
-        string type;
+        string type, race;
         float top, late;
         int turn;
         static int turns;
@@ -36,7 +36,7 @@ namespace BattleSim
             var go = new GameObject(def.Name);
             go.transform.SetParent(parent, false);
             var fig = go.AddComponent<FighterFigure>();
-            fig.type = def.Id; fig.turn = turns++; fig.Army = army.Key;
+            fig.type = def.Id; fig.race = def.Race; fig.turn = turns++; fig.Army = army.Key;
             fig.Build(army);
             return fig;
         }
@@ -46,7 +46,7 @@ namespace BattleSim
             kit = FighterModels.Get(type, army);
             top = 1.8f;
             if (kit == null) return;
-            var m = kit.Data; motion = new FighterMotion(m, type, turn); top = kit.Height;
+            var m = kit.Data; motion = new FighterMotion(m, type, turn) { Race = race }; top = kit.Height;
             rig = new GameObject("Rig").transform; rig.SetParent(transform, false); rig.localScale = Vector3.one * m.Scale;
             bones = new Transform[m.Bones.Length]; sizes = new Vector3[bones.Length];
             for (int i = 0; i < bones.Length; i++)

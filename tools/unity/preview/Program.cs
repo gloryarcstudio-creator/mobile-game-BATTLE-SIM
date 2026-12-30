@@ -73,7 +73,7 @@ static class Preview
         }
         if (a[1] == "standing") // one frame for each type, standing at ease: for the portraits (export-portraits.js)
         {
-            var ids = a.Length > 2 ? a[2].Split(',') : data.Order.ToArray(); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[" + string.Join(",", ids.Select(t => { var m = new FighterMotion(Of(t), t, 1); m.Step(null, 0); m.Step(null, 1.0 / 30); return "{\"u\":[" + One(t, 0, 0, 0, 0, 0, m, false) + "],\"a\":[]}"; })) + "]}"); return;
+            var ids = a.Length > 2 ? a[2].Split(',') : data.Order.ToArray(); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[" + string.Join(",", ids.Select(t => { var m = new FighterMotion(Of(t), t, 1) { Race = data.Unit(t).Race ?? "people" }; m.Step(null, 0); m.Step(null, 1.0 / 30); return "{\"u\":[" + One(t, 0, 0, 0, 0, 0, m, false) + "],\"a\":[]}"; })) + "]}"); return;
         }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));

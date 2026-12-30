@@ -65,7 +65,7 @@ namespace BattleSim.Core
             tipR = Tip(model.Find("wristR"), model.Find("armR"));
             if (Paces.TryGetValue(type, out var g) && shin[0] != none) gait = g;
             if (rig != "human") { var fine = model.Fine; int b = model.Find("body"); var w = new List<double>(); for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == b) w.Add(Math.Abs(fine.Pos[i * 3])); if (w.Count > 0) { w.Sort(); broad = w[(int)(w.Count * .8)]; } }
-            Rest();
+            if (rig == "human" && !Afloat.Contains(type)) FindSoles(); Race = null; Rest();
         }
 
         static readonly HashSet<string> Heavy = new HashSet<string> { "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", "icegolem", "druse", "titan", "iron", "walker", "treant", "bolete", "chimer", "thorn", "brute", "heaver", "devourer" };
@@ -108,7 +108,7 @@ namespace BattleSim.Core
         /// <summary>One frame. f: the fighter, or null for a figure that only stands (the placing screen); won: his side has won the battle.</summary>
         public void Step(Fighter f, double dt, bool won = false)
         {
-            dt = Clamp(dt, 0, .1);
+            dt = Clamp(dt, 0, .1); if (f != null && race == null) Race = f.Def.Race ?? "people";
             if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
             Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Look(null, dt, false); return; }
@@ -202,7 +202,7 @@ namespace BattleSim.Core
             if (f.KX * f.KX + f.KZ * f.KZ > 4) now *= .3; // sliding from a push
             v = To(v, now, dt, 12); m = To(m, v > .35 ? 1 : 0, dt, 10);
             double size = Math.Max(.4, Model.Scale) * (float)Math.Max(.6, rig == "human" ? 1 : .8);
-            phase += gait != null ? dt * v / stride * Math.PI * 2 : dt * v / size * (rig == "human" ? 3.3 : 2.6); // hoofs keep step with the ground
+            phase += gait != null ? dt * v / stride * Math.PI * 2 : dt * v / size * (rig == "human" ? 3.3 * way.Pace * each : 2.6); // hoofs keep step with the ground
             if (f.Attacking > lastAtk + 1e-6)
             {
                 if (early && f.Attacking <= .35) { atkLen = f.Attacking; atk = Math.Max(0, atk - dt / atkD); } // the swing he has begun lands now
@@ -239,7 +239,7 @@ namespace BattleSim.Core
         void Stand(Fighter f, double dt)
         {
             if ((lookIn -= dt) <= 0) { lookIn = 1.2 + rnd.NextDouble() * 2.5; lookTo = (rnd.NextDouble() - .5) * (f == null ? .9 : .35); }
-            look = To(look, lookTo, dt, 4);
+            look = To(look, lookTo * (way.Quick ? 1.4 : 1), dt, way.Quick ? 15 : 4); if (way.Quick) lookIn -= dt * .8;
             double sq = Hit * .1; body.Size(1 + sq * .5, 1 - sq, 1 + sq * .5);
             if (rig == "human") Human(f, dt);
             else if (rig == "rider") Rider(f, dt);
@@ -251,11 +251,12 @@ namespace BattleSim.Core
         void Human(Fighter f, double dt)
         {
             bool fight = f != null;
-            double s = Sin(phase), c = Math.Cos(phase), run = Clamp(.36 + v * .13, .4, .85), A = run * m, br = Sin(idle * 1.9), sw = s * run * m, u = 1 - atk, z = atk > 0 ? Pulse(u) : 0;
+            double go = way.Tick ? Ticked(phase, Math.PI / 4) : phase, s = Sin(go), c = Math.Cos(go), run = Clamp(.36 + v * .13, .4, .85), A = run * m * way.Reach, br = Sin(idle * 1.9), sw = s * run * m, u = 1 - atk, z = atk > 0 ? Pulse(u) : 0;
             // the legs: thighs swing, the knee folds as the foot comes forward
             legL.RX = (float)(s * A - .06 * m); legR.RX = (float)(-s * A - .06 * m);
-            kneeL.RX = (float)(m * (.14 + 1.15 * run * Math.Pow(Math.Max(0, -Math.Cos(phase + .35)), .8))); kneeR.RX = (float)(m * (.14 + 1.15 * run * Math.Pow(Math.Max(0, Math.Cos(phase + .35)), .8)));
-            body.Y += (float)(m * (Math.Abs(c) * .075 - .055) + (1 - m) * br * .008);
+            if (way.Limp) legR.RX *= .6f;
+            kneeL.RX = (float)(m * (.14 + 1.15 * way.Knee * run * Math.Pow(Math.Max(0, -Math.Cos(go + .35)), .8))); kneeR.RX = (float)(m * (.14 + 1.15 * way.Knee * (way.Limp ? .4 : 1) * run * Math.Pow(Math.Max(0, Math.Cos(go + .35)), .8)));
+            body.Y += (float)(m * (Math.Abs(c) * .075 * way.Bob - .055 * Math.Min(1, way.Bob)) + (1 - m) * br * .008);
             body.RX = (float)(m * (.08 + .045 * v)); body.RY = (float)(m * .16 * s); body.RZ = (float)(m * .045 * c);
             if (heavy) // a giant rolls from side to side and comes down hard on every step
             {
@@ -266,16 +267,18 @@ namespace BattleSim.Core
             {
                 legL.RX *= .5f; legR.RX *= .5f; kneeL.RX *= .4f; kneeR.RX *= .4f; body.RZ += (float)(m * .05 * c); body.RY += (float)(m * .1 * s); body.RX *= .6f;
             }
+            Footed(body.RX, 0); // he leans into the run from the hips: the leg he stands on is upright, its sole flat
             // a fighting stance: one foot forward, a little crouched
             double st = guard * (1 - m);
             legL.RX -= (float)(.30 * st); kneeL.RX += (float)(.34 * st); legR.RX += (float)(.20 * st); kneeR.RX += (float)(.26 * st); body.Y -= (float)(.03 * st); body.RX += (float)(.05 * st);
             // waiting, he shifts his weight from foot to foot; the feet stay where they are
             { double w = (1 - m) * (1 - .7 * guard) * Math.Max(-1, Math.Min(1, Sin(idle * .55) * 1.8)); body.X += (float)(.035 * w); body.RZ -= (float)(.035 * w); legL.RZ += (float)(.035 * w); legR.RZ += (float)(.035 * w); (w > 0 ? kneeL : kneeR).RX += (float)(.16 * Math.Abs(w)); (w > 0 ? legL : legR).RX -= (float)(.08 * Math.Abs(w)); body.RY += (float)(.05 * w); }
             // arms at ease: they swing against the legs, bent at a run
-            double bend = .28 + .6 * m + .15 * st;
-            Arm(armL, elbL, -.12 - .3 * m - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m + sw * .8, bend);
-            armL.RZ = (float)(-.07 - .02 * br); armR.RZ = (float)(.07 + .02 * br);
+            double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
+            Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
+            armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
             Weapons(f, dt, s, sw, u, z, br, fight);
+            Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             if (bow != none) bow.RX = -(armL.RX + elbL.RX) - body.RX; // a bow stands upright
