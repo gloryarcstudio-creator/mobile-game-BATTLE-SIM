@@ -24,7 +24,8 @@ namespace BattleSim
         void ToastGUI()
         {
             if (toastFor <= 0 || string.IsNullOrEmpty(toast)) return; float w = Mathf.Min(Ui.Safe.width - 40, Mathf.Min(420, Ui.Wide(toast, 14, true) + 30)), h; float a = Mathf.Clamp01(toastFor / .25f); var old = GUI.color; GUI.color = new Color(1, 1, 1, a);
-            bool aside = mode == Mode.Place && Ui.W > Ui.H; if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside ? 60 : mode == Mode.Place ? 112 : 62), w, h = Ui.Tall(toast, 14, w - 26) + 18); Ui.Panel(r, Ui.Kind.Dark); Ui.Text(new Rect(r.x + 13, r.y, r.width - 26, h - 4), toast, 14, Ui.White, TextAnchor.MiddleCenter, true, true); GUI.color = old;
+            bool aside = mode == Mode.Place && Ui.W > Ui.H; if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); h = Ui.Tall(toast, 14, w - 26) + 18; var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, mode == Mode.Battle && !pace.Done ? Ui.Safe.yMax - 74 - h : Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside ? 60 : mode == Mode.Place ? 112 : 62), w, h); // in battle at the foot, clear of the counts and the bright moments
+            Ui.Panel(r, Ui.Kind.Dark); Ui.Text(new Rect(r.x + 13, r.y, r.width - 26, h - 4), toast, 14, Ui.White, TextAnchor.MiddleCenter, true, true); GUI.color = old;
         }
 
         /// <summary>The top of a book or the shop: the way back, the name, and what is left of the screen for the rest.</summary>
@@ -188,27 +189,8 @@ namespace BattleSim
 
         /* ---- the battle ---- */
 
-        void BattleGUI()
-        {
-            var s = Ui.Safe; int b = battle.Alive(0).Count, r = battle.Alive(1).Count; float w = Mathf.Min(s.width - 130, 260), x = s.center.x - w / 2, y = s.y + 8, foot = s.yMax - 58;
-            // the balance of the two armies
-            Ui.Panel(new Rect(x, y, w, 40), Ui.Kind.Dark); { int n0 = Math.Max(1, battleSetup.Count(u => u.Team == 0)), n1 = Math.Max(1, battleSetup.Count(u => u.Team == 1)); float inner = w - 12, k = b + r == 0 ? .5f : Mathf.Clamp((float)(b / (double)n0 / (b / (double)n0 + r / (double)n1)), .14f, .86f); if (b == 0) k = 0; if (r == 0) k = 1; bar = Mathf.Lerp(bar, k, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)); if (Event.current.type == EventType.Repaint) { float px = inner * bar; if (px > 24) Ui.Panel(new Rect(x + 6, y + 5, px, 27), Ui.Kind.Blue); if (inner - px > 24) Ui.Panel(new Rect(x + 6 + px, y + 5, inner - px, 27), Ui.Kind.Red); } Ui.Title(new Rect(x + 16, y + 4, 60, 26), b.ToString(), 17, Ui.White, TextAnchor.MiddleLeft); Ui.Title(new Rect(x + w - 76, y + 4, 60, 26), r.ToString(), 17, Ui.White, TextAnchor.MiddleRight); }
-            Ui.Icon(new Rect(s.center.x - 14, y + 4, 29, 29), "swords"); Ui.Title(new Rect(s.center.x - 40, y + 38, 80, 20), $"{(int)battle.Time / 60}:{(int)battle.Time % 60:00}", 13, Ui.White);
-            if (battle.Over && overFor > .5f) { ResultGUI(b, r); return; }
-            if (herald.Speaking) // a bright moment
-            {
-                float size = Mathf.Min(28, (Ui.W - 40) / Mathf.Max(1, Ui.Wide(herald.Text, 28)) * 28), h = size * 1.5f, at = Ui.H * (Ui.W > Ui.H ? .235f : .24f) - h * (.5f + (float)herald.Lift);
-                Ui.Swell(new Rect(0, at, Ui.W, h), herald.Text, size, Ui.White, (float)herald.Size, (float)herald.Clear01, herald.Team == 0 ? (Color)Blue.Dark : herald.Team == 1 ? (Color)Red.Dark : Hex(0x5a4a32));
-            }
-            if (!rushOn && Ui.Button(new Rect(s.x + 10, y, 46, 46), "", Ui.Kind.Dark, 15, "white", 26)) { ToPlacement(); return; } // a rush wave is fought to the end
-            if (Ui.Button(new Rect(s.xMax - 56, y, 46, 46), "", speed >= 2 ? Ui.Kind.Gold : Ui.Kind.Dark, 15, speed >= 2 ? "fast" : "slow", 26)) speed = speed >= 2 ? 1 : 2;
-            if (rig.Taken && Ui.Button(new Rect(s.center.x - 92, foot, 184, 46), "Следить за боем", Ui.Kind.Blue, 14, "eye")) rig.Reset(); // the camera back to its own work
-            var p = Ui.At; if (p.y > y + 52 && (!rig.Taken || p.y < foot)) rig.Hand(Event.current, Camera.main);
-        }
-        float bar = .5f;
-
         /// <summary>The first time the result is shown: stars, records, medals and pay.</summary>
-        void Settle(bool won, int stars, int b, int r)
+        void Settle(bool won, int stars)
         {
             recorded = true; dailyLine = null; medalLine = null;
             bool cupBefore = raceOn && raceRec.Fight.Cup && raceRec.Cup != null;
@@ -234,27 +216,27 @@ namespace BattleSim
                 ads.Battle(won); SaveShop();
                 if (pay > 0) { sparkLine = $"✦ +{pay} {Sparks.Word(pay)}, всего {sparks.N}"; lastPay = won ? pay : 0; }
             }
-            if (won || (level.IsSandbox && b + r > 0)) { sounds.Play("win"); Buzz.Won(); } else { sounds.Play("lose"); Buzz.Lost(); } if (medalLine != null || lastPay > 0 && camp && stars > st0) chimeAt = Time.unscaledTime + 1.1f;
-            if (won) StartFx(level.IsSandbox ? "confetti" : shop.Fx);
+            if (won || (level.IsSandbox && verdict >= 0)) { sounds.Play("win"); Buzz.Won(); } else { sounds.Play("lose"); Buzz.Lost(); } if (medalLine != null || lastPay > 0 && camp && stars > st0) chimeAt = Time.unscaledTime + 1.1f;
         }
 
-        void ResultGUI(int b, int r)
+        void ResultGUI()
         {
-            bool won = b > 0 && r == 0; int stars = level.StarsFor(won, army.Spent); if (!recorded) { shownFor = 0; Settle(won, stars, b, r); } if (Event.current.type == EventType.Repaint) shownFor += Time.unscaledDeltaTime; if (sumOpen) { SummaryGUI(); return; }
-            string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья"; if (rushOn) text = won ? $"Волна {battleWave} отбита!" : $"Пройдено волн: {battleWave - 1}";
+            bool won = verdict == 0; int stars = level.StarsFor(won, army.Spent); if (!recorded) { shownFor = 0; Settle(won, stars); } if (Event.current.type == EventType.Repaint) shownFor += Time.unscaledDeltaTime; if (sumOpen) { SummaryGUI(); return; }
+            string text = level.IsSandbox ? (won ? "Победа синих!" : verdict == 1 ? "Победа красных!" : "Ничья") : won ? "Победа!" : verdict == 1 ? "Поражение" : "Ничья"; if (rushOn) text = won ? $"Волна {battleWave} отбита!" : $"Пройдено волн: {battleWave - 1}";
             var lines = new List<string>(); if (rushOn) { lines.AddRange(rushLines ?? new List<string>()); if (!won && rushRec.Best > 0) lines.Add($"Рекорд: {rushRec.Best}"); } else if (!level.IsSandbox && (won || !raceOn)) lines.Add(won ? $"Потрачено ¤ {army.Spent}" : "Попробуй другую расстановку"); if (dailyLine != null) lines.AddRange(dailyLine.Split('\n')); if (medalLine != null) lines.Add(medalLine); if (sparkLine != null) lines.AddRange(sparkLine.Split('\n'));
-            bool showStars = !rushOn && !level.IsSandbox, two = Ui.H < 480; float all = two ? Mathf.Min(Ui.Safe.width - 28, 610) : Mathf.Min(Ui.Safe.width - 28, 350), w = two ? all / 2 : all, lw = w - 36; // on a low screen what to press stands beside what was won
-            bool Icons(string l) => l.IndexOfAny(new[] { '★', '✦', '¤', '❤' }) >= 0 && Ui.LineWide(l, 14) <= w - 24; var high = lines.Select(l => Icons(l) ? 24 : Ui.Tall(l, 13.5f, lw) + 5).ToList(); bool more = lastPay > 0 && !lastPaid;
-            float told = (showStars ? 74 : 0) + high.Sum(), press = (more ? 52 : 0) + 58 + 50, h = 40 + (two ? Mathf.Max(told, press) : told + 12 + press) + 12, x = Ui.Safe.center.x - all / 2, y = (Ui.H > Ui.W ? Ui.Safe.y + Mathf.Min(140, 100 + (Ui.H - h) * .06f) : Mathf.Max(Ui.Safe.y + 90, Ui.Safe.center.y - h / 2)) + (1 - Mathf.Clamp01(shownFor * 5)) * 30; resultTo = (y + h) / Ui.H; Ui.Panel(new Rect(x, y, all, h), Ui.Kind.Cream); Ribbon(new Rect(x - 6, y - 26, all + 12, 54), text, won ? Ui.Kind.Green : level.IsSandbox ? Ui.Kind.Blue : Ui.Kind.Red); float at = y + 40;
-            if (showStars) { for (int i = 0; i < 3; i++) { float k = Mathf.Clamp01(shownFor * 3.2f - .6f - i * .7f), size = (i == 1 ? 72 : 58) * (i < stars ? .4f + .6f * Mathf.Sin(k * Mathf.PI * .62f) / Mathf.Sin(Mathf.PI * .62f) : 1); float cx = x + w / 2 + (i - 1) * 70, cy = at + (i == 1 ? 28 : 36); if (i >= stars || k < .15f) Ui.Icon(new Rect(cx - (i == 1 ? 36 : 29), cy - (i == 1 ? 36 : 29), i == 1 ? 72 : 58, i == 1 ? 72 : 58), "nostar", .5f); if (i < stars && k > 0) Ui.Icon(new Rect(cx - size / 2, cy - size / 2, size, size), "star"); } at += 74; }
-            for (int i = 0; i < lines.Count; i++) { if (Icons(lines[i])) Ui.Line(new Rect(x + 12, at, w - 24, high[i]), lines[i], 14, Ui.Navy, TextAnchor.MiddleCenter); else Ui.Text(new Rect(x + 18, at, lw, high[i]), lines[i], 13.5f, Ui.Soft, TextAnchor.MiddleCenter, true, true); at += high[i]; } at += 12; if (two) { x += w - 6; at = y + 40 + Mathf.Max(0, (told - press) / 2); }
-            if (more) { if (Ui.Button(new Rect(x + 40, at, w - 80, 44), $"Ещё +{lastPay} за ролик", Ui.Kind.Violet, 14, "film")) Rewarded(() => { sounds.Play("chime"); lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)}, всего {sparks.N}"; Toast($"Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); }); at += 52; }
             // the way on: its words and what it does
             string next = null; Action then = null; if (rushOn) { next = won ? "Следующая волна" : "Новый натиск"; then = () => { LoadRush(); ToPlacement(); }; } // the run already moved on (or ended)
             else if (raceOn) { var c = raceRec.Cup; bool stage = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me; next = stage ? $"Этап {c.I + 1}" : "Новая битва"; then = () => { if (stage) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }; }
             else if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length) { next = "Дальше"; then = () => { LoadLevel(levelIdx + 1); ToPlacement(); }; }
+            bool showStars = !rushOn && !level.IsSandbox, two = Ui.H < 480; float all = two ? Mathf.Min(Ui.Safe.width - 28, 610) : Mathf.Min(Ui.Safe.width - 28, 350), w = two ? all / 2 : all, lw = w - 36; // on a low screen what to press stands beside what was won
+            bool Icons(string l) => l.IndexOfAny(new[] { '★', '✦', '¤', '❤' }) >= 0 && Ui.LineWide(l, 14) <= w - 24; var high = lines.Select(l => Icons(l) ? 24 : Ui.Tall(l, 13.5f, lw) + 5).ToList(); bool more = lastPay > 0 && !lastPaid;
+            float told = (showStars ? 74 : 0) + high.Sum(), press = (more ? 52 : 0) + 58 + (next == null || rushOn ? 50 : 100), h = 40 + (two ? Mathf.Max(told, press) : told + 12 + press) + 12, x = Ui.Safe.center.x - all / 2, y = (Ui.H > Ui.W ? Ui.Safe.y + Mathf.Min(140, 100 + (Ui.H - h) * .06f) : Mathf.Max(Ui.Safe.y + 90, Ui.Safe.center.y - h / 2)) + (1 - Mathf.Clamp01(shownFor * 5)) * 30; resultTo = (y + h) / Ui.H; Ui.Panel(new Rect(x, y, all, h), Ui.Kind.Cream); Ribbon(new Rect(x - 6, y - 26, all + 12, 54), text, won ? Ui.Kind.Green : level.IsSandbox ? Ui.Kind.Blue : Ui.Kind.Red); float at = y + 40;
+            if (showStars) { for (int i = 0; i < 3; i++) { float k = Mathf.Clamp01(shownFor * 3.2f - .6f - i * .7f), size = (i == 1 ? 72 : 58) * (i < stars ? .4f + .6f * Mathf.Sin(k * Mathf.PI * .62f) / Mathf.Sin(Mathf.PI * .62f) : 1); float cx = x + w / 2 + (i - 1) * 70, cy = at + (i == 1 ? 28 : 36); if (i >= stars || k < .15f) Ui.Icon(new Rect(cx - (i == 1 ? 36 : 29), cy - (i == 1 ? 36 : 29), i == 1 ? 72 : 58, i == 1 ? 72 : 58), "nostar", .5f); if (i < stars && k > 0) Ui.Icon(new Rect(cx - size / 2, cy - size / 2, size, size), "star"); } at += 74; }
+            for (int i = 0; i < lines.Count; i++) { if (Icons(lines[i])) Ui.Line(new Rect(x + 12, at, w - 24, high[i]), lines[i], 14, Ui.Navy, TextAnchor.MiddleCenter); else Ui.Text(new Rect(x + 18, at, lw, high[i]), lines[i], 13.5f, Ui.Soft, TextAnchor.MiddleCenter, true, true); at += high[i]; } at += 12; if (two) { x += w - 6; at = y + 40 + Mathf.Max(0, (told - press) / 2); }
+            if (more) { if (Ui.Button(new Rect(x + 40, at, w - 80, 44), $"Ещё +{lastPay} за ролик", Ui.Kind.Violet, 14, "film")) Rewarded(() => { sounds.Play("chime"); lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)}, всего {sparks.N}"; Toast($"Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); }); at += 52; }
             string again = won ? "К расстановке" : "Ещё раз"; bool one = next == null; if (one) { next = again; then = ToPlacement; } if (Ui.Button(new Rect(x + 24, at, w - 48, 52), next, Ui.Kind.Green, 19, one ? "again" : "next")) { Leave(then); return; } at += 58;
-            float bw = (w - 48 - Gap) / 2; if (one || rushOn) { if (Ui.Button(new Rect(x + 24, at, bw, 44), "Меню", Ui.Kind.Blue, 14)) Leave(ToMenu); } else if (Ui.Button(new Rect(x + 24, at, bw, 44), again, Ui.Kind.Blue, 13)) Leave(ToPlacement); if (Ui.Button(new Rect(x + 24 + bw + Gap, at, bw, 44), "Сводка", Ui.Kind.Blue, 14, "list")) { sumList.Reset(); sumOpen = true; }
+            var small = new List<(string, string, Action)>(); if (!one && !rushOn) small.Add((again, "again", () => Leave(ToPlacement))); small.Add(("Меню", null, () => Leave(ToMenu))); small.Add(("Сводка", "list", () => { sumList.Reset(); sumOpen = true; })); small.Add(("Повтор", "film", Again));
+            int per = small.Count == 4 ? 2 : 3; float bw = (w - 48 - Gap * (per - 1)) / per; for (int i = 0; i < small.Count; i++) if (Ui.Button(new Rect(x + 24 + i % per * (bw + Gap), at + i / per * 50, bw, 44), small[i].Item1, Ui.Kind.Blue, 13, bw > 130 ? small[i].Item2 : null)) { small[i].Item3(); return; }
         }
         float shownFor, resultTo = 1; // how far down the screen the window reaches: the camera shows the winners below it
     }

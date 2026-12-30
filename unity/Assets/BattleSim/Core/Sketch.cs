@@ -2,6 +2,9 @@ using System;
 
 namespace BattleSim.Core
 {
+    /// <summary>What drifts and flutters: a mote (snow, pollen, a spark), a leaf, a petal, a scrap of paper, a feather, a star cut out of foil.</summary>
+    enum Scrap { Mote, Leaf, Petal, Paper, Feather, Star }
+
     /// <summary>Strokes the live drawings share (Fixtures, Conjured): rings, cords, tongues of flame, lightning, bees. All of them are solid shapes put into a Shape.</summary>
     static class Sketch
     {
@@ -60,6 +63,28 @@ namespace BattleSim.Core
         {
             double way = j % 2 == 0 ? -1 : 1, a = now * (2 + j % 5 * .6) * way + j * 2.4, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r, dx = -Math.Sin(a) * way, dz = Math.Cos(a) * way; y += Math.Sin(now * 7 + j) * .15;
             Effects.Ball(s, px, y, pz, .085 * size, 0xffcf3a, 0); Effects.Ball(s, px - dx * .08 * size, y, pz - dz * .08 * size, .07 * size, 0x3a2c16, 0); s.Box(px, y + .09 * size, pz, .2 * size, .012, .07 * size, 0xffffff, a, .5 * Math.Sin(now * 60 + j));
+        }
+
+        static readonly int[] ends = { 0, 1 }, ups = { 2, 3 }, sides = { 4, 5 }, way = { -1, 1 };
+        /// <summary>One of the light things, turned by a about its own x, by b about the upright and by c about its own z.</summary>
+        public static void Bit(Shape s, Scrap form, double x, double y, double z, double a, double b, double c, double size, int rgb, bool glow = false)
+        {
+            double ca = Math.Cos(a), sa = Math.Sin(a), cb = Math.Cos(b), sb = Math.Sin(b), cc = Math.Cos(c), sc = Math.Sin(c); int at = s.Count;
+            void V(double px, double py, double pz, double nx, double ny, double nz, int kind, double shade = 1)
+            {
+                double x1 = px * cc - py * sc, y1 = px * sc + py * cc, y2 = y1 * ca - pz * sa, z2 = y1 * sa + pz * ca, u1 = nx * cc - ny * sc, v1 = nx * sc + ny * cc, v2 = v1 * ca - nz * sa, w2 = v1 * sa + nz * ca;
+                s.Vertex(x + (x1 * cb + z2 * sb) * size, y + y2 * size, z + (-x1 * sb + z2 * cb) * size, u1 * cb + w2 * sb, v2, -u1 * sb + w2 * cb, rgb, shade, kind);
+            }
+            switch (form)
+            {
+                case Scrap.Mote: { int k = glow ? 2 : 3; V(.5, 0, 0, 1, 0, 0, k); V(-.5, 0, 0, -1, 0, 0, k); V(0, .5, 0, 0, 1, 0, k); V(0, -.5, 0, 0, -1, 0, k); V(0, 0, .5, 0, 0, 1, k); V(0, 0, -.5, 0, 0, -1, k); foreach (int i in ends) foreach (int j in ups) foreach (int l in sides) s.Tri(at + i, at + j, at + l); break; }
+                case Scrap.Paper: V(-.5, 0, -.32, 0, 1, 0, 0); V(.5, 0, -.32, 0, 1, 0, 0); V(.5, 0, .32, 0, 1, 0, 0); V(-.5, 0, .32, 0, 1, 0, 0); s.Tri(at, at + 2, at + 1); s.Tri(at, at + 3, at + 2); break;
+                case Scrap.Star: { int k = glow ? 2 : 0; V(0, 0, 0, 0, 1, 0, k); for (int i = 0; i < 10; i++) { double q = i * Math.PI / 5, r = i % 2 == 0 ? .55 : .24; V(Math.Sin(q) * r, 0, Math.Cos(q) * r, 0, 1, 0, k); } for (int i = 0; i < 10; i++) s.Tri(at, at + 1 + i, at + 1 + (i + 1) % 10); break; }
+                default: // a blade folded along its middle: long for a leaf, round for a petal, narrow for a feather
+                    double wide = form == Scrap.Petal ? .4 : form == Scrap.Feather ? .16 : .27, bend = form == Scrap.Petal ? .18 : .1, n = Math.Sqrt(bend * bend + wide * wide);
+                    foreach (int side in way) { int f = s.Count; double nx = -side * bend / n, ny = wide / n; V(0, 0, -.5, nx, ny, 0, 0, .86); V(side * wide, bend, -.12, nx, ny, 0, 0); V(side * wide * .8, bend * .8, .2, nx, ny, 0, 0); V(0, 0, .55, nx, ny, 0, 0, .92); s.Tri(f, f + 1, f + 2); s.Tri(f, f + 2, f + 3); }
+                    break;
+            }
         }
     }
 }

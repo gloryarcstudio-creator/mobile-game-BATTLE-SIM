@@ -50,6 +50,8 @@ namespace BattleSim
             return plates[(k, press)] = s;
         }
         public static void Panel(Rect r, Kind k) => GUI.Box(Px(r), "", Plate(k, false));
+        /// <summary>A plain strip of colour, such as the health of a fighter.</summary>
+        public static void Bar(Rect r, int rgb) { if (Event.current.type != EventType.Repaint) return; var old = GUI.color; GUI.color = BattleView.Hex(rgb); GUI.DrawTexture(Px(r), Texture2D.whiteTexture); GUI.color = old; }
         public static void Shade() => GUI.Box(new Rect(0, 0, wide, tall), "", Plate(Kind.Veil, false));
 
         /// <summary>A plate that can be pressed, with an icon and words on it.</summary>

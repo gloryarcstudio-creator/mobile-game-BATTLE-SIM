@@ -1,7 +1,7 @@
 // Runs the game's own screens without Unity (Shim.cs) and writes down what they draw; screens.js then paints it.
 //   screens <out.json> <width> <height> <step;step;...>
 // Steps: stars=<n> (levels already won), level=<n>, call=<method of BattleView, or method(int)>, set=<field>:<value>, tap=<x>,<y> and drag=<x>,<y>,<x>,<y> (shares of the screen),
-// place=<id>:<count>[:<side>], wait=<seconds>, shot=<name>. Each shot holds the drawing, the camera and who stands where.
+// place=<id>:<count>[:<side>], wait=<seconds>, end (to the end of the battle), shot=<name>. Each shot holds the drawing, the camera and who stands where.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -38,6 +38,7 @@ static class Screens
             else if (what == "drag") { var q = n(); Gui(EventType.MouseDown, P(q[0], q[1])); for (int i = 1; i <= 8; i++) { Gui(EventType.MouseDrag, P(q[0] + (q[2] - q[0]) * i / 8, q[1] + (q[3] - q[1]) * i / 8)); Frame(); } Gui(EventType.MouseUp, P(q[2], q[3])); }
             else if (what == "place") { var q = arg.Split(':'); var army = (Army)Get("army"); int side = q.Length > 2 ? int.Parse(q[2]) : 0, left = int.Parse(q[1]); var z = Battle.Map.Zones[side]; for (double y = side == 0 ? z.Z0 + .7 : z.Z1 - .7; left > 0 && y > z.Z0 && y < z.Z1; y += side == 0 ? 1.2 : -1.2) for (int i = 0; i < 13 && left > 0; i++) { double x = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 1.35; if (army.Place(side, q[0], x, y) == PlaceCheck.Ok) left--; } }
             else if (what == "wait") for (double t = 0; t < D(arg); t += 1 / 60.0) Frame();
+            else if (what == "end") { var pace = (Pace)Get("pace"); for (int i = 0; i < 60 * 200 && !pace.Decided; i++) Frame(); }
             else if (what == "shot") { Frame(); shots.Add(Shot(arg)); }
             else if (what != "stars" && what != "pref") throw new ArgumentException("no such step: " + s);
         }
@@ -53,7 +54,11 @@ static class Screens
         return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"gui\":" + Json(GUI.Drawn) + "}";
     }
     /// <summary>What drifts in the air, as the preview's page takes it.</summary>
-    static string Air() { var w = Get("weather"); var q = ((Weather)w.GetType().GetField("air", Any).GetValue(w)).Shape; string B(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); } return $"{{\"p\":\"{B(q.Pos.ToArray())}\",\"n\":\"{B(q.Normal.ToArray())}\",\"c\":\"{B(q.Colour.ToArray())}\",\"k\":\"{B(q.Kind.ToArray())}\",\"i\":\"{B(q.Index.ToArray())}\"}}"; }
+    static string Air()
+    {
+        var all = new Shape(); foreach (var name in new[] { "weather", "party" }) { var w = Get(name); var q = (Shape)w.GetType().GetField("air", Any).GetValue(w).GetType().GetField("Shape").GetValue(w.GetType().GetField("air", Any).GetValue(w)); int from = all.Count; all.Pos.AddRange(q.Pos); all.Normal.AddRange(q.Normal); all.Colour.AddRange(q.Colour); all.Kind.AddRange(q.Kind); all.Index.AddRange(q.Index.Select(k => k + from)); }
+        string B(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); } return $"{{\"p\":\"{B(all.Pos.ToArray())}\",\"n\":\"{B(all.Normal.ToArray())}\",\"c\":\"{B(all.Colour.ToArray())}\",\"k\":\"{B(all.Kind.ToArray())}\",\"i\":\"{B(all.Index.ToArray())}\"}}";
+    }
     static string Json(object o)
     {
         switch (o)

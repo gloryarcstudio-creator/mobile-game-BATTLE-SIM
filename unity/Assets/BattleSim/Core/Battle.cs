@@ -809,6 +809,31 @@ namespace BattleSim.Core
 
         public bool Over => !(alive[0].Count + deep[0] > 0 && alive[1].Count + deep[1] > 0 && Armed(0) && Armed(1));
 
+        /// <summary>No battle goes on for longer, seconds.</summary>
+        public const double Longest = 150;
+        /// <summary>One side is down, or cannot hurt anyone any more, or the time is up.</summary>
+        public bool Finished => Time > .1 && (Over || Time > Longest);
+        /// <summary>Those of a side who still stand (one underground too, a mirage never), and what they are worth: their price by the health left to them.</summary>
+        public (int n, double worth) Standing(int team)
+        {
+            int n = 0; double w = 0; foreach (var u in Fighters) if (u.Team == team && !u.Dead && !u.Removed && !u.Def.Has("decoy")) { n++; w += u.Def.Cost * (u.Boost > 0 ? u.Boost : 1) * u.Hp / u.MaxHp; }
+            return (n, w);
+        }
+        /// <summary>Whose battle it is once Finished: 0 blue, 1 red, -1 nobody's. When the time is up, whoever has clearly more left.</summary>
+        public int Verdict()
+        {
+            int n0 = alive[0].Count + deep[0], n1 = alive[1].Count + deep[1]; if (n0 == 0 && n1 == 0) return -1; if (n1 == 0) return 0; if (n0 == 0) return 1;
+            bool a0 = Armed(0), a1 = Armed(1); if (a0 != a1) return a0 ? 0 : 1; double w0 = Standing(0).worth, w1 = Standing(1).worth; return w0 > w1 * 1.05 ? 0 : w1 > w0 * 1.05 ? 1 : -1;
+        }
+        /// <summary>The battle is decided: whoever was charmed is himself again, and cheers with his own side.</summary>
+        public void Decide() { foreach (var u in Fighters.ToList()) if (u.Team0 != null) Uncharm(u); }
+        /// <summary>After the battle: what flies lands, the fallen come to rest, but nobody walks, strikes or is hurt any more.</summary>
+        public bool Peace;
+        /// <summary>Where someone fell last: the end of the battle is watched from there.</summary>
+        public (double x, double z)? LastFall { get; internal set; }
+        /// <summary>For how long the picture holds its breath after a heavy blow, seconds; whoever shows the battle takes it and puts it back to nought. The rules never read it.</summary>
+        public double Halt; internal void HoldBreath(int hits, int least, double seconds) { if (hits >= least && seconds > Halt) Halt = seconds; }
+
         /// <summary>A whole battle without drawing (the prototype's simulate(setup, maxT)).</summary>
         public static BattleResult Simulate(GameData data, IEnumerable<Placement> setup, uint seed, double maxT = 150, Field field = null, Action<Battle> prep = null)
         {
@@ -2015,7 +2040,7 @@ namespace BattleSim.Core
         /// <summary>Every foe in the ring is hurt (less toward the edge) and thrown back from its heart; a hidden foe there is shown.</summary>
         void CometHit(Comet c)
         {
-            Cue("cometHit"); var s = c.Src; var d = s.Def;
+            Cue("cometHit"); int hits = 0; var s = c.Src; var d = s.Def;
             foreach (var v in alive[1 - c.Team].ToList())
             {
                 if (v.Dead || v.Under || v.Inside != null) continue;
@@ -2023,7 +2048,7 @@ namespace BattleSim.Core
                 if (dd > c.R + v.R) continue;
                 if (v.Hidden) v.Hidden = false;
                 double f = 1 - dd / (c.R + v.R) * .4, ux = dd > .01 ? dx : Rand(-1, 1), uz = dd > .01 ? dz : Rand(-1, 1);
-                v.Hurt(d.Damage * f * Rand(.9, 1.1), ux, uz, d.Stat("knock") * f, d.Stat("lift") * f, false, s);
+                v.Hurt(d.Damage * f * Rand(.9, 1.1), ux, uz, d.Stat("knock") * f, d.Stat("lift") * f, false, s); HoldBreath(++hits, 3, .06);
             }
         }
 
@@ -2141,7 +2166,7 @@ namespace BattleSim.Core
         /// <summary>A barrel-man blows up: foes near him are hurt and thrown, friends only pushed; he is gone.</summary>
         internal void Explode(Fighter u)
         {
-            Cue("boom"); var d = u.Def;
+            Cue("boom"); int hits = 0; var d = u.Def;
             double aoe = d.Stat("aoe"), knock = d.Stat("knock"), lift = d.Stat("lift");
             foreach (var v in Fighters.ToList())
             {
@@ -2149,14 +2174,14 @@ namespace BattleSim.Core
                 double dx = v.X - u.X, dz = v.Z - u.Z, dd = Hypot(dx, dz);
                 if (dd > aoe + v.R) continue;
                 double f = 1 - dd / (aoe + v.R) * .6, ux = dd > .01 ? dx : Rand(-1, 1), uz = dd > .01 ? dz : Rand(-1, 1);
-                if (v.Team != u.Team) v.Hurt(d.Damage * f, ux, uz, knock * f, lift * f, false, u);
+                if (v.Team != u.Team) { v.Hurt(d.Damage * f, ux, uz, knock * f, lift * f, false, u); HoldBreath(++hits, 3, .08); }
                 else
                 {
                     double L = Hypot(ux, uz); if (L == 0) L = 1;
                     v.KX += ux / L * knock * f * .4 / v.Mass; v.KZ += uz / L * knock * f * .4 / v.Mass; v.VY += lift * f * .3 / v.Mass;
                 }
             }
-            u.Hp = 0; u.Dead = true; u.Removed = true;
+            u.Hp = 0; u.Dead = true; u.Removed = true; LastFall = (u.X, u.Z);
         }
 
         readonly List<Fighter> wardens = new List<Fighter>();
@@ -2389,7 +2414,7 @@ namespace BattleSim.Core
                         if (!(u.Net > T)) u.Net = T;
                         if (u.Def.Id == "rider") u.LoseRunUp();
                     }
-                    if (caught > 0) Cue("net"); if (caught >= 4) Say($"Улов: {caught}!", p.Team, 2); if (p.Team == 0 && caught > Tally.Net) Tally.Net = caught; // medal «Богатый улов»
+                    if (caught > 0) Cue("net"); HoldBreath(caught, 3, .05); if (caught >= 4) Say($"Улов: {caught}!", p.Team, 2); if (p.Team == 0 && caught > Tally.Net) Tally.Net = caught; // medal «Богатый улов»
                     continue;
                 }
                 // volley: full damage to the one it lands on, 40% to everyone around; all but braced shields get pinned
@@ -2515,7 +2540,7 @@ namespace BattleSim.Core
         /// <summary>The chief's war cry: every close foe is hurt and thrown straight away from him, harder the closer.</summary>
         internal void Roar(Fighter u, List<Fighter> near)
         {
-            Cue("horn"); Cue("stomp"); if (near.Count >= 4) Say("Рёв Вождя!", u.Team, 2); var d = u.Def;
+            Cue("horn"); Cue("stomp"); if (near.Count >= 4) Say("Рёв Вождя!", u.Team, 2); HoldBreath(1, 1, .06); var d = u.Def;
             double R0 = d.Stat("roarR");
             u.Attacking = .7;
             foreach (var f in near)
@@ -2577,7 +2602,7 @@ namespace BattleSim.Core
                 hits.Add((dd, v, dx, dz));
             }
             hits.Sort((a, b) => a.dd.CompareTo(b.dd)); // the prototype's sort is stable too
-            int n = Math.Min(hits.Count, (int)d.Stat("cleave"));
+            int n = Math.Min(hits.Count, (int)d.Stat("cleave")); HoldBreath(hits.Count, 2, .04);
             for (int i = 0; i < n; i++)
             {
                 var (_, v, dx, dz) = hits[i];
@@ -2589,14 +2614,14 @@ namespace BattleSim.Core
         /// <summary>A boulder hurts every foe where it lands, less towards the edge, and throws them (armour helps).</summary>
         void LandBoulder(Arrow p)
         {
-            Cue("thud"); foreach (var u in alive[1 - p.Team].ToList())
+            Cue("thud"); int hits = 0; foreach (var u in alive[1 - p.Team].ToList())
             {
                 if (u.Dead) continue;
                 double dx = u.X - p.TX, dz = u.Z - p.TZ, dd = Hypot(dx, dz);
                 if (dd < p.Aoe + u.R)
                 {
                     double f = 1 - dd / (p.Aoe + u.R) * .6;
-                    u.Hurt(p.Damage * f, dx != 0 ? dx : Rand(-1, 1), dz != 0 ? dz : Rand(-1, 1), 9 * f, 8 * f, true, p.Source);
+                    u.Hurt(p.Damage * f, dx != 0 ? dx : Rand(-1, 1), dz != 0 ? dz : Rand(-1, 1), 9 * f, 8 * f, true, p.Source); HoldBreath(++hits, 3, .05);
                 }
             }
             if (OnGround(p.TX, p.TZ)) { Rand(-.6, .6); Rand(-.6, .6); } // the dust of the landing takes the same two draws as in the prototype
@@ -2980,6 +3005,7 @@ namespace BattleSim.Core
 
         public double Hurt(double amount, double dx, double dz, double knock, double lift, bool ranged, Fighter src)
         {
+            if (b.Peace) return 0;
             if (Dead || Under) return 0;
             if (Battle.Map.Hives && amount > 0 && !b.hvSting) b.HvHurt(this, amount); // a blow near a hive of «Пасека» angers it
             if (WishT > 0) return 0; // a genie's wish keeps him whole for a moment
@@ -3220,7 +3246,7 @@ namespace BattleSim.Core
         {
             var w = Inside; X = w.X; Z = w.Z; InT -= dt;
             if (w.Dead || w.Removed || InT <= 0) { Spit(w); return; }
-            double h = Math.Min(w.Def.Stat("digest") * dt, Hp); Hp -= h; w.Dealt += h;
+            double h = b.Peace ? 0 : Math.Min(w.Def.Stat("digest") * dt, Hp); Hp -= h; w.Dealt += h;
             if (Hp <= 0) { Under = false; Inside = null; w.Gulp = null; if (Team != w.Team) w.Kills++; Remove(); }
         }
 
@@ -3470,7 +3496,7 @@ namespace BattleSim.Core
         {
             if (Dead) return;
             if (Team0 != null) b.Uncharm(this); // a charmed fighter falls on its own side
-            Dead = true; Hp = 0;
+            Dead = true; Hp = 0; b.LastFall = (X, Z);
             Hidden = false; if (!Def.Has("decoy")) b.Cue("boink");
             if (Def.Stats.ContainsKey("topple") && Y > -.5) Topple(); // the colossus falls on his foes
             if (Def.Stats.ContainsKey("burst")) FireBurst();
@@ -4034,7 +4060,7 @@ namespace BattleSim.Core
             if (d.Stats.ContainsKey("regrow") && !Dead && !(BurnT > 0) && !(VenomT > 0) && Hp < MaxHp) Hp = Math.Min(MaxHp, Hp + d.Stat("regrow") * dt); // the bark regrows while not on fire
             if (Hold && (holdChk -= dt) <= 0) { holdChk = .2; b.HoldCheck(this); } // the order «Стоять»
 
-            if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5)) return;
+            if (!(grounded && (Wake -= dt) <= 0 && Battle.Hypot(KX, KZ) < 2.5) || b.Peace) return;
             Retarget -= dt;
             if (Retarget <= 0 || Target == null || Target.Dead || Target.Under || (Target.Hidden && !Hidden) || (Target.Aloft && d.Kind == "melee") || Target == ClungBy()) { PickTarget(); Retarget = b.Rand(.35, .6); }
             var t = Target;
@@ -4399,7 +4425,7 @@ namespace BattleSim.Core
                     Attacking = .3;
                     break;
                 case "stomp":
-                    b.Cue("stomp"); // the horns throw every foe in reach in front of him
+                    b.Cue("stomp"); int gored = 0; // the horns throw every foe in reach in front of him
                     Attacking = .3;
                     foreach (var u in b.Alive(1 - Team).ToList())
                     {
@@ -4407,7 +4433,7 @@ namespace BattleSim.Core
                         if (dd > d.Range + R + u.R + .6) continue;
                         if ((dx * Math.Sin(Face) + dz * Math.Cos(Face)) / dd < .2) continue;
                         u.Hurt(d.Damage * b.Rand(.85, 1.15), dx, dz, d.Stat("knock"), d.Stat("lift") * b.Rand(.7, 1.3), false, this);
-                        if (d.Has("frostStomp") && !u.Dead) u.Frost(this); // the mammoth's stomp frosts
+                        b.HoldBreath(++gored, 3, .07); if (d.Has("frostStomp") && !u.Dead) u.Frost(this); // the mammoth's stomp frosts
                     }
                     break;
                 case "smash":
@@ -5956,12 +5982,12 @@ namespace BattleSim.Core
         /// <summary>He crashes down: leapDmg to every foe within leapAoe (less towards the edge), knocked flat, outward.</summary>
         void LeapLand()
         {
-            b.Cue("stomp"); Leaping = false; KX *= .2; KZ *= .2; var d = Def; double R0 = d.Stat("leapAoe");
+            b.Cue("stomp"); int flat = 0; Leaping = false; KX *= .2; KZ *= .2; var d = Def; double R0 = d.Stat("leapAoe");
             if (!Dead) foreach (var f in b.Alive(1 - Team).ToList())
             {
                 if (f.Dead || f.Def.Has("fly") || f.Def.Has("ethereal") || f.Under) continue;
                 double dx = f.X - X, dz = f.Z - Z, dd = Battle.Hypot(dx, dz); if (dd > R0 + f.R) continue;
-                double k = 1 - dd / (R0 + f.R) * .5; f.Hurt(d.Stat("leapDmg") * k * b.Rand(.9, 1.1), dd > .01 ? dx : .01, dz, 4 * k, 2.5 * k, false, this);
+                double k = 1 - dd / (R0 + f.R) * .5; f.Hurt(d.Stat("leapDmg") * k * b.Rand(.9, 1.1), dd > .01 ? dx : .01, dz, 4 * k, 2.5 * k, false, this); b.HoldBreath(++flat, 3, .06);
             }
         }
 

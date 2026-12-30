@@ -16,7 +16,6 @@ namespace BattleSim
     {
         [Tooltip("Seed of the first battle; each new battle takes the next one.")]
         public uint seed = 1;
-        [Range(0.25f, 4f)] public float speed = 1f;
 
         static ArmyColours Blue = new ArmyColours(0x3d6fd6, 0x274a9a, 0x8fb0f0); static readonly ArmyColours Red = new ArmyColours(0xd6463d, 0x9a2f28, 0xf09a8f);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
@@ -77,8 +76,6 @@ namespace BattleSim
         string toast; float toastFor;
 
         Battle battle;
-        double acc;
-        float overFor;
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         int placedFor = -1;
@@ -200,17 +197,9 @@ namespace BattleSim
         {
             if (army.Units.All(u => u.Team != 0)) { Refuse("Поставь хотя бы одного синего"); return; }
             if (army.Units.All(u => u.Team != 1)) { Refuse("Поставь хотя бы одного красного"); return; }
-            mode = Mode.Battle; rig.Reset();
-            foreach (var f in placed) Destroy(f.gameObject);
-            placed.Clear();
-            ghost.gameObject.SetActive(false);
-            zoneMark.gameObject.SetActive(false);
-            ClearBattle();
-            battle = new Battle(GameDataLoader.Data, seed++) { Cues = new List<string>(), Shouts = shoutsOn ? new List<Shout>() : null, BothMine = level.IsSandbox }; herald.Clear(); sounds.Play("horn"); Buzz.Start(); sounds.Tune("battle");
             battleSetup = army.Units.Select(p => new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type), p.Boost)).ToList();
-            foreach (var p in battleSetup) battle.Add(p);
-            if (rushOn) { Rush.ApplyBoons(battle, rushRec.Run.Boons); battleWave = rushRec.Run.Wave; } // the run's gifts, once everyone stands
-            acc = 0; overFor = 0; recorded = false; sumOpen = false;
+            battleSeed = seed++; battleBoons = rushOn ? new Dictionary<string, int>(rushRec.Run.Boons) : null; if (rushOn) battleWave = rushRec.Run.Wave;
+            recorded = false; Fight(false);
         }
 
         void ClearBattle()
@@ -218,7 +207,7 @@ namespace BattleSim
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
             figures.Clear(); placed.Clear(); placedFor = -1; // the placed ones stood in it too
-            battle = null;
+            battle = null; follow = null; bare = false; party.Clear();
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
         }
 
@@ -230,16 +219,7 @@ namespace BattleSim
             sounds.Step(Time.unscaledDeltaTime);
             if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop || mode == Mode.Options) { SyncPlaced(scene); return; }
             if (mode == Mode.Place) { SyncPlaced(army.Units); return; }
-            if (!battle.Over || battle.Time < .1)
-            {
-                acc += Time.deltaTime * speed;
-                int steps = 0;
-                while (acc >= Battle.Step && steps < 8) { battle.Tick(); acc -= Battle.Step; steps++; }
-                if (steps == 8) acc = 0; // a long frame: let the battle fall behind rather than stall the phone
-            }
-            else { if (overFor == 0) sounds.Tune("calm", 4); overFor += Time.deltaTime; } // the drums stop for the win or the loss, then the calm tune comes back
-            Buzz.Feel(battle.Cues); sounds.Play(battle.Cues); if (battle.Shouts != null) herald.Hear(battle.Shouts); herald.Step(Time.unscaledDeltaTime);
-            SyncFighters();
+            StepBattle();
         }
 
         /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>
@@ -324,14 +304,14 @@ namespace BattleSim
             ghost.GetComponent<Renderer>().sharedMaterial = Materials.Get(erase ? GhostErase : why == PlaceCheck.Ok ? GhostOk : GhostBad);
         }
 
-        void Toast(string text) { toast = text; toastFor = 1.6f; }
+        void Toast(string text, float time = 1.6f) { toast = text; toastFor = time; }
         float chimeAt; // a new medal or a new star rings a moment after the win
         void Refuse(string text) { Toast(text); sounds.Play("nope"); }
 
         void SyncFighters()
         {
-            FighterFigure.Crowd = battle.Fighters.Count; float dt = Time.deltaTime * (battle.Over ? 1 : speed);
-            int won = battle.Over && overFor > .3f ? battle.Alive(0).Count > 0 ? 0 : battle.Alive(1).Count > 0 ? 1 : -1 : -1;
+            FighterFigure.Crowd = battle.Fighters.Count; float dt = flow;
+            int won = pace.Since > .5 ? verdict : -1;
             foreach (var f in battle.Fighters)
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
@@ -403,7 +383,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); party.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f, bool stage = false)
@@ -447,11 +427,17 @@ namespace BattleSim
         void LateUpdate()
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
-            if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, resultTo, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageAt : .84f, dt);
-            scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, dt, cam.transform);
-            things.Step(mode == Mode.Battle ? battle : null, dt * (mode == Mode.Battle && !battle.Over ? speed : 1)); // the field's own things
-            if (mode == Mode.Battle && battle != null) spells.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
-            if (mode == Mode.Battle && battle != null) { fxs.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
+            bool fight = mode == Mode.Battle && battle != null;
+            if (fight)
+            {
+                if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt); // the last blow, close by
+                else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, dt);
+            }
+            else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageAt : .84f, dt);
+            scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && pace.Paused ? 0 : dt, cam.transform);
+            things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
+            if (fight) spells.Step(battle, flow, cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
+            if (fight) { fxs.Step(battle, flow, cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }
         /// <summary>The bright moments of the battle, written over the field.</summary>

@@ -12,7 +12,7 @@ namespace BattleSim
     {
         const float NearZoom = .45f, FarZoom = 1.7f;
         readonly List<(double x, double y, double z)> points = new List<(double, double, double)>();
-        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, shake, pinch; Vector2 last;
+        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, shake, pinch; Vector2 last, from; bool sliding;
         /// <summary>The player has moved it.</summary>
         public bool Taken => zoom != 1 || slide != Vector3.zero;
 
@@ -45,17 +45,28 @@ namespace BattleSim
             float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
         }
 
+        static bool Near(Fighter a, Fighter b, double d) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z) < d * d;
         /// <summary>In battle: everyone alive. At the end the winners stand below the result's window (under: how far down the screen it reaches), if there is room.</summary>
         public void Fight(Camera cam, Battle b, bool over, float under, float dt)
         {
-            points.Clear(); int left = 0;
+            points.Clear(); int left = 0; Fighter mid = null; double room = Tall ? 6 : 2.6; if (over) // the winners may be far apart: the thickest of them are shown
+            {
+                int most = -1; foreach (var u in b.Fighters) { if (u.Dead || u.Removed || u.Y < -1) continue; int n = 0; foreach (var o in b.Fighters) if (!o.Dead && !o.Removed && Near(o, u, room)) n++; if (n > most) { most = n; mid = u; } }
+            }
             foreach (var u in b.Fighters)
             {
-                if (u.Dead || u.Removed || u.Y < -1) continue; left++; double r = u.Def.Radius + .7, y = Mathf.Min((float)u.Y, 4);
+                if (u.Dead || u.Removed || u.Y < -1 || mid != null && !Near(mid, u, room)) continue; left++; double r = u.Def.Radius + .7, y = Mathf.Min((float)u.Y, 4);
                 points.Add((u.X - r, 0, u.Z)); points.Add((u.X + r, y + 1.9, u.Z)); points.Add((u.X, 0, u.Z + r));
             }
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
             float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f; Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
+        }
+
+        /// <summary>Close to one place: round metres about it, never nearer than nearest.</summary>
+        public void Near(Camera cam, double x, double y, double z, double round, float nearest, float quick, float dt)
+        {
+            points.Clear(); points.Add((x - round, y, z)); points.Add((x + round, y, z)); points.Add((x, y, z - round)); points.Add((x, y, z + round)); points.Add((x, y + 2.4, z));
+            Look(cam, points, Tall ? 40 : 31, .9f, .6f, .6f, nearest, dt, quick);
         }
 
         void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float side, float top, float bottom, float nearest, float dt, float quick)
@@ -86,9 +97,10 @@ namespace BattleSim
             pinch = 0;
 #endif
             if (e.type == EventType.ScrollWheel) { zoom = Mathf.Clamp(zoom * (1 + e.delta.y * .04f), NearZoom, FarZoom); e.Use(); }
-            else if (e.type == EventType.MouseDown) { last = e.mousePosition; }
+            else if (e.type == EventType.MouseDown) { last = from = e.mousePosition; sliding = false; }
             else if (e.type == EventType.MouseDrag)
             {
+                if (!sliding && Vector2.Distance(from, e.mousePosition) < 11 * Ui.U) return; if (!sliding) { sliding = true; last = e.mousePosition; return; } // a touch, not a drag yet
                 var d = e.mousePosition - last; last = e.mousePosition; float m = 2 * at.y / Mathf.Max(.2f, -(turn * Vector3.forward).y) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) / Screen.height; // metres to a pixel
                 var side = turn * Vector3.right; side.y = 0; slide += (-side.normalized * d.x + Vector3.back * d.y) * m; slide = Vector3.ClampMagnitude(slide, 26); e.Use();
             }
