@@ -87,6 +87,26 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheCameraWalksRoundToComeNearer()
+        {
+            var deep = new List<(double, double, double)>(); foreach (double x in new[] { -3.0, 3 }) foreach (double z in new[] { -13.0, -9, 9, 13 }) deep.Add((x, 1, z));
+            double Near(double aspect, double turn) { var (x, y, z) = Framing.Fit(deep, 36, 40, aspect, .9, .8, .74, 0, turn); return Math.Sqrt(x * x + y * y + z * z); }
+            double wide = Framing.Side(deep, 36, 40, 2.1, .9, .8, .74, 0), upright = Framing.Side(deep, 46, 50, .46, .9, .8, .74, 0);
+            Assert.That(wide, Is.GreaterThan(30)); Assert.That(upright, Is.LessThan(20)); Assert.That(Near(2.1, wide), Is.LessThan(Near(2.1, 0) * .85)); // much nearer on a wide screen, from behind on a tall one
+            double clear = Framing.Side(deep, 36, 40, 2.1, .9, .8, .74, 0, Fields["towers"].Tall()); Assert.That(clear, Is.LessThan(wide), "a tower in front of the fight");
+            for (int turn = 0; turn <= 60; turn += 20) // everyone is on the screen from there too
+            {
+                double p = 36 * Math.PI / 180, a = turn * Math.PI / 180, t = Math.Tan(20 * Math.PI / 180), lx = -Math.Sin(a) * Math.Cos(p), ly = -Math.Sin(p), lz = -Math.Cos(a) * Math.Cos(p), edge = 0; var (x, y, z) = Framing.Fit(deep, 36, 40, 2.1, .9, .8, .74, 0, turn);
+                foreach (var (qx, qy, qz) in deep)
+                {
+                    double dx = qx - x, dy = qy - y, dz = qz - z, f = dx * lx + dy * ly + dz * lz, r = dx * Math.Cos(a) - dz * Math.Sin(a), u = dy * Math.Cos(p) - (dx * Math.Sin(a) + dz * Math.Cos(a)) * Math.Sin(p);
+                    edge = Math.Max(edge, Math.Max(Math.Abs(r) / (f * t * 2.1 * .9), u > 0 ? u / (f * t * .8) : -u / (f * t * .74)));
+                }
+                Assert.That(edge, Is.InRange(.999, 1.0001), "turned by " + turn);
+            }
+        }
+
+        [Test]
         public void TheCameraSeesEveryone()
         {
             var rnd = new Random(4);

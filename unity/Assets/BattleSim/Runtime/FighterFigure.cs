@@ -122,7 +122,8 @@ namespace BattleSim
         public void Sync(Fighter f, float dt, bool won)
         {
             // the battle runs in steps of its own: glide between them, but jump where he was sent or blinked away
-            var to = new Vector3((float)f.X, (float)f.Y, (float)f.Z); var face = Quaternion.Euler(0, (float)f.Face * Mathf.Rad2Deg, 0); float glide = 1 - Mathf.Exp(-dt * 34);
+            var to = new Vector3((float)f.X, (float)f.Y, (float)f.Z); double looks = f.Face; if (motion != null) { var eye = won && Camera.main != null ? Camera.main.transform.position : Vector3.zero; looks = motion.Facing(f, dt, won, eye.x, eye.z); }
+            var face = Quaternion.Euler(0, (float)looks * Mathf.Rad2Deg, 0); float glide = 1 - Mathf.Exp(-dt * 34);
             bool jump = !placedOnce || (to - transform.position).sqrMagnitude > 4; placedOnce = true;
             transform.position = jump ? to : Vector3.Lerp(transform.position, to, glide);
             transform.rotation = jump ? face : Quaternion.Slerp(transform.rotation, face, glide);

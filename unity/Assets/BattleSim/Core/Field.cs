@@ -203,6 +203,12 @@ namespace BattleSim.Core
         public static readonly (double x, double z)[] CgP = { (-8, 0), (0, 0), (8, 0) };
         public static readonly string[] CgW = { "brawler", "brawler", "brawler", "brawler" };
         public static bool SpireAt(double x, double z) { foreach (var (sx, sz) in SpP) if ((x - sx) * (x - sx) + (z - sz) * (z - sz) < SpR * SpR) return true; return false; }
+        /// <summary>What stands high enough to hide a fight from the camera: where, how high, how thick.</summary>
+        public IEnumerable<(double x, double z, double h, double r)> Tall()
+        {
+            foreach (var t in Towers) yield return (t.x, t.z, 5, 1.5);
+            if (Spires) foreach (var (x, z) in SpP) yield return (x, z, 4.2, .9);
+        }
         /// <summary>The solid things of these fields: braziers, hives, spires, cages.</summary>
         public IEnumerable<(double x, double z)> PropBlockers()
         {

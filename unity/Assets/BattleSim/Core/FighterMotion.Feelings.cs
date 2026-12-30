@@ -78,7 +78,19 @@ namespace BattleSim.Core
             if (!joyful) { joyful = true; glad = 0; if (!Own.TryGetValue(k, out joy)) { Folk.TryGetValue(f.Def.Race ?? "people", out var list); if (list == null) list = Folk["people"]; joy = list[rnd.Next(list.Length)]; } }
             cheerT += dt; if (cheerT < .25) return; glad = Math.Min(1, glad + dt / .35); double t = cheerT - .25;
             Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); } else Prance(t); Mix(Ease(glad));
+            if (rig == "human" && turning > .02) { double l = Math.Max(0, Sin(cheerT * 15)) * turning, r = Math.Max(0, -Sin(cheerT * 15)) * turning; legL.RX -= (float)(.5 * l); kneeL.RX += (float)(.9 * l); legR.RX -= (float)(.5 * r); kneeR.RX += (float)(.9 * r); } // he steps round
         }
+
+        double about, turning; // how far a winner has turned to the watcher, and how briskly he is turning now (0 to 1)
+        /// <summary>Which way he is to be seen facing: where he looks in the battle, and once it is won, more and more towards whoever watches from (eyeX, eyeZ). Call it once a frame.</summary>
+        public double Facing(Fighter f, double dt, bool won, double eyeX, double eyeZ)
+        {
+            const double Brisk = 4.2; double want = 0; if (won && !f.Dead && rig != "engine" && f.SegP == null) { if (cheerT < .25) return f.Face + about; want = Round(Math.Atan2(eyeX - f.X, eyeZ - f.Z) - f.Face) * .88; }
+            else if (about == 0) return f.Face;
+            double by = Math.Max(-Brisk * dt, Math.Min(Brisk * dt, Round(want - about) * (1 - Math.Exp(-5 * dt)))); about = Round(about + by); if (want == 0 && Math.Abs(about) < .002) about = 0;
+            turning = dt > 0 ? Math.Min(1, Math.Abs(by) / dt / Brisk * 1.4) : 0; return f.Face + about;
+        }
+        static double Round(double a) => Math.Atan2(Sin(a), Math.Cos(a));
 
         /// <summary>The trunk turns about the ground between his feet: this turns it about the hips instead, and lets the legs hang straight from them, so that a bow or a lean leaves the feet where they stand.</summary>
         void Footed(double rx, double rz)

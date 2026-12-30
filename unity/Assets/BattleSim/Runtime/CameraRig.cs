@@ -5,21 +5,21 @@ using UnityEngine;
 namespace BattleSim
 {
     /// <summary>
-    /// The camera: over the whole set-up ground while placing, close to the fight in battle (it keeps every living fighter in sight and comes nearer as
-    /// they close in), low and near for the winners, circling slowly behind the menu. A drag, the wheel or a pinch takes it over until «Следить».
+    /// The camera: over the whole set-up ground while placing, close to the fight in battle (it walks round to the side from which everyone is seen
+    /// nearest, keeps every living fighter in sight and comes nearer as they close in), low and near for the winners, circling slowly behind the menu. A drag, the wheel, a pinch or two fingers turned take it over until «Следить».
     /// </summary>
     sealed class CameraRig
     {
         const float NearZoom = .45f, FarZoom = 1.7f;
         readonly List<(double x, double y, double z)> points = new List<(double, double, double)>();
-        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, shake, pinch; Vector2 last, from; bool sliding;
+        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, spin, side, shake, pinch, twist; Vector2 last, from, held; bool sliding; Battle seen;
         /// <summary>The player has moved it.</summary>
-        public bool Taken => zoom != 1 || slide != Vector3.zero;
+        public bool Taken => zoom != 1 || spin != 0 || slide != Vector3.zero;
 
         static bool Tall => Screen.height > Screen.width;
         static float Fov => Tall ? 50 : 40;
 
-        public void Reset() { zoom = 1; slide = Vector3.zero; }
+        public void Reset() { zoom = 1; spin = 0; slide = Vector3.zero; }
         /// <summary>A heavy blow: how hard, 0 to 1.</summary>
         public void Shake(float how) { shake = Mathf.Max(shake, Mathf.Clamp01(how)); }
 
@@ -42,7 +42,7 @@ namespace BattleSim
         public void Zones(Camera cam, Field f, float low, float dt)
         {
             points.Clear(); foreach (var z in f.Zones) foreach (double x in new[] { z.X0 - .6, z.X1 + .6 }) { points.Add((x, 0, z.Z0 - .6)); points.Add((x, 0, z.Z1 + .6)); points.Add((x, 1.7, z.Z0)); }
-            float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
+            seen = null; side = 0; float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
         }
 
         static bool Near(Fighter a, Fighter b, double d) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z) < d * d;
@@ -59,7 +59,9 @@ namespace BattleSim
                 points.Add((u.X - r, 0, u.Z)); points.Add((u.X + r, y + 1.9, u.Z)); points.Add((u.X, 0, u.Z + r));
             }
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
-            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f; Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
+            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f;
+            if (b != seen) { seen = b; side = (float)Framing.Side(points, Tall ? 46 : 36, Fov, Mathf.Max(.3f, cam.aspect), .9, .8, .74, 13, Battle.Map.Tall()); } // once a battle: it does not wander about later
+            Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
         }
 
         /// <summary>Close to one place: round metres about it, never nearer than nearest.</summary>
@@ -69,10 +71,10 @@ namespace BattleSim
             Look(cam, points, Tall ? 40 : 31, .9f, .6f, .6f, nearest, dt, quick);
         }
 
-        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float side, float top, float bottom, float nearest, float dt, float quick)
+        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float wide, float top, float bottom, float nearest, float dt, float quick)
         {
-            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), side, top, bottom, nearest);
-            var q = Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
+            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide, top, bottom, nearest, side + spin);
+            var q = Quaternion.Euler(0, side + spin, 0) * Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
             float far = p.y / Mathf.Sin(pitch * Mathf.Deg2Rad); p -= q * Vector3.forward * far * (zoom - 1); // nearer or farther by the player's hand
             Go(cam, p + slide, q, dt, quick);
         }
@@ -90,19 +92,20 @@ namespace BattleSim
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Input.touchCount >= 2)
             {
-                float d = Vector2.Distance(Input.GetTouch(0).position, Input.GetTouch(1).position);
-                if (pinch > 0 && d > 1 && e.type == EventType.Repaint) zoom = Mathf.Clamp(zoom * pinch / d, NearZoom, FarZoom);
-                if (e.type == EventType.Repaint) pinch = d; last = e.mousePosition; return;
+                var line = Input.GetTouch(1).position - Input.GetTouch(0).position; float d = line.magnitude;
+                if (pinch > 0 && d > 1 && e.type == EventType.Repaint) { zoom = Mathf.Clamp(zoom * pinch / d, NearZoom, FarZoom); float by = Vector2.SignedAngle(held, line); twist += by; if (Mathf.Abs(twist) > 10) spin = Mathf.Repeat(spin + by + 180, 360) - 180; } // a pinch is never quite straight
+                if (e.type == EventType.Repaint) { pinch = d; held = line; } last = e.mousePosition; return;
             }
-            pinch = 0;
+            pinch = twist = 0;
 #endif
             if (e.type == EventType.ScrollWheel) { zoom = Mathf.Clamp(zoom * (1 + e.delta.y * .04f), NearZoom, FarZoom); e.Use(); }
             else if (e.type == EventType.MouseDown) { last = from = e.mousePosition; sliding = false; }
             else if (e.type == EventType.MouseDrag)
             {
+                if (e.button == 1) { spin = Mathf.Repeat(spin + (e.mousePosition.x - last.x) * .3f + 180, 360) - 180; last = e.mousePosition; e.Use(); return; } // the other button of a mouse
                 if (!sliding && Vector2.Distance(from, e.mousePosition) < 11 * Ui.U) return; if (!sliding) { sliding = true; last = e.mousePosition; return; } // a touch, not a drag yet
                 var d = e.mousePosition - last; last = e.mousePosition; float m = 2 * at.y / Mathf.Max(.2f, -(turn * Vector3.forward).y) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) / Screen.height; // metres to a pixel
-                var side = turn * Vector3.right; side.y = 0; slide += (-side.normalized * d.x + Vector3.back * d.y) * m; slide = Vector3.ClampMagnitude(slide, 26); e.Use();
+                var across = turn * Vector3.right; across.y = 0; across = across.normalized; slide += (-across * d.x + Vector3.Cross(across, Vector3.up) * d.y) * m; slide = Vector3.ClampMagnitude(slide, 26); e.Use();
             }
         }
     }

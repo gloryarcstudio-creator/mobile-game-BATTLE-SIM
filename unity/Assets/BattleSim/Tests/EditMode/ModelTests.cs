@@ -304,6 +304,19 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"largest turn in a frame: joy {worstJoy:0.00} ({whoJoy}), fall {worstFall:0.00} ({whoFall}); {ways.Count} different dances"); Assert.That(worstJoy, Is.LessThan(.75)); Assert.That(worstFall, Is.LessThan(.75)); Assert.That(ways.Count, Is.GreaterThan(60));
         }
 
+        [Test]
+        public void WinnersTurnToTheWatcher()
+        {
+            foreach (var k in data.Order)
+            {
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(models[k], k, 3); double ex = f.X + 9, ez = f.Z + 9, was = 0, start = 0, most = 0;
+                double Off(double a) => Math.Abs(Math.Atan2(Math.Sin(a - Math.Atan2(9, 9)), Math.Cos(a - Math.Atan2(9, 9))));
+                for (int i = 0; i < 30; i++) { mo.Step(f, 1 / 60.0); Assert.That(was = mo.Facing(f, 1 / 60.0, false, ex, ez), Is.EqualTo(f.Face), k + " fights on"); } start = Off(was);
+                for (int i = 0; i < 180; i++) { mo.Step(f, 1 / 60.0, true); double a = mo.Facing(f, 1 / 60.0, true, ex, ez); most = Math.Max(most, Math.Abs(Math.Atan2(Math.Sin(a - was), Math.Cos(a - was)))); was = a; }
+                Assert.That(most, Is.LessThan(.075), k + " does not jump round"); bool stands = k == "catapult" || k == "ballista" || f.SegP != null; if (!stands) Assert.That(Off(was), Is.LessThan(start * .2 + .02), k + " looks at us"); else Assert.That(was, Is.EqualTo(f.Face), k + " stays as it stood");
+            }
+        }
+
         /// <summary>Every folk walks in its own way: goblins take short quick steps bent double, the dead drag a foot, clockwork moves by ticks.</summary>
         [Test]
         public void EveryFolkWalksItsOwnWay()
