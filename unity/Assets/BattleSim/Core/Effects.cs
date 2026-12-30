@@ -106,7 +106,7 @@ namespace BattleSim.Core
                 else if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
                 if (s.Y > Battle.WaterY + .6 && f.Y <= Battle.WaterY + .6) { Splash(f.X, f.Z); s.Gone = true; }
                 if (wet && !f.Dead) { if (far < 2 && (s.Far += far + dt * .2) > (f.Mass > 2.5 ? 1 : .75)) { s.Far = R(-.1, .1); bool goes = far / dt > .8; Wash(f.X, f.Z, top, (goes ? .55 : .4) + big * .4, goes ? f.Mass > 2.5 ? 6 : 3 : 0, dx / dt * .25, dz / dt * .25); } } // rings about his legs, drops when he runs
-                else if (!f.Dead && here && f.Y < .1 && land && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), -dx / dt * R(.02, .14), R(.2, .7), -dz / dt * R(.02, .14), R(.35, .6), R(.06, .11) * big, R(.13, .22) * big, Dust, Look.Mix(Dust, 0xffffff, .15), -.2, 2, 0, R(0, 6.283)); }
+                else if (!f.Dead && here && f.Y < .1 && land && !f.Def.Has("fly") && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), dx / dt * R(.05, .3), R(.5, 1.2), dz / dt * R(.05, .3), R(.3, .55), R(.07, .12) * big, R(.05, .2) * big, Look.Mix(Dust, 0xffffff, .14), Look.Mix(Dust, 0xffffff, .36), .4, 2.6, 0, R(0, 6.283)); } // light, carried along a little, up and gone: lumps that lay where they fell looked like stones
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .06; double a = R(0, 6.283), q = wide * R(.2, .8); Tongue(f.X + Math.Cos(a) * q, f.Y + R(.05, head * .75), f.Z + Math.Sin(a) * q, 0, R(.8, 1.7), 0, R(.35, .6), R(.12, .2), .05, 0xffc93a, 0xf0401a); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .22; Put(Form.Ball, f.X + R(-.3, .3), f.Y + R(.4, head), f.Z + R(-.3, .3), 0, R(.4, .8), 0, R(.5, .8), .05, .1, 0x9adf4a, 0xd6ff8a); }
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;
@@ -252,12 +252,12 @@ namespace BattleSim.Core
                 if (nx * a[0] + ny * a[1] + nz * a[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
                 foreach (var q in new[] { a, b, c }) { q[3] += nx; q[4] += ny; q[5] += nz; }
             }
-            foreach (var q in o) { double l = Math.Sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]) + 1e-9, x = q[3] / l, y = q[4] / l + .35, z = q[5] / l, k = Math.Sqrt(x * x + y * y + z * z); q[3] = x / k; q[4] = y / k; q[5] = z / k; }
+            foreach (var q in o) { double l = Math.Sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]) + 1e-9, x = q[3] / l, y = q[4] / l + .95, z = q[5] / l, k = Math.Sqrt(x * x + y * y + z * z); q[3] = x / k; q[4] = y / k; q[5] = z / k; }
             return o;
         }
         static void Cloud(Shape s, double[][] form, int[] faces, double x, double y, double z, double r, double turn, int col)
         {
-            int at = s.Count; double c = Math.Cos(turn), e = Math.Sin(turn); foreach (var v in form) s.Vertex(x + (v[0] * c + v[2] * e) * r, y + v[1] * r * .85, z + (v[2] * c - v[0] * e) * r, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, col, Math.Max(.72, Math.Min(1, .86 + v[1] * .3)));
+            int at = s.Count; double c = Math.Cos(turn), e = Math.Sin(turn); foreach (var v in form) s.Vertex(x + (v[0] * c + v[2] * e) * r, y + v[1] * r * .85, z + (v[2] * c - v[0] * e) * r, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, col, Math.Max(.86, Math.Min(1, .94 + v[1] * .15)));
             for (int i = 0; i < faces.Length; i += 3) s.Tri(at + faces[i], at + faces[i + 1], at + faces[i + 2]);
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);

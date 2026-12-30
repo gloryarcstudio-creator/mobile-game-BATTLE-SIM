@@ -326,6 +326,17 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The griffin stands on all fours until the battle, then flies with his claws drawn up, reaches out with them for a blow and screams; no dust rises under him.</summary>
+        [Test]
+        public void TheGriffinFliesWithClawsDrawnUp()
+        {
+            var m = models["griffin"]; int leg = m.Find("leg0"), shin = m.Find("shin0"), hind = m.Find("shin2"), jaw = m.Find("jaw"), ear = m.Find("earL"); Assert.That(new[] { leg, shin, hind, jaw, ear }.Min(), Is.GreaterThan(0));
+            var calm = new FighterMotion(m, "griffin", 3); double most = 0; for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); if (i > 60) most = Math.Max(most, Math.Max(Math.Abs(calm.Bones[leg].RX), Math.Abs(calm.Bones[hind].RX))); } Assert.That(most, Is.LessThan(.1), "stands");
+            var b = new Battle(data, 5); b.Add(new Placement("griffin", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, "griffin", 3); double tuck = 0, reach = 0, open = 0, jump = 0, was = double.NaN;
+            for (int i = 0; i < 900 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[leg].RX; if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(a - was)); was = a; if (i == 60) tuck = mo.Bones[shin].RX; reach = Math.Min(reach, a); open = Math.Max(open, mo.Bones[jaw].RX); }
+            TestContext.WriteLine($"tucked {tuck:0.00}, reaches {reach:0.00}, screams {open:0.00}, jump {jump:0.00}"); Assert.That(tuck, Is.InRange(.8, 1.4)); Assert.That(reach, Is.LessThan(-.9)); Assert.That(open, Is.InRange(.3, .7)); Assert.That(jump, Is.LessThan(.55), "a quick blow, no leap");
+        }
+
         /// <summary>Insects search with their feelers and open their jaws for a bite.</summary>
         [Test]
         public void InsectsFeelAndBite()
