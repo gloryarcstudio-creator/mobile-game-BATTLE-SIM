@@ -311,13 +311,26 @@ namespace BattleSim.Tests
             int n = 0, shouted = 0;
             foreach (var k in data.Order)
             {
-                var m = models[k]; int at = m.Find("mouth"), jaw = m.Find("jaw"); if (at < 0 && jaw < 0) continue; n++; var mo = new FighterMotion(m, k, 3); for (int i = 0; i < 20; i++) mo.Step(null, 1 / 60.0);
+                var m = models[k]; int at = m.Find("mouth"), jaw = m.Find("jaw"); if (at < 0 && jaw < 0 && m.Find("smile") < 0) continue; n++; var mo = new FighterMotion(m, k, 3); for (int i = 0; i < 20; i++) mo.Step(null, 1 / 60.0);
                 Assert.That(mo.Gape, Is.LessThan(.05), k + " waits with his mouth shut"); if (at >= 0) Assert.That(mo.Bones[at].SY, Is.LessThan(.01), k);
                 var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 9)); b.Add(new Placement("brawler", 1, 0, -9)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); mo = new FighterMotion(m, k, 3); double was = 0, most = 0, step = 0;
                 for (int i = 0; i < 720 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); most = Math.Max(most, mo.Gape); step = Math.Max(step, Math.Abs(mo.Gape - was)); was = mo.Gape; }
                 if (most > .5) shouted++; Assert.That(step, Is.LessThan(.75), k); f.Hurt(f.MaxHp * 9 + 9999, 1, 0, 0, 0, false, null); if (!f.Dead) continue; for (int i = 0; i < 150; i++) mo.Step(f, 1 / 60.0); Assert.That(mo.Gape, Is.InRange(.1, .4), k + " lies still");
             }
-            TestContext.WriteLine($"{n} mouths, {shouted} of them were heard"); Assert.That(n, Is.GreaterThan(80)); Assert.That(shouted, Is.GreaterThan(n * 3 / 4));
+            TestContext.WriteLine($"{n} mouths, {shouted} of them were heard"); Assert.That(n, Is.GreaterThan(120)); Assert.That(shouted, Is.GreaterThan(n * 3 / 4));
+        }
+
+        [Test]
+        public void BeardsSwing()
+        {
+            int n = 0;
+            foreach (var k in data.Order)
+            {
+                var m = models[k]; int at = m.Find("beard"); if (at < 0) continue; n++; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("brawler", 1, 0, -12)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                for (int i = 0; i < 480 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[at].RX; if (i > 0) step = Math.Max(step, Math.Abs(a - was)); was = a; lo = Math.Min(lo, a); hi = Math.Max(hi, a); }
+                Assert.That(hi - lo, Is.InRange(.08, 1.3), k + "'s beard swings, but not over his head"); Assert.That(step, Is.LessThan(.3), k);
+            }
+            Assert.That(n, Is.GreaterThan(6));
         }
 
         [Test]
