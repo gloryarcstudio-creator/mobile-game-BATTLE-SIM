@@ -18,7 +18,7 @@ function shoot([fr, px, TOP]){
   if(man){ const h = box(new Set([name.indexOf('headB')])).r, tall = r[3] - all.r[1]; side = Math.max(tall*.74, (h[2] - h[0])*1.12); cx = ((h[0] + h[2])/2 + (r[0] + r[2])/2)/2; cy = h[3] + side*.05 - side/2; } else { side = Math.max(r[2] - r[0], r[3] - r[1])*1.1; cx = (r[0] + r[2])/2; cy = (r[1] + r[3])/2; }
   const at = all.right.clone().multiplyScalar(cx).addScaledVector(all.up, cy), far = side/2/Math.tan(10*Math.PI/180); c.position.copy(at).addScaledVector(dirv, far + side*.15); c.lookAt(at); c.updateMatrixWorld(true);
   const read = paint => { for(let j = 0; j < q.b0.length; j++){ const v = paint(q.t[j], q.c[j]); C.array[j*3] = v[0]; C.array[j*3+1] = v[1]; C.array[j*3+2] = v[2]; } C.needsUpdate = true; R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(scene, c); const u = new Uint8Array(px*px*4); R.readRenderTargetPixels(rt, 0, 0, px, px, u); let s = ''; for(let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
-  const res = [read((t, x) => t ? [0, 0, 0] : [(x >> 16 & 255)/255, (x >> 8 & 255)/255, (x & 255)/255]), read(t => [t === 1 ? 1 : 0, t === 2 ? 1 : 0, t === 3 ? 1 : 0]), read(() => [0, 0, 0])]; R.setRenderTarget(null); o.key = ''; return res;
+  const res = [read((t, x) => t && t < 4 ? [0, 0, 0] : [(x >> 16 & 255)/255, (x >> 8 & 255)/255, (x & 255)/255]), read(t => [t === 1 ? 1 : 0, t === 2 ? 1 : 0, t === 3 ? 1 : 0]), read(() => [0, 0, 0])]; R.setRenderTarget(null); o.key = ''; return res;
 }
 
 /** The picture at its own size: alpha, three colours, three shares of the army's colours; rows from the bottom up. */

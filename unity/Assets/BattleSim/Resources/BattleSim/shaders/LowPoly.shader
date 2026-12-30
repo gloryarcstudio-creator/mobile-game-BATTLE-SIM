@@ -7,6 +7,8 @@ Shader "BattleSim/LowPoly"
         [MainColor] _Color ("Colour", Color) = (1, 1, 1, 1)
         _Coat ("Coat (alpha: how much)", Color) = (0, 0, 0, 0)
         _Flash ("Flash of a blow", Range(0, 1)) = 0
+        _Skin ("Tint of the skin, linear", Vector) = (1, 1, 1, 1)
+        _Hair ("Tint of the hair, linear", Vector) = (1, 1, 1, 1)
         _Fade ("Seen through", Range(0, 1)) = 1
         _Pool ("Water: 0 the sea, 1 a pool, 2 lava", Range(0, 2)) = 0
     }
@@ -24,6 +26,8 @@ Shader "BattleSim/LowPoly"
             float4 _Color;
             float4 _Coat;
             float _Flash;
+            float4 _Skin;
+            float4 _Hair;
             float _Fade;
             float _Pool;
         CBUFFER_END
@@ -63,10 +67,11 @@ Shader "BattleSim/LowPoly"
             {
                 Mid o;
                 UNITY_SETUP_INSTANCE_ID(i);
-                o.world = float4(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y), i.kind.x);
+                float kind = i.kind.x; float3 kin = BsKin(kind, _Skin.rgb, _Hair.rgb);
+                o.world = float4(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y), kind);
                 o.normal = float4(TransformObjectToWorldNormal(i.normal), BsClouds(o.world.xz, _Time.y));
                 o.clip = TransformWorldToHClip(o.world.xyz);
-                o.colour = float4(BsLinear(i.colour.rgb), i.colour.a);
+                o.colour = float4(BsLinear(i.colour.rgb) * kin, i.colour.a);
                 return o;
             }
 
@@ -176,6 +181,8 @@ Shader "BattleSim/LowPoly"
             float4 _Color;
             float4 _Coat;
             float _Flash;
+            float4 _Skin;
+            float4 _Hair;
             float _Fade;
             float _Pool;
 
@@ -186,10 +193,11 @@ Shader "BattleSim/LowPoly"
             {
                 Mid o;
                 UNITY_INITIALIZE_OUTPUT(Mid, o);
-                o.world = float4(BsWind(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.y, _Time.y), v.kind.x);
+                float kind = v.kind.x; float3 kin = BsKin(kind, _Skin.rgb, _Hair.rgb);
+                o.world = float4(BsWind(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.y, _Time.y), kind);
                 o.pos = mul(UNITY_MATRIX_VP, float4(o.world.xyz, 1));
                 o.normal = float4(UnityObjectToWorldNormal(v.normal), BsClouds(o.world.xz, _Time.y));
-                o.colour = float4(BsLinear(v.colour.rgb), v.colour.a);
+                o.colour = float4(BsLinear(v.colour.rgb) * kin, v.colour.a);
                 TRANSFER_SHADOW(o);
                 return o;
             }

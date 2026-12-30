@@ -14,8 +14,8 @@ static class Preview
 {
     static readonly string Root = Environment.GetEnvironmentVariable("BATTLESIM") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../unity/Assets/BattleSim"));
     static string N(double v) => Math.Round(v, 4).ToString(CultureInfo.InvariantCulture);
-    static string One(string type, int team, double x, double y, double z, double face, FighterMotion m, bool dead) => "[\"" + type + "\"," + team + "," + N(x) + "," + N(y) + "," + N(z) + "," + N(face) + "," + N(m.Flash) + "," + (dead ? 1 : 0) + ",["
-        + string.Join(",", m.Bones.Select(p => string.Join(",", new[] { p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.Off ? 0 : p.SX, p.Off ? 0 : p.SY, p.Off ? 0 : p.SZ }.Select(v => N(v))))) + "]]";
+    static string One(string type, int team, double x, double y, double z, double face, FighterMotion m, bool dead, Kin kin = null) => "[\"" + type + "\"," + team + "," + N(x) + "," + N(y) + "," + N(z) + "," + N(face) + "," + N(m.Flash) + "," + (dead ? 1 : 0) + ",["
+        + string.Join(",", m.Bones.Select(p => string.Join(",", new[] { p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.Off ? 0 : p.SX, p.Off ? 0 : p.SY, p.Off ? 0 : p.SZ }.Select(v => N(v))))) + "]" + (kin == null ? "" : ",[" + string.Join(",", kin.Skin.Concat(kin.Hair).Append(kin.Tall).Append(kin.Broad).Select(v => N(v))) + "]") + "]";
     static readonly double Turned = double.Parse(Environment.GetEnvironmentVariable("FACE") ?? "0.6", CultureInfo.InvariantCulture);
     static string Stages(GameData data, Func<string, ModelData> of, string[] types)
     {
@@ -80,7 +80,7 @@ static class Preview
             var ids = a[2].Split(','); var all = ids.Select((t, i) => new FighterMotion(Of(t), t, i + 1) { Race = data.Unit(t).Race ?? "people" }).ToArray(); int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3]) * rate); var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":[");
             void Set(FighterMotion m, string field, object v) => typeof(FighterMotion).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(m, v);
             foreach (var m in all) { m.Step(null, 0); if (a.Length > 5) { Set(m, "habit", Enum.Parse(typeof(FighterMotion).GetNestedType("Fidget", System.Reflection.BindingFlags.NonPublic), a[5])); Set(m, "restT", 0.0); Set(m, "restLen", a[5] == "Doze" ? 5.0 : a[5] == "Swing" ? 1.9 : a[5] == "Twirl" ? 1.5 : a[5] == "Hop" || a[5] == "Crack" ? 2.2 : 3.0); } }
-            for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { all[i].Step(null, 1.0 / rate); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i], false)); } text.Append("],\"a\":[]}"); }
+            for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { all[i].Step(null, 1.0 / rate); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i], false, Kin.Of(data.Unit(ids[i]).Race, ids[i], Kin.Seed(i * 1.5, 7, 0), all[i].Model))); } text.Append("],\"a\":[]}"); }
             File.WriteAllText(a[0], text.Append("]}").ToString()); return;
         }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
@@ -125,7 +125,7 @@ static class Preview
             {
                 if (f.Removed) continue; if (!mo.TryGetValue(f, out var m)) mo[f] = m = new FighterMotion(Of(f.Def.Id), f.Def.Id, seed++);
                 m.Step(f, 1.0 / fps, won == f.Team); if (f.Under || f.Hidden || !f.Dead && (f.FrogT > 0 || f.TortBy != null || f.Inside != null)) continue;
-                sb.Append(first ? "" : ",").Append(One(models.First(x => x.Value == m.Model).Key, f.Team, f.X, f.Y - m.Sunk, f.Z, m.Facing(f, 1.0 / fps, won == f.Team, eye[0], eye[2]), m, f.Dead)); first = false;
+                sb.Append(first ? "" : ",").Append(One(models.First(x => x.Value == m.Model).Key, f.Team, f.X, f.Y - m.Sunk, f.Z, m.Facing(f, 1.0 / fps, won == f.Team, eye[0], eye[2]), m, f.Dead, Kin.Of(f.Def.Race, f.Def.Id, f.Seed, m.Model))); first = false;
             }
             if (Environment.GetEnvironmentVariable("FLARES") != null && b.Flares != null) foreach (var q in b.Flares) Console.WriteLine($"flare {q.What} {fr} {N(q.X)} {N(q.Y)} {N(q.Z)} {N(q.R)}"); // what is seen of someone's art, when and where
             fx.Step(b, 1.0 / fps); if (Environment.GetEnvironmentVariable("EVENTS") != null) { var ev = new[] { ("dragon", b.DragonFireAt), ("lightning", b.LightningLast.at), ("quake", b.QuakeAt), ("gun", b.Cannons.Any() ? b.Cannons.Max(q => q.fired) : -9), ("tower", b.FieldTowers.Any() ? b.FieldTowers.Max(q => q.at) : -9), ("kegs", b.KegStacks.Count(q => q.gone)), ("stars", b.StarsFalling.Count()) }; foreach (var (n, v) in ev) { if (events.TryGetValue(n, out var old) && old != v) Console.Write($"{n} {fr}; "); events[n] = v; } }

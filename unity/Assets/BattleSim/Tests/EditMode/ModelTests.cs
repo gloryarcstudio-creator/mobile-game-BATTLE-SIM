@@ -57,6 +57,26 @@ namespace BattleSim.Tests
 
         /// <summary>Everyone but the two engines has eyes of his own; they blink now and then, screw up at a blow and shut for one who has fallen.</summary>
         [Test]
+        public void NoTwoAreQuiteAlike()
+        {
+            Assert.That(Kin.Seed(1.5, -7, 0), Is.EqualTo(Kin.Seed(1.5, -7, 0))); Assert.That(Kin.Of("people", "brawler", 0, models["brawler"]), Is.SameAs(Kin.Plain), "portraits show the plain look");
+            foreach (var kv in models.Where(q => data.Order.Contains(q.Key)))
+            {
+                string k = kv.Key, race = data.Unit(k).Race; var skins = new HashSet<string>(); var hairs = new HashSet<string>(); var sizes = new HashSet<float>();
+                for (int i = 0; i < 40; i++)
+                {
+                    int seed = Kin.Seed((i % 8 - 4) * 1.3, 6 + i / 8 * 1.3, i & 1); Assert.That(seed, Is.Not.Zero); var a = Kin.Of(race, k, seed, kv.Value); var b = Kin.Of(race, k, seed, kv.Value);
+                    Assert.That(a.Skin, Is.EqualTo(b.Skin), k); Assert.That(a.Hair, Is.EqualTo(b.Hair), k); Assert.That(a.Tall, Is.EqualTo(b.Tall).And.InRange(.95f, 1.05f), k); Assert.That(a.Broad, Is.EqualTo(b.Broad).And.InRange(.96f, 1.05f), k);
+                    Assert.That(a.Skin.Concat(a.Hair), Is.All.InRange(.04f, 7f), k); skins.Add(string.Join(" ", a.Skin)); hairs.Add(string.Join(" ", a.Hair)); sizes.Add(a.Tall);
+                }
+                if (sizes.Count == 1) continue; // engines and jellies are all alike
+                Assert.That(sizes.Count, Is.GreaterThan(30), k); if (race == null || race == "people") { if (Marked(kv.Value, 4)) Assert.That(skins.Count, Is.GreaterThan(20), k); if (Marked(kv.Value, 5)) Assert.That(hairs.Count, Is.GreaterThan(20), k); }
+            }
+            foreach (var k in new[] { "brawler", "archer", "healer", "thunder", "rider" }) Assert.That(Marked(models[k], 4) && Marked(models[k], 5), k + " has skin and hair of his own");
+        }
+        static bool Marked(ModelData m, int mark) => m.Fine.Palette.Any(p => p[3] == mark) && m.Plain.Palette.Any(p => p[3] == mark);
+
+        [Test]
         public void TheirEyesLive()
         {
             Assert.That(models.Where(q => q.Value.Find("eyes") < 0).Select(q => q.Key), Is.EquivalentTo(new[] { "catapult", "ballista" }));

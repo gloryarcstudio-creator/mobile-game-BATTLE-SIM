@@ -12,6 +12,8 @@ float4 _BsHaze, _BsSpan;
 float4 _BsIsles[16];
 float _BsIsleCount;
 
+// A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it.
+float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
 float3 BsLinear(float3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float3 BsOut(float3 c)
 {

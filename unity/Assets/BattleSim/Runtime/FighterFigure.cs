@@ -28,7 +28,7 @@ namespace BattleSim
         /// <summary>Whose colours he wears (ArmyColours.Key).</summary>
         public int Army { get; private set; }
 
-        public static FighterFigure Make(Fighter f, Transform parent, ArmyColours army) => Make(f.Def, parent, army);
+        public static FighterFigure Make(Fighter f, Transform parent, ArmyColours army) { var fig = Make(f.Def, parent, army); fig.Differ(f.Seed); return fig; }
 
         /// <summary>A figure for a fighter in a battle, or one that is only placed before it.</summary>
         public static FighterFigure Make(UnitDef def, Transform parent, ArmyColours army)
@@ -39,6 +39,19 @@ namespace BattleSim
             fig.type = def.Id; fig.race = def.Race; fig.turn = turns++; fig.Army = army.Key;
             fig.Build(army);
             return fig;
+        }
+
+        Kin kin = Kin.Plain; int seed;
+        static MaterialPropertyBlock tint;
+        static readonly int SkinId = Shader.PropertyToID("_Skin"), HairId = Shader.PropertyToID("_Hair");
+
+        /// <summary>His own skin, hair, height and breadth, so that a crowd of one kind is not a crowd of twins. The same place gives the same man before the battle and in it.</summary>
+        void Differ(int who)
+        {
+            if (kit == null || who == seed) return; seed = who; kin = Kin.Of(race, type, who, kit.Data);
+            if (tint == null) tint = new MaterialPropertyBlock(); tint.Clear();
+            tint.SetVector(SkinId, new Vector4(kin.Skin[0], kin.Skin[1], kin.Skin[2], 1)); tint.SetVector(HairId, new Vector4(kin.Hair[0], kin.Hair[1], kin.Hair[2], 1)); skin.SetPropertyBlock(tint);
+            rig.localScale = new Vector3(kin.Broad, kin.Tall, kin.Broad) * kit.Data.Scale;
         }
 
         void Build(ArmyColours army)
@@ -98,6 +111,7 @@ namespace BattleSim
         /// <summary>Placed before the battle: stands and looks about.</summary>
         public void Stand(double x, double z, double face, double sunk = 0)
         {
+            Differ(Kin.Seed(x, z, face > 1 ? 0 : 1));
             transform.position = new Vector3((float)x, -(float)sunk, (float)z);
             transform.rotation = Quaternion.Euler(0, (float)face * Mathf.Rad2Deg, 0);
         }
@@ -132,7 +146,7 @@ namespace BattleSim
             Detail();
             if (!frozen || f.Dead) Move(f, dt, won); // else the pose is held
             float k = kit.Data.Scale * Size(f);
-            rig.localScale = new Vector3(k, k, f.Paper ? k * .45f : k); // a paper copy is a flat cut-out
+            rig.localScale = new Vector3(k * kin.Broad, k * kin.Tall, k * kin.Broad * (f.Paper ? .45f : 1)); // a paper copy is a flat cut-out
             bool seen = f.Dead || !(f.Under || f.Hidden || f.FrogT > 0 || f.TortBy != null || f.Inside != null); // underground, in hiding, a frog, in a cake, swallowed
             if (rig.gameObject.activeSelf != seen) rig.gameObject.SetActive(seen);
             skin.sharedMaterial = Cover(f);

@@ -132,7 +132,7 @@ namespace BattleSim.Core
             var f = new Fighter(this, def, p.Team, p.X, p.Z);
             if (p.Boost > 1) { f.Hp = f.MaxHp = def.Hp * p.Boost; f.Boost = p.Boost; }
             if (p.Hold) { f.Hold = true; f.Held0 = true; }
-            f.Blows = Roster.Count % 2; Fighters.Add(f); Roster.Add(f);
+            f.Blows = Roster.Count % 2; f.Seed = Kin.Seed(p.X, p.Z, p.Team); Fighters.Add(f); Roster.Add(f);
             return f;
         }
 
@@ -733,7 +733,7 @@ namespace BattleSim.Core
             foreach (var (_, c) in cs.OrderByDescending(e => e.score).Take((int)d.Stat("reviveN")).ToList())
             {
                 var n = Add(new Placement(c.Def.Id, c.Team, c.X, c.Z));
-                n.Hp = Math.Max(1, Math.Round(n.MaxHp * d.Stat("reviveK"), MidpointRounding.AwayFromZero)); n.Revived = true; n.Face = c.Face; n.Wake = Math.Max(n.Wake, .6);
+                n.Hp = Math.Max(1, Math.Round(n.MaxHp * d.Stat("reviveK"), MidpointRounding.AwayFromZero)); n.Revived = true; n.Face = c.Face; n.Seed = c.Seed; n.Wake = Math.Max(n.Wake, .6);
                 c.Raised = true; c.Removed = true;
             }
             rv.Attacking = .8;
@@ -2999,6 +2999,8 @@ namespace BattleSim.Core
         double attacking;
         /// <summary>Blows, shots and spells so far (only for drawing: figure and effects take the same turn, down or across).</summary>
         public int Blows;
+        /// <summary>What sets him apart from others of his kind (Kin): the place he was put on. For drawing only, the rules never read it.</summary>
+        public int Seed;
         public double Dealt, Healed;
         public int Kills;
 

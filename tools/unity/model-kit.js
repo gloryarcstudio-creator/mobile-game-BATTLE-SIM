@@ -219,7 +219,7 @@ window.ModelKit = (() => {
     if(type === 'pendulum') for(const p of parts) if(p.c0 === 0x5e361c && !p.inHead && !p.skip && p.sx > .6) emit(loft([[-.02, p.sx*.5, p.sz*.5, 0, 0, .06], [-.015, p.sx*.515, p.sz*.52, 0, 0, .06], [.035, p.sx*.515, p.sz*.52, 0, 0, .06], [.04, p.sx*.5, p.sz*.5, 0, 0, .06]], 16), p.R, p.bone, ...teamOf2('main'), {});
     if(human && headW) backs(ctx); if(human) extras(ctx);
     /* into the space of the whole model, standing in its rest pose */
-    rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
+    kin(ctx, out); rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
   }
 
   /* ---- a bow: the string is drawn back by the hand (bone `string`) with an arrow on it (bone `nock`) ---- */
@@ -805,6 +805,14 @@ window.ModelKit = (() => {
     const f = pts => tube(pts.map(q => [sd*q[0]*r, q[1]*r, q[2]*r, q[3]*r, 0]), plain ? 4 : 5, [0])[0].s, all = [moved(ball(r*.62, r*.86, r*.9, plain ? 0 : 1), -sd*r*.02, -r*.08, 0)];
     for(let i = 0; i < 4; i++){ const z = (1.5 - i)*.45, k = [.95, 1.04, 1, .86][i], w = big ? .31 : .285; all.push(f([[-.4, .1, z*.9, w*.85], [-.6, -.42*k, z, w], [-.12, -.92*k, z, w*1.02], [.46, -.6*k, z*.94, w*.95]])); }
     all.push(f([[.22, .42, .56, .27], [.6, .06, .84, .3], [.66, -.36, .6, .26]])); return merge(...all); }
+  /* what differs from one fighter to the next: his skin (4) and his hair or his horse's coat (5), told apart by colour, so that the game can tint them (Core/Kin.cs) */
+  const HIDE = {hound:[0x6e5139, 0x9a7552], beast:[0x5f4436], mammoth:[0xb3c3d2], griffin:[0xd6a25a], dragon:[0x9c2c24], drakeling:[0xa8322a], basilisk:[0x3f8a6a], sandworm:[0xd9a066], stag:[0xfafcff, 0xc8d8ff], ant:[0x8a3a24], queen:[0x8a3a24], beetle:[0x4a4654], cicada:[0x7a5a30], sprayer:[0x34343a], mosquito:[0x3e4248], kraken:[0xa8456f]};
+  function kin(x, out){
+    const hide = HIDE[x.type];
+    const m = out.mesh, near = (c, b) => { const r = [16, 8, 0].map(s => [(c >> s & 255), (b >> s & 255)]), k = r.reduce((q, [u, v]) => q + u, 0)/Math.max(1, r.reduce((q, [u, v]) => q + v, 0)); return k > .45 && k < 1.16 && r.every(([u, v]) => Math.abs(u - v*k) < 5 + v*k*.035); };
+    const hd = x.parts.find(p => p.tag === 'head'), horse = x.type === 'rider' || x.type === 'steppe', coat = horse ? x.parts.find(p => x.bones[p.bone].name === 'leg0').c0 : 0, skin = hd ? hd.c0 : horse ? 0xf1c39b : null, hairs = x.hairs || [], onHead = new Set(x.bones.map((b, i) => /^(headB|beard)$/.test(b.name) ? i : -1));
+    for(let i = 0; i < m.t.length; i++){ if(m.t[i] || m.k[i]) continue; const c = m.c[i]; if(hide){ if(hide.some(h => near(c, h))) m.t[i] = 4; } else if(horse && near(c, coat)) m.t[i] = 5; else if(!horse && onHead.has(m.b0[i]) && hairs.some(h => near(c, h))) m.t[i] = 5; else if(skin !== null && near(c, skin)) m.t[i] = 4; }
+  }
   /* the walking tree: bark in plates, a leafy crown on bent boughs, moss for a beard, roots for toes */
   function grove(x){
     const at = p => V().setFromMatrixPosition(p.R), b = x.by('body'), no = {team:0, k:0}, H = i => { const v = Math.sin(i*57.3 + 9.1)*43758.5453; return v - Math.floor(v); }, BARK = [0x6a4c30, 0x5a3f28, 0x7d5d3c], LEAF = [0x5fae4a, 0x4a8f3c, 0x78c258, 0x6aa84a]; let k = 0;
@@ -1077,12 +1085,12 @@ window.ModelKit = (() => {
     const line = a => { const f = Math.abs(a); const L = [[0, .56], [.7, .54], [1.0, .3], [1.25, -.12], [1.45, -.2], [1.7, -.12], [1.95, -.1 - k[1]*.45], [2.3, -.1 - k[1]*.8], [3.2, -k[1] - .05]]; let i = 0; while(i < L.length - 2 && f > L[i + 1][0]) i++; const u = (f - L[i][0])/(L[i + 1][0] - L[i][0]), e = u*u*(3 - 2*u); return L[i][1] + (L[i + 1][1] - L[i][1])*e + (f < .8 ? .07*Math.sin(a*2 + .6) : 0); }; // the hairline: over the brow, down before the ears, up behind them and down to the neck
     for(let i = 0; i <= m + 1; i++) for(let j = 0; j < n; j++){ const a = j/n*Math.PI*2 - Math.PI, lo = line(a) + (LOD ? 0 : (j % 2 ? .05 : -.05)), hi = cap ? (x.type === 'shield' ? .1 : steel ? .12 : .42) + (steel ? (HATUP[x.type] || 0)/hd.sy : 0) : 1, u = Math.min(1, i/m), last = i === m + 1; let y = cap ? Math.min(hi, hi + (lo - hi)*u) : Math.cos(Math.acos(1) + (Math.acos(Math.max(-1, lo)) - 0)*u); if(!cap && lo < -1) y = 1 + (lo - 1)*u; const base = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(-.75, Math.min(1, y)), 2))), lock = LOD ? 1 : 1 + (j % 2 ? .018 : -.012)*u, R = (last ? base*.9 : (base*(x.type === 'hammer' ? 1.01 : x.type === 'shield' ? 1.03 : 1.07) + (cap ? (i ? .02 : -.05) : .02*u))*lock); push(s, [c.x + Math.sin(a)*R*r.x, c.y + (cap ? y : y*1.07)*r.y, c.z + (Math.cos(a)*R - (y < -.6 ? .05 : 0))*r.z], [0, 0, 0]); }
     for(let i = 0; i <= m; i++) for(let j = 0; j < n; j++){ const q = (j + 1) % n, a = i*n, b = a + n; s.i.push(a + j, b + j, b + q, a + j, b + q, a + q); } let v = 0; const A = V(), B = V(), C = V(); for(let i = 0; i < s.i.length; i += 3){ A.fromArray(s.p, s.i[i]*3).sub(c); B.fromArray(s.p, s.i[i + 1]*3).sub(c); C.fromArray(s.p, s.i[i + 2]*3).sub(c); v += A.dot(B.cross(C)); } if(v < 0) for(let i = 0; i < s.i.length; i += 3){ const z = s.i[i]; s.i[i] = s.i[i + 1]; s.i[i + 1] = z; }
-    smooth(s); x.emit(s, I4(), hd.bone, k[0], k[0], {head:x.head, team:0}); }
+    (x.hairs = x.hairs || []).push(k[0]); smooth(s); x.emit(s, I4(), hd.bone, k[0], k[0], {head:x.head, team:0}); }
   /* beards: the prototype's were a board and a spike; this one grows round the jaw in locks, down to a point or to two plaits */
   function beard(x){
     const hd = x.parts.find(p => p.tag === 'head'); if(!hd || !x.human) return; const c = V().setFromMatrixPosition(hd.R), rel = p => { const v = V().setFromMatrixPosition(p.R).sub(c); return [v.x/hd.sx, v.y/hd.sy, v.z/hd.sz]; };
     const big = x.parts.find(p => { if(p.inHead !== true || p.kind !== 'box') return false; const [a, b, d] = rel(p), w = p.sx/hd.sx, h = p.sy/hd.sy; return Math.abs(a) < .01 && b < -.45 && b > (x.type === 'hurler' ? -1.4 : -1.05) && d > .5 && w > (x.type === 'hurler' ? .9 : 1.1) && w < 1.45 && h > .7 && h < 1.3; }); if(!big) return;
-    const same = x.parts.filter(p => p !== big && p.inHead === true && p.c0 === big.c0 && rel(p)[1] < .05), tails = same.filter(p => rel(p)[1] < rel(big)[1] - .3), two = tails.filter(p => Math.abs(rel(p)[0]) > .1), one = tails.find(p => p.kind === 'cone' && Math.abs(rel(p)[0]) < .1), tashes = same.filter(p => !tails.includes(p) && p.kind === 'box' && p.sy/hd.sy < .25);
+    (x.hairs = x.hairs || []).push(big.c0); const same = x.parts.filter(p => p !== big && p.inHead === true && p.c0 === big.c0 && rel(p)[1] < .05), tails = same.filter(p => rel(p)[1] < rel(big)[1] - .3), two = tails.filter(p => Math.abs(rel(p)[0]) > .1), one = tails.find(p => p.kind === 'cone' && Math.abs(rel(p)[0]) < .1), tashes = same.filter(p => !tails.includes(p) && p.kind === 'box' && p.sy/hd.sy < .25);
     const hang = x.add('beard', null, x.headB, V(0, (c.y - .12*hd.sy - x.headW.neck)*1.3, (c.z + .62*hd.sz - x.headW.p.z)*1.3)); // it swings, and drops when he shouts
     big.skip = true; const low = one ? rel(one)[1] - one.sy/hd.sy*.5 : rel(big)[1] - big.sy/hd.sy*.5 - (tails.length ? .08 : .35), put = (s, col = big, still) => { for(let k = 0; k < s.p.length; k += 3){ s.p[k] = c.x + s.p[k]*hd.sx; s.p[k + 1] = c.y + s.p[k + 1]*hd.sy; s.p[k + 2] = c.z + s.p[k + 2]*hd.sz; } smooth(s); x.emit(s, I4(), hd.bone, col.c0, col.c1, still ? {head:x.head} : {head:x.head, skin:() => [hang, hang, 1]}); };
     if(one) one.skip = true; const seg = LOD ? 8 : 22, rows = LOD ? [0, .3, .7, 1] : [0, .1, .24, .4, .56, .72, .86, .95, 1], s = S(), top = -.1, blunt = tails.length && !one ? .55 : .1;
