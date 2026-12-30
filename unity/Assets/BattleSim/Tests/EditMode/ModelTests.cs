@@ -112,19 +112,47 @@ namespace BattleSim.Tests
             }
         }
 
+        [Test]
+        public void HoofsKeepStepWithTheGround()
+        {
+            foreach (var k in new[] { "rider", "steppe", "stag", "hound", "beast", "mammoth", "basilisk" })
+            {
+                var m = models[k]; var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3);
+                double high = m.Bones[m.Find("leg0")].Pos[1], shin = high + m.Bones[m.Find("shin0")].Pos[1], slid = 0, gone = 0, deep = 0; var was = new double[4][]; double ox = f.X, oz = f.Z; int stood = 0, lifted = 0;
+                for (int i = 0; i < 60 * 3; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); if (f.Attacking > 0) break; double way = Math.Sqrt((f.X - ox) * (f.X - ox) + (f.Z - oz) * (f.Z - oz)); ox = f.X; oz = f.Z; var at = Places(m, mo); double c = Math.Cos(f.Face), s = Math.Sin(f.Face);
+                    for (int l = 0; l < 4; l++)
+                    {
+                        var q = at[m.Find("shin" + l)]; double x = q[3] - q[1] * shin, y = q[7] - q[5] * shin, z = q[11] - q[9] * shin; var now = new[] { f.X + (x * c + z * s) * m.Scale, y, f.Z + (z * c - x * s) * m.Scale };
+                        if (i > 45) { deep = Math.Min(deep, y / high); if (y < .02 * high && was[l] != null && was[l][1] < .02 * high) { stood++; gone += way; slid += Math.Sqrt(Math.Pow(now[0] - was[l][0], 2) + Math.Pow(now[2] - was[l][2], 2)); } else if (y > .1 * high) lifted++; }
+                        was[l] = now;
+                    }
+                }
+                TestContext.WriteLine($"{k}: stood {stood}, lifted {lifted}, slid {slid / gone:0.00} of the way, deepest {deep:0.00}");
+                Assert.That(stood, Is.GreaterThan(40), k); Assert.That(lifted, Is.GreaterThan(20), k + " lifts his feet"); Assert.That(slid / gone, Is.LessThan(.3), k + " slides"); Assert.That(deep, Is.GreaterThan(-.16), k + " wades in the ground");
+            }
+        }
+
         /// <summary>How far the farthest bone is from where he stands, in the model's own metres.</summary>
         static double Reach(ModelData m, FighterMotion mo, bool rest)
         {
-            var at = new double[m.Bones.Length][]; double far = 0;
+            double far = 0; foreach (var q in Places(m, mo, rest)) { double l = Math.Sqrt(q[3] * q[3] + q[7] * q[7] + q[11] * q[11]); if (double.IsNaN(l)) return l; far = Math.Max(far, l); }
+            return far;
+        }
+
+        /// <summary>Where every bone is and how it is turned, in the model's own metres.</summary>
+        static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
+        {
+            var at = new double[m.Bones.Length][];
             for (int i = 0; i < at.Length; i++)
             {
                 var b = m.Bones[i]; var p = mo.Bones[i];
                 var own = rest ? Trs(b.Pos[0], b.Pos[1], b.Pos[2], b.Rot[0], b.Rot[1], b.Rot[2], b.Scl[0], b.Scl[1], b.Scl[2]) : Trs(p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.SX, p.SY, p.SZ);
                 if (b.Pre != null) own = Mul(Of(b.Pre[0], b.Pre[1], b.Pre[2], b.Pre[3], b.Pre[4], b.Pre[5], b.Pre[6], b.Pre[7], b.Pre[8], b.Pre[9]), own);
                 at[i] = b.Parent < 0 ? own : Mul(at[b.Parent], own);
-                far = Math.Max(far, Math.Sqrt(at[i][3] * at[i][3] + at[i][7] * at[i][7] + at[i][11] * at[i][11])); if (double.IsNaN(at[i][3] + at[i][7] + at[i][11])) return double.NaN;
             }
-            return far;
+            return at;
         }
 
         static double[] Trs(double x, double y, double z, double rx, double ry, double rz, double sx, double sy, double sz) { FighterMotion.Turn(rx, ry, rz, out float a, out float b, out float c, out float d); return Of(x, y, z, a, b, c, d, sx, sy, sz); }

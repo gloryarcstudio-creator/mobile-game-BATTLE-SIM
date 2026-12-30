@@ -154,6 +154,8 @@ window.ModelKit = (() => {
       const l = by('leg' + sd), a = by('arm' + sd);
       const shin = l > 0 && human ? bones[l].node.children.find(o => o.isMesh) : null; if(shin && shin.scale.y > .1){ const k = shin.scale.y*.5; W[l] = {low:add('knee' + sd, null, l, V(0, -k, .0)), y:-k}; }
       if(a > 0 && human){ W[a] = {low:add('elbow' + sd, null, a, V(0, -.27, 0)), y:-.27}; W[a].hand = add('wrist' + sd, null, W[a].low, V(0, -.28, 0)); } }
+    if(GAITS[type]) for(let i = 0; i < 4; i++){ // four-legged ones: a knee in each foreleg, a hock in each hind one
+      const l = by('leg' + i), H = V().setFromMatrixPosition(bones[l].node.matrixWorld).y, q = GAITS[type][i < 2 ? 'fore' : 'hind'], j = q.find(r => r[5] === 'joint'); W[l] = {H, y:j[0]*H - H, soft:.2*H}; W[l].low = add('shin' + i, null, l, V(0, W[l].y, j[3]*H)); }
     const inv = new Map(); for(const [n, i] of of) inv.set(i, new THREE.Matrix4().copy(n.matrixWorld).invert());
     lists[0].forEach((m, k) => {
       const kind = kindOf.get(m.geometry), tag = m.userData.tag; let o = m.parent; while(!of.has(o)) o = o.parent; let bone = of.get(o);
@@ -181,13 +183,14 @@ window.ModelKit = (() => {
       for(let k = 0; k < s.p.length; k += 3){ v.fromArray(s.p, k).applyMatrix4(R); n.fromArray(s.n, k).applyMatrix3(N).normalize();
         if(o.head){ v.sub(o.head.c).multiplyScalar(HEAD).add(o.head.c); }
         let b0 = bone, b1 = bone, w = 1; const L = W[bone];
-        if(L && o.bend === 'hand') b0 = b1 = L.hand; else if(L && o.bend === 'low') b0 = b1 = L.low; else if(L && o.bend !== 'top'){ const u = Math.max(0, Math.min(1, (v.y - L.y)/.09 + .5)); b1 = L.low; w = u; if(w === 0){ b0 = L.low; w = 1; } }
+        if(L && o.bend === 'hand') b0 = b1 = L.hand; else if(L && o.bend === 'low') b0 = b1 = L.low; else if(L && o.bend !== 'top'){ const u = Math.max(0, Math.min(1, (v.y - L.y)/(L.soft || .09) + .5)); b1 = L.low; w = u; if(w === 0){ b0 = L.low; w = 1; } }
         if(o.head) b0 = b1 = headB;
         if(o.eye && eyesB >= 0) b0 = b1 = eyesB;
         m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.b0.push(b0); m.b1.push(b1); m.w.push(w); m.c.push(o.vcol ? o.vcol(k/3, s) : c0); m.t.push(t); m.k.push(kd); }
       for(const i of s.i) m.i.push(i + f); };
     const ctx = {eyesAt, covered, type, rig, race, facet, parts, emit, W, bones, by, head:headW && {c:V(headW.p.x, headW.neck, headW.p.z)}, headW, headB, human};
     if(CLOTHED.has(type)) drape(ctx);
+    if(GAITS[type]) fourLegs(ctx);
     for(const p of parts){ if(Math.max(p.sx, p.sy, p.sz) < .012 || p.skip) continue;
       const o = {head:p.inHead ? ctx.head : null, eye:p.eye}; let s = null;
       if(p.eye) p.inHead ? eyesAt(headB, (p.eye.y - headW.neck)*HEAD, (p.eye.z - headW.p.z)*HEAD) : eyesAt(p.bone, p.eye.y, p.eye.z);
@@ -221,6 +224,29 @@ window.ModelKit = (() => {
       for(const [i, a] of R) for(const [j, b] of C) push(s, pt(i, j, Math.min(a, b)), [0, 0, 0]); const w = C.length; for(let i = 0; i + 1 < R.length; i++) for(let j = 0; j + 1 < w; j++){ const a = i*w + j; s.i.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
       emit(smooth(s), m, lead.bone, ...(Math.max(-from, to) > K && hem ? [hem.c0, hem.c1] : [lead.c0, lead.c1]), {}); };
     sheet(-K, K, over); for(const sg of [-1, 1]) sg > 0 ? sheet(K, K + 1, over*1.35) : sheet(-K - 1, -K, over*1.35);
+  }
+
+  /* ---- beasts' legs: the prototype's were a block on a block; these have a shoulder or a haunch, a joint, a slim shin and a hoof or a paw ----
+     slices from the ground up, all in shares of the leg's height: [height, half-width, half-depth, forward, colour (0 the thigh's, 1 the shin's, 2 the hoof's), 'joint'] */
+  const HORSE = {
+    fore:[[0, .078, .1, .022, 2], [.03, .082, .104, .022, 2], [.115, .058, .072, .008, 2], [.1, .055, .064, .008, 1], [.17, .062, .07, 0, 1], [.25, .049, .054, 0, 1], [.37, .05, .056, 0, 1], [.46, .064, .07, .006, 1, 'joint'], [.55, .061, .069, .004, 1], [.53, .064, .072, .004, 0], [.68, .078, .1, 0, 0], [.86, .105, .152, -.01, 0], [1.02, .112, .175, -.02, 0], [1.14, .08, .13, -.02, 0]],
+    hind:[[0, .076, .098, -.02, 2], [.03, .08, .102, -.02, 2], [.115, .056, .07, -.036, 2], [.1, .053, .063, -.036, 1], [.17, .06, .068, -.046, 1], [.27, .048, .055, -.062, 1], [.4, .052, .062, -.08, 1], [.49, .062, .08, -.088, 1, 'joint'], [.57, .061, .084, -.074, 1], [.55, .064, .087, -.076, 0], [.68, .085, .132, -.03, 0], [.84, .118, .19, .012, 0], [1.0, .132, .215, .03, 0], [1.15, .095, .15, .03, 0]]};
+  const like = (g, w, d, foot) => { const f = r => r.map(q => { const z = q[4] === 2 && foot ? foot : [1, 1, 0]; return [q[0], q[1]*w*z[0], q[2]*d*z[1], q[3] + z[2], q[4], q[5]]; }); return {fore:f(g.fore), hind:f(g.hind)}; };
+  const POST = { // heavy ones: pillars that still taper to an ankle
+    fore:[[0, .2, .225, .03, 2], [.03, .212, .238, .03, 2], [.1, .2, .222, .022, 2], [.15, .168, .18, .01, 2], [.125, .162, .172, .01, 0], [.24, .152, .16, 0, 0], [.36, .16, .168, 0, 0], [.45, .172, .182, .008, 0, 'joint'], [.56, .176, .192, .004, 0], [.72, .2, .23, 0, 0], [.9, .222, .27, -.01, 0], [1.06, .2, .25, -.01, 0]],
+    hind:[[0, .2, .225, .01, 2], [.03, .212, .238, .01, 2], [.1, .2, .222, 0, 2], [.15, .168, .18, -.014, 2], [.125, .162, .172, -.012, 0], [.24, .15, .16, -.032, 0], [.34, .156, .17, -.05, 0], [.44, .168, .19, -.056, 0, 'joint'], [.55, .182, .212, -.03, 0], [.7, .212, .262, .006, 0], [.88, .236, .3, .02, 0], [1.06, .21, .265, .02, 0]]};
+  const GAITS = {rider:HORSE, steppe:HORSE, stag:like(HORSE, .82, .84), hound:like(HORSE, 1.35, 1.2, [1.02, 1.25, .05]), beast:POST, mammoth:like(POST, 1.12, 1.08), basilisk:{...like(POST, 1.34, 1.36, [1.12, 1.25, .06]), lean:.34}}; // lean: the thighs of a lizard come out of its sides
+  function fourLegs(x){
+    const at = p => V().setFromMatrixPosition(p.R).y;
+    for(let n = 0; n < 4; n++){ const b = x.by('leg' + n), L = x.W[b], mine = x.parts.filter(p => p.bone === b && p.kind !== 'cone' && Math.min(p.sx, p.sy, p.sz) > .04).sort((p, q) => at(q) - at(p)); for(const p of mine) p.skip = true;
+      const paint = [mine[0], mine.length > 2 ? mine[1] : mine[0], mine[mine.length - 1]], all = GAITS[x.type][n < 2 ? 'fore' : 'hind'], rows = LOD ? all.filter((r, i) => i % 2 === 0 || i === all.length - 1 || all[i - 1][4] !== r[4] || all[i + 1][4] !== r[4]) : all, seg = LOD ? 5 : 10, s = S();
+      const lean = (GAITS[x.type].lean || 0)*(n % 2 ? -1 : 1);
+      for(const [h, w, d, dz] of rows) for(let j = 0; j < seg; j++){ const a = (j + .5)/seg*Math.PI*2, sx = Math.sin(a), sz = Math.cos(a), e = 1/2.5, k = Math.pow(Math.pow(Math.abs(sx), 1/e) + Math.pow(Math.abs(sz), 1/e), -e); push(s, [(sx*k*w + lean*Math.max(0, h - .5))*L.H, h*L.H - L.H, (dz + sz*k*d)*L.H], [0, 0, 0]); }
+      const bands = [[], [], []]; for(let k = 0; k + 1 < rows.length; k++){ if(rows[k][4] !== rows[k + 1][4]) continue; for(let j = 0; j < seg; j++){ const q = (j + 1) % seg, a = k*seg, c = a + seg; bands[rows[k][4]].push(a + j, a + q, c + q, a + j, c + q, c + j); } }
+      const sole = push(s, [0, -L.H, rows[0][3]*L.H], [0, 0, 0]); for(let j = 0; j < seg; j++) bands[2].push(sole, (j + 1) % seg, j);
+      const e = rows.length - 1, top = push(s, [lean*(rows[e][0] - .5)*L.H, (rows[e][0] + .05)*L.H - L.H, rows[e][3]*L.H], [0, 0, 0]); for(let j = 0; j < seg; j++) bands[0].push(top, e*seg + j, e*seg + (j + 1) % seg);
+      s.i = bands.flat(); smooth(s);
+      bands.forEach((ix, c) => { if(!ix.length) return; const m = new Map(), o = S(); for(const i of ix){ if(!m.has(i)) m.set(i, push(o, s.p.slice(i*3, i*3 + 3), s.n.slice(i*3, i*3 + 3))); o.i.push(m.get(i)); } const q = paint[c]; x.emit(o, new THREE.Matrix4(), b, q.c0, q.c1, {}); }); }
   }
 
   function bladeEnd(p, parts){ // where a blade's point goes: away from the grip, unless another piece carries on from there
