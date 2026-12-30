@@ -65,7 +65,7 @@ namespace BattleSim.Core
 
         void Keep() { kept = kept ?? new float[Bones.Length * 9]; for (int i = 0, n = 0; i < Bones.Length; i++) { var p = Bones[i]; kept[n++] = p.X; kept[n++] = p.Y; kept[n++] = p.Z; kept[n++] = p.RX; kept[n++] = p.RY; kept[n++] = p.RZ; kept[n++] = p.SX; kept[n++] = p.SY; kept[n++] = p.SZ; } }
         /// <summary>Bones with a motion of their own that never breaks off (faces, ears, tails, cloaks): it is laid on after the blend, so blending them too would count it twice.</summary>
-        static bool SelfMoved(string bone) => bone == "eyes" || bone.StartsWith("petal", StringComparison.Ordinal) || bone == "mouth" || bone == "jaw" || bone == "smile" || bone == "beard" || bone == "cape" || bone == "earL" || bone == "earR" || bone == "nose1" || bone == "nose2" || bone == "vaneL" || bone == "vaneR" || bone.StartsWith("tl") || bone.StartsWith("feel") || bone.StartsWith("man");
+        static bool SelfMoved(string bone) => bone == "eyes" || bone == "brim" || bone.StartsWith("petal", StringComparison.Ordinal) || bone == "mouth" || bone == "jaw" || bone == "smile" || bone == "beard" || bone == "cape" || bone == "earL" || bone == "earR" || bone == "nose1" || bone == "nose2" || bone == "vaneL" || bone == "vaneR" || bone.StartsWith("tl") || bone.StartsWith("feel") || bone.StartsWith("man");
         void Mix(double share)
         {
             float a = (float)share, b = 1 - a;
