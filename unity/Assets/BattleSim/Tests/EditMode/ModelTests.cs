@@ -353,6 +353,16 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"ripple {hi - lo:0.00}, joints {gap:0.00} apart, step {step:0.00}, out of step {apart:0.00}"); Assert.That(hi - lo, Is.InRange(.1, .5)); Assert.That(gap, Is.LessThan(.25)); Assert.That(step, Is.InRange(.4, .7)); Assert.That(apart, Is.GreaterThan(.2));
         }
 
+        /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
+        [Test]
+        public void ThePaperOracleOpens()
+        {
+            var m = models["teller"]; var p = Enumerable.Range(0, 4).Select(k => m.Find("petal" + k)).ToArray(); Assert.That(p.Min(), Is.GreaterThan(0));
+            var calm = new FighterMotion(m, "teller", 3); double wide = 0, deep = 0, jump = 0, x = 0, z = 0;
+            for (int i = 0; i < 1200; i++) { calm.Step(null, 1 / 60.0); var a = calm.Bones[p[0]]; var b = calm.Bones[p[2]]; if (i > 0) jump = Math.Max(jump, Math.Max(Math.Abs(a.RX - x), Math.Abs(a.RZ - z))); x = a.RX; z = a.RZ; wide = Math.Max(wide, -a.RZ); deep = Math.Max(deep, a.RX); Assert.That(a.RZ + b.RZ, Is.EqualTo(0).Within(1e-4)); Assert.That(a.RX + b.RX, Is.EqualTo(0).Within(1e-4)); }
+            TestContext.WriteLine($"opens {wide:0.00} and {deep:0.00}, {jump:0.000} a frame"); Assert.That(wide, Is.InRange(.3, .5)); Assert.That(deep, Is.InRange(.3, .5)); Assert.That(jump, Is.LessThan(.08));
+        }
+
         /// <summary>Waiting, the gum bubble is blown up and bursts, over and over; the cake has a face at last and its upper layer sways.</summary>
         [Test]
         public void TheSweetFolkAreAlive()
