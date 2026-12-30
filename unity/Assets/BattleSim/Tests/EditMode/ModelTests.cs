@@ -258,7 +258,7 @@ namespace BattleSim.Tests
         [Test]
         public void TailsSwing()
         {
-            foreach (var k in new[] { "darter", "varan", "snaketooth", "chameleon", "scale", "flamepriest", "firetail", "spike", "imp", "changeling", "devourer", "skunk", "wolverine" })
+            foreach (var k in new[] { "darter", "varan", "snaketooth", "chameleon", "scale", "flamepriest", "firetail", "spike", "imp", "changeling", "devourer", "skunk", "wolverine", "basilisk", "griffin", "dragon" })
             {
                 var m = models[k]; var t = new[] { m.Find("tl0"), m.Find("tl1"), m.Find("tl2") }; Assert.That(t.Min(), Is.GreaterThan(0), k + " has a tail");
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double left = 9, right = -9, jump = 0, was = double.NaN;
@@ -346,6 +346,17 @@ namespace BattleSim.Tests
                     b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[ear].RY, c = nose < 0 ? 0 : mo.Bones[nose].RX; if (i > 0) step = Math.Max(step, Math.Max(Math.Abs(a - was), Math.Abs(c - tip))); was = a; tip = c; lo = Math.Min(lo, a); hi = Math.Max(hi, a); curl = Math.Min(curl, c);
                 }
                 Assert.That(hi - lo, Is.InRange(.25, 1.4), k + "'s ears move"); Assert.That(step, Is.LessThan(.3), k); if (nose >= 0) Assert.That(curl, Is.InRange(-1.4, -.5), "the trunk curls");
+            }
+        }
+
+        /// <summary>Griffin and dragons fold their wings on the placing screen and have them open soon after the battle begins.</summary>
+        [Test]
+        public void GreatWingsFoldAtRest()
+        {
+            foreach (var k in new[] { "griffin", "dragon", "drakeling" })
+            {
+                var m = models[k]; int l = m.Find("wingL"), r = m.Find("wingR"); var mo = new FighterMotion(m, k, 3); for (int i = 0; i < 60; i++) mo.Step(null, 1 / 60.0); Assert.That(mo.Bones[l].RY, Is.LessThan(-.8f), k); Assert.That(mo.Bones[r].RY, Is.GreaterThan(.8f), k);
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); float was = mo.Bones[l].RY, jump = 0; for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); jump = Math.Max(jump, Math.Abs(mo.Bones[l].RY - was)); was = mo.Bones[l].RY; } Assert.That(Math.Abs(was), Is.LessThan(.1f), k); Assert.That(jump, Is.LessThan(.3f), k);
             }
         }
 

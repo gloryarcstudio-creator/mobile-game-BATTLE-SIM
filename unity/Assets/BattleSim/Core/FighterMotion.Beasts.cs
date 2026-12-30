@@ -9,6 +9,10 @@ namespace BattleSim.Core
         Pose earL, earR, nose1, nose2;
         double flare, flareV, curl, sway, earIn = 1, twitch, twitched;
 
+        double fold = 1;
+        /// <summary>Great wings lie half folded along the back while there is nobody to fight, and open for the battle.</summary>
+        void Folded(bool fight, double dt) { fold = To(fold, fight ? 0 : 1, dt, 5); wingL.RY = (float)(-1.05 * fold); wingR.RY = (float)(1.05 * fold); }
+
         /// <summary>Ears stand out before a blow, lie back at a hit and flick now and then; the trunk's lower parts trail behind the upper one and curl when it goes up.</summary>
         void Ears(Fighter f, double dt, bool won = false)
         {
