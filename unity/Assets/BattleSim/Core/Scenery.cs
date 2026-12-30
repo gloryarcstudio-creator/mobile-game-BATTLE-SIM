@@ -36,8 +36,10 @@ namespace BattleSim.Core
         double Rnd() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice / 4294967296.0; }
         double Rnd(double a, double b) => a + Rnd() * (b - a);
 
-        public Scenery(Field field, Look look, PropData props)
+        /// <summary>open: a place kept clear of trees and stones, if there is one (the menu looks in from there).</summary>
+        public Scenery(Field field, Look look, PropData props, Func<double, double, bool> open = null)
         {
+            this.open = open;
             f = field; this.look = look; this.props = props; dice = 2166136261;
             foreach (char ch in field.Id + "/" + look.Id) dice = (dice ^ ch) * 16777619; if (dice == 0) dice = 1;
             lite = Look.Mix(look.Grass, 0xfff3b0, .2); dark = Look.Mix(look.Grass2, Look.Times(look.Grass, .8), Far2(look.Grass, look.Grass2) > 70 ? .82 : .5); soil = Look.Times(Look.Mix(look.Trunk, look.Cliff, .35), .82);
@@ -298,16 +300,17 @@ namespace BattleSim.Core
             int want = (int)Math.Max(6, 26 * area * (f.Fog ? .65 : 1)); var stand = new List<(double x, double z, double r)>();
             for (int tries = 0; want > 0 && tries < 900 && props.Trees.Count > 0; tries++)
             {
-                double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
+                double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
                 want--; Trees++; stand.Add((x, z, s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12));
                 Pool(x, z, 1.1 * s); // the shade at its foot
             }
             for (int i = 0; i < 16 * area + 2; i++)
             {
-                double a = Rnd(0, 6.2832), r = Rnd(c.R * .3, c.R - .8), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; if (!Free(x, z, .5, x0 - 1.2, x1 + 1.2, z0 - 1.2, z1)) continue; double s = Rnd(.45, 1.2);
+                double a = Rnd(0, 6.2832), r = Rnd(c.R * .3, c.R - .8), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; if (!Free(x, z, .5, x0 - 1.2, x1 + 1.2, z0 - 1.2, z1) || open != null && open(x, z)) continue; double s = Rnd(.45, 1.2);
                 Rock(Stand, x, s * .12, z, s, s * .85, s * 1.05, Look.Mix(look.Rock, 0xffffff, .08)); if (Rnd() < .6) Rock(Stand, x + s * 1.1, s * .05, z + s * Rnd(-.6, .6), s * .45, s * .4, s * .5, look.Rock, false, true); Pool(x, z, s * 1.35);
             }
         }
+        readonly Func<double, double, bool> open;
         /// <summary>How far a thing reaches about its foot, below a fighter's waist.</summary>
         double Reach(ModelData.Mesh m)
         {

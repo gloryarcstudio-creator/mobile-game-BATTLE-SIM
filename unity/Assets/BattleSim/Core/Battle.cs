@@ -223,6 +223,23 @@ namespace BattleSim.Core
         /// <summary>For what happens at every shot: heard one time in three.</summary>
         internal void CueSeldom(string sound) { if (Cues != null && seldom++ % 3 == 0) Cue(sound); }
 
+        /// <summary>
+        /// The bright moments, to be written over the field (Herald): like Cues, null and silent unless someone reads it, and never read by the battle.
+        /// </summary>
+        public List<Shout> Shouts;
+        /// <summary>Both sides are the player's (the sandbox): the lines speak of blue and red, not of friend and foe.</summary>
+        public bool BothMine;
+        internal void Say(string text, int team, double weight) { if (Shouts != null && Shouts.Count < 16) Shouts.Add(new Shout(text, team, weight)); }
+        /// <summary>Of one of the great ones his name is told, and it matters more.</summary>
+        static bool Great(Fighter u) { switch (u.Def.Id) { case "beast": case "chief": case "rider": case "steppe": case "catapult": case "ballista": case "hammer": return true; default: return false; } }
+        void SayOf(Fighter u, string great, string plain, int team, double more, double less) { if (Shouts == null) return; if (Great(u)) Say(u.Def.Name + great, team, more); else Say(plain, team, less); }
+        internal bool blooded; bool iceSaid; readonly bool[] lastSaid = new bool[2];
+        /// <summary>One side of at least five is down to its last.</summary>
+        void SayLast()
+        {
+            for (int t = 0; t < 2; t++) if (!lastSaid[t] && alive[t].Count == 1 && alive[1 - t].Count > 1 && Roster.Count(u => u.Team == t) >= 5) { lastSaid[t] = true; Say(BothMine ? t == 1 ? "Остался один красный!" : "Остался один синий!" : t == 1 ? "Последний враг!" : "Остался один боец!", 1 - t, 3); }
+        }
+
         /// <summary>The sounds of the fields that follow the clock alone: the tide coming in, the arcs of the crumbling land.</summary>
         void FieldCues()
         {
@@ -253,7 +270,7 @@ namespace BattleSim.Core
             alive[0].Clear(); alive[1].Clear(); deep[0] = deep[1] = 0;
             foreach (var u in Fighters) if (!u.Dead && !u.Removed) { if (u.Under) deep[u.Team]++; else alive[u.Team].Add(u); }
             Regs.Clear(); for (int t = 0; t < 2; t++) foreach (var u in alive[t]) if (u.Def.Stats.ContainsKey("regR")) Regs.Add(u); // the registrars on the field
-            Time += dt; FieldClock = Time; if (Cues != null) FieldCues();
+            Time += dt; FieldClock = Time; if (Cues != null) FieldCues(); if (Shouts != null && !Over) SayLast();
             if (Walls.Count > 0) TickWalls(dt);
             if (Floes.Count > 0) TickFloes(dt);
             if (Map.Geysers.Length > 0) TickGeysers(dt);
@@ -1062,7 +1079,7 @@ namespace BattleSim.Core
                 foreach (var u in Fighters.ToList())
                 {
                     if (!Footloose(u) || u.Def.Has("fly") || Sq(u.X - p.X, u.Z - p.Z) > Field.PitR * Field.PitR) continue;
-                    p.Open = true; Cue("pit");
+                    p.Open = true; Cue("pit"); if (2 * u.R < Field.PitBig) SayOf(u, " в яме!", "В яму!", 1 - u.Team, 3, 1);
                     if (2 * u.R >= Field.PitBig) { u.Hurt(Field.PitBigK * u.MaxHp, .01, 0, 0, 0, false, null); u.Wake = Math.Max(u.Wake, Field.PitStun); u.Retarget = 0; }
                     else { u.X = p.X; u.Z = p.Z; u.KX = u.KZ = 0; u.Hurt(u.Hp + 1e4, .01, 0, 0, 0, false, null); if (u.Dead) u.InPit = true; else u.Wake = Math.Max(u.Wake, Field.PitStun); }
                     break;
@@ -1083,7 +1100,7 @@ namespace BattleSim.Core
                     double q = Sq(u.X - c.X, u.Z - c.Z), R = Field.CrysR + u.R; if (q < R * R && q < bd) { bd = q; best = u; }
                 }
                 if (best == null) continue;
-                Cue("crys"); c.By = best; best.CrysK = Field.CrysK; best.MaxHp *= 1 + Field.CrysHp; best.Hp = Math.Max(best.Hp, Math.Min(best.MaxHp, best.Hp + Field.CrysHeal * best.MaxHp));
+                Cue("crys"); SayOf(best, ": сила камня!", "Сила камня!", best.Team, 2, 1); c.By = best; best.CrysK = Field.CrysK; best.MaxHp *= 1 + Field.CrysHp; best.Hp = Math.Max(best.Hp, Math.Min(best.MaxHp, best.Hp + Field.CrysHeal * best.MaxHp));
             }
         }
 
@@ -1202,7 +1219,7 @@ namespace BattleSim.Core
                     if (!DrFoe(u) || u.Hidden) continue;
                     double q = Hypot(u.X, u.Z) - u.R; if (q < Field.DrR && q < bd) { bd = q; best = u; }
                 }
-            if (!drAwake) { if (best == null) return; Cue("roar"); drAwake = true; drCd = Field.DrUp; drIdle = 0; drWind = -1; DrAim(best); return; }
+            if (!drAwake) { if (best == null) return; Cue("roar"); Say("Дракон проснулся!", 2, 2); drAwake = true; drCd = Field.DrUp; drIdle = 0; drWind = -1; DrAim(best); return; }
             if (drWind >= 0) { drWind -= dt; if (drWind <= 1e-9) { drWind = -1; DrBreath(); } return; }
             drCd -= dt;
             if (best == null) { if ((drIdle += dt) >= Field.DrSleep) drAwake = false; return; }
@@ -1232,7 +1249,7 @@ namespace BattleSim.Core
         bool qkRumbled;
         void TickQuake()
         {
-            if (Time >= qkNext - Field.QkWarn && !qkRumbled) { qkRumbled = true; Cue("rumble"); }
+            if (Time >= qkNext - Field.QkWarn && !qkRumbled) { qkRumbled = true; Cue("rumble"); Say("Земля дрожит!", 2, 1); }
             if (Time < qkNext) return;
             qkRumbled = false; Cue("quake"); qkNext += Field.QkCd; QuakeAt = Time;
             foreach (var side in alive) foreach (var u in side)
@@ -1252,7 +1269,7 @@ namespace BattleSim.Core
         public double BoulderComing(double lane) => Time < rkNext - Field.RkWarn || (rkK % 2 != 0) == (lane == 0) ? 0 : Math.Min(1, (Time - rkNext + Field.RkWarn) / Field.RkWarn);
         void TickRocks(double dt)
         {
-            if (Time >= rkNext - Field.RkWarn && Time - dt < rkNext - Field.RkWarn) Cue("roll");
+            if (Time >= rkNext - Field.RkWarn && Time - dt < rkNext - Field.RkWarn) { Cue("roll"); if (rkK < 2) Say("Камни катятся!", 2, 1); }
             if (Time >= rkNext) { foreach (var z in rkK % 2 != 0 ? new[] { -Field.RkL, Field.RkL } : new[] { 0.0 }) boulders.Add(new Boulder { X = Field.RkX0, Z = z }); rkK++; rkNext += Field.RkCd; }
             for (int i = boulders.Count - 1; i >= 0; i--)
             {
@@ -1273,7 +1290,7 @@ namespace BattleSim.Core
         {
             bool open = Field.DbLift(Time) == 0; double a = Time - Field.DbUp0, m = a - Math.Floor(a / Field.DbP) * Field.DbP, bell = Field.DbMove + Field.DbDown - Field.DbWarn;
             if (a >= 0 && (m < Step || (DrawOpen && !open))) Cue("winch"); // it starts down, or up
-            if (a >= 0 && m >= bell && m - Step < bell) Cue("dbell"); // the bell before it rises
+            if (a >= 0 && m >= bell && m - Step < bell) { Cue("dbell"); if (a < Field.DbP) Say("Мост поднимается!", 2, 1); } // the bell before it rises
             if (DrawOpen && !open)
                 foreach (var u in Fighters)
                 {
@@ -1300,7 +1317,7 @@ namespace BattleSim.Core
                 }
             foreach (int i in Field.ThTiles) {
                 if (ThinHoles.Contains(i)) continue;
-                if (thW[i] >= Field.ThHp) { ThinHoles.Add(i); Cue("icebrk"); } else if (thW[i] >= Field.ThHp * Field.ThCrack && thCracked.Add(i)) Cue("icecrk");
+                if (thW[i] >= Field.ThHp) { ThinHoles.Add(i); Cue("icebrk"); } else if (thW[i] >= Field.ThHp * Field.ThCrack && thCracked.Add(i)) { Cue("icecrk"); if (!iceSaid) { iceSaid = true; Say("Лёд трещит!", 2, 1); } }
             }
         }
 
@@ -1316,7 +1333,7 @@ namespace BattleSim.Core
             int was = alOwn;
             if (n0 > n1) alP = Math.Min(1, alP + dt / Field.AltT); else if (n1 > n0) alP = Math.Max(-1, alP - dt / Field.AltT);
             if (alP >= 1) alOwn = 0; else if (alP <= -1) alOwn = 1; else if ((alOwn == 0 && alP <= 0) || (alOwn == 1 && alP >= 0)) alOwn = -1;
-            if (alOwn != was && alOwn >= 0) Cue("altar");
+            if (alOwn != was && alOwn >= 0) { Cue("altar"); Say(alOwn == 1 ? "Красные взяли алтарь!" : "Синие взяли алтарь!", alOwn, 2); }
         }
 
         // the hives of «Пасека»: anger, swarm and calm timers
@@ -1805,6 +1822,9 @@ namespace BattleSim.Core
             Tally.Rings[u.HomeTeam]++;
             bool fall = Map.Fords.Any(f => u.Z > f.Z0 + .4 && u.Z < f.Z1 - .4 && (u.X <= f.X0 || u.X >= f.X1));
             if (fall && u.HomeTeam == 1) Tally.Fall++;
+            int gain = 1 - u.HomeTeam; bool thin = Map.Thin; // the ice of a frozen lake, or a lake
+            if (!fall && (Map.InLake(u.X, u.Z) || (thin && ThinHoles != null && ThinHoles.Contains(Field.ThTile(u.X, u.Z))))) SayOf(u, thin ? " проваливается под лёд!" : " тонет в озере!", thin ? "Под лёд!" : "В озеро!", gain, 3, 1);
+            else if (fall) SayOf(u, " летит в водопад!", "В водопад!", gain, 3, 1); else SayOf(u, " за бортом!", "За борт!", gain, 3, 1);
             // the prototype counts foes drowned in a lake (medal «Круги на воде») on a line it has commented out since v339, so Lake stays 0
         }
 
@@ -2369,7 +2389,7 @@ namespace BattleSim.Core
                         if (!(u.Net > T)) u.Net = T;
                         if (u.Def.Id == "rider") u.LoseRunUp();
                     }
-                    if (caught > 0) Cue("net"); if (p.Team == 0 && caught > Tally.Net) Tally.Net = caught; // medal «Богатый улов»
+                    if (caught > 0) Cue("net"); if (caught >= 4) Say($"Улов: {caught}!", p.Team, 2); if (p.Team == 0 && caught > Tally.Net) Tally.Net = caught; // medal «Богатый улов»
                     continue;
                 }
                 // volley: full damage to the one it lands on, 40% to everyone around; all but braced shields get pinned
@@ -2495,7 +2515,7 @@ namespace BattleSim.Core
         /// <summary>The chief's war cry: every close foe is hurt and thrown straight away from him, harder the closer.</summary>
         internal void Roar(Fighter u, List<Fighter> near)
         {
-            Cue("horn"); Cue("stomp"); var d = u.Def;
+            Cue("horn"); Cue("stomp"); if (near.Count >= 4) Say("Рёв Вождя!", u.Team, 2); var d = u.Def;
             double R0 = d.Stat("roarR");
             u.Attacking = .7;
             foreach (var f in near)
@@ -2535,7 +2555,7 @@ namespace BattleSim.Core
                     if (along < -u.R || along > step + u.R) continue;
                     if (Math.Abs(ox * p.UZ - oz * p.UX) > u.R + .3) continue;
                     u.Hurt(p.Damage * Math.Pow(p.Fall, p.N) * (u.Def.Stats.ContainsKey("armor") ? p.Anti : 1) * Rand(.9, 1.1), p.UX, p.UZ, 3.5, .3, false, p.Source);
-                    p.Hit.Add(u); p.N++; if (p.N == 1) Cue("crack");
+                    p.Hit.Add(u); p.N++; if (p.N == 1) Cue("crack"); if (p.N == 4) Say("Навылет четверых!", p.Team, 2);
                     if (p.Team == 0 && p.N > Tally.Pierce) Tally.Pierce = p.N; // the most foes one blue bolt went through (medal «Страйк»)
                     if (p.N >= p.Max) { done = true; break; }
                 }
@@ -3458,7 +3478,7 @@ namespace BattleSim.Core
             if (DuelW != null) DuelEnd();
             if (Def.Has("curse")) CurseKiller();
             if (Def.Stats.ContainsKey("pinata") && Y > -.5) for (int k = 0; k < Def.Stat("pinBurst"); k++) b.DropCandy(this); // the broken pinata spills its sweets
-            b.SoulFeed(this);
+            b.SoulFeed(this); if (!b.blooded) { b.blooded = true; b.Say("Первая кровь!", 1 - Team, 1); }
             if (BcV != null) BoaEnd(); // a fallen boa lets go
             if (RideH != null || (Arc != null && Arc.Ride)) RideOff(); // a fallen remora frees her seat
         }
@@ -6454,7 +6474,7 @@ namespace BattleSim.Core
         /// <summary>Up through the ground: a burst of earth hurts, throws back and dazes the foes right around.</summary>
         void DigOut()
         {
-            b.Cue("stomp"); var d = Def;
+            b.Cue("stomp"); var d = Def; if (Team == 0 || b.BothMine) b.Say("Рудокоп в тылу!", Team, 1.5);
             Under = false; Y = 0; VY = 5; Wake = .3; dmark = null;
             foreach (var f in b.Alive(1 - Team).ToList())
             {

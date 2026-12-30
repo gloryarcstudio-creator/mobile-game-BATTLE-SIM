@@ -181,9 +181,7 @@ namespace BattleSim
         void SaveRace() { PlayerPrefs.SetString(RaceKey, raceRec.Save()); PlayerPrefs.Save(); }
         void OpenRacePick()
         {
-            ClearBattle(); foreach (var f in placed) Destroy(f.gameObject); placed.Clear();
-            ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false);
-            raceList.Reset(); mode = Mode.RacePick;
+            ToMenu(); raceList.Reset(); mode = Mode.RacePick;
         }
 
         /// <summary>The current race fight: the foe's army on the map from its seed, the player's race's own cards.</summary>

@@ -87,10 +87,15 @@ namespace BattleSim
             if (Event.current.type != EventType.Repaint) return; var st = Style(size, a, body, wrap); st.normal.textColor = c; GUI.Label(Px(r), Plain(s), st);
         }
         /// <summary>With a dark outline and a little shadow under it.</summary>
-        public static void Title(Rect r, string s, float size, Color c, TextAnchor a = TextAnchor.MiddleCenter, float edge = 0)
+        public static void Title(Rect r, string s, float size, Color c, TextAnchor a = TextAnchor.MiddleCenter, float edge = 0, Color? rim = null)
         {
-            if (Event.current.type != EventType.Repaint) return; if (edge <= 0) edge = Mathf.Max(.8f, size * .075f); s = Plain(s); int n = size > 24 ? 12 : 8; var st = Style(size, a, false, false); st.normal.textColor = Navy; var q = Px(r); float e = edge * U;
+            if (Event.current.type != EventType.Repaint) return; if (edge <= 0) edge = Mathf.Max(.8f, size * .075f); s = Plain(s); int n = size > 24 ? 12 : 8; var st = Style(size, a, false, false); st.normal.textColor = rim ?? Navy; var q = Px(r); float e = edge * U;
             for (int i = 0; i < n; i++) { float t = i * Mathf.PI * 2 / n; GUI.Label(new Rect(q.x + Mathf.Cos(t) * e, q.y + Mathf.Sin(t) * e, q.width, q.height), s, st); } if (size > 13) GUI.Label(new Rect(q.x, q.y + e * 2, q.width, q.height), s, st); st.normal.textColor = c; GUI.Label(q, s, st);
+        }
+        /// <summary>The same, larger or smaller than it is by k, growing from its middle (without new letters for every size on the way).</summary>
+        public static void Swell(Rect r, string s, float size, Color c, float k, float clear, Color rim)
+        {
+            if (Event.current.type != EventType.Repaint) return; var was = GUI.matrix; var old = GUI.color; GUI.color = new Color(1, 1, 1, clear); GUIUtility.ScaleAroundPivot(new Vector2(k, k), r.center * U); Title(r, s, size, c, TextAnchor.MiddleCenter, 2.4f, rim); GUI.matrix = was; GUI.color = old;
         }
         public static float Wide(string s, float size, bool body = false)
         {

@@ -30,6 +30,14 @@ namespace BattleSim
             Go(cam, p, Quaternion.LookRotation(new Vector3(0, -3, 0) - p), dt, 1.5f);
         }
 
+        /// <summary>Behind the menu of a phone held upright: near the two small armies, from the side, swaying a little. at: where on the screen they are to stand, from the top.</summary>
+        public void Stage(Camera cam, float at, float dt)
+        {
+            if (!Tall) { Circle(cam, dt); return; } cam.fieldOfView = Fov;
+            float a = (90 + 24 * Mathf.Sin(Time.time * .13f)) * Mathf.Deg2Rad, half = Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), r = ((float)Diorama.Far + .5f) / (half * Mathf.Max(.4f, cam.aspect)); var p = new Vector3(Mathf.Sin(a) * r, r * .19f + 1, Mathf.Cos(a) * r);
+            float down = Mathf.Atan2(p.y - .9f, r) + Mathf.Atan((1 - 2 * at) * half); Go(cam, p, Quaternion.LookRotation(new Vector3(-Mathf.Sin(a) * Mathf.Cos(down), -Mathf.Sin(down), -Mathf.Cos(a) * Mathf.Cos(down))), dt, 14);
+        }
+
         /// <summary>While placing: both zones, clear of the cards below. low: where the cards begin, as a part of the screen's height from the top.</summary>
         public void Zones(Camera cam, Field f, float low, float dt)
         {

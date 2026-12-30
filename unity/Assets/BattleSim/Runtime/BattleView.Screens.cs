@@ -44,15 +44,15 @@ namespace BattleSim
         void MenuGUI()
         {
             var s = Ui.Safe; bool wide = Ui.W > Ui.H, modes = campaign.All || campaign.Stars(2) >= 1; float w = Mathf.Min(s.width - 20, wide ? 700 : 460), x = s.center.x - w / 2; int per = wide ? 2 : 1; float cw = (w - Gap * (per - 1)) / per; const float th = 78;
-            var rows = new List<(int level, string head, float y, int col)>(); float y = 0; float logo = wide ? 64 : 132; y += logo; float books = y; y += 58; float play = y; if (modes) y += 92; int col = 0; void Heading(string t) { if (col > 0) { y += th + Gap; col = 0; } rows.Add((-1, t, y, 0)); y += 34; } Heading($"Поход  ★ {campaign.Total}");
+            var rows = new List<(int level, string head, float y, int col)>(); float y = 0; float logo = wide ? 64 : 132; y += logo; float stage = wide ? 0 : Mathf.Clamp(Ui.H * .19f, 110, 190); y += stage; float books = y; y += 58; float play = y; if (modes) y += 92; int col = 0; void Heading(string t) { if (col > 0) { y += th + Gap; col = 0; } rows.Add((-1, t, y, 0)); y += 34; } Heading($"Поход  ★ {campaign.Total}");
             for (int i = 0; i < levels.Length; i++) { if (levels[i].IsSandbox) Heading("Свободная игра"); else if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus)) Heading("Испытания мастера"); rows.Add((i, null, y, col)); if (++col == per) { col = 0; y += th + Gap; } } if (col > 0) y += th + Gap; y += 12;
 
-            menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
+            menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; stageAt = Mathf.Max(-.4f, (o + logo + stage * .5f) / Ui.H); bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
             if (Seen(0, logo)) { if (wide) { Ui.Title(new Rect(0, o + 6, Ui.W, 52), "Битва островов", 38, Ui.Gold, TextAnchor.MiddleCenter, 3); } else { Ui.Title(new Rect(0, o + 34, Ui.W, 50), "Битва", 46, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 76, Ui.W, 50), "островов", 46, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
             float bw = (w - Gap) / 2; if (Ui.Button(new Rect(x, o + books, bw, 50), "Бойцы", Ui.Kind.Blue, 17, "book")) { codexList.Reset(); mode = Mode.Codex; } if (Ui.Button(new Rect(x + bw + Gap, o + books, bw, 50), "Награды", Ui.Kind.Gold, 17, "medal")) { medalList.Reset(); mode = Mode.Medals; }
             { string n = $"{medalsGot.Count}/{Medals.All.Length}"; float k = Ui.Wide(n, 11) + 16; Ui.Panel(new Rect(x + w - k + 4, o + books - 7, k, 21), Ui.Kind.Pit); Ui.Text(new Rect(x + w - k + 4, o + books - 7, k, 21), n, 11, Ui.White); }
             if (modes) Modes(new Rect(x, o + play, w, 84));
-            int hot = -1; for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i) && campaign.Stars(i) == 0) { hot = i; break; }
+            int hot = NextLevel();
             foreach (var (i, head, top, c) in rows)
             {
                 if (!Seen(top, th)) continue; if (head != null) { float hw = Ui.LineWide(head, 17); Ui.Panel(new Rect(Ui.Safe.center.x - hw / 2 - 16, o + top + 1, hw + 32, 27), Ui.Kind.Pit); Ui.Line(new Rect(x, o + top + 1, w, 27), head, 17, Ui.White, TextAnchor.MiddleCenter); continue; }
@@ -96,7 +96,7 @@ namespace BattleSim
         {
             var s = Ui.Safe; var data = GameDataLoader.Data; int spent = army.Spent; bool wide = Ui.W > Ui.H; float top = s.y + 8, left = s.x + 10, right = s.xMax - 10;
             // along the top: back, the level, the gold (in the sandbox: whose side, and the field)
-            if (Ui.Button(new Rect(left, top, 46, 46), "", Ui.Kind.Blue, 15, "back")) { ClearBattle(); mode = Mode.Menu; toastFor = 0; foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); return; }
+            if (Ui.Button(new Rect(left, top, 46, 46), "", Ui.Kind.Blue, 15, "back")) { ToMenu(); return; }
             float under = top + 52; if (level.IsSandbox)
             {
                 float k = (right - left - 46 - Gap * 2) / 2; if (Ui.Button(new Rect(left + 46 + Gap, top, k, 46), Battle.Map.Name, Ui.Kind.Dark, Battle.Map.Name.Length > 12 ? 11.5f : 14, "map", 24)) NextField();
@@ -195,6 +195,11 @@ namespace BattleSim
             Ui.Panel(new Rect(x, y, w, 40), Ui.Kind.Dark); { int n0 = Math.Max(1, battleSetup.Count(u => u.Team == 0)), n1 = Math.Max(1, battleSetup.Count(u => u.Team == 1)); float inner = w - 12, k = b + r == 0 ? .5f : Mathf.Clamp((float)(b / (double)n0 / (b / (double)n0 + r / (double)n1)), .14f, .86f); if (b == 0) k = 0; if (r == 0) k = 1; bar = Mathf.Lerp(bar, k, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)); if (Event.current.type == EventType.Repaint) { float px = inner * bar; if (px > 24) Ui.Panel(new Rect(x + 6, y + 5, px, 27), Ui.Kind.Blue); if (inner - px > 24) Ui.Panel(new Rect(x + 6 + px, y + 5, inner - px, 27), Ui.Kind.Red); } Ui.Title(new Rect(x + 16, y + 4, 60, 26), b.ToString(), 17, Ui.White, TextAnchor.MiddleLeft); Ui.Title(new Rect(x + w - 76, y + 4, 60, 26), r.ToString(), 17, Ui.White, TextAnchor.MiddleRight); }
             Ui.Icon(new Rect(s.center.x - 14, y + 4, 29, 29), "swords"); Ui.Title(new Rect(s.center.x - 40, y + 38, 80, 20), $"{(int)battle.Time / 60}:{(int)battle.Time % 60:00}", 13, Ui.White);
             if (battle.Over && overFor > .5f) { ResultGUI(b, r); return; }
+            if (herald.Speaking) // a bright moment
+            {
+                float size = Mathf.Min(28, (Ui.W - 40) / Mathf.Max(1, Ui.Wide(herald.Text, 28)) * 28), h = size * 1.5f, at = Ui.H * (Ui.W > Ui.H ? .235f : .24f) - h * (.5f + (float)herald.Lift);
+                Ui.Swell(new Rect(0, at, Ui.W, h), herald.Text, size, Ui.White, (float)herald.Size, (float)herald.Clear01, herald.Team == 0 ? (Color)Blue.Dark : herald.Team == 1 ? (Color)Red.Dark : Hex(0x5a4a32));
+            }
             if (!rushOn && Ui.Button(new Rect(s.x + 10, y, 46, 46), "", Ui.Kind.Dark, 15, "white", 26)) { ToPlacement(); return; } // a rush wave is fought to the end
             if (Ui.Button(new Rect(s.xMax - 56, y, 46, 46), "", speed >= 2 ? Ui.Kind.Gold : Ui.Kind.Dark, 15, speed >= 2 ? "fast" : "slow", 26)) speed = speed >= 2 ? 1 : 2;
             if (rig.Taken && Ui.Button(new Rect(s.center.x - 92, foot, 184, 46), "Следить за боем", Ui.Kind.Blue, 14, "eye")) rig.Reset(); // the camera back to its own work
@@ -229,7 +234,7 @@ namespace BattleSim
                 ads.Battle(won); SaveShop();
                 if (pay > 0) { sparkLine = $"✦ +{pay} {Sparks.Word(pay)}, всего {sparks.N}"; lastPay = won ? pay : 0; }
             }
-            sounds.Play(won || (level.IsSandbox && b + r > 0) ? "win" : "lose"); if (medalLine != null || lastPay > 0 && camp && stars > st0) chimeAt = Time.unscaledTime + 1.1f;
+            if (won || (level.IsSandbox && b + r > 0)) { sounds.Play("win"); Buzz.Won(); } else { sounds.Play("lose"); Buzz.Lost(); } if (medalLine != null || lastPay > 0 && camp && stars > st0) chimeAt = Time.unscaledTime + 1.1f;
             if (won) StartFx(level.IsSandbox ? "confetti" : shop.Fx);
         }
 
@@ -249,7 +254,7 @@ namespace BattleSim
             else if (raceOn) { var c = raceRec.Cup; bool stage = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me; next = stage ? $"Этап {c.I + 1}" : "Новая битва"; then = () => { if (stage) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }; }
             else if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length) { next = "Дальше"; then = () => { LoadLevel(levelIdx + 1); ToPlacement(); }; }
             string again = won ? "К расстановке" : "Ещё раз"; bool one = next == null; if (one) { next = again; then = ToPlacement; } if (Ui.Button(new Rect(x + 24, at, w - 48, 52), next, Ui.Kind.Green, 19, one ? "again" : "next")) { Leave(then); return; } at += 58;
-            float bw = (w - 48 - Gap) / 2; if (one || rushOn) { if (Ui.Button(new Rect(x + 24, at, bw, 44), "Меню", Ui.Kind.Blue, 14)) Leave(() => { ClearBattle(); mode = Mode.Menu; }); } else if (Ui.Button(new Rect(x + 24, at, bw, 44), again, Ui.Kind.Blue, 13)) Leave(ToPlacement); if (Ui.Button(new Rect(x + 24 + bw + Gap, at, bw, 44), "Сводка", Ui.Kind.Blue, 14, "list")) { sumList.Reset(); sumOpen = true; }
+            float bw = (w - 48 - Gap) / 2; if (one || rushOn) { if (Ui.Button(new Rect(x + 24, at, bw, 44), "Меню", Ui.Kind.Blue, 14)) Leave(ToMenu); } else if (Ui.Button(new Rect(x + 24, at, bw, 44), again, Ui.Kind.Blue, 13)) Leave(ToPlacement); if (Ui.Button(new Rect(x + 24 + bw + Gap, at, bw, 44), "Сводка", Ui.Kind.Blue, 14, "list")) { sumList.Reset(); sumOpen = true; }
         }
         float shownFor, resultTo = 1; // how far down the screen the window reaches: the camera shows the winners below it
     }

@@ -100,11 +100,10 @@ namespace BattleSim
             sparks = Sparks.Load(PlayerPrefs.GetString(SparksKey, "")) // first open: the stars and medals already won turn into sparks
                 ?? Sparks.First(Enumerable.Range(0, levels.Length).Where(i => !levels[i].IsSandbox).Sum(i => campaign.Stars(i)), medalsGot.Count, Today);
             shop = Shop.Load(PlayerPrefs.GetString(ShopKey, "")); ads = Ads.Load(PlayerPrefs.GetString(AdsKey, "")); iap = Iap.Load(PlayerPrefs.GetString(IapKey, ""));
-            ads.Off = iap.AdsOff; Dress();
+            ads.Off = iap.AdsOff; Dress(); shoutsOn = PlayerPrefs.GetString(ShoutsKey, "on") != "off";
             SaveShop();
             BuildWorld(); sounds.Begin(Camera.main); sounds.Tune("calm");
-            LoadLevel(0); toastFor = 0; // no advice for a field one hasn't chosen yet
-            mode = Mode.Menu;
+            LoadLevel(0); ToMenu();
         }
 
         void LoadLevel(int i)
@@ -207,7 +206,7 @@ namespace BattleSim
             ghost.gameObject.SetActive(false);
             zoneMark.gameObject.SetActive(false);
             ClearBattle();
-            battle = new Battle(GameDataLoader.Data, seed++) { Cues = new List<string>() }; sounds.Play("horn"); sounds.Tune("battle");
+            battle = new Battle(GameDataLoader.Data, seed++) { Cues = new List<string>(), Shouts = shoutsOn ? new List<Shout>() : null, BothMine = level.IsSandbox }; herald.Clear(); sounds.Play("horn"); Buzz.Start(); sounds.Tune("battle");
             battleSetup = army.Units.Select(p => new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type), p.Boost)).ToList();
             foreach (var p in battleSetup) battle.Add(p);
             if (rushOn) { Rush.ApplyBoons(battle, rushRec.Run.Boons); battleWave = rushRec.Run.Wave; } // the run's gifts, once everyone stands
@@ -218,7 +217,7 @@ namespace BattleSim
         {
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
-            figures.Clear();
+            figures.Clear(); placed.Clear(); placedFor = -1; // the placed ones stood in it too
             battle = null;
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
         }
@@ -229,8 +228,8 @@ namespace BattleSim
             if (Ui.Pressed) { Ui.Pressed = false; sounds.Play("pop"); }
             if (chimeAt > 0 && Time.unscaledTime >= chimeAt) { chimeAt = 0; sounds.Play("chime"); }
             sounds.Step(Time.unscaledDeltaTime);
-            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop || mode == Mode.Options) return;
-            if (mode == Mode.Place) { SyncPlaced(); return; }
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop || mode == Mode.Options) { SyncPlaced(scene); return; }
+            if (mode == Mode.Place) { SyncPlaced(army.Units); return; }
             if (!battle.Over || battle.Time < .1)
             {
                 acc += Time.deltaTime * speed;
@@ -239,23 +238,23 @@ namespace BattleSim
                 if (steps == 8) acc = 0; // a long frame: let the battle fall behind rather than stall the phone
             }
             else { if (overFor == 0) sounds.Tune("calm", 4); overFor += Time.deltaTime; } // the drums stop for the win or the loss, then the calm tune comes back
-            sounds.Play(battle.Cues);
+            Buzz.Feel(battle.Cues); sounds.Play(battle.Cues); if (battle.Shouts != null) herald.Hear(battle.Shouts); herald.Step(Time.unscaledDeltaTime);
             SyncFighters();
         }
 
         /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>
-        void SyncPlaced()
+        void SyncPlaced(List<Placement> who)
         {
-            int version = army.Units.Count;
-            foreach (var u in army.Units) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode());
+            int version = who.Count;
+            foreach (var u in who) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode());
             if (version == placedFor) { foreach (var f in placed) f.Idle(Time.deltaTime); return; }
             placedFor = version;
-            var data = GameDataLoader.Data; int n = army.Units.Count, at = 0;
+            var data = GameDataLoader.Data; int n = who.Count, at = 0;
             FighterFigure.Crowd = n;
             // whoever still stands where he stood keeps his figure
             for (; at < n; at++)
             {
-                var u = army.Units[at]; bool same = false;
+                var u = who[at]; bool same = false;
                 while (at < placed.Count && !(same = placed[at].Type == u.Type && placed[at].Army == (u.Team == 0 ? Blue : Red).Key) && placed.Count > n) { Destroy(placed[at].gameObject); placed.RemoveAt(at); }
                 if (!same)
                 {
@@ -367,6 +366,7 @@ namespace BattleSim
         readonly ConjuredView spells = new ConjuredView();
         readonly FixturesView things = new FixturesView();
         readonly SoundView sounds = new SoundView();
+        readonly WeatherView weather = new WeatherView();
 
         void SetLook(string id)
         {
@@ -375,6 +375,11 @@ namespace BattleSim
             fxs.Effects.Dust = Effects.DustOf(look);
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
+
+        const string ShadowsKey = "battlesim-shadows", ShoutsKey = "battlesim-shouts"; Light sun; bool shadowsOn;
+        /// <summary>The shadows of everything on the field; without them an old phone draws faster.</summary>
+        bool ShadowsOn { get => shadowsOn; set { shadowsOn = value; sun.shadows = value ? LightShadows.Soft : LightShadows.None; } }
+        static void Keep(string key, bool on) { PlayerPrefs.SetString(key, on ? "on" : "off"); PlayerPrefs.Save(); }
 
         float shadowsWere = -1, shadowsAt; int smoothWas = -1;
         /// <summary>Shadows drawn as far as the camera stands from the field (the templates' own distance is shorter).</summary>
@@ -398,14 +403,14 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy();
         } // the project's own setting comes back when play stops
 
-        void SetField(Field f)
+        void SetField(Field f, bool stage = false)
         {
             if (look == null) SetLook("meadow");
             Battle.Map = f;
-            scenery.Show(f, look); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
+            scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
             var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
         }
@@ -427,7 +432,7 @@ namespace BattleSim
             Light sun = null;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
-            sun.intensity = 1; sun.color = Color.white; sun.shadows = LightShadows.Soft; sun.shadowStrength = 1;
+            this.sun = sun; ShadowsOn = PlayerPrefs.GetString(ShadowsKey, "on") != "off"; sun.intensity = 1; sun.color = Color.white; sun.shadowStrength = 1;
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(-.45f, -.8f, -.42f));
             FarShadows(130);
 
@@ -442,13 +447,15 @@ namespace BattleSim
         void LateUpdate()
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
-            if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, resultTo, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Circle(cam, dt);
-            scenery.Tick(cam.transform.position);
+            if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, resultTo, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageAt : .84f, dt);
+            scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, dt, cam.transform);
             things.Step(mode == Mode.Battle ? battle : null, dt * (mode == Mode.Battle && !battle.Over ? speed : 1)); // the field's own things
             if (mode == Mode.Battle && battle != null) spells.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (mode == Mode.Battle && battle != null) { fxs.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }
+        /// <summary>The bright moments of the battle, written over the field.</summary>
+        readonly Herald herald = new Herald(); bool shoutsOn = true;
         /// <summary>Where the cards begin while placing, from the top of the screen (0 to 1).</summary>
         float cardsAt = .72f;
 

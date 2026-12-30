@@ -15,12 +15,12 @@ namespace BattleSim
         /// <summary>What stands now (its shapes are emptied once their meshes are made; the ground's colours can still be asked for).</summary>
         public Scenery Scenery { get; private set; }
 
-        /// <summary>Builds the field in this look; nothing happens if it stands already.</summary>
-        public void Show(Field f, Look look)
+        /// <summary>Builds the field in this look; nothing happens if it stands already. stage: as the menu shows it.</summary>
+        public void Show(Field f, Look look, bool stage = false)
         {
-            string key = f.Id + "/" + look.Id; if (key == shown && root != null) return;
+            string key = f.Id + "/" + look.Id + (stage ? "/menu" : ""); if (key == shown && root != null) return;
             Clear(); shown = key;
-            var s = Scenery = new Scenery(f, look, GameDataLoader.Props(look.Id)); root = new GameObject("Scenery " + key).transform; var own = Materials.Body();
+            var s = Scenery = new Scenery(f, look, GameDataLoader.Props(look.Id), stage ? Diorama.Open : (System.Func<double, double, bool>)null); root = new GameObject("Scenery " + key).transform; var own = Materials.Body();
             Part("Ground", s.Ground, own, false, true); Part("Grass", s.Cover, own, false, true); Part("Trees", s.Stand, own, true, true); Part("Far", s.Far, own, false, false);
             clouds = Part("Clouds", s.Clouds, own, false, false); dome = Part("Sky", s.Dome, own, false, false);
             sea = GameObject.CreatePrimitive(PrimitiveType.Plane).transform; sea.name = "Sea"; Object.Destroy(sea.GetComponent<Collider>()); sea.SetParent(root);

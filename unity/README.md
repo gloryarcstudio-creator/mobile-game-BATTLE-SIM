@@ -115,6 +115,7 @@ node tools/unity/prototype-parity.js <путь к index.html прототипа>
 57. **u57** (готово): снаряды, способности и знаки на бойцах нарисованы по-настоящему вместо шаров и кубов (`Core/Conjured.cs`, `Core/Sketch.cs`, `Runtime/ConjuredView.cs`).
 58. **u58** (готово): портреты всех бойцов с их моделей и новый вид экранов: плашки, значки, шрифты, списки под палец (`Core/Portraits.cs`, `Core/Paintbox.cs`, `Runtime/Ui.cs`, `Runtime/BattleView.Screens.cs`, `Runtime/BattleView.Books.cs`); смотреть без Unity: `tools/unity/screens`.
 59. **u59** (готово): звук и музыка из чисел, без звуковых файлов (`Core/Synth.cs`, `Runtime/SoundView.cs`, `Resources/BattleSim/sounds.json` из `tools/unity/export-sounds.js`), заметки боя о звуках (`Battle.Cues`), окно «Настройки» (`Runtime/BattleView.Options.cs`).
-60. Дальше: первый запуск в Unity Editor (сцена, URP, что не собирается), украшения обликов полей.
-61. Подключение рекламной сети и Unity IAP вместо заглушек (`IAds`, `IStore`).
-62. Сборки для Android и iOS, проверка на телефонах.
+60. **u60** (готово): живое меню с двумя отрядами на земле следующего уровня (`Core/Diorama.cs`), надписи в бою (`Battle.Shouts`, `Core/Herald.cs`), погода и чайки (`Core/Weather.cs`), вибрация (`Runtime/Buzz.cs`, `Plugins/iOS`), переключатели погоды, надписей, теней и вибрации
+61. Дальше: первый запуск в Unity Editor (сцена, URP, что не собирается), украшения обликов полей.
+62. Подключение рекламной сети и Unity IAP вместо заглушек (`IAds`, `IStore`).
+63. Сборки для Android и iOS, проверка на телефонах.

@@ -17,6 +17,10 @@ def body(rel, is_dir):
         return f"fileFormatVersion: 2\nguid: {g}\nShaderImporter:\n  externalObjects: {{}}\n  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
     if ext in ('.hlsl', '.cginc'):
         return f"fileFormatVersion: 2\nguid: {g}\nShaderIncludeImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+    if ext == '.mm': # an iPhone's own code: for iOS alone
+        off = lambda first, more: f"  - first:\n      {first}\n    second:\n      enabled: 0\n      settings:{more}\n"
+        return (f"fileFormatVersion: 2\nguid: {g}\nPluginImporter:\n  externalObjects: {{}}\n  serializedVersion: 2\n  iconMap: {{}}\n  executionOrder: {{}}\n  defineConstraints: []\n  isPreloaded: 0\n  isOverridable: 0\n  isExplicitlyReferenced: 0\n  validateReferences: 1\n  platformData:\n"
+            + off('Any: ', ' {}') + off('Editor: Editor', '\n        DefaultValueInitialized: true') + "  - first:\n      iPhone: iOS\n    second:\n      enabled: 1\n      settings:\n        AddToEmbeddedBinaries: false\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n")
     if ext == '.ttf': # letters are drawn as they are needed, from the file itself
         return f"fileFormatVersion: 2\nguid: {g}\nTrueTypeFontImporter:\n  externalObjects: {{}}\n  serializedVersion: 4\n  fontSize: 32\n  forceTextureCase: -2\n  characterSpacing: 0\n  characterPadding: 1\n  includeFontData: 1\n  fontNames: []\n  fallbackFontReferences: []\n  customCharacters: \n  fontRenderingMode: 0\n  ascentCalculationMode: 1\n  useLegacyBoundsCalculation: 0\n  shouldRoundAdvanceValue: 1\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
     if ext in ('.json', '.txt', '.md', '.bytes'):
