@@ -42,6 +42,7 @@ static class Screens
             else if (what != "stars" && what != "pref") throw new ArgumentException("no such step: " + s);
         }
         File.WriteAllText(a[0], "{\"w\":" + Screen.width + ",\"h\":" + Screen.height + ",\"fonts\":" + Json(Directory.Exists(Path.Combine(Resources.Root, "BattleSim/fonts")) ? Directory.GetFiles(Path.Combine(Resources.Root, "BattleSim/fonts"), "*.ttf") : new string[0]) + ",\"shots\":[" + string.Join(",", shots) + "],\"textures\":{" + string.Join(",", textures.Values.Select(t => $"\"{t.id}\":[{t.width},{t.height},\"{Convert.ToBase64String(t.data)}\"]")) + "}}"); Console.WriteLine($"{shots.Count} shots, {textures.Count} textures");
+        if (Environment.GetEnvironmentVariable("HEARD") != null) Console.WriteLine("heard: " + string.Join(" ", AudioSource.Heard));
     }
 
     static string Shot(string name)

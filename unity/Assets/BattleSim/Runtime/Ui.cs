@@ -53,9 +53,11 @@ namespace BattleSim
         public static void Shade() => GUI.Box(new Rect(0, 0, wide, tall), "", Plate(Kind.Veil, false));
 
         /// <summary>A plate that can be pressed, with an icon and words on it.</summary>
+        /// <summary>A button has been pressed since this was last put out: it clicks.</summary>
+        public static bool Pressed;
         public static bool Button(Rect r, string text, Kind k, float size = 15, string icon = null, float iconSize = 0)
         {
-            bool hit = GUI.Button(Px(r), "", Plate(k, true)); bool light = k == Kind.Card || k == Kind.CardOn || k == Kind.Cream; float w = r.width, h = r.height - 4;
+            bool hit = GUI.Button(Px(r), "", Plate(k, true)); if (hit) Pressed = true; bool light = k == Kind.Card || k == Kind.CardOn || k == Kind.Cream; float w = r.width, h = r.height - 4;
             if (icon != null && string.IsNullOrEmpty(text)) { float s = iconSize > 0 ? iconSize : Mathf.Min(w, h) * .62f; Icon(new Rect(r.x + (w - s) / 2, r.y + (h - s) / 2, s, s), icon); return hit; }
             if (icon != null) { float s = iconSize > 0 ? iconSize : size * 1.5f, t = Mathf.Min(Wide(text, size), w - s - 14), x = r.x + (w - s - 6 - t) / 2; Icon(new Rect(x, r.y + (h - s) / 2, s, s), icon); if (light) Text(new Rect(x + s + 6, r.y, t + 4, h), text, size, Navy, TextAnchor.MiddleLeft); else Title(new Rect(x + s + 6, r.y, t + 4, h), text, size, White, TextAnchor.MiddleLeft); }
             else if (!string.IsNullOrEmpty(text)) { if (light) Text(new Rect(r.x + 4, r.y, w - 8, h), text, size, Navy); else Title(new Rect(r.x + 4, r.y, w - 8, h), text, size, White); }

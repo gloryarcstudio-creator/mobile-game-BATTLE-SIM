@@ -21,7 +21,7 @@ namespace BattleSim
         static ArmyColours Blue = new ArmyColours(0x3d6fd6, 0x274a9a, 0x8fb0f0); static readonly ArmyColours Red = new ArmyColours(0xd6463d, 0x9a2f28, 0xf09a8f);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
-        enum Mode { Menu, Place, Battle, RacePick, Medals, Codex, Shop }
+        enum Mode { Menu, Place, Battle, RacePick, Medals, Codex, Shop, Options }
         Mode mode;
         Level[] levels;
         Campaign campaign;
@@ -102,7 +102,7 @@ namespace BattleSim
             shop = Shop.Load(PlayerPrefs.GetString(ShopKey, "")); ads = Ads.Load(PlayerPrefs.GetString(AdsKey, "")); iap = Iap.Load(PlayerPrefs.GetString(IapKey, ""));
             ads.Off = iap.AdsOff; Dress();
             SaveShop();
-            BuildWorld();
+            BuildWorld(); sounds.Begin(Camera.main); sounds.Tune("calm");
             LoadLevel(0); toastFor = 0; // no advice for a field one hasn't chosen yet
             mode = Mode.Menu;
         }
@@ -184,7 +184,7 @@ namespace BattleSim
 
         void ToPlacement()
         {
-            mode = Mode.Place;
+            mode = Mode.Place; sounds.Tune("calm");
             ClearBattle();
             placedFor = -1;
             zoneMark.gameObject.SetActive(true);
@@ -199,15 +199,15 @@ namespace BattleSim
 
         void StartBattle()
         {
-            if (army.Units.All(u => u.Team != 0)) { Toast("Поставь хотя бы одного синего"); return; }
-            if (army.Units.All(u => u.Team != 1)) { Toast("Поставь хотя бы одного красного"); return; }
+            if (army.Units.All(u => u.Team != 0)) { Refuse("Поставь хотя бы одного синего"); return; }
+            if (army.Units.All(u => u.Team != 1)) { Refuse("Поставь хотя бы одного красного"); return; }
             mode = Mode.Battle; rig.Reset();
             foreach (var f in placed) Destroy(f.gameObject);
             placed.Clear();
             ghost.gameObject.SetActive(false);
             zoneMark.gameObject.SetActive(false);
             ClearBattle();
-            battle = new Battle(GameDataLoader.Data, seed++);
+            battle = new Battle(GameDataLoader.Data, seed++) { Cues = new List<string>() }; sounds.Play("horn"); sounds.Tune("battle");
             battleSetup = army.Units.Select(p => new Placement(p.Type, p.Team, p.X, p.Z, p.Hold || (p.Team == 0 || level.IsSandbox) && holds[p.Team].Contains(p.Type), p.Boost)).ToList();
             foreach (var p in battleSetup) battle.Add(p);
             if (rushOn) { Rush.ApplyBoons(battle, rushRec.Run.Boons); battleWave = rushRec.Run.Wave; } // the run's gifts, once everyone stands
@@ -226,7 +226,10 @@ namespace BattleSim
         void Update()
         {
             if (toastFor > 0) toastFor -= Time.deltaTime;
-            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop) return;
+            if (Ui.Pressed) { Ui.Pressed = false; sounds.Play("pop"); }
+            if (chimeAt > 0 && Time.unscaledTime >= chimeAt) { chimeAt = 0; sounds.Play("chime"); }
+            sounds.Step(Time.unscaledDeltaTime);
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop || mode == Mode.Options) return;
             if (mode == Mode.Place) { SyncPlaced(); return; }
             if (!battle.Over || battle.Time < .1)
             {
@@ -235,7 +238,8 @@ namespace BattleSim
                 while (acc >= Battle.Step && steps < 8) { battle.Tick(); acc -= Battle.Step; steps++; }
                 if (steps == 8) acc = 0; // a long frame: let the battle fall behind rather than stall the phone
             }
-            else overFor += Time.deltaTime;
+            else { if (overFor == 0) sounds.Tune("calm", 4); overFor += Time.deltaTime; } // the drums stop for the win or the loss, then the calm tune comes back
+            sounds.Play(battle.Cues);
             SyncFighters();
         }
 
@@ -290,13 +294,13 @@ namespace BattleSim
             if (first) { stroke = new List<Placement>(); lastPaint = null; }
             if (erase)
             {
-                army.EraseAt(editTeam, at.x, at.y);
+                if (army.EraseAt(editTeam, at.x, at.y) > 0) sounds.Play("erase");
                 return;
             }
             if (lastPaint.HasValue && Vector2.Distance(lastPaint.Value, at) < army.PaintGap(selected)) return;
             var why = army.Place(editTeam, selected, at.x, at.y);
-            if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; }
-            else if (first) Toast(why == PlaceCheck.Gold ? "Не хватает золота" : why == PlaceCheck.Busy ? "Тут уже кто-то стоит" : "Ставь бойцов на своей половине");
+            if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; sounds.Play("pop"); }
+            else if (first) Refuse(why == PlaceCheck.Gold ? "Не хватает золота" : why == PlaceCheck.Busy ? "Тут уже кто-то стоит" : "Ставь бойцов на своей половине");
         }
 
         void EndPaint()
@@ -322,6 +326,8 @@ namespace BattleSim
         }
 
         void Toast(string text) { toast = text; toastFor = 1.6f; }
+        float chimeAt; // a new medal or a new star rings a moment after the win
+        void Refuse(string text) { Toast(text); sounds.Play("nope"); }
 
         void SyncFighters()
         {
@@ -360,6 +366,7 @@ namespace BattleSim
         readonly EffectsView fxs = new EffectsView();
         readonly ConjuredView spells = new ConjuredView();
         readonly FixturesView things = new FixturesView();
+        readonly SoundView sounds = new SoundView();
 
         void SetLook(string id)
         {
@@ -391,7 +398,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f)

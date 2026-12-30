@@ -78,7 +78,7 @@ namespace BattleSim.Core
         }
         static double[] Star(double cx, double cy, double r, double inner, int n = 5, double turn = 0) { var p = new double[n * 4]; for (int i = 0; i < n * 2; i++) { double a = turn + i * Math.PI / n, q = i % 2 == 0 ? r : r * inner; p[i * 2] = cx + Math.Sin(a) * q; p[i * 2 + 1] = cy - Math.Cos(a) * q; } return p; }
 
-        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "eye", "sun", "flame", "crown", "swap", "map", "film", "check", "heart", "next", "list", "again", "hand" };
+        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "eye", "sun", "flame", "crown", "swap", "map", "film", "gear", "sound", "note", "check", "heart", "next", "list", "again", "hand" };
 
         /// <summary>One of Icons, so many pixels wide and high.</summary>
         public static Picture Icon(string name, int size)
@@ -106,6 +106,9 @@ namespace BattleSim.Core
                 case "bag": m.Loop(gold, e, 12, 8.4, 3.8, 1.9, 270, 450); m.Shape(gold, e, 1.2, 5, 8.6, 19, 8.6, 19.8, 20, 4.2, 20); m.Disc(Navy, 0, 9, 11.4, 1); m.Disc(Navy, 0, 15, 11.4, 1); m.Loop(Navy, 0, 12, 12.4, 3, 1.4, 90, 270); break;
                 case "spark": m.Shape(gold, e, .4, Star(11, 12.6, 9, .32, 4)); m.Shape(0xfff1b8, 0, .2, Star(11, 12.6, 5.4, .34, 4)); m.Shape(white, e, .2, Star(18.6, 5.2, 3.1, .34, 4)); break;
                 case "gift": m.Tile(red, e, 4.4, 11, 15.2, 10, 1.4); m.Tile(0xff7a85, e, 3, 7.4, 18, 4, 1.2); m.Tile(gold, 0, 10.4, 7.4, 3.2, 13.6, 0); m.Loop(gold, e, 8.6, 5.2, 2.4, 1.8); m.Loop(gold, e, 15.4, 5.2, 2.4, 1.8); break;
+                case "gear": m.Shape(steel, e, .8, Star(12, 12, 9.4, .74, 8)); m.Disc(Navy, 0, 12, 12, 3.3); break;
+                case "sound": m.Shape(steel, e, .8, 3.6, 9.6, 7.4, 9.6, 12, 5.4, 12, 18.6, 7.4, 14.4, 3.6, 14.4); m.Loop(gold, e, 12.4, 12, 4.2, 1.9, 50, 130); m.Loop(gold, e, 12.4, 12, 8, 1.9, 50, 130); break;
+                case "note": m.Line(blue, e, 2.1, 9, 17, 9, 6.4, 18.6, 4.6, 18.6, 15); m.Line(blue, 0, 3, 9.4, 7.4, 18.2, 5.7); m.Disc(blue, e, 6.9, 17.4, 2.7); m.Disc(blue, e, 16.5, 15.4, 2.7); break;
                 case "slow": m.Shape(white, 0, 1, 8, 5.6, 18.4, 12, 8, 18.4); break;
                 case "fast": m.Shape(white, 0, 1, 4, 5.8, 12, 12, 4, 18.2); m.Shape(white, 0, 1, 12.4, 5.8, 20.6, 12, 12.4, 18.2); break;
                 case "eye": m.Shape(white, 0, 1, 2.6, 12, 7, 7.4, 12, 5.8, 17, 7.4, 21.4, 12, 17, 16.6, 12, 18.2, 7, 16.6); m.Disc(Navy, 0, 12, 12, 4.2); m.Disc(white, 0, 13.4, 10.6, 1.3); break;

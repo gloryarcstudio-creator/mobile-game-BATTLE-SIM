@@ -17,7 +17,7 @@ namespace BattleSim
         void OnGUI()
         {
             Ui.Begin(); if (standIn != null) { StandInGUI(); return; }
-            switch (mode) { case Mode.Menu: MenuGUI(); break; case Mode.Shop: ShopGUI(); break; case Mode.Codex: CodexGUI(); break; case Mode.Medals: MedalsGUI(); break; case Mode.RacePick: RacePickGUI(); break; case Mode.Place: PlaceGUI(); break; default: BattleGUI(); break; }
+            switch (mode) { case Mode.Menu: MenuGUI(); break; case Mode.Shop: ShopGUI(); break; case Mode.Codex: CodexGUI(); break; case Mode.Medals: MedalsGUI(); break; case Mode.RacePick: RacePickGUI(); break; case Mode.Options: OptionsGUI(); break; case Mode.Place: PlaceGUI(); break; default: BattleGUI(); break; }
             FxGUI(); ToastGUI();
         }
 
@@ -60,6 +60,7 @@ namespace BattleSim
             }
             // the wallet and the day's gift
             { string n = sparks.N.ToString(); float k = Ui.Wide(n, 16) + 74; if (Ui.Button(new Rect(s.x + 10, o + 8, k, 42), "", Ui.Kind.Dark)) { askBuy = null; shopList.Reset(); mode = Mode.Shop; } Ui.Icon(new Rect(s.x + 17, o + 15, 24, 24), "spark"); Ui.Text(new Rect(s.x + 44, o + 8, k - 70, 38), n, 16, Ui.White, TextAnchor.MiddleLeft); Ui.Icon(new Rect(s.x + 10 + k - 32, o + 14, 25, 25), "bag"); }
+            if (Ui.Button(new Rect(s.x + 10, o + 58, 42, 42), "", Ui.Kind.Dark, 15, "gear", 27)) mode = Mode.Options;
             if (ads.GiftReady(Today)) { if (Ui.Button(new Rect(s.xMax - 96, o + 8, 86, 42), $"+{Ads.Gift}", Ui.Kind.Red, 16, "gift")) TakeGift(); }
             menuList.End();
         }
@@ -179,7 +180,7 @@ namespace BattleSim
             {
                 var k = run.Offer[i]; var B = Rush.BoonOf(k); int had = run.Boons.TryGetValue(k, out var c) ? c : 0; var r = new Rect(x + 12, y + 70 + at, w - 24, high[i]); at += high[i] + 8; bool hit = Ui.Button(r, "", Ui.Kind.Card); Ui.Panel(new Rect(r.x + 10, r.y + 8, 48, 48), Ui.Kind.Pit); if (B.Types != null) Ui.Face(new Rect(r.x + 12, r.y + 10, 44, 44), B.Types[0], Blue); else Ui.Icon(new Rect(r.x + 18, r.y + 16, 32, 32), k == "gold" ? "coin" : "medal");
                 Ui.Text(new Rect(r.x + 66, r.y + 6, r.width - 76, 22), B.Name + (had > 0 ? $"  ×{had}" : ""), 15, Ui.Navy, TextAnchor.MiddleLeft); Ui.Text(new Rect(r.x + 66, r.y + 28, r.width - 80, high[i] - 30), Rush.BoonDesc(k, run.Wave), 12, Ui.Soft, TextAnchor.UpperLeft, true, true);
-                if (hit) { string desc = Rush.BoonDesc(k, run.Wave).TrimEnd('.'); Rush.Pick(run, k); SaveRush(); LoadRush(); ToPlacement(); Toast($"{B.Name}: {desc}"); return; } // the wave again: new gold, new veterans
+                if (hit) { string desc = Rush.BoonDesc(k, run.Wave).TrimEnd('.'); Rush.Pick(run, k); SaveRush(); sounds.Play("chime"); LoadRush(); ToPlacement(); Toast($"{B.Name}: {desc}"); return; } // the wave again: new gold, new veterans
             }
         }
         /// <summary>A title on a plate wider than the window it heads.</summary>
@@ -228,6 +229,7 @@ namespace BattleSim
                 ads.Battle(won); SaveShop();
                 if (pay > 0) { sparkLine = $"✦ +{pay} {Sparks.Word(pay)}, всего {sparks.N}"; lastPay = won ? pay : 0; }
             }
+            sounds.Play(won || (level.IsSandbox && b + r > 0) ? "win" : "lose"); if (medalLine != null || lastPay > 0 && camp && stars > st0) chimeAt = Time.unscaledTime + 1.1f;
             if (won) StartFx(level.IsSandbox ? "confetti" : shop.Fx);
         }
 
@@ -241,7 +243,7 @@ namespace BattleSim
             float told = (showStars ? 74 : 0) + high.Sum(), press = (more ? 52 : 0) + 58 + 50, h = 40 + (two ? Mathf.Max(told, press) : told + 12 + press) + 12, x = Ui.Safe.center.x - all / 2, y = (Ui.H > Ui.W ? Ui.Safe.y + Mathf.Min(140, 100 + (Ui.H - h) * .06f) : Mathf.Max(Ui.Safe.y + 90, Ui.Safe.center.y - h / 2)) + (1 - Mathf.Clamp01(shownFor * 5)) * 30; resultTo = (y + h) / Ui.H; Ui.Panel(new Rect(x, y, all, h), Ui.Kind.Cream); Ribbon(new Rect(x - 6, y - 26, all + 12, 54), text, won ? Ui.Kind.Green : level.IsSandbox ? Ui.Kind.Blue : Ui.Kind.Red); float at = y + 40;
             if (showStars) { for (int i = 0; i < 3; i++) { float k = Mathf.Clamp01(shownFor * 3.2f - .6f - i * .7f), size = (i == 1 ? 72 : 58) * (i < stars ? .4f + .6f * Mathf.Sin(k * Mathf.PI * .62f) / Mathf.Sin(Mathf.PI * .62f) : 1); float cx = x + w / 2 + (i - 1) * 70, cy = at + (i == 1 ? 28 : 36); if (i >= stars || k < .15f) Ui.Icon(new Rect(cx - (i == 1 ? 36 : 29), cy - (i == 1 ? 36 : 29), i == 1 ? 72 : 58, i == 1 ? 72 : 58), "nostar", .5f); if (i < stars && k > 0) Ui.Icon(new Rect(cx - size / 2, cy - size / 2, size, size), "star"); } at += 74; }
             for (int i = 0; i < lines.Count; i++) { if (Icons(lines[i])) Ui.Line(new Rect(x + 12, at, w - 24, high[i]), lines[i], 14, Ui.Navy, TextAnchor.MiddleCenter); else Ui.Text(new Rect(x + 18, at, lw, high[i]), lines[i], 13.5f, Ui.Soft, TextAnchor.MiddleCenter, true, true); at += high[i]; } at += 12; if (two) { x += w - 6; at = y + 40 + Mathf.Max(0, (told - press) / 2); }
-            if (more) { if (Ui.Button(new Rect(x + 40, at, w - 80, 44), $"Ещё +{lastPay} за ролик", Ui.Kind.Violet, 14, "film")) Rewarded(() => { lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)}, всего {sparks.N}"; Toast($"Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); }); at += 52; }
+            if (more) { if (Ui.Button(new Rect(x + 40, at, w - 80, 44), $"Ещё +{lastPay} за ролик", Ui.Kind.Violet, 14, "film")) Rewarded(() => { sounds.Play("chime"); lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)}, всего {sparks.N}"; Toast($"Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); }); at += 52; }
             // the way on: its words and what it does
             string next = null; Action then = null; if (rushOn) { next = won ? "Следующая волна" : "Новый натиск"; then = () => { LoadRush(); ToPlacement(); }; } // the run already moved on (or ended)
             else if (raceOn) { var c = raceRec.Cup; bool stage = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me; next = stage ? $"Этап {c.I + 1}" : "Новая битва"; then = () => { if (stage) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }; }

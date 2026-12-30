@@ -99,7 +99,7 @@ namespace BattleSim
             PlayerPrefs.SetString(SparksKey, sparks.Save()); PlayerPrefs.SetString(ShopKey, shop.Save());
             PlayerPrefs.SetString(AdsKey, ads.Save()); PlayerPrefs.SetString(IapKey, iap.Save()); PlayerPrefs.Save();
         }
-        void TakeGift() => Rewarded(() => { ads.TookGift(Today); sparks.Add(Ads.Gift); SaveShop(); Toast($"Подарок дня: +{Ads.Gift} Искр"); });
+        void TakeGift() => Rewarded(() => { sounds.Play("chime"); ads.TookGift(Today); sparks.Add(Ads.Gift); SaveShop(); Toast($"Подарок дня: +{Ads.Gift} Искр"); });
         void Short(int price) => Toast($"Не хватает {price - sparks.N} {Chronicle.Plural(price - sparks.N, "Искры", "Искр", "Искр")}. Их дают за звёзды, награды и победы");
         static readonly string[] Models = { "brawler", "shield", "archer", "hammer", "axer", "knight", "ranger", "spear" };
 
@@ -115,13 +115,13 @@ namespace BattleSim
             {
                 var c = Shop.Colours[i]; bool own = shop.Own.Contains(c.Id), on = shop.Col == c.Id; var r = new Rect(x + i % per * (cw + Gap), y + i / per * (ch + Gap), cw, ch); bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); Ui.Face(new Rect(r.center.x - 38, r.y + 4, 76, 76), Models[i % Models.Length], new ArmyColours(c.Main, c.Dark, c.Light)); Ui.Text(new Rect(r.x + 4, r.y + 78, r.width - 8, 20), c.Name, c.Name.Length > 11 ? 11.5f : 13, Ui.Navy); Price(new Rect(r.x, r.y + 98, r.width, 22), on, own, c.Id, c.Price); if (!hit || on) continue;
                 if (own) { shop.Wear(c.Id); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); } else if (sparks.N < c.Price) Short(c.Price); else if (askBuy != c.Id) { askBuy = c.Id; askBuyT = Time.unscaledTime + 3; } // a second tap within 3 s buys
-                else { askBuy = null; shop.BuyColour(c.Id, sparks); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
+                else { askBuy = null; shop.BuyColour(c.Id, sparks); sounds.Play("chime"); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
             }
             y += rc * (ch + Gap); Part("Эффект победы"); for (int i = 0; i < Shop.Effects.Length; i++)
             {
                 var f = Shop.Effects[i]; bool own = shop.FxOwn.Contains(f.Id), on = shop.Fx == f.Id; string key = "fx:" + f.Id; var r = new Rect(x + i % per * (cw + Gap), y + i / per * (fh + Gap), cw, fh); bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); var cols = FxColours(f.Id); for (int k = 0; k < 9; k++) { var old = GUI.color; GUI.color = Hex((int)cols[k % cols.Length]); float px = r.center.x + (k % 5 - 2) * 13 + (k > 4 ? 6 : 0), py = r.y + 12 + (k > 4 ? 14 : 0) + Mathf.Sin(Time.unscaledTime * 3 + k * 1.7f) * 3; GUI.DrawTexture(new Rect(px * Ui.U, py * Ui.U, 7 * Ui.U, 9 * Ui.U * (.55f + .45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3 + k)))), Texture2D.whiteTexture); GUI.color = old; }
                 Ui.Text(new Rect(r.x + 4, r.y + 44, r.width - 8, 20), f.Name, f.Name.Length > 11 ? 11.5f : 13, Ui.Navy); Price(new Rect(r.x, r.y + 65, r.width, 22), on, own, key, f.Price); if (!hit) continue; StartFx(f.Id); // a look at it either way
-                if (on) { } else if (own) { shop.Show(f.Id); SaveShop(); } else if (sparks.N < f.Price) Short(f.Price); else if (askBuy != key) { askBuy = key; askBuyT = Time.unscaledTime + 3; } else { askBuy = null; shop.BuyEffect(f.Id, sparks); SaveShop(); Toast($"Теперь после победы: {f.Name}"); }
+                if (on) { } else if (own) { shop.Show(f.Id); SaveShop(); } else if (sparks.N < f.Price) Short(f.Price); else if (askBuy != key) { askBuy = key; askBuyT = Time.unscaledTime + 3; } else { askBuy = null; shop.BuyEffect(f.Id, sparks); sounds.Play("chime"); SaveShop(); Toast($"Теперь после победы: {f.Name}"); }
             }
             y += rf * (fh + Gap); Part("Покупки"); foreach (var it in Iap.Items)
             {

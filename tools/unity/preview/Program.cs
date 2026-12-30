@@ -1,4 +1,4 @@
-// preview <out.json> <seconds> <fps> <seed> <blue type:count,...> <red type:count,...>   a battle
+// preview <out.json> <seconds> <fps> <seed> <blue type:count,...> <red type:count,...>   a battle (SOUND=<out.wav>: and what is heard of it)
 // preview <out.json> scene <field> [look]   the field's scenery (FIELD=<field> before a battle fights it there)
 // preview <out.json> standing [type,type,...]  each type alone, standing at ease: for export-portraits.js
 // preview <out.json> stages <type,type,...>   one frame: each type in a row, standing, walking, drawing back, striking, just after, fallen
@@ -93,8 +93,14 @@ static class Preview
         }
         var mo = new Dictionary<Fighter, FighterMotion>(); var sb = new StringBuilder("{\"fps\":" + fps + ",\"frames\":["); double acc = 0; int seed = 0; double over = 0; var fx = new Effects(); if (Environment.GetEnvironmentVariable("LOOK") is string lk) { var g = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[lk]; fx.Dust = Effects.DustOf(g); } double shake = 0; Fixtures things = null; var conj = new Conjured(Pieces("fixtures")); if (Environment.GetEnvironmentVariable("FIELD") is string fo) { var f = fields[fo]; string id = Environment.GetEnvironmentVariable("LOOK") ?? f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; things = Things(f, look, new Scenery(f, look, Pieces(id))); things.Fx = fx; Still(things); } var eye = new double[4]; var eyes = new List<string>(); // eyes: the game's own camera (Runtime/CameraRig.cs), ASPECT: width over height
         double aspect = double.Parse(Environment.GetEnvironmentVariable("ASPECT") ?? "2", CultureInfo.InvariantCulture); bool tall = aspect < 1;
+        Mix mix = null; double ended = -1; if (Environment.GetEnvironmentVariable("SOUND") is string) { mix = new Mix(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/sounds.json")), secs); b.Cues = new List<string>(); mix.Play("horn", 0); }
         for (int fr = 0; fr < secs * fps; fr++)
         {
+            if (mix != null)
+            {
+                double at = (double)fr / fps; foreach (var c in b.Cues) mix.Play(c, at); b.Cues.Clear();
+                if (over > 0 && ended < 0) { ended = at; mix.Tune("battle", 0, at); mix.Tune("calm", at + 4, secs); } if (over > .5 && ended >= 0 && ended < 1e6) { mix.Play(b.Alive(0).Count > 0 ? "win" : "lose", at); ended = 1e9; }
+            }
             for (acc += 1.0 / fps; acc >= Battle.Step; acc -= Battle.Step) if (b.Time < .1 || !b.Over) b.Tick(); if (b.Time > .1 && b.Over) over += 1.0 / fps;
             int won = over > .3 ? (b.Alive(0).Count > 0 ? 0 : 1) : -1;
             {
@@ -115,6 +121,7 @@ static class Preview
             if (Environment.GetEnvironmentVariable("SEEN") != null) foreach (var (n, x, z) in Sights(b)) { if (!sights.TryGetValue(n, out var l)) sights[n] = l = new List<(int, double, double)>(); if (l.Count == 0 || l[l.Count - 1].Item1 != fr) l.Add((fr, x, z)); }
             posing.Start(); things?.Pose(fr < 2 && Environment.GetEnvironmentVariable("PLACING") != null ? null : b, 20 + (double)fr / fps, 1.0 / fps); conj?.Draw(b, 20 + (double)fr / fps, eye[0], eye[1], eye[2]); posing.Stop(); fx.Draw(eye[0], eye[1], eye[2]); sb.Append($"],\"j\":{N(fx.Jolt)},\"f\":{Packed(fx.Shape)}{(conj == null ? "" : $",\"cs\":{Packed(conj.Solid)},\"cl\":{Packed(conj.Light)}")}{(things == null ? "" : Moving(things))},\"a\":[").Append(string.Join(",", b.Arrows.Where(p => conj == null).Select(p => { string At(double t) => N(p.SX + (p.TX - p.SX) * t) + "," + N(p.SY * (1 - t) + p.Peak * 4 * t * (1 - t)) + "," + N(p.SZ + (p.TZ - p.SZ) * t); return "[" + At(p.Progress) + "," + At(Math.Min(1.02, p.Progress + .02)) + "]"; }))).Append("]}");
         }
+        if (mix != null) { if (ended < 0) mix.Tune("battle", 0, secs); mix.Save(Environment.GetEnvironmentVariable("SOUND")); }
         File.WriteAllText(a[0], sb.Append("],\"path\":[").Append(string.Join(",", eyes)).Append("]}").ToString()); foreach (var q in sights) { int n = 1; while (n < q.Value.Count && q.Value[n].Item1 <= q.Value[n - 1].Item1 + 1) n++; var m = q.Value[n / 2]; Console.WriteLine($"SEEN {q.Key} {m.Item1} {N(m.Item2)} {N(m.Item3)}"); } Console.WriteLine($"{b.Fighters.Count} fighters, {b.Time:0.0} s of battle, {(b.Over ? "over" : "going on")}; the field's things {posing.Elapsed.TotalMilliseconds / Math.Max(1, secs * fps):0.00} ms a frame");
     }
 }
