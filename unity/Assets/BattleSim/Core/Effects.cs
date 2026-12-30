@@ -65,6 +65,12 @@ namespace BattleSim.Core
             double y = Battle.WaterY; Put(Form.Ring, x, y + .15, z, 0, 0, 0, .8, .4, 2.6, 0xffffff, 0xcfeaf2, arc: -4); Put(Form.Ring, x, y + .12, z, 0, 0, 0, 1.1, .2, 1.5, 0xe6f6fa, 0xbfe2ec, arc: -3);
             for (int i = 0; i < 14; i++) { double a = R(0, 6.283), v = R(.4, 2.2); Put(Form.Ball, x, y + .1, z, Math.Cos(a) * v, R(3, 7.5), Math.Sin(a) * v, R(.6, 1.1), R(.12, .28), .08, 0xf4fcff, 0xbfe6f2, 11); }
         }
+        /// <summary>Water thrown up where one treads, lands or falls in it: rings running out over it, and drops. k: how much, 1 a man's step.</summary>
+        void Wash(double x, double z, double top, double k, int drops, double dx = 0, double dz = 0)
+        {
+            Put(Form.Ring, x, top + .025, z, 0, 0, 0, .75 + .25 * k, .3 * k, .56 * k + .2, 0xc8e6ea, 0x84bcc2, arc: -3); if (k > 1.2) Put(Form.Ring, x, top + .02, z, 0, 0, 0, 1.1, .3 * k, .95 * k, 0xc8e6ea, 0x84bcc2, arc: -4);
+            for (int i = 0; i < drops; i++) { double a = R(0, 6.283), v = R(.3, 1.1) * Math.Sqrt(k); Put(Form.Ball, x, top + .04, z, Math.Cos(a) * v + dx, R(1.1, 2.5) * Math.Sqrt(k), Math.Sin(a) * v + dz, R(.3, .55), R(.05, .09) * Math.Sqrt(k), .02, 0xf6fdff, 0xc4e8f0, 9); }
+        }
         static int ChipOf(Fighter f, out int kind)
         {
             kind = 0;
@@ -92,12 +98,15 @@ namespace BattleSim.Core
                     Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && (s.Heal -= dt) <= 0) { s.Heal = .45; if (-lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); }
-                if (f.Dead && !s.Dead && f.Y > -.5) { Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); }
+                double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05;
+                if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); }
                 s.Dead = f.Dead;
                 if (f.Attacking > s.Attacking + .05 && !f.Dead && here) Blow(f, head, wide, big, sin, cos); s.Attacking = f.Attacking;
-                if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
+                if (s.Y > .3 && f.Y < .08 && wet) { Wash(f.X, f.Z, top, .9 + big * .7, 12); if (f.Mass > 2) jolt = Math.Max(jolt, .3); }
+                else if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
                 if (s.Y > Battle.WaterY + .6 && f.Y <= Battle.WaterY + .6) { Splash(f.X, f.Z); s.Gone = true; }
-                if (!f.Dead && here && f.Y < .1 && land && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), -dx / dt * R(.02, .14), R(.2, .7), -dz / dt * R(.02, .14), R(.35, .6), R(.06, .11) * big, R(.13, .22) * big, Dust, Look.Mix(Dust, 0xffffff, .15), -.2, 2, 0, R(0, 6.283)); }
+                if (wet && !f.Dead) { if (far < 2 && (s.Far += far + dt * .2) > (f.Mass > 2.5 ? 1 : .75)) { s.Far = R(-.1, .1); bool goes = far / dt > .8; Wash(f.X, f.Z, top, (goes ? .55 : .4) + big * .4, goes ? f.Mass > 2.5 ? 6 : 3 : 0, dx / dt * .25, dz / dt * .25); } } // rings about his legs, drops when he runs
+                else if (!f.Dead && here && f.Y < .1 && land && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), -dx / dt * R(.02, .14), R(.2, .7), -dz / dt * R(.02, .14), R(.35, .6), R(.06, .11) * big, R(.13, .22) * big, Dust, Look.Mix(Dust, 0xffffff, .15), -.2, 2, 0, R(0, 6.283)); }
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .06; double a = R(0, 6.283), q = wide * R(.2, .8); Tongue(f.X + Math.Cos(a) * q, f.Y + R(.05, head * .75), f.Z + Math.Sin(a) * q, 0, R(.8, 1.7), 0, R(.35, .6), R(.12, .2), .05, 0xffc93a, 0xf0401a); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .22; Put(Form.Ball, f.X + R(-.3, .3), f.Y + R(.4, head), f.Z + R(-.3, .3), 0, R(.4, .8), 0, R(.5, .8), .05, .1, 0x9adf4a, 0xd6ff8a); }
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;

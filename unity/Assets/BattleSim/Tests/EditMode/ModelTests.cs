@@ -398,6 +398,34 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>In water one stands lower, never waist-deep, comes to it gently, throws up rings and drops; on dry land nothing of it, nor for those who fly.</summary>
+        [Test]
+        public void TheyWadeThroughWater()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var keep = Battle.Map;
+            try
+            {
+                foreach (var id in new[] { "spring", "swamp", "ford", "lake", "tide", "island" })
+                {
+                    Battle.Map = fields[id]; double deepest = 0; int wet = 0;
+                    var b = new Battle(data, 7); for (int i = 0; i < 8; i++) { b.Add(new Placement(i == 7 ? "mammoth" : "knight", 0, (i - 3.5) * 1.6, 9)); b.Add(new Placement(i > 5 ? "falcon" : "brute", 1, (i - 3.5) * 1.6, -9)); }
+                    var mo = new Dictionary<Fighter, FighterMotion>();
+                    for (int i = 0; i < 60 * 30 && !(b.Over && b.Time > .1); i++)
+                    {
+                        b.Tick(); foreach (var f in b.Fighters)
+                        {
+                            if (!mo.TryGetValue(f, out var m)) mo[f] = m = new FighterMotion(models[f.Def.Id], f.Def.Id, 3); double was = m.Sunk; m.Step(f, Battle.Step);
+                            Assert.That(Math.Abs(m.Sunk - was), Is.LessThan(.09), $"{id} {f.Def.Id} drops at once"); Assert.That(m.Sunk, Is.InRange(0, .47), id + " " + f.Def.Id);
+                            if (f.Def.Has("fly")) Assert.That(m.Sunk, Is.EqualTo(0), "a flyer wades"); deepest = Math.Max(deepest, m.Sunk); if (m.Sunk > .06) wet++;
+                        }
+                    }
+                    TestContext.WriteLine($"{id}: deepest {deepest:0.00} m, {wet} wet moments"); Assert.That(deepest, id == "island" ? Is.EqualTo(0) : Is.GreaterThan(.08), id);
+                }
+                foreach (var f in fields.Values) for (int i = 0; i < 400; i++) { double a = i * 2.4, r = 25 * Math.Sqrt(i / 400.0), t = i % 40, d = f.Water(Math.Cos(a) * r, Math.Sin(a) * r, t, out double top); Assert.That(d, Is.InRange(0, .5), f.Id); Assert.That(top, Is.InRange(-.2, .25), f.Id); }
+            }
+            finally { Battle.Map = keep; }
+        }
+
         /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
         [Test]
         public void WheelsRollWithTheGround()

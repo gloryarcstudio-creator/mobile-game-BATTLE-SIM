@@ -241,7 +241,7 @@ namespace BattleSim
                     var fig = FighterFigure.Make(data.Unit(u.Type), root, u.Team == 0 ? Blue : Red);
                     if (at < placed.Count) { Destroy(placed[at].gameObject); placed[at] = fig; } else placed.Add(fig);
                 }
-                placed[at].Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0);
+                placed[at].Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0, Battle.Map.Water(u.X, u.Z, -1, out _) * .8);
             }
             for (; placed.Count > n; placed.RemoveAt(placed.Count - 1)) Destroy(placed[placed.Count - 1].gameObject);
         }

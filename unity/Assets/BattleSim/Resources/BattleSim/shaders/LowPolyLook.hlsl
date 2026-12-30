@@ -92,8 +92,8 @@ float3 BsLava(float3 world, float t)
     return lerp(c, float3(0.13, 0.045, 0.03), crust * 0.9);
 }
 
-// pool: 0 the open sea, 1 a pool inland, 2 lava
-float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float pool)
+// pool: 0 the open sea, 1 a pool inland, 2 lava; rim: how far a pool's shore is, 1 from 2.5 m on
+float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float pool, float rim)
 {
     if (pool > 1.5) return BsLava(world, t);
     float2 p = world.xz * (1.0 + 1.4 * pool); float d = 1000.0;
@@ -108,6 +108,8 @@ float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float poo
     c += smoothstep(0.62, 0.80, sin(p.x * 0.55 + b * 1.1 + t * 0.25) * sin(p.y * 0.62 + a * 1.3 - t * 0.2)) * 0.065 * (skyC + 0.2) * (1.0 - shallow * 0.5);
     float w = d + a * 0.35 + b * 0.2, ring = frac((w - t * 0.55) / 3.4);
     float foam = max(1.0 - smoothstep(0.35, 0.6, w), smoothstep(0.0, 0.05, ring) * (1.0 - smoothstep(0.10, 0.16, ring)) * (1.0 - smoothstep(2.0, 8.5, d)) * step(-0.35, b + a * 0.4) * 0.7);
+    float lap = rim * 2.5 + a * 0.07 + b * 0.05 + 0.07 * sin(t * 0.9), wave = frac(rim * 1.9 + t * 0.16 + a * 0.05); // a pool's edge: foam that comes and goes, faint rings running in
+    foam = max(foam, pool * max(1.0 - smoothstep(0.10, 0.17, lap), smoothstep(0.0, 0.03, wave) * (1.0 - smoothstep(0.07, 0.11, wave)) * (1.0 - smoothstep(0.35, 0.8, rim)) * step(-0.25, b + a * 0.5) * 0.4));
     c = lerp(c, skyC * 1.05, pow(1.0 - saturate(dot(n, v)), 4.0) * 0.65);
     c += pow(saturate(dot(n, normalize(l + v))), 180.0) * float3(1.0, 0.95, 0.85) * 0.9;
     return lerp(c, float3(0.86, 0.93, 0.95), foam * 0.88);

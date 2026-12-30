@@ -153,6 +153,8 @@ namespace BattleSim.Core
         public static HashSet<int> ThinHoles;
         public static bool DrawOpen;
         public static bool OnGround(double x, double z) => Map.OnGround(x, z);
+        /// <summary>How deep the water is at a place now, and how high its face: for the drawing.</summary>
+        internal double WaterAt(double x, double z, out double top) => Map.Water(x, z, Time, out top);
 
         const double NavCrowdK = .35, NavCrowdMax = 4.5, NavStick = 1.5, NavTurn = 7;
         int[][] navCrowd; double navCrowdAt = -1;
@@ -2692,6 +2694,8 @@ namespace BattleSim.Core
     public sealed class Fighter
     {
         readonly Battle b;
+        /// <summary>How deep the water is where he stands, for the drawing.</summary>
+        internal double WaterHere => b.WaterAt(X, Z, out _);
         /// <summary>The fighter's card; a werewolf's becomes his wolf form once he turns.</summary>
         public UnitDef Def { get; internal set; }
         /// <summary>The side he fights for now (a siren's charm changes it for a while; HomeTeam is his own).</summary>

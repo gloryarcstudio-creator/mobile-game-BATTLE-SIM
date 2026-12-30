@@ -359,6 +359,25 @@ namespace BattleSim.Core
         /// <summary>Slow water underfoot: a ford, a lake's rim, a pool.</summary>
         public bool Wading(double x, double z) => (Fords.Length > 0 && InFord(x, z)) || (Lakes.Length > 0 && InShallow(x, z)) || (Marsh.Length > 0 && InMarsh(x, z)) || (Lava.Length > 0 && InLava(x, z));
 
+        /// <summary>
+        /// Water at this place at battle time t, to draw by: how deep one stands in it (0: dry) and how high its face lies. It comes on gently
+        /// from the shore. The rules ask Wading() and its like instead.
+        /// </summary>
+        public double Water(double x, double z, double t, out double top)
+        {
+            top = .05; double deep = 0; void In(double cx, double cz, double r, double d) { double l = Math.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)); if (l < r) deep = Math.Max(deep, d * Math.Min(1, (r - l) / 1.1)); }
+            foreach (var l in Lakes) { In(l.x, l.z, l.r, .24); In(l.x, l.z, l.deep, .46); }
+            foreach (var m in Marsh) In(m.X, m.Z, m.R, .22); foreach (var s in Springs) In(s.X, s.Z, s.R, .22);
+            if (deep > 0) return deep;
+            foreach (var a in Fords) if (a.Contains(x, z))
+            {
+                double off = double.MaxValue; foreach (var c in Circles) off = Math.Min(off, Math.Sqrt((x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z)) - c.R); if (off <= 0) return 0;
+                top = -.12; return .34 * Math.Min(1, off / .9);
+            }
+            if (Tide && t >= 0 && Math.Abs(z) < TdW) { double lv = TideLv(t); top = -.06 + lv * .24; return lv < .3 ? 0 : .04 + .1 * Math.Min(1, (TdW - Math.Abs(z)) / 1.1) * lv; }
+            return 0;
+        }
+
         /// <summary>Within 2 m of a bridge (2.5 m along it): riders neither flank nor wheel there (the prototype's byBridge).</summary>
         public bool ByBridge(double x, double z) => Bridges.Any(b => x > b.X0 - 2 && x < b.X1 + 2 && z > b.Z0 - 2.5 && z < b.Z1 + 2.5);
 

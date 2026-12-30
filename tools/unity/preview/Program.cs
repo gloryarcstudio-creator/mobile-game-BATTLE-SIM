@@ -125,7 +125,7 @@ static class Preview
             {
                 if (f.Removed) continue; if (!mo.TryGetValue(f, out var m)) mo[f] = m = new FighterMotion(Of(f.Def.Id), f.Def.Id, seed++);
                 m.Step(f, 1.0 / fps, won == f.Team); if (f.Under || f.Hidden || !f.Dead && (f.FrogT > 0 || f.TortBy != null || f.Inside != null)) continue;
-                sb.Append(first ? "" : ",").Append(One(models.First(x => x.Value == m.Model).Key, f.Team, f.X, f.Y, f.Z, m.Facing(f, 1.0 / fps, won == f.Team, eye[0], eye[2]), m, f.Dead)); first = false;
+                sb.Append(first ? "" : ",").Append(One(models.First(x => x.Value == m.Model).Key, f.Team, f.X, f.Y - m.Sunk, f.Z, m.Facing(f, 1.0 / fps, won == f.Team, eye[0], eye[2]), m, f.Dead)); first = false;
             }
             if (Environment.GetEnvironmentVariable("FLARES") != null && b.Flares != null) foreach (var q in b.Flares) Console.WriteLine($"flare {q.What} {fr} {N(q.X)} {N(q.Y)} {N(q.Z)} {N(q.R)}"); // what is seen of someone's art, when and where
             fx.Step(b, 1.0 / fps); if (Environment.GetEnvironmentVariable("EVENTS") != null) { var ev = new[] { ("dragon", b.DragonFireAt), ("lightning", b.LightningLast.at), ("quake", b.QuakeAt), ("gun", b.Cannons.Any() ? b.Cannons.Max(q => q.fired) : -9), ("tower", b.FieldTowers.Any() ? b.FieldTowers.Max(q => q.at) : -9), ("kegs", b.KegStacks.Count(q => q.gone)), ("stars", b.StarsFalling.Count()) }; foreach (var (n, v) in ev) { if (events.TryGetValue(n, out var old) && old != v) Console.Write($"{n} {fr}; "); events[n] = v; } }

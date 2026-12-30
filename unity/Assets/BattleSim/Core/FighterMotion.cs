@@ -26,6 +26,8 @@ namespace BattleSim.Core
         public float Hit { get; private set; }
         /// <summary>How pale the blow leaves him: bright at once, gone in a blink.</summary>
         public float Flash => Hit * Hit;
+        /// <summary>How deep he stands in water: draw him so much lower. The dead lie higher in it.</summary>
+        public float Sunk { get; private set; }
         /// <summary>How far he has fallen, 0 to 1.</summary>
         public float Fallen { get; private set; }
 
@@ -113,6 +115,7 @@ namespace BattleSim.Core
             Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
+            double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
             if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Look(f, dt, false); return; }
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
