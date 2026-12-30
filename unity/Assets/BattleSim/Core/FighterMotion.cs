@@ -113,15 +113,15 @@ namespace BattleSim.Core
             dt = Clamp(dt, 0, .1); if (f != null && race == null) Race = f.Def.Race ?? "people";
             if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
             Rest();
-            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
-            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Look(f, dt, false); return; }
+            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Look(f, dt, false); return; }
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             State(f, dt);
-            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt);
+            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won);
             Look(f, dt, won);
         }
 
@@ -546,7 +546,7 @@ namespace BattleSim.Core
                     fl = Sin(wing += dt * (fight ? 6 : 2)) * (fight ? .45 : .15); wingL.RZ = (float)(-.35 - fl + sp * .7); wingR.RZ = (float)(.35 + fl - sp * .7); { int n3 = n0 % 3; double l = n3 != 1 ? 1 : 0, rt = n3 != 0 ? 1 : 0, reach = 1.35 * z - .5 * wind * (1 - z); leg[0].RX = (float)(.55 - sp * 1.1 - l * reach); leg[1].RX = (float)(.55 - sp * 1.1 - rt * reach); leg[2].RX = leg[3].RX = (float)(-.5 + .3 * z); headP.RX = (float)(z * (n3 == 2 ? .7 : .25) - .25 * wind + Sin(idle) * .06); body.Y += (float)(-fl * .12 + .14 * wind - .08 * z); body.RX += (float)(.1 * m - .2 * wind + .1 * z); body.RZ += (float)((l - rt) * .16 * z); body.Z += (float)(.3 * z - .1 * wind); return; } // the one claw, the other, both and the beak
                 case "kraken":
                     for (int i = 0; i < 4; i++) { leg[i].RX = (float)(-m * Math.Max(0, Sin(phase * .9 + i * Math.PI / 2)) * .32 - (1 - m) * (.5 + .5 * Sin(idle * 1.1 + i)) * .08 - (i < 2 ? .9 * sp + (n0 % 3 == 2 || n0 % 3 == i ? 1.15 * z + .5 * wind : .1 * z) : 0)); leg[i].RZ += (float)(m * Math.Cos(phase * .9 + i * Math.PI / 2) * .12); }
-                    for (int i = 0; i < 8; i++) { double w = Sin(idle * 1.5 + i * 1.9), n = Sin(phase * .9 + i * Math.PI / 2 - 1); tip[i].RX += (float)(-.1 * Math.Abs(w) - .12 * w - m * .3 * Math.Max(0, n) + (i < 2 && (n0 % 3 == 2 || n0 % 3 == i) ? .85 * z - .75 * wind : 0)); tip[i].RY += (float)(Sin(idle * 1.15 + i * 2.3) * .3 + m * Math.Cos(phase * .9 + i) * .15); } body.RY += (float)(n0 % 3 == 2 ? 0 : (n0 % 3 == 0 ? .3 : -.3) * (.6 * wind - z)); body.Z += (float)(.2 * z - .08 * wind); headP.RX = (float)(z * .35 - .18 * wind + Sin(idle) * .05); body.Y += (float)(Sin(idle * 1.3) * .05); body.SY *= (float)(1 + Sin(idle * 1.3) * .02); return;
+                    for (int i = 0; i < 8; i++) { double w = Sin(idle * 1.5 + i * 1.9), n = Sin(phase * .9 + i * Math.PI / 2 - 1); tip[i].RX += (float)(-.1 * Math.Abs(w) - .12 * w - m * .3 * Math.Max(0, n) + (i < 2 && (n0 % 3 == 2 || n0 % 3 == i) ? .85 * z - .75 * wind : 0)); tip[i].RY += (float)(Sin(idle * 1.15 + i * 2.3) * .3 + m * Math.Cos(phase * .9 + i) * .15); } body.RY += (float)(n0 % 3 == 2 ? 0 : (n0 % 3 == 0 ? .3 : -.3) * (.6 * wind - z)); body.Z += (float)(.2 * z - .08 * wind); headP.RX = (float)(z * .35 - .18 * wind + Sin(idle) * .05); headP.RZ = (float)((1 - m) * .05 * Sin(idle * .8) + m * .08 * Sin(phase * .9)); { double puff = 1 + .035 * Sin(idle * 1.3 + 1) + .09 * wind - .07 * z; headP.SX *= (float)puff; headP.SZ *= (float)puff; } body.Y += (float)(Sin(idle * 1.3) * .05); body.SY *= (float)(1 + Sin(idle * 1.3) * .02); return;
                 case "basilisk": Legs(dt); { double jaw = atk > 0 ? Sin(u * 26) * Math.Exp(-u * 3) * z : 0, whip = sd < 0 ? Math.Max(z, wind) * across : 0; body.RY += (float)(m * Sin(phase) * -.09 + (sd > 0 ? .14 * z : -.42 * whip)); body.RX += (float)(-.1 * wind + .06 * z); body.Z += (float)(.3 * z - .1 * wind); headP.RX = (float)(z * .6 - sp * .6 - .35 * wind + .2 * jaw + Sin(idle) * .05); headP.RY = (float)(m * Sin(phase) * .16 + look * (1 - guard) + .5 * whip + .25 * jaw); headP.RZ = (float)(.4 * jaw); tail.RY += (float)(-1.0 * whip); return; } // a bite and a shake of the head, or head one way and tail the other
                 case "sandworm":
                     for (int i = 0; i < 4; i++) { leg[i].RY = (float)(Sin(idle * 1.4 + phase - i * .9) * .14); leg[i].RX = (float)((-z * .12 + wind * .05) * i); }

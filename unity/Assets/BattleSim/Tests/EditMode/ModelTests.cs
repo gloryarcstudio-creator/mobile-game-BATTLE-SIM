@@ -333,6 +333,22 @@ namespace BattleSim.Tests
             Assert.That(n, Is.GreaterThan(6));
         }
 
+        /// <summary>The mammoth's trunk bends in three and curls when it goes up; its ears and the bull's stand out before a blow. Nothing jumps.</summary>
+        [Test]
+        public void TrunkAndEarsAreAlive()
+        {
+            foreach (var k in new[] { "mammoth", "beast" })
+            {
+                var m = models[k]; int ear = m.Find("earR"), nose = m.Find("nose2"); Assert.That(ear, Is.GreaterThan(0), k); Assert.That(nose >= 0, Is.EqualTo(k == "mammoth"), k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement(k, 1, 0, -12)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, curl = 0, was = 0, tip = 0, step = 0;
+                for (int i = 0; i < 900 && !b.Over; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[ear].RY, c = nose < 0 ? 0 : mo.Bones[nose].RX; if (i > 0) step = Math.Max(step, Math.Max(Math.Abs(a - was), Math.Abs(c - tip))); was = a; tip = c; lo = Math.Min(lo, a); hi = Math.Max(hi, a); curl = Math.Min(curl, c);
+                }
+                Assert.That(hi - lo, Is.InRange(.25, 1.4), k + "'s ears move"); Assert.That(step, Is.LessThan(.3), k); if (nose >= 0) Assert.That(curl, Is.InRange(-1.4, -.5), "the trunk curls");
+            }
+        }
+
         [Test]
         public void WinnersTurnToTheWatcher()
         {
