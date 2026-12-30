@@ -61,7 +61,7 @@ namespace BattleSim.Core
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
-            heavy = Heavy.Contains(type);
+            heavy = Heavy.Contains(type); gowned = Gowned.Contains(type);
             tipR = Tip(model.Find("wristR"), model.Find("armR"));
             if (Paces.TryGetValue(type, out var g) && shin[0] != none) gait = g;
             if (rig != "human") { var fine = model.Fine; int b = model.Find("body"); var w = new List<double>(); for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == b) w.Add(Math.Abs(fine.Pos[i * 3])); if (w.Count > 0) { w.Sort(); broad = w[(int)(w.Count * .8)]; } }
@@ -69,7 +69,8 @@ namespace BattleSim.Core
         }
 
         static readonly HashSet<string> Heavy = new HashSet<string> { "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", "icegolem", "druse", "titan", "iron", "walker", "treant", "bolete", "chimer", "thorn", "brute", "heaver", "devourer" };
-        readonly bool heavy;
+        static readonly HashSet<string> Gowned = new HashSet<string> { "luna", "stargazer", "flamepriest", "prism", "teller", "enchant", "dawn", "harpist" }; // skirts down to the ground
+        readonly bool heavy, gowned;
         readonly double tipR, broad = .28;
         /// <summary>Which way the thing in a hand points when the arm hangs straight: 0 up along the arm, a quarter turn forward, half a turn down.</summary>
         double Tip(int wrist, int arm)
@@ -259,6 +260,10 @@ namespace BattleSim.Core
             {
                 double land = Math.Pow(Math.Abs(s), 3); body.RZ += (float)(m * .085 * c); body.X += (float)(m * .05 * c); body.Y -= (float)(m * .045 * land); body.RX += (float)(m * .05 * land); body.RY += (float)(m * .1 * s);
                 kneeL.RX += (float)(m * .16 * land); kneeR.RX += (float)(m * .16 * land); legL.RZ -= (float)(m * (.06 + .085 * c)); legR.RZ += (float)(m * (.06 - .085 * c)); // the legs stay upright and wide apart
+            }
+            if (gowned) // short steps under a long skirt, or the knees would come through it; the skirt sways instead
+            {
+                legL.RX *= .5f; legR.RX *= .5f; kneeL.RX *= .4f; kneeR.RX *= .4f; body.RZ += (float)(m * .05 * c); body.RY += (float)(m * .1 * s); body.RX *= .6f;
             }
             // a fighting stance: one foot forward, a little crouched
             double st = guard * (1 - m);
