@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BattleSim.Core;
+using NUnit.Framework;
+
+namespace BattleSim.Tests
+{
+    public class FixturesTests
+    {
+        static readonly string[] Blue = { "shield", "archer", "rider", "brawler", "sprout", "balloon" }, Red = { "brute", "axer", "spitter", "beast", "imp", "hammer" };
+        static Battle Fight(GameData data, uint seed, Field f)
+        {
+            var b = new Battle(data, seed);
+            for (int t = 0; t < 2; t++) { var ids = (t == 0 ? Blue : Red).Where(id => data.Order.Contains(id)).ToArray(); var z = f.Zones[t]; for (int i = 0; i < 14; i++) b.Add(new Placement(ids[i % ids.Length], t, z.X0 + (z.X1 - z.X0) * ((i % 7 + .5) / 7), (z.Z0 + z.Z1) / 2 + (i / 7 - .5) * 1.8)); }
+            return b;
+        }
+        static void Sound(Shape s, string what) { Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what); }
+
+        [Test]
+        public void EveryFieldsThingsStandMoveAndLeaveTheBattleAlone()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/maps.json"))); var looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json")));
+            PropData Kit(string id) => PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + id + ".bytes"))); var kit = Kit("fixtures"); int dressed = 0; var still = new List<string>(); var keep = Battle.Map;
+            try
+            {
+                foreach (var f in fields.Values)
+                {
+                    Battle.Map = f; var x = new Fixtures(f, looks[f.Theme], kit, new Scenery(f, looks[f.Theme], Kit(f.Theme)).GroundAt) { Fx = new Effects() }; Battle.FieldClock = -1; x.Pose(null, 1, .03); string first = Places(x);
+                    Sound(x.Stand, f.Id); Sound(x.Flat, f.Id); foreach (var p in x.Pools) Sound(p.shape, f.Id + " pool"); foreach (var p in x.Parts) Sound(p.Shape, f.Id + " " + p.Name); if (x.Stand.Count + x.Flat.Count + x.Parts.Count + x.Pools.Count > 0) dressed++;
+                    Assert.That(x.Stand.Triangles + x.Flat.Triangles + x.Parts.Sum(p => p.Shape.Triangles), Is.LessThan(45000), f.Id + " is too heavy for a phone");
+                    foreach (var p in x.Parts) Assert.That(p.On == null || x.Parts.IndexOf(p.On) < x.Parts.IndexOf(p), Is.True, f.Id + ": " + p.Name + " hangs on something made later");
+                    var way = new List<(string, double, double, double)>[2]; bool stirred = false;
+                    for (int watched = 0; watched < 2; watched++) // the same battle twice, one after the other (the drawbridge and the ice are shared by all battles), the second one watched
+                    {
+                        Battle.FieldClock = -1; Battle.DrawOpen = false; Battle.ThinHoles = null; var b = Fight(data, 5, f);
+                        for (int i = 0; i < 60 * 22 && !(b.Over && b.Time > .1); i++)
+                        {
+                            b.Tick(); if (watched == 0 || i % 4 != 0) continue; x.Pose(b, 1 + b.Time, Battle.Step * 4); x.Fx.Step(b, Battle.Step * 4); Assert.That(x.Air.Triangles, Is.LessThan(22000), f.Id);
+                            foreach (var p in x.Parts) Assert.That(new[] { p.X, p.Y, p.Z, p.Yaw, p.Tilt, p.Roll, p.SX, p.SY, p.SZ }.All(v => !double.IsNaN(v) && Math.Abs(v) < 1e4), Is.True, f.Id + ": " + p.Name); if (i % 40 == 0) { Sound(x.Air, f.Id + " air"); stirred |= Places(x) != first; }
+                        }
+                        way[watched] = b.Fighters.Select(u => (u.Def.Id, u.X, u.Z, u.Hp)).ToList();
+                    }
+                    Assert.That(way[1].SequenceEqual(way[0]), Is.True, f.Id + ": the battle went another way"); if (!stirred && x.Parts.Count > 0) still.Add(f.Id);
+                    Battle.FieldClock = -1; Battle.DrawOpen = false; Battle.ThinHoles = null; x.Pose(null, 1, .5); // placed anew: whole again
+                    foreach (var p in x.Parts) if (p.Name == "arc" || p.Name == "keg" || p.Name == "floe" || p.Name == "gate" || p.Name == "pitcover") Assert.That(p.Shown, Is.True, f.Id + ": " + p.Name + " stays gone");
+                }
+            }
+            finally { Battle.Map = keep; Battle.FieldClock = -1; }
+            Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
+        }
+        static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
+    }
+}

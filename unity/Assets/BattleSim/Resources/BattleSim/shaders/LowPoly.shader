@@ -8,7 +8,7 @@ Shader "BattleSim/LowPoly"
         _Coat ("Coat (alpha: how much)", Color) = (0, 0, 0, 0)
         _Flash ("Flash of a blow", Range(0, 1)) = 0
         _Fade ("Seen through", Range(0, 1)) = 1
-        _Pool ("Water: a pool inland", Range(0, 1)) = 0
+        _Pool ("Water: 0 the sea, 1 a pool, 2 lava", Range(0, 2)) = 0
     }
 
     SubShader

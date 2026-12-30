@@ -88,7 +88,7 @@ namespace BattleSim
         int placedFor = -1;
         readonly List<Transform> arrowPool = new List<Transform>(), boltPool = new List<Transform>(), hookPool = new List<Transform>(),
             swarmPool = new List<Transform>(), falconPool = new List<Transform>(), shotPool = new List<Transform>(), cloudPool = new List<Transform>(), flamePool = new List<Transform>(), cometPool = new List<Transform>(), gumPool = new List<Transform>(), candyPool = new List<Transform>(), planePool = new List<Transform>(), pastPool = new List<Transform>(), bedPool = new List<Transform>(), threadPool = new List<Transform>(), wallPool = new List<Transform>(), floePool = new List<Transform>();
-        Transform root, ghost, zoneMark, land;
+        Transform root, ghost, zoneMark;
         GUIStyle big, small, button;
 
         void Start()
@@ -548,12 +548,8 @@ namespace BattleSim
             floePool.Clear();
             falconPool.Clear();
             shotPool.Clear();
-            starPool.Clear();
-            boulderPool.Clear();
-            ballPool.Clear();
             battle = null;
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
-            SyncField();
         }
 
         void Update()
@@ -585,7 +581,6 @@ namespace BattleSim
             SyncThreads();
             SyncWalls();
             SyncFalcons();
-            SyncField();
         }
 
         Transform Pooled(List<Transform> pool, int i, PrimitiveType shape, Vector3 scale, Color c, string name)
@@ -1287,138 +1282,12 @@ namespace BattleSim
             Toast(gone > 0 ? $"{next.Name}: убрано не влезших {gone}" : next.Name);
         }
 
-        // the field's moving parts: crumbling arcs (with the time they fall), whirlwinds, kegs, pits, crystals, towers, stars
-        readonly List<(Transform t, double at)> crumbleBits = new List<(Transform, double)>();
-        Transform tideWater, dragon, dragonFire, quakeDust, altarRing;
-        readonly List<Transform> hiveBits = new List<Transform>(), cageBits = new List<Transform>();
-        Transform turnBeam, whirlSwirl;
-        readonly List<Transform> trapHeads = new List<Transform>(), gunBarrels = new List<Transform>(), ballPool = new List<Transform>();
-        readonly List<Transform> drawLeaves = new List<Transform>(), thinBits = new List<Transform>(), boulderPool = new List<Transform>();
-        readonly List<Transform> twisterBits = new List<Transform>(), kegBits = new List<Transform>(), pitBits = new List<Transform>(), crysBits = new List<Transform>(), towerBits = new List<Transform>(), starPool = new List<Transform>();
-
-        /// <summary>Shows what the field's moving parts are doing now (whole and still while placing).</summary>
-        void SyncField()
-        {
-            double clock = Battle.FieldClock;
-            foreach (var (t, at) in crumbleBits) if (t) t.gameObject.SetActive(clock < 0 || clock < at);
-            for (int k = 0; k < twisterBits.Count; k++)
-            {
-                var (x, z) = Field.TwPos(k, Math.Max(0, clock));
-                twisterBits[k].position = new Vector3((float)x, 1.6f, (float)z);
-                twisterBits[k].rotation = Quaternion.Euler(0, (float)(clock * 400 % 360), 0);
-            }
-            if (tideWater) // the tide comes up across the middle and goes back out
-            {
-                float lv = clock < 0 ? 0 : (float)Field.TideLv(clock);
-                tideWater.gameObject.SetActive(lv > .01f);
-                tideWater.localScale = new Vector3(50, .04f, (float)Field.TdW * 2 * (.4f + .6f * lv));
-            }
-            if (dragon)
-            {
-                var dr = battle != null ? battle.Dragon : (false, 1, 0, false);
-                dragon.localScale = new Vector3(1.4f, dr.awake ? 1.1f : .6f, 2.6f);
-                dragon.position = new Vector3(0, dr.awake ? 1.75f : 1.45f, 0);
-                dragon.rotation = Quaternion.LookRotation(new Vector3((float)dr.fx, 0, (float)dr.fz));
-                dragonFire.gameObject.SetActive(battle != null && dr.awake && dr.winding);
-                dragonFire.position = new Vector3((float)dr.fx * 4, .3f, (float)dr.fz * 4);
-                dragonFire.rotation = dragon.rotation;
-            }
-            for (int k = 0; k < drawLeaves.Count; k++) // the drawbridge's leaves swing up on their hinges and down again
-                drawLeaves[k].localRotation = Quaternion.Euler((k == 0 ? 1 : -1) * 70 * (float)(clock < 0 ? 1 : Field.DbLift(clock)), 0, 0);
-            for (int k = 0; k < thinBits.Count; k++) // a floe cracks dark, then breaks into open water
-            {
-                int st = battle == null ? 0 : battle.ThinState(Field.ThTiles[k]);
-                thinBits[k].gameObject.SetActive(st < 2); SetCol(thinBits[k], st == 1 ? 0x9fc4d8 : 0xdff2fb);
-            }
-            if (altarRing) // the altar glows in the colour of the side that holds it, faintly while its mark leans that way
-            {
-                var (p, own) = battle != null ? battle.AltarState : (0, -1);
-                SetCol(altarRing, own == 0 ? 0x4a7fd4 : own == 1 ? 0xd44a4a : p > .3 ? 0x9ab8e4 : p < -.3 ? 0xe4a0a0 : 0xd8d2c4);
-            }
-            for (int k = 0; k < hiveBits.Count; k++) // a swarming hive goes angry red
-                SetCol(hiveBits[k], battle != null && battle.HiveSwarming(k) ? 0xd8552a : 0xe8b84a);
-            for (int k = 0; k < cageBits.Count; k++) // an opened cage stands empty, its door gone
-                cageBits[k].gameObject.SetActive(battle == null || battle.CageOpen(k) < 0);
-            if (turnBeam) turnBeam.rotation = Quaternion.Euler(0, -(float)(Field.VtAng(Math.Max(0, clock)) * Mathf.Rad2Deg), 0); // the beam turns anticlockwise seen from above
-            if (whirlSwirl) whirlSwirl.rotation = Quaternion.Euler(0, (float)(Math.Max(0, clock) * 60 % 360), 0);
-            for (int k = 0; k < trapHeads.Count; k++) // a flytrap's head turns to its catch and closes red
-            {
-                var (shut, face) = battle != null ? battle.FlytrapState(k) : (false, Math.PI / 2 * (k % 2 == 0 ? 1 : -1));
-                trapHeads[k].rotation = Quaternion.Euler(0, 90 - (float)(face * Mathf.Rad2Deg), 0);
-                trapHeads[k].localScale = new Vector3(1.3f, shut ? .45f : .9f, 1.3f); SetCol(trapHeads[k], shut ? 0xb8322a : 0x6aa84a);
-            }
-            if (battle != null && gunBarrels.Count > 0)
-            {
-                int gi = 0;
-                foreach (var g in battle.Cannons) // the barrel swings to its aim, and kicks back as it fires
-                {
-                    if (gi >= gunBarrels.Count) break;
-                    float kick = Mathf.Clamp01((float)(battle.Time - g.fired) * 4);
-                    gunBarrels[gi].rotation = Quaternion.Euler(-12, 90 - (float)(g.aim * Mathf.Rad2Deg), 0);
-                    gunBarrels[gi].position = new Vector3((float)g.x, .9f, (float)g.z) - gunBarrels[gi].forward * (1 - kick) * .3f;
-                    SetCol(gunBarrels[gi], g.own == 0 ? 0x34507a : g.own == 1 ? 0x7a3434 : 0x3a3a3a); gi++;
-                }
-            }
-            int ci = 0;
-            if (battle != null && Battle.Map.Cannon) foreach (var q in battle.CannonBalls) // the ball flies in a high arc
-                {
-                    var t = Pooled(ballPool, ci++, PrimitiveType.Sphere, Vector3.one * .45f, Hex(0x2a2a2a), "Ball");
-                    float k = Mathf.Clamp01((float)q.k);
-                    t.gameObject.SetActive(true); t.position = new Vector3(Mathf.Lerp((float)q.x0, (float)q.x, k), 1 + 7 * k * (1 - k) * 4 / 4, Mathf.Lerp((float)q.z0, (float)q.z, k));
-                }
-            for (; ci < ballPool.Count; ci++) ballPool[ci].gameObject.SetActive(false);
-            int bi = 0;
-            if (battle != null && Battle.Map.Rocks) foreach (var (x, z) in battle.Boulders)
-                {
-                    var t = Pooled(boulderPool, bi++, PrimitiveType.Sphere, Vector3.one * (float)Field.RkR * 2, Hex(0x8a7d6a), "Boulder");
-                    t.gameObject.SetActive(true); t.position = new Vector3((float)x, (float)Field.RkR, (float)z);
-                    t.rotation = Quaternion.Euler(0, 0, -(float)x * 45);
-                }
-            for (; bi < boulderPool.Count; bi++) boulderPool[bi].gameObject.SetActive(false);
-            if (quakeDust) // a ring of dust as the ground heaves
-            {
-                float a = battle == null ? 9 : (float)(battle.Time - battle.QuakeAt);
-                quakeDust.gameObject.SetActive(a < .8f);
-                quakeDust.localScale = new Vector3(10 + a * 40, .02f, 10 + a * 40);
-            }
-            if (battle == null)
-            {
-                foreach (var b in kegBits) { b.gameObject.SetActive(true); SetCol(b, 0x8a5a2b); }
-                foreach (var b in pitBits) SetCol(b, 0xa68a4e);
-                foreach (var b in crysBits) b.gameObject.SetActive(true);
-                for (int i = 0; i < towerBits.Count; i++) SetCol(towerBits[i], Battle.Map.Towers[i].team == 0 ? 0x4a7fd4 : 0xd44a4a);
-                foreach (var s in starPool) s.gameObject.SetActive(false);
-                return;
-            }
-            int j = 0;
-            foreach (var k in battle.KegStacks) { if (j < kegBits.Count) { kegBits[j].gameObject.SetActive(!k.gone); SetCol(kegBits[j], k.lit ? 0xff7a2a : 0x8a5a2b); } j++; }
-            j = 0;
-            foreach (var p in battle.PitCovers) { if (j < pitBits.Count) SetCol(pitBits[j], p.open ? 0x2a1e12 : 0xa68a4e); j++; }
-            j = 0;
-            foreach (var c in battle.Crystals) { if (j < crysBits.Count) crysBits[j].gameObject.SetActive(!c.taken); j++; }
-            j = 0;
-            foreach (var t in battle.FieldTowers) { if (j < towerBits.Count) SetCol(towerBits[j], t.team == 0 ? 0x4a7fd4 : 0xd44a4a); j++; }
-            j = 0;
-            foreach (var s in battle.StarsFalling) // a glowing ring that closes in on where the star will strike
-            {
-                var t = Pooled(starPool, j++, PrimitiveType.Cylinder, Vector3.one, Hex(0xffd84a), "StarWarn");
-                t.gameObject.SetActive(true);
-                float k = Mathf.Clamp01((float)((s.t - battle.Time) / Field.StarWarn)), d = (float)Field.StarR * 2 * (.4f + .6f * k);
-                t.position = new Vector3((float)s.x, .06f, (float)s.z); t.localScale = new Vector3(d, .02f, d);
-            }
-            for (; j < starPool.Count; j++) starPool[j].gameObject.SetActive(false);
-        }
-        static void SetCol(Transform t, int col)
-        {
-            var r = t.GetComponent<Renderer>() ?? t.GetComponentInChildren<Renderer>();
-            if (r) r.sharedMaterial = Materials.Get(Hex(col));
-        }
-
         /// <summary>The look the field is drawn in (the level's theme).</summary>
         Look look;
         readonly SceneryView scenery = new SceneryView();
         readonly CameraRig rig = new CameraRig();
         readonly EffectsView fxs = new EffectsView();
+        readonly FixturesView things = new FixturesView();
 
         void SetLook(string id)
         {
@@ -1450,257 +1319,16 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); fxs.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f)
         {
             if (look == null) SetLook("meadow");
             Battle.Map = f;
-            tideWater = dragon = dragonFire = quakeDust = altarRing = null; drawLeaves.Clear(); thinBits.Clear(); hiveBits.Clear(); cageBits.Clear();
-            turnBeam = whirlSwirl = null; trapHeads.Clear(); gunBarrels.Clear();
-            crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
-            if (land != null) Destroy(land.gameObject);
-            land = new GameObject("Land").transform;
             scenery.Show(f, look); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
-            if (f.Fog) Materials.Haze(Hex(0xc9d3d6), 26, 105); else if (f.Blizzard) Materials.Haze(Hex(Look.Mix(look.SkyBot, 0x93a4bb, .55)), 45, 160); else if (f.Storm) Materials.Haze(Hex(Look.Mix(look.SkyBot, 0x56607a, .7)), 45, 160);
-            else Materials.Haze(Hex(look.SkyBot), 95, 210);
-            Transform Flat(PrimitiveType t, string name, Vector3 pos, Vector3 scale, int col)
-            {
-                var o = GameObject.CreatePrimitive(t).transform; o.name = name; o.SetParent(land);
-                Destroy(o.GetComponent<Collider>());
-                o.position = pos; o.localScale = scale; o.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(col));
-                return o;
-            }
-            Transform Wet(PrimitiveType t, string name, Vector3 pos, Vector3 scale, int col) { var o = Flat(t, name, pos, scale, col); o.GetComponent<Renderer>().sharedMaterial = Materials.Water(Hex(col), true); return o; } // moving water
-            foreach (var fd in f.Fords) // shallow water over sand between the islands
-            {
-                Vector3 c = new Vector3((float)(fd.X0 + fd.X1) / 2, 0, (float)(fd.Z0 + fd.Z1) / 2), sz = new Vector3((float)(fd.X1 - fd.X0), 1, (float)(fd.Z1 - fd.Z0));
-                Flat(PrimitiveType.Cube, "Ford", c + Vector3.down * 7.2f, new Vector3(sz.x, 13.4f, sz.z), 0x8a7a64);
-                Wet(PrimitiveType.Cube, "Water", c + Vector3.down * .12f, new Vector3(sz.x + .3f, .06f, sz.z), 0x3cb6cc);
-            }
-            foreach (var ic in f.Ice) // a sheet of sea ice between the islands, a wall of old ice down to the sea
-            {
-                Vector3 c = new Vector3((float)(ic.X0 + ic.X1) / 2, 0, (float)(ic.Z0 + ic.Z1) / 2);
-                Flat(PrimitiveType.Cube, "Ice", c + Vector3.down * 6.95f, new Vector3((float)(ic.X1 - ic.X0), 13.8f, (float)(ic.Z1 - ic.Z0)), 0xcfeaf6);
-            }
-            foreach (var g in f.Geysers) // a pale crust of salts, the hot blue pool, the throat
-            {
-                Vector3 c = new Vector3((float)g.x, 0, (float)g.z);
-                Flat(PrimitiveType.Cylinder, "Geyser", c + Vector3.up * .01f, new Vector3((float)(g.r + .6) * 2, .02f, (float)(g.r + .6) * 2), 0xe9e1cc);
-                Wet(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)g.r * 1.16f, .03f, (float)g.r * 1.16f), 0x4fb0d4);
-                Flat(PrimitiveType.Cylinder, "Throat", c + Vector3.up * .05f, new Vector3((float)g.r * .44f, .03f, (float)g.r * .44f), 0x234a5e);
-            }
-            if (f.Wall) // the arena's low stone wall on the rim
-            {
-                var c0 = f.Circles[0]; int n = Mathf.RoundToInt((float)(Math.PI * 2 * c0.R / 1.25));
-                for (int k = 0; k < n; k++)
-                {
-                    float a = k * Mathf.PI * 2 / n;
-                    var blk = Flat(PrimitiveType.Cube, "Wall", new Vector3((float)(c0.X + Math.Cos(a) * (c0.R - .2)), .5f, (float)(c0.Z + Math.Sin(a) * (c0.R - .2))), new Vector3(.5f, 1f, 1.3f), 0xb3a999);
-                    blk.rotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0);
-                }
-            }
-            RenderSettings.fog = false; // the game's own haze stands in for it
-            foreach (var lv in f.Lava) // a river of molten rock with crusted dark banks
-            {
-                Vector3 c = new Vector3((float)(lv.X0 + lv.X1) / 2, 0, (float)(lv.Z0 + lv.Z1) / 2);
-                Flat(PrimitiveType.Cube, "Banks", c + Vector3.up * .01f, new Vector3((float)(lv.X1 - lv.X0), .02f, (float)(lv.Z1 - lv.Z0) + 1.4f), 0x3b302c);
-                Flat(PrimitiveType.Cube, "Lava", c + Vector3.up * .04f, new Vector3((float)(lv.X1 - lv.X0), .03f, (float)(lv.Z1 - lv.Z0)), 0xff5a14);
-            }
-            foreach (var sp in f.Springs) // clear living water with a mossy rim
-            {
-                Vector3 c = new Vector3((float)sp.X, 0, (float)sp.Z);
-                Flat(PrimitiveType.Cylinder, "Moss", c + Vector3.up * .01f, new Vector3((float)(sp.R + 1) * 2, .02f, (float)(sp.R + 1) * 2), 0x4f8a3a);
-                Wet(PrimitiveType.Cylinder, "Spring", c + Vector3.up * .03f, new Vector3((float)sp.R * 2, .03f, (float)sp.R * 2), 0x2b93a0);
-            }
-            foreach (var g in f.Rings) // crumbling rings round the firm core, drawn arc by arc in the order they fall
-            {
-                int pieces = Field.CrN * 4;
-                for (int p = 0; p < pieces; p++)
-                {
-                    double a = g.off + (p + .5) * 6.2832 / pieces, rm = (g.r0 + g.r1) / 2, len = rm * 6.2832 / pieces + .05;
-                    int arc = p / 4;
-                    var blk = Flat(PrimitiveType.Cube, "Crumble", new Vector3((float)(Math.Cos(a) * rm), -.75f, (float)(Math.Sin(a) * rm)), new Vector3((float)(g.r1 - g.r0), 1.5f, (float)len), Look.Times(look.Grass, arc % 2 == 0 ? .84 : .78));
-                    blk.rotation = Quaternion.Euler(0, -(float)a * Mathf.Rad2Deg, 0);
-                    crumbleBits.Add((blk, g.t + arc * Field.CrStep));
-                }
-            }
-            foreach (var p in f.Pads) // a big springy mushroom: a pale stem under a spotted cap
-            {
-                Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
-                Flat(PrimitiveType.Cylinder, "Stem", c + Vector3.up * .1f, new Vector3((float)p.R * .8f, .1f, (float)p.R * .8f), 0xf2e6cc);
-                Flat(PrimitiveType.Cylinder, "Cap", c + Vector3.up * .22f, new Vector3((float)p.R * 2, .05f, (float)p.R * 2), 0xd94a6a);
-            }
-            if (f.Twister) for (int k = 0; k < 2; k++) twisterBits.Add(Flat(PrimitiveType.Cylinder, "Twister", Vector3.zero, new Vector3((float)Field.TwR * 1.4f, 1.6f, (float)Field.TwR * 1.4f), 0xcdd6dc));
-            foreach (var k in f.Kegs) kegBits.Add(Flat(PrimitiveType.Cylinder, "Kegs", new Vector3((float)k.x, .45f, (float)k.z), new Vector3(.9f, .45f, .9f), 0x8a5a2b));
-            foreach (var p in f.Traps) pitBits.Add(Flat(PrimitiveType.Cylinder, "Pit", new Vector3((float)p.x, .02f, (float)p.z), new Vector3((float)Field.PitR * 2, .02f, (float)Field.PitR * 2), 0xa68a4e));
-            foreach (var c in f.Crys) crysBits.Add(Flat(PrimitiveType.Cube, "Crystal", new Vector3((float)c.x, .7f, (float)c.z), new Vector3(.5f, 1.1f, .5f), 0xb46ee6));
-            foreach (var t in f.Towers) // a round watchtower in its owner's colour
-            {
-                Flat(PrimitiveType.Cylinder, "Tower", new Vector3((float)t.x, 1.3f, (float)t.z), new Vector3(1.1f, 1.3f, 1.1f), 0xb8ad98);
-                towerBits.Add(Flat(PrimitiveType.Cylinder, "TowerTop", new Vector3((float)t.x, 2.75f, (float)t.z), new Vector3(1.3f, .15f, 1.3f), t.team == 0 ? 0x4a7fd4 : 0xd44a4a));
-            }
-            if (f.Braz) foreach (var (x, z) in Field.BrP) // a stone brazier with its fire, and the warm ring a bowman shoots fire arrows from
-                {
-                    Flat(PrimitiveType.Cylinder, "BrazRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.BrR * 2, .01f, (float)Field.BrR * 2), 0xc9a46a);
-                    Flat(PrimitiveType.Cylinder, "Brazier", new Vector3((float)x, .5f, (float)z), new Vector3(.8f, .5f, .8f), 0x5a524a);
-                    Flat(PrimitiveType.Sphere, "Fire", new Vector3((float)x, 1.15f, (float)z), new Vector3(.7f, .6f, .7f), 0xff8a1a);
-                }
-            if (f.Hives) foreach (var (x, z) in Field.HvP) // a straw hive on a stand; the ring is where its bees sting
-                {
-                    Flat(PrimitiveType.Cylinder, "HiveRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.HvR * 2, .01f, (float)Field.HvR * 2), 0x9fbf5a);
-                    hiveBits.Add(Flat(PrimitiveType.Sphere, "Hive", new Vector3((float)x, .7f, (float)z), new Vector3(1, 1.3f, 1), 0xe8b84a));
-                }
-            if (f.Spires) foreach (var (x, z) in Field.SpP) // a tall sandstone spire
-                {
-                    Flat(PrimitiveType.Cylinder, "SpireFoot", new Vector3((float)x, .5f, (float)z), new Vector3(1.9f, .5f, 1.9f), 0xb8693c);
-                    Flat(PrimitiveType.Cylinder, "Spire", new Vector3((float)x, 2.5f, (float)z), new Vector3(1.3f, 2.5f, 1.3f), 0xc97a46);
-                }
-            if (f.Cages) foreach (var (x, z) in Field.CgP) // a wooden cage: a floor, and bars that vanish once it opens
-                {
-                    Flat(PrimitiveType.Cylinder, "CageRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.CgR * 2, .01f, (float)Field.CgR * 2), 0xa89070);
-                    Flat(PrimitiveType.Cube, "CageFloor", new Vector3((float)x, .05f, (float)z), new Vector3(1.5f, .1f, 1.5f), 0x7a5a38);
-                    var bars = new GameObject("Cage").transform; bars.SetParent(land);
-                    for (int k = 0; k < 8; k++)
-                    {
-                        float a = k * Mathf.PI / 4;
-                        var bar = Flat(PrimitiveType.Cube, "Bar", new Vector3((float)x + Mathf.Cos(a) * .65f, .8f, (float)z + Mathf.Sin(a) * .65f), new Vector3(.08f, 1.6f, .08f), 0x6b4a2a);
-                        bar.SetParent(bars, true);
-                    }
-                    Flat(PrimitiveType.Cube, "CageRoof", new Vector3((float)x, 1.62f, (float)z), new Vector3(1.5f, .08f, 1.5f), 0x7a5a38).SetParent(bars, true);
-                    cageBits.Add(bars);
-                }
-            if (f.Turn) // the geared hub and its long beam
-            {
-                Flat(PrimitiveType.Cylinder, "Hub", new Vector3(0, .6f, 0), new Vector3(1.6f, .6f, 1.6f), 0x8a6a3a);
-                turnBeam = new GameObject("Turnstile").transform; turnBeam.SetParent(land);
-                var beam = Flat(PrimitiveType.Cube, "Beam", new Vector3(0, .8f, 0), new Vector3((float)Field.VtL * 2, .35f, .5f), 0x9a6a40);
-                beam.SetParent(turnBeam, true);
-            }
-            if (f.Whirl) whirlSwirl = Flat(PrimitiveType.Cube, "Swirl", new Vector3(0, .08f, 0), new Vector3((float)Field.WhPool * 1.6f, .02f, .25f), 0xbfe6f0); // the current spinning over the pool
-            if (f.Hglass) // the ring of slow time and the hourglass
-            {
-                Flat(PrimitiveType.Cylinder, "SlowRing", new Vector3(0, .015f, 0), new Vector3((float)Field.HgR * 2, .01f, (float)Field.HgR * 2), 0xd9c08a);
-                Flat(PrimitiveType.Cylinder, "GlassFoot", new Vector3(0, .15f, 0), new Vector3(1.6f, .15f, 1.6f), 0x8a6a3a);
-                Flat(PrimitiveType.Sphere, "GlassLow", new Vector3(0, .9f, 0), new Vector3(1.2f, 1.2f, 1.2f), 0xe8d29a);
-                Flat(PrimitiveType.Sphere, "GlassHigh", new Vector3(0, 2.1f, 0), new Vector3(1.2f, 1.2f, 1.2f), 0xd8eef4);
-            }
-            if (f.Portals) for (int k = 0; k < 2; k++) // a glowing portal ring in each camp
-                {
-                    var (x, z) = Field.PtP[k];
-                    Flat(PrimitiveType.Cylinder, "Portal", new Vector3((float)x, .03f, (float)z), new Vector3((float)Field.PtR * 2, .02f, (float)Field.PtR * 2), 0x9a6ae6);
-                    Flat(PrimitiveType.Cylinder, "PortalCore", new Vector3((float)x, .05f, (float)z), new Vector3((float)Field.PtR, .02f, (float)Field.PtR), 0xd8c4ff);
-                }
-            if (f.Flytrap) foreach (var (x, z) in Field.FtP) // a stem and the trap's head on it
-                {
-                    Flat(PrimitiveType.Cylinder, "Stem", new Vector3((float)x, .7f, (float)z), new Vector3(.3f, .7f, .3f), 0x4f8a3a);
-                    trapHeads.Add(Flat(PrimitiveType.Sphere, "TrapHead", new Vector3((float)x, 1.5f, (float)z), new Vector3(1.3f, .9f, 1.3f), 0x6aa84a));
-                }
-            if (f.Cannon) foreach (var (x, z) in Field.CnP) // a gun carriage and its barrel
-                {
-                    Flat(PrimitiveType.Cylinder, "CrewRing", new Vector3((float)x, .015f, (float)z), new Vector3((float)Field.CnR * 2, .01f, (float)Field.CnR * 2), 0xb8ad98);
-                    Flat(PrimitiveType.Cube, "Carriage", new Vector3((float)x, .35f, (float)z), new Vector3(1.4f, .5f, 1), 0x7a5a38);
-                    gunBarrels.Add(Flat(PrimitiveType.Cube, "Barrel", new Vector3((float)x, .9f, (float)z), new Vector3(.45f, .45f, 1.8f), 0x3a3a3a));
-                }
-            if (f.Rocks) // the ridge on the west edge with its three chutes
-            {
-                Flat(PrimitiveType.Cube, "Ridge", new Vector3(-23, 1.5f, 0), new Vector3(3, 3, 30), 0x8a7d6a);
-                foreach (var z in new[] { -Field.RkL, 0, Field.RkL }) Flat(PrimitiveType.Cube, "Lane", new Vector3(2, .015f, (float)z), new Vector3(46, .01f, (float)Field.RkR * 2), 0x9c8c6a);
-            }
-            if (f.Draw) // the fixed ends of the bridge and its two leaves on hinges
-            {
-                foreach (var sd in new[] { 1, -1 })
-                {
-                    var hinge = new GameObject("Leaf").transform; hinge.SetParent(land); hinge.position = new Vector3(0, -.15f, sd * (float)Field.DbGap);
-                    var leaf = Flat(PrimitiveType.Cube, "LeafDeck", Vector3.zero, new Vector3(4.8f, .3f, (float)Field.DbGap), 0x8a5a34);
-                    leaf.SetParent(hinge, false); leaf.localPosition = new Vector3(0, 0, -sd * (float)Field.DbGap / 2);
-                    drawLeaves.Add(hinge);
-                }
-            }
-            if (f.Thin) // the frozen pond, floe by floe
-            {
-                Wet(PrimitiveType.Cube, "Pond", new Vector3(0, -.3f, 0), new Vector3(26, .1f, 8), 0x2f7fb8);
-                foreach (int i in Field.ThTiles)
-                    thinBits.Add(Flat(PrimitiveType.Cube, "Floe", new Vector3((float)(Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS), .02f, (float)(Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS)), new Vector3((float)Field.ThS - .06f, .06f, (float)Field.ThS - .06f), 0xdff2fb));
-            }
-            if (f.Altar) // the altar stone and the ring round it that one stands in to take it
-            {
-                Flat(PrimitiveType.Cylinder, "AltarRing", new Vector3(0, .015f, 0), new Vector3((float)Field.AltR * 2, .01f, (float)Field.AltR * 2), 0xb8ad98);
-                Flat(PrimitiveType.Cube, "Altar", new Vector3(0, .5f, 0), new Vector3(1.2f, 1, 1.2f), 0x8f877a);
-                altarRing = Flat(PrimitiveType.Cylinder, "AltarGlow", new Vector3(0, 1.05f, 0), new Vector3(.9f, .05f, .9f), 0xd8d2c4);
-            }
-            if (f.Tide) // a sandy channel across the middle that the sea floods and leaves
-            {
-                Flat(PrimitiveType.Cube, "TideSand", new Vector3(0, .01f, 0), new Vector3(50, .02f, (float)Field.TdW * 2), 0xe2cf98);
-                tideWater = Wet(PrimitiveType.Cube, "Tide", new Vector3(0, .05f, 0), new Vector3(50, .04f, (float)Field.TdW * 2), 0x3cb6cc);
-            }
-            if (f.Grave) // old leaning headstones among the grass
-            {
-                var rnd = new System.Random(329);
-                for (int k = 0; k < 26; k++)
-                {
-                    double a = rnd.NextDouble() * Math.PI * 2, rr = 3 + rnd.NextDouble() * 20;
-                    var st = Flat(PrimitiveType.Cube, "Headstone", new Vector3((float)(Math.Cos(a) * rr), .35f, (float)(Math.Sin(a) * rr)), new Vector3(.55f, .7f, .15f), 0x9a978e);
-                    st.rotation = Quaternion.Euler((float)rnd.NextDouble() * 16 - 8, (float)rnd.NextDouble() * 40 - 20, (float)rnd.NextDouble() * 16 - 8);
-                }
-            }
-            if (f.Lair) // the dragon's rock, and the dragon curled up on it
-            {
-                Flat(PrimitiveType.Cylinder, "Lair", new Vector3(0, .6f, 0), new Vector3((float)Field.DrRock * 2.4f, .6f, (float)Field.DrRock * 2.4f), 0x6e655c);
-                Flat(PrimitiveType.Cylinder, "LairRing", new Vector3(0, .015f, 0), new Vector3((float)Field.DrR * 2, .01f, (float)Field.DrR * 2), 0x7a6a52);
-                dragon = Flat(PrimitiveType.Cube, "Dragon", new Vector3(0, 1.45f, 0), new Vector3(1.4f, .6f, 2.6f), 0xb8322a);
-                dragonFire = Flat(PrimitiveType.Cube, "DragonFire", Vector3.zero, new Vector3(2.5f, .1f, 6), 0xff9a2a);
-                dragonFire.gameObject.SetActive(false);
-            }
-            if (f.Quake) // cracks in the ground and the dust of the quakes
-            {
-                var rnd = new System.Random(333);
-                for (int k = 0; k < 14; k++)
-                {
-                    var cr = Flat(PrimitiveType.Cube, "Crack", new Vector3((float)(rnd.NextDouble() * 36 - 18), .02f, (float)(rnd.NextDouble() * 30 - 15)), new Vector3(.12f, .02f, 2 + (float)rnd.NextDouble() * 3), 0x5a4a38);
-                    cr.rotation = Quaternion.Euler(0, (float)rnd.NextDouble() * 180, 0);
-                }
-                quakeDust = Flat(PrimitiveType.Cylinder, "QuakeDust", new Vector3(0, .05f, 0), new Vector3(10, .02f, 10), 0xb8a88a);
-                quakeDust.gameObject.SetActive(false);
-            }
-            foreach (var p in f.Poppies) // a field of red poppies
-            {
-                Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
-                Flat(PrimitiveType.Cylinder, "Poppies", c + Vector3.up * .02f, new Vector3((float)p.R * 2, .02f, (float)p.R * 2), 0xd8443a);
-            }
-            foreach (var q in f.Quick) // swirling quicksand
-            {
-                Vector3 c = new Vector3((float)q.X, 0, (float)q.Z);
-                Flat(PrimitiveType.Cylinder, "Quicksand", c + Vector3.up * .02f, new Vector3((float)q.R * 2, .03f, (float)q.R * 2), 0xc9a466);
-                Flat(PrimitiveType.Cylinder, "Throat", c + Vector3.up * .035f, new Vector3((float)q.R * .7f, .03f, (float)q.R * .7f), 0x8a6a3a);
-            }
-            foreach (var l in f.Lakes) // the beach, the shallow rim, the deep middle
-            {
-                Vector3 c = new Vector3((float)l.x, 0, (float)l.z);
-                Flat(PrimitiveType.Cylinder, "Beach", c + Vector3.up * .01f, new Vector3((float)(l.r + 1.5) * 2, .02f, (float)(l.r + 1.5) * 2), 0xe2cf98);
-                Wet(PrimitiveType.Cylinder, "Lake", c + Vector3.up * .03f, new Vector3((float)l.r * 2, .03f, (float)l.r * 2), 0x5aaedc);
-                Wet(PrimitiveType.Cylinder, "Deep", c + Vector3.up * .05f, new Vector3((float)l.deep * 2, .03f, (float)l.deep * 2), 0x2f7fb8);
-            }
-            foreach (var m in f.Marsh) // murky pools with a muddy edge
-            {
-                Vector3 c = new Vector3((float)m.X, 0, (float)m.Z);
-                Flat(PrimitiveType.Cylinder, "Mud", c + Vector3.up * .01f, new Vector3((float)(m.R + .65) * 2, .02f, (float)(m.R + .65) * 2), 0x5e4e34);
-                Wet(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)m.R * 2, .03f, (float)m.R * 2), 0x4f8a70);
-            }
-            foreach (var bu in f.Bush) // waist-high bushes on darker ground
-            {
-                Vector3 c = new Vector3((float)bu.X, 0, (float)bu.Z);
-                Flat(PrimitiveType.Cylinder, "Thicket", c + Vector3.up * .01f, new Vector3((float)(bu.R + .35) * 2, .02f, (float)(bu.R + .35) * 2), 0x5f9a3c);
-                var rnd = new System.Random(bu.X.GetHashCode() ^ bu.Z.GetHashCode());
-                int n = Mathf.RoundToInt((float)(bu.R * bu.R * 1.2));
-                for (int k = 0; k < n; k++)
-                {
-                    double a = rnd.NextDouble() * Mathf.PI * 2, rr = Math.Sqrt(rnd.NextDouble()) * (bu.R - .4);
-                    float s = .7f + (float)rnd.NextDouble() * .5f;
-                    Flat(PrimitiveType.Sphere, "Bush", c + new Vector3((float)(Math.Cos(a) * rr), s * .45f, (float)(Math.Sin(a) * rr)), new Vector3(s * 1.2f, s, s * 1.2f), k % 3 == 0 ? 0x4f8a3a : 0x6aa84a);
-                }
-            }
+            things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
+            var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
         }
 
         void BuildWorld()
@@ -1737,6 +1365,7 @@ namespace BattleSim
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
             if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Circle(cam, dt);
             scenery.Tick(cam.transform.position);
+            things.Step(mode == Mode.Battle ? battle : null, dt * (mode == Mode.Battle && !battle.Over ? speed : 1)); // the field's own things
             if (mode == Mode.Battle && battle != null) { fxs.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }

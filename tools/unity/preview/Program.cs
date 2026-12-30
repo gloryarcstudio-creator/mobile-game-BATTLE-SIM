@@ -41,6 +41,15 @@ static class Preview
     }
     static string Bytes(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); }
     static string Packed(Shape q) => $"{{\"p\":\"{Bytes(q.Pos.ToArray())}\",\"n\":\"{Bytes(q.Normal.ToArray())}\",\"c\":\"{Bytes(q.Colour.ToArray())}\",\"k\":\"{Bytes(q.Kind.ToArray())}\",\"i\":\"{Bytes(q.Index.ToArray())}\"}}";
+    static string Place(double x, double y, double z, double yaw, double tilt, double roll, double sx, double sy, double sz) => "[" + string.Join(",", new[] { x, y, z, yaw, tilt, roll, sx, sy, sz }.Select(N)) + "]";
+    static PropData Pieces(string id) => PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes")));
+    static Fixtures Things(Field f, Look look, Scenery s) => new Fixtures(f, look, Pieces("fixtures"), s.GroundAt);
+    static readonly System.Diagnostics.Stopwatch posing = new System.Diagnostics.Stopwatch();
+    static readonly Dictionary<string, double> events = new Dictionary<string, double>();
+    static Dictionary<Shape, int> meshes = new Dictionary<Shape, int>();
+    /// <summary>The field's things that stand still, and the meshes of those that move.</summary>
+    static string Still(Fixtures x) { foreach (var p in x.Parts) if (!meshes.ContainsKey(p.Shape)) meshes[p.Shape] = meshes.Count; return $",\"fixed\":{Packed(x.Stand)},\"flat\":{Packed(x.Flat)},\"pools\":[{string.Join(",", x.Pools.Select(p => $"[{Packed(p.shape)},{p.rgb},{(p.molten ? 1 : 0)}]"))}],\"parts\":[{string.Join(",", meshes.OrderBy(q => q.Value).Select(q => Packed(q.Key)))}]"; }
+    static string Moving(Fixtures x) => ",\"level\":{" + string.Join(",", x.Level.Select(q => "\"" + q.Key + "\":" + N(q.Value))) + "}" + $",\"air\":{Packed(x.Air)},\"m\":[{string.Join(",", x.Parts.Select(p => $"[{meshes[p.Shape]},{(p.Shown ? 1 : 0)},{p.Tint},{(p.On == null ? -1 : x.Parts.IndexOf(p.On))},{(p.Casts ? 1 : 0)},{Place(p.X, p.Y, p.Z, p.Yaw, p.Tilt, p.Roll, p.SX, p.SY, p.SZ)}]"))}]";
     static void Main(string[] a)
     {
         var data = GameData.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/game-data.json")));
@@ -51,9 +60,9 @@ static class Preview
         if (a[1] == "scene")
         {
             var f = fields[a[2]]; string id = a.Length > 3 ? a[3] : f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; Battle.Map = f;
-            var watch = System.Diagnostics.Stopwatch.StartNew(); var s = new Scenery(f, look, PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes")))); long ms = watch.ElapsedMilliseconds;
-            File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass}}},\"isles\":[{string.Join(",", f.Circles.Select(c => $"[{N(c.X)},{N(c.Z)},{N(c.R * Scenery.Foot)}]"))}],\"ground\":{Packed(s.Ground)},\"cover\":{Packed(s.Cover)},\"stand\":{Packed(s.Stand)},\"far\":{Packed(s.Far)},\"clouds\":{Packed(s.Clouds)},\"dome\":{Packed(s.Dome)}}}");
-            Console.WriteLine($"{a[2]} {id}: ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, stand {s.Stand.Triangles} ({s.Trees} trees), far {s.Far.Triangles}, clouds {s.Clouds.Triangles} triangles, {ms} ms"); return;
+            var watch = System.Diagnostics.Stopwatch.StartNew(); var s = new Scenery(f, look, PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes")))); long ms = watch.ElapsedMilliseconds; var x = Things(f, look, s); long ms2 = watch.ElapsedMilliseconds - ms;
+            File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass},\"haze\":[{look.Haze(f).rgb},{N(look.Haze(f).near)},{N(look.Haze(f).far)}]}},\"isles\":[{string.Join(",", f.Circles.Select(c => $"[{N(c.X)},{N(c.Z)},{N(c.R * Scenery.Foot)}]"))}],\"ground\":{Packed(s.Ground)},\"cover\":{Packed(s.Cover)},\"stand\":{Packed(s.Stand)},\"far\":{Packed(s.Far)},\"clouds\":{Packed(s.Clouds)},\"dome\":{Packed(s.Dome)}{Still(x)}}}");
+            Console.WriteLine($"{a[2]} {id}: ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, stand {s.Stand.Triangles} ({s.Trees} trees), far {s.Far.Triangles}, clouds {s.Clouds.Triangles} triangles, {ms} ms; things {x.Stand.Triangles} + {x.Flat.Triangles}, {x.Parts.Count} moving, {x.Pools.Count} pools, {ms2} ms"); return;
         }
         if (Environment.GetEnvironmentVariable("FIELD") is string on) Battle.Map = fields[on];
         double secs = double.Parse(a[1], CultureInfo.InvariantCulture); int fps = int.Parse(a[2]); var b = new Battle(data, uint.Parse(a[3]));
@@ -62,7 +71,7 @@ static class Preview
             var q = g.Split(':'); int n = q.Length > 1 ? int.Parse(q[1]) : 1; double z0 = q.Length > 2 ? double.Parse(q[2], CultureInfo.InvariantCulture) : 5; var d = data.Unit(q[0]); double sp = d.Radius * 2 + .55; int wide = Math.Min(n, 9);
             for (int i = 0; i < n; i++) b.Add(new Placement(q[0], t, (i % wide - (Math.Min(wide, n) - 1) / 2.0) * sp, (t == 0 ? 1 : -1) * (z0 + i / wide * sp)));
         }
-        var mo = new Dictionary<Fighter, FighterMotion>(); var sb = new StringBuilder("{\"fps\":" + fps + ",\"frames\":["); double acc = 0; int seed = 0; double over = 0; var fx = new Effects(); if (Environment.GetEnvironmentVariable("LOOK") is string lk) { var g = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[lk]; fx.Dust = Effects.DustOf(g); } double shake = 0; var eye = new double[4]; var eyes = new List<string>(); // eyes: the game's own camera (Runtime/CameraRig.cs), ASPECT: width over height
+        var mo = new Dictionary<Fighter, FighterMotion>(); var sb = new StringBuilder("{\"fps\":" + fps + ",\"frames\":["); double acc = 0; int seed = 0; double over = 0; var fx = new Effects(); if (Environment.GetEnvironmentVariable("LOOK") is string lk) { var g = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[lk]; fx.Dust = Effects.DustOf(g); } double shake = 0; Fixtures things = null; if (Environment.GetEnvironmentVariable("FIELD") is string fo) { var f = fields[fo]; string id = Environment.GetEnvironmentVariable("LOOK") ?? f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; things = Things(f, look, new Scenery(f, look, Pieces(id))); things.Fx = fx; Still(things); } var eye = new double[4]; var eyes = new List<string>(); // eyes: the game's own camera (Runtime/CameraRig.cs), ASPECT: width over height
         double aspect = double.Parse(Environment.GetEnvironmentVariable("ASPECT") ?? "2", CultureInfo.InvariantCulture); bool tall = aspect < 1;
         for (int fr = 0; fr < secs * fps; fr++)
         {
@@ -82,8 +91,9 @@ static class Preview
                 m.Step(f, 1.0 / fps, won == f.Team); if (f.Under || f.Hidden) continue;
                 sb.Append(first ? "" : ",").Append(One(models.First(x => x.Value == m.Model).Key, f.Team, f.X, f.Y, f.Z, f.Face, m, f.Dead)); first = false;
             }
-            fx.Step(b, 1.0 / fps); fx.Draw(eye[0], eye[1], eye[2]); sb.Append($"],\"j\":{N(fx.Jolt)},\"f\":{Packed(fx.Shape)},\"a\":[").Append(string.Join(",", b.Arrows.Select(p => { string At(double t) => N(p.SX + (p.TX - p.SX) * t) + "," + N(p.SY * (1 - t) + p.Peak * 4 * t * (1 - t)) + "," + N(p.SZ + (p.TZ - p.SZ) * t); return "[" + At(p.Progress) + "," + At(Math.Min(1.02, p.Progress + .02)) + "]"; }))).Append("]}");
+            fx.Step(b, 1.0 / fps); if (Environment.GetEnvironmentVariable("EVENTS") != null) { var ev = new[] { ("dragon", b.DragonFireAt), ("lightning", b.LightningLast.at), ("quake", b.QuakeAt), ("gun", b.Cannons.Any() ? b.Cannons.Max(q => q.fired) : -9), ("tower", b.FieldTowers.Any() ? b.FieldTowers.Max(q => q.at) : -9), ("kegs", b.KegStacks.Count(q => q.gone)), ("stars", b.StarsFalling.Count()) }; foreach (var (n, v) in ev) { if (events.TryGetValue(n, out var old) && old != v) Console.Write($"{n} {fr}; "); events[n] = v; } }
+            posing.Start(); things?.Pose(fr < 2 && Environment.GetEnvironmentVariable("PLACING") != null ? null : b, 20 + (double)fr / fps, 1.0 / fps); posing.Stop(); fx.Draw(eye[0], eye[1], eye[2]); sb.Append($"],\"j\":{N(fx.Jolt)},\"f\":{Packed(fx.Shape)}{(things == null ? "" : Moving(things))},\"a\":[").Append(string.Join(",", b.Arrows.Select(p => { string At(double t) => N(p.SX + (p.TX - p.SX) * t) + "," + N(p.SY * (1 - t) + p.Peak * 4 * t * (1 - t)) + "," + N(p.SZ + (p.TZ - p.SZ) * t); return "[" + At(p.Progress) + "," + At(Math.Min(1.02, p.Progress + .02)) + "]"; }))).Append("]}");
         }
-        File.WriteAllText(a[0], sb.Append("],\"path\":[").Append(string.Join(",", eyes)).Append("]}").ToString()); Console.WriteLine($"{b.Fighters.Count} fighters, {b.Time:0.0} s of battle, {(b.Over ? "over" : "going on")}");
+        File.WriteAllText(a[0], sb.Append("],\"path\":[").Append(string.Join(",", eyes)).Append("]}").ToString()); Console.WriteLine($"{b.Fighters.Count} fighters, {b.Time:0.0} s of battle, {(b.Over ? "over" : "going on")}; the field's things {posing.Elapsed.TotalMilliseconds / Math.Max(1, secs * fps):0.00} ms a frame");
     }
 }

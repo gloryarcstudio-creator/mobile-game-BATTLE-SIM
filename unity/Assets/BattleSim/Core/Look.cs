@@ -33,6 +33,8 @@ namespace BattleSim.Core
             t = Math.Max(0, Math.Min(1, t)); int f(int s) => (int)Math.Round((a >> s & 255) * (1 - t) + (b >> s & 255) * t);
             return f(16) << 16 | f(8) << 8 | f(0);
         }
+        /// <summary>What the far distance fades into on this field, and from how far to how far away: thick and close in fog, dark in a storm.</summary>
+        public (int rgb, double near, double far) Haze(Field f) => f.Fog ? (0xc9d3d6, 26, 105) : f.Blizzard ? (Mix(SkyBot, 0x93a4bb, .55), 45, 160) : f.Storm ? (Mix(SkyBot, 0x56607a, .7), 45, 160) : (SkyBot, 95, 210);
         public static int Times(int c, double k) { int f(int s) => (int)Math.Max(0, Math.Min(255, Math.Round((c >> s & 255) * k))); return f(16) << 16 | f(8) << 8 | f(0); }
     }
 }

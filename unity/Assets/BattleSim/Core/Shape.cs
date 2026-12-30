@@ -18,6 +18,8 @@ namespace BattleSim.Core
         public int Triangles => Index.Count / 3;
 
         public void Clear() { Pos.Clear(); Normal.Clear(); Colour.Clear(); Kind.Clear(); Index.Clear(); }
+        /// <summary>Empties it for good, giving the memory back.</summary>
+        public void Free() { Clear(); Pos.TrimExcess(); Normal.TrimExcess(); Colour.TrimExcess(); Kind.TrimExcess(); Index.TrimExcess(); }
 
         static byte B(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
 
@@ -53,14 +55,15 @@ namespace BattleSim.Core
             { Facet(v[q[0]], v[q[1]], v[q[2]], rgb, S(q[0]), S(q[1]), S(q[2]), x, y, z, kind); Facet(v[q[0]], v[q[2]], v[q[3]], rgb, S(q[0]), S(q[2]), S(q[3]), x, y, z, kind); }
         }
 
-        /// <summary>Something made elsewhere, set down here. tint: its colours multiplied so.</summary>
-        public void Add(ModelData.Mesh m, double x, double y, double z, double yaw, double size, double tint = 1, double tall = 1)
+        /// <summary>Something made elsewhere, set down here. tint: its colours multiplied so; paint: a colour for what was left white.</summary>
+        public void Add(ModelData.Mesh m, double x, double y, double z, double yaw, double size, double tint = 1, double tall = 1, int paint = 0xffffff)
         {
             double c = Math.Cos(yaw), s = Math.Sin(yaw); int from = Count;
             for (int i = 0; i < m.Count; i++)
             {
                 double px = m.Pos[i * 3] * size, py = m.Pos[i * 3 + 1] * size * tall, pz = m.Pos[i * 3 + 2] * size, nx = m.Normal[i * 3], ny = m.Normal[i * 3 + 1], nz = m.Normal[i * 3 + 2]; var p = m.Palette[m.Colour[i]];
                 int rgb = p[0] << 16 | p[1] << 8 | p[2]; if (tint != 1 && p[4] != 2) rgb = Look.Times(rgb, tint);
+                if (paint != 0xffffff) rgb = (rgb >> 16 & 255) * (paint >> 16 & 255) / 255 << 16 | (rgb >> 8 & 255) * (paint >> 8 & 255) / 255 << 8 | (rgb & 255) * (paint & 255) / 255;
                 Vertex(x + px * c + pz * s, y + py, z - px * s + pz * c, nx * c + nz * s, ny, -nx * s + nz * c, rgb, m.Shade[i], p[4]);
             }
             foreach (var i in m.Index) Index.Add(from + i);
@@ -72,6 +75,8 @@ namespace BattleSim.Core
     {
         public readonly List<ModelData.Mesh> Trees = new List<ModelData.Mesh>(), Patches = new List<ModelData.Mesh>(), Ruins = new List<ModelData.Mesh>();
         public ModelData.Mesh Far;
+        /// <summary>All of them by name.</summary>
+        public readonly Dictionary<string, ModelData.Mesh> All = new Dictionary<string, ModelData.Mesh>();
 
         public static PropData Read(byte[] file)
         {
@@ -85,7 +90,7 @@ namespace BattleSim.Core
                     var d = new PropData();
                     for (int n = r.ReadByte(); n > 0; n--)
                     {
-                        string name = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); var m = ModelData.ReadMesh(r);
+                        string name = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); var m = ModelData.ReadMesh(r); d.All[name] = m;
                         if (name == "far") d.Far = m; else (name.StartsWith("tree", StringComparison.Ordinal) ? d.Trees : name.StartsWith("patch", StringComparison.Ordinal) ? d.Patches : d.Ruins).Add(m);
                     }
                     return d;

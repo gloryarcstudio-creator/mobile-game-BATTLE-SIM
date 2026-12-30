@@ -12,19 +12,22 @@ namespace BattleSim
         readonly List<Mesh> made = new List<Mesh>();
         Transform root, clouds, dome, sea;
         string shown;
+        /// <summary>What stands now (its shapes are emptied once their meshes are made; the ground's colours can still be asked for).</summary>
+        public Scenery Scenery { get; private set; }
 
         /// <summary>Builds the field in this look; nothing happens if it stands already.</summary>
         public void Show(Field f, Look look)
         {
             string key = f.Id + "/" + look.Id; if (key == shown && root != null) return;
             Clear(); shown = key;
-            var s = new Scenery(f, look, GameDataLoader.Props(look.Id)); root = new GameObject("Scenery " + key).transform; var own = Materials.Body();
+            var s = Scenery = new Scenery(f, look, GameDataLoader.Props(look.Id)); root = new GameObject("Scenery " + key).transform; var own = Materials.Body();
             Part("Ground", s.Ground, own, false, true); Part("Grass", s.Cover, own, false, true); Part("Trees", s.Stand, own, true, true); Part("Far", s.Far, own, false, false);
             clouds = Part("Clouds", s.Clouds, own, false, false); dome = Part("Sky", s.Dome, own, false, false);
             sea = GameObject.CreatePrimitive(PrimitiveType.Plane).transform; sea.name = "Sea"; Object.Destroy(sea.GetComponent<Collider>()); sea.SetParent(root);
             sea.localScale = new Vector3(60, 1, 60); sea.position = new Vector3(0, (float)Battle.WaterY, 0);
-            var r = sea.GetComponent<Renderer>(); r.sharedMaterial = Materials.Water(BattleView.Hex(look.Water), false); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
-            Materials.Shores(f.Circles.Select(c => new Vector4((float)c.X, (float)c.Z, (float)(c.R * Scenery.Foot), 0)).ToArray());
+            var r = sea.GetComponent<Renderer>(); r.sharedMaterial = Materials.Water(BattleView.Hex(look.Water), Materials.Wet.Sea); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            Materials.Shores(f.Circles.Select(c => new Vector4((float)c.X, (float)c.Z, (float)(c.R * Core.Scenery.Foot), 0)).ToArray());
+            foreach (var q in new[] { s.Ground, s.Cover, s.Stand, s.Far, s.Clouds, s.Dome }) q.Free();
         }
 
         public void Clear()

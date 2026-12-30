@@ -267,7 +267,7 @@ namespace BattleSim.Core
             foreach (var g in f.Geysers) if (Near(x, z, g.x, g.z, g.r + 2)) return false; foreach (var a in f.Lava) if (x > a.X0 - 4 && z > a.Z0 - 2.6 && z < a.Z1 + 2.6) return false;
             foreach (var s in f.Springs) if (Near(x, z, s.X, s.Z, s.R + 3)) return false; foreach (var q in f.Quick) if (Near(x, z, q.X, q.Z, q.R + 2.5)) return false; foreach (var l in f.Lakes) if (Near(x, z, l.x, l.z, l.r + 1.2)) return false; foreach (var q in f.Hills) if (Near(x, z, q.x, q.z, q.rb + 1)) return false;
             foreach (var r in f.Ruins) if (Near(x, z, r.x, r.z, 2.6)) return false; if (f.Tide && Math.Abs(z) < Field.TdW + 1 || f.Rocks && Math.Abs(z) < 10 || f.Wind && x > -6) return false;
-            foreach (var (bx, bz) in Solid()) if (Near(x, z, bx, bz, 2.2)) return false;
+            foreach (var (bx, bz) in Solid()) if (Near(x, z, bx, bz, 2.2)) return false; foreach (var (kx, kz, r) in Fixtures.KeepClear(f)) if (Near(x, z, kx, kz, r)) return false;
             return true;
         }
         static readonly Dictionary<string, int[]> flowers = new Dictionary<string, int[]> { { "meadow", new[] { 0xffffff, 0xffe066, 0xff8fb1, 0xb9a6ff } }, { "autumn", new[] { 0xfff1c9, 0xd8344a, 0xffd36b } }, { "dusk", new[] { 0xfff1c9, 0xf7c25a, 0xe88a7a } } };

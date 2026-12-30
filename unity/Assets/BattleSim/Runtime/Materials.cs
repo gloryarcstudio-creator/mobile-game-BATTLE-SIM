@@ -53,16 +53,17 @@ namespace BattleSim
             return bodies[key] = m;
         }
 
-        static readonly Dictionary<(Color, bool), Material> waters = new Dictionary<(Color, bool), Material>();
-        /// <summary>Moving water in this colour: the sea with foam at the shores (see Shores), or a pool, calmer and without it.</summary>
-        public static Material Water(Color c, bool pool)
+        public enum Wet { Sea, Pool, Lava }
+        static readonly Dictionary<(Color, int), Material> waters = new Dictionary<(Color, int), Material>();
+        /// <summary>Moving water in this colour: the sea with foam at the shores (see Shores), a pool, calmer and without it, or molten rock.</summary>
+        public static Material Water(Color c, Wet pool)
         {
-            if (waters.TryGetValue((c, pool), out var m) && m != null) return m;
+            if (waters.TryGetValue((c, (int)pool), out var m) && m != null) return m;
             m = new Material(LowPoly);
             if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Pool")) { m.SetFloat("_Pool", pool ? 1 : 0); m.EnableKeyword("_WATER_ON"); }
-            return waters[(c, pool)] = m;
+            if (m.HasProperty("_Pool")) { m.SetFloat("_Pool", (int)pool); m.EnableKeyword("_WATER_ON"); }
+            return waters[(c, (int)pool)] = m;
         }
 
         static readonly Vector4[] shores = new Vector4[16];

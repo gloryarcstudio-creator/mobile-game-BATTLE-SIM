@@ -1005,7 +1005,7 @@ namespace BattleSim.Core
         /// <summary>For drawing: the keg stacks (gone once blown, lit while T &gt;= 0), the pits (open once stepped on), the crystals (taken).</summary>
         public IEnumerable<(double x, double z, bool lit, bool gone)> KegStacks => kegs.Select(k => (k.X, k.Z, k.T >= 0, k.Gone));
         public IEnumerable<(double x, double z, bool open)> PitCovers => pits.Select(p => (p.X, p.Z, p.Open));
-        public IEnumerable<(double x, double z, bool taken)> Crystals => crys.Select(c => (c.X, c.Z, c.By != null));
+        public IEnumerable<(double x, double z, Fighter by)> Crystals => crys.Select(c => (c.X, c.Z, c.By));
 
         /// <summary>Light the stacks someone on foot walks up to; blow those whose fuse is out.</summary>
         void TickKegs(double dt)
@@ -1066,10 +1066,10 @@ namespace BattleSim.Core
             }
         }
 
-        sealed class Tower { public double X, Z, Cd; public int Team; public Fighter Last; }
+        sealed class Tower { public double X, Z, Cd, At = -9; public int Team; public Fighter Last; }
         Tower[] towers = new Tower[0];
-        /// <summary>For drawing: each tower, its side and whom it last shot at.</summary>
-        public IEnumerable<(double x, double z, int team, Fighter last)> FieldTowers => towers.Select(t => (t.X, t.Z, t.Team, t.Last));
+        /// <summary>For drawing: each tower, its side, whom it last shot at and when.</summary>
+        public IEnumerable<(double x, double z, int team, Fighter last, double at)> FieldTowers => towers.Select(t => (t.X, t.Z, t.Team, t.Last, t.At));
 
         /// <summary>Each tower shoots the nearest foe of its side within WtR m: WtDmg as a shot, a small push, every WtCd s.</summary>
         void TickTowers(double dt)
@@ -1085,7 +1085,7 @@ namespace BattleSim.Core
                 }
                 if (best == null) { t.Cd = .1; continue; }
                 double L = Math.Sqrt(bd); if (L == 0) L = 1;
-                t.Cd = Field.WtCd; t.Last = best;
+                t.Cd = Field.WtCd; t.Last = best; t.At = Time;
                 best.Hurt(Field.WtDmg, (best.X - t.X) / L, (best.Z - t.Z) / L, .6, 0, true, null);
             }
         }
@@ -1123,6 +1123,8 @@ namespace BattleSim.Core
         }
         /// <summary>The fighter the next lightning will strike (chosen LtWarn s before), for drawing the crackle.</summary>
         public Fighter LightningNext => ltNext;
+        /// <summary>Whom the lightning last struck, and when (for drawing the bolt).</summary>
+        public (Fighter who, double at) LightningLast { get; private set; } = (null, -9);
 
         /// <summary>Lightning picks the biggest of one side, the sides in turn (first the side with the biggest of all): LtK of his whole health, a stun.</summary>
         void TickStorm(double dt)
@@ -1137,7 +1139,7 @@ namespace BattleSim.Core
             var n = ltNext;
             var u = n != null && !n.Dead && !n.Removed && !n.Under && n.Inside == null && !n.Hidden && !n.Def.Has("decoy") ? n : (LtPick(ltSide < 0 ? 1 : ltSide) ?? LtPick(ltSide < 0 ? 0 : 1 - ltSide));
             ltK = Field.LtCd; ltNext = null; if (ltSide >= 0) ltSide = 1 - ltSide;
-            if (u == null) return;
+            if (u == null) return; LightningLast = (u, Time);
             ltHurt = true; try { u.Hurt(u.MaxHp * Field.LtK, .01, 0, 0, 0, false, null); } finally { ltHurt = false; }
             if (!u.Dead) u.Wake = Math.Max(u.Wake, Field.LtStun);
         }
@@ -1160,6 +1162,8 @@ namespace BattleSim.Core
                 c.Remove();
             }
         }
+        /// <summary>Will this fallen one rise as bones in a moment (for drawing the glow)?</summary>
+        public static bool Stirs(Fighter c) => Map.Grave && c.DeadT > .2 && GraveOk(c);
         static bool GraveOk(Fighter c) =>
             c.Dead && !c.Removed && !c.Raised && !c.Copied && !c.GvDone && c.LastBy != null && !c.Def.Has("pet") && !c.Def.Texts.ContainsKey("pilot") && !c.Def.Has("decoy") && !c.Def.Stats.ContainsKey("segN") && c.Master == null
             && !(c.Def.Stats.ContainsKey("rise") && !c.Rose) && c.Def.Race != "undead" && HumanRig(c.Def.Id) && c.Def.Radius <= .9 && c.Y > -.2 && OnGround(c.X, c.Z);
@@ -1185,8 +1189,11 @@ namespace BattleSim.Core
             DrAim(best); drWind = Field.DrWind; drCd = Field.DrCd;
         }
         void DrAim(Fighter u) { double L = Hypot(u.X, u.Z); if (L == 0) L = 1; drFx = u.X / L; drFz = u.Z / L; }
+        /// <summary>When the dragon last breathed (for drawing the fire).</summary>
+        public double DragonFireAt { get; private set; } = -9;
         void DrBreath()
         {
+            DragonFireAt = Time;
             foreach (var side in alive) foreach (var u in side.ToList())
                 {
                     if (!DrFoe(u)) continue;
@@ -1216,9 +1223,10 @@ namespace BattleSim.Core
         sealed class Boulder { public double X, Z; public readonly HashSet<Fighter> Hit = new HashSet<Fighter>(); }
         readonly List<Boulder> boulders = new List<Boulder>();
         double rkNext = Field.RkOff; int rkK;
-        /// <summary>Boulders rolling now, and the lanes of the next ones once they show on their chutes (for drawing).</summary>
-        public IEnumerable<(double x, double z)> Boulders => boulders.Select(o => (o.X, o.Z))
-            .Concat(Time >= rkNext - Field.RkWarn ? (rkK % 2 != 0 ? new[] { -Field.RkL, Field.RkL } : new[] { 0.0 }).Select(z => (Field.RkX0 + 1.5, z)) : Enumerable.Empty<(double, double)>());
+        /// <summary>Boulders rolling now (for drawing).</summary>
+        public IEnumerable<(double x, double z)> Boulders => boulders.Select(o => (o.X, o.Z));
+        /// <summary>How far the next boulders have come down their chutes, 0 to 1, and is the one of this lane among them (for drawing)?</summary>
+        public double BoulderComing(double lane) => Time < rkNext - Field.RkWarn || (rkK % 2 != 0) == (lane == 0) ? 0 : Math.Min(1, (Time - rkNext + Field.RkWarn) / Field.RkWarn);
         void TickRocks(double dt)
         {
             if (Time >= rkNext) { foreach (var z in rkK % 2 != 0 ? new[] { -Field.RkL, Field.RkL } : new[] { 0.0 }) boulders.Add(new Boulder { X = Field.RkX0, Z = z }); rkK++; rkNext += Field.RkCd; }
@@ -1284,6 +1292,8 @@ namespace BattleSim.Core
         internal bool hvSting;
         /// <summary>Is hive i swarming now (for drawing)?</summary>
         public bool HiveSwarming(int i) => hvSw[i] > 0;
+        /// <summary>How angry hive i is, 0 to 1 (for drawing).</summary>
+        public double HiveAnger(int i) => hvA[i] / Field.HvT;
         static bool HvNear(Fighter u, double x, double z) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && Sq(u.X - x, u.Z - z) < Field.HvR * Field.HvR;
         /// <summary>A blow near a hive angers it.</summary>
         internal void HvHurt(Fighter u, double amount)
@@ -1325,6 +1335,8 @@ namespace BattleSim.Core
         readonly int[] cgOpen = { -1, -1, -1 };
         /// <summary>Who opened cage i (-1: still shut), for drawing.</summary>
         public int CageOpen(int i) => cgOpen[i];
+        /// <summary>Which side is opening cage i (-1: none) and how far it has got, 0 to 1 (for drawing).</summary>
+        public (int team, double how) CageMeter(int i) => cgOpen[i] >= 0 ? (cgOpen[i], 0) : cgM[i, 0] > 0 ? (0, cgM[i, 0] / Field.CgT) : cgM[i, 1] > 0 ? (1, cgM[i, 1] / Field.CgT) : (-1, 0);
         static bool CgNear(Fighter u, double x, double z) => !u.Dead && !u.Removed && !u.Under && u.Inside == null && !u.Def.Has("decoy") && Sq(u.X - x, u.Z - z) < Field.CgR * Field.CgR;
         void TickCages(double dt)
         {

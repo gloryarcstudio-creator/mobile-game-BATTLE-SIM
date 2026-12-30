@@ -57,8 +57,20 @@ float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHa
 float BsRipple(float2 p, float t) { return sin(p.x * 0.8 + t * 0.9 + sin(p.y * 0.5 + t * 0.3) * 1.6) * 0.5 + sin(p.y * 1.1 - t * 0.7 + sin(p.x * 0.6 - t * 0.4) * 1.4) * 0.5; }
 
 // water seen from above: ripples, the sky in it, paler shallows and foam where it meets an island. deep: its colour, linear; pool: 1 for a small one inland
+// molten rock: glowing cells that drift along x and pour down over the edge, dark crust floating on them
+float3 BsLava(float3 world, float t)
+{
+    float2 p = float2((world.x - world.y * 2.4) * 0.55 - t * 0.55, world.z * 0.9);
+    float a = BsRipple(p * 1.3 + float2(0, t * 0.1), 0), b = BsRipple(p * 2.9 + 5.0, 0), cells = sin(p.x * 2.1 + a * 1.7) * sin(p.y * 2.6 + b * 1.5 + a);
+    float hot = smoothstep(-0.55, 0.85, a * 0.55 + b * 0.35 + cells * 0.5), crust = smoothstep(0.45, 0.62, sin(p.x * 1.7 + b * 0.8 + 2.0) * sin(p.y * 1.9 - a * 1.2) + 0.18 * b);
+    float3 c = lerp(float3(0.86, 0.10, 0.012), float3(1.25, 0.46, 0.05), hot); c = lerp(c, float3(1.5, 1.05, 0.32), smoothstep(0.72, 1.0, hot));
+    return lerp(c, float3(0.13, 0.045, 0.03), crust * 0.9);
+}
+
+// pool: 0 the open sea, 1 a pool inland, 2 lava
 float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float pool)
 {
+    if (pool > 1.5) return BsLava(world, t);
     float2 p = world.xz * (1.0 + 1.4 * pool); float d = 1000.0;
     for (int i = 0; i < 16; i++) d = min(d, i < (int)_BsIsleCount ? length(world.xz - _BsIsles[i].xy) - _BsIsles[i].z : 1000.0);
     d = lerp(d, 1000.0, pool);

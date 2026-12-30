@@ -37,7 +37,12 @@ namespace BattleSim.Core
         }
 
         /* ---- what there is to throw about ---- */
-        void Puff(double x, double y, double z, int n, double wide, double size, int col, double up = .6)
+        /// <summary>One solid round bit on its way: a flame, a drop, a wisp of steam.</summary>
+        internal void Bead(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0, int kind = 0) => Put(Form.Ball, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, kind);
+        internal void Spark(double x, double y, double z, double size, int c0, int c1) => Put(Form.Star, x, y, z, 0, 0, 0, .18, size, size * 1.6, c0, c1, kind: 2, turn: R(0, 1));
+        internal void Wave(double x, double y, double z, double r0, double r1, double life, int c0, int c1) => Put(Form.Ring, x, y, z, 0, 0, 0, life, r0, r1, c0, c1);
+        internal void Shock(double how) => jolt = Math.Max(jolt, how);
+        internal void Puff(double x, double y, double z, int n, double wide, double size, int col, double up = .6)
         {
             for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = wide * R(.5, 1.3); Put(Form.Ball, x + Math.Cos(a) * .12, y + R(.02, .18), z + Math.Sin(a) * .12, Math.Cos(a) * v, R(.2, 1) * up, Math.Sin(a) * v, R(.4, .75), size * R(.8, 1.3), size * R(1.5, 2.3), Look.Mix(col, 0xffffff, R(0, .15)), Look.Mix(col, 0xffffff, .2), -.3, 3.2); }
         }
@@ -45,7 +50,7 @@ namespace BattleSim.Core
         {
             for (int i = 0; i < n; i++) { double a = Math.Atan2(dz, dx) + R(-1.1, 1.1), v = speed * R(.5, 1.25); Put(Form.Chip, x, y, z, Math.Cos(a) * v, R(.8, 3.4), Math.Sin(a) * v, R(.22, .46), size * R(.7, 1.2), size * .5, col, Look.Mix(col, 0xff9a3a, kind == 2 ? .5 : 0), 9, .6, kind); }
         }
-        void Blast(double x, double y, double z, double r, int hot, int cold, bool fire)
+        internal void Blast(double x, double y, double z, double r, int hot, int cold, bool fire)
         {
             Put(Form.Ring, x, .06, z, 0, 0, 0, .38, r * .3, r * 1.15, Look.Mix(Dust, 0xffffff, .5), Dust);
             if (fire) { Put(Form.Star, x, y + .5, z, 0, 0, 0, .14, r * .9, r * 1.4, 0xfff2b0, 0xffc040, kind: 2, turn: R(0, 1)); for (int i = 0; i < 9; i++) { double a = R(0, 6.283), v = r * R(.8, 2.1); Put(Form.Ball, x, y + .3, z, Math.Cos(a) * v, R(.6, 2.6), Math.Sin(a) * v, R(.25, .5), r * R(.16, .26), r * .1, hot, 0xe0401a, -.6, 3, 2); } }
@@ -164,18 +169,18 @@ namespace BattleSim.Core
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
-        static void Ball(Shape s, double x, double y, double z, double r, int col, int kind)
+        internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind)
         {
             if (r < .004) return; int at = s.Count; foreach (var v in ico) s.Vertex(x + v[0] * r, y + v[1] * r, z + v[2] * r, v[0], v[1], v[2], col, v[1] < -.3 ? .8 : 1, kind); for (int i = 0; i < faces.Length; i += 3) s.Tri(at + faces[i], at + faces[i + 1], at + faces[i + 2]);
         }
-        static void Dart(Shape s, double x, double y, double z, double dx, double dy, double dz, double len, double w, int col, int kind)
+        internal static void Dart(Shape s, double x, double y, double z, double dx, double dy, double dz, double len, double w, int col, int kind)
         {
             double ax = Math.Abs(dy) > .9 ? 1 : 0, ay = ax > 0 ? 0 : 1, rx = ay * dz, ry = -ax * dz, rz = ax * dy - ay * dx, l = Math.Sqrt(rx * rx + ry * ry + rz * rz) + 1e-6; rx /= l; ry /= l; rz /= l; double ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
             int a = s.Vertex(x + dx * len, y + dy * len, z + dz * len, dx, dy, dz, col, 1, kind), b = s.Vertex(x - dx * len, y - dy * len, z - dz * len, -dx, -dy, -dz, col, 1, kind), m = s.Count;
             for (int i = 0; i < 4; i++) { double c = i == 0 ? 1 : i == 2 ? -1 : 0, e = i == 1 ? 1 : i == 3 ? -1 : 0; s.Vertex(x + (rx * c + ux * e) * w, y + (ry * c + uy * e) * w, z + (rz * c + uz * e) * w, rx * c + ux * e, ry * c + uy * e, rz * c + uz * e, col, 1, kind); }
             for (int i = 0; i < 4; i++) { int j = m + (i + 1) % 4; s.Tri(a, m + i, j); s.Tri(b, j, m + i); }
         }
-        static void Ring(Shape s, double x, double y, double z, double r, double w, int col, int kind)
+        internal static void Ring(Shape s, double x, double y, double z, double r, double w, int col, int kind)
         {
             const int n = 20; int at = s.Count; for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), j = 1 + .06 * Math.Sin(i * 2.7); foreach (var (d, h) in new[] { (r - w, 0.0), (r - w * .4, w * .35), (r, 0.0) }) s.Vertex(x + c * Math.Max(0, d) * j, y + h, z + e * Math.Max(0, d) * j, 0, 1, 0, col, 1, kind); }
             for (int i = 0; i < n; i++) { int a = at + i * 3, b = at + (i + 1) % n * 3; for (int k = 0; k < 2; k++) { s.Tri(a + k, b + k, a + k + 1); s.Tri(b + k, b + k + 1, a + k + 1); } }

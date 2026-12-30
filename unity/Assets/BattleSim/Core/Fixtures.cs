@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace BattleSim.Core
+{
+    /// <summary>
+    /// The special fields' own things: towers, kegs, cages, cannons, the sleeping dragon, geysers, rivers of lava and so on. What stands still is
+    /// put into two meshes when the field is laid; what moves is a list of parts, posed every frame from the battle (which it only reads); rain,
+    /// snow, steam and sparks are drawn anew each frame into Air. The pieces come from tools/unity/export-fixtures.js.
+    /// </summary>
+    public sealed class Fixtures
+    {
+        /// <summary>One moving piece: where it is, how it is turned (yaw, then tilt about x, then roll about z), its size; it may hang on another.</summary>
+        public sealed class Part
+        {
+            public string Name; public Shape Shape; public Part On; public bool Casts = true, Shown = true;
+            public double X, Y, Z, Yaw, Tilt, Roll, SX = 1, SY = 1, SZ = 1; public int Tint = 0xffffff;
+            public void At(double x, double y, double z) { X = x; Y = y; Z = z; }
+            public void Size(double k) { SX = SY = SZ = k; }
+        }
+
+        public readonly Shape Stand = new Shape(), Flat = new Shape(), Air = new Shape();
+        /// <summary>Pools, each in its own colour; molten: lava rather than water;</summary>
+        public readonly List<(Shape shape, int rgb, bool molten)> Pools = new List<(Shape, int, bool)>();
+        public readonly List<Part> Parts = new List<Part>();
+        /// <summary>Where the blasts and splashes of the field's things go (none: they are left out).</summary>
+        public Effects Fx;
+
+        const int Blue = 0x4a7fe0, Red = 0xe0503f, Pale = 0xf3e6c0; static int Side(int t) => t == 0 ? Blue : t == 1 ? Red : Pale;
+        const double Tau = Math.PI * 2;
+        readonly Field f; readonly Look look; readonly Func<double, double, int> ground; readonly Dictionary<string, ModelData.Mesh> kit; readonly Dictionary<string, Shape> shapes = new Dictionary<string, Shape>();
+        readonly List<Action<Battle, double>> moves = new List<Action<Battle, double>>(); // what each thing does: the battle (none while placing) and its time (-1 then)
+        readonly Random rnd; double now, dt;
+        double R(double a, double b) => a + rnd.NextDouble() * (b - a);
+        static double Frac(double v) => v - Math.Floor(v);
+        /// <summary>A number of its own for each i, always the same.</summary>
+        static double H(int i, int k = 0) => Frac(Math.Sin(i * 127.1 + k * 311.7) * 43758.5453);
+        static double Clamp(double v) => Math.Max(0, Math.Min(1, v));
+
+        public Fixtures(Field field, Look look, PropData pieces, Func<double, double, int> groundAt)
+        {
+            f = field; this.look = look; kit = pieces.All; ground = groundAt; int seed = 17; foreach (char c in field.Id) seed = seed * 31 + c; rnd = new Random(seed);
+            Waters(); Fire(); Machines(); Weather(); Beasts();
+        }
+
+        /// <summary>Everything where it is now. b: the battle, or none while placing; now: any steadily running clock.</summary>
+        public void Pose(Battle b, double clock, double step) { now = clock; dt = step; Air.Clear(); double t = b == null ? -1 : b.Time; foreach (var m in moves) m(b, t); }
+
+        static readonly (double x, double z, double yaw)[] Mills = { (-10.6, 2.5, Math.PI / 2), (-9.2, -16.4, 2.2) }, Menhirs = { (-24.4, -3.2, .2), (-25, .4, -.25), (-24.2, 3.9, .1) };
+        static readonly (double x, double z, double r)[] Craters = { (-17, 3, 1.6), (16.5, -4, 1.3), (-6, 19.5, 1.2), (8, -19.5, 1.5), (20, 9, 1.1), (-19, -10, 1.2) };
+        /// <summary>Where trees and big stones must not stand, so that the field's own things can be seen.</summary>
+        public static IEnumerable<(double x, double z, double r)> KeepClear(Field f)
+        {
+            if (f.Wind) foreach (var m in Mills) { yield return (m.x, m.z, 3.6); yield return (m.x + Math.Sin(m.yaw) * 2.5, m.z + Math.Cos(m.yaw) * 2.5, 3.2); yield return (m.x + 1, m.z + 4.5, 3); }
+            if (f.Fog) foreach (var m in Menhirs) yield return (m.x, m.z, 1.8); if (f.Meteor) foreach (var c in Craters) yield return (c.x, c.z, c.r * 1.25 + 1.2);
+            foreach (var p in f.Poppies) yield return (p.X, p.Z, p.R + 1); if (f.Cannon) foreach (var (x, z) in Field.CnP) yield return (x, z, Field.CnR + 1); if (f.Portals) foreach (var (x, z) in Field.PtP) yield return (x, z, 3.4); if (f.Rocks) yield return (-25, 0, 13);
+        }
+
+        /* ---- laying things down ---- */
+        ModelData.Mesh Kit(string name) => kit.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException("no such piece: " + name);
+        void Set(string name, double x, double z, double yaw = 0, double size = 1, double tall = 1, double tint = 1, double y = 0) => Stand.Add(Kit(name), x, y, z, yaw, size, tint, tall);
+        void Lay(string name, double x, double z, double yaw = 0, double size = 1, int paint = 0xffffff, double y = 0) => Flat.Add(Kit(name), x, y, z, yaw, size, 1, 1, paint);
+        Part Put(string name, double x, double y, double z, double yaw = 0, double size = 1, int tint = 0xffffff, Part on = null, bool casts = true)
+        {
+            if (!shapes.TryGetValue(name, out var s)) { shapes[name] = s = new Shape(); s.Add(Kit(name), 0, 0, 0, 0, 1); }
+            return Put(name, s, x, y, z, yaw, size, tint, on, casts);
+        }
+        Part Put(string name, Shape s, double x, double y, double z, double yaw = 0, double size = 1, int tint = 0xffffff, Part on = null, bool casts = true)
+        {
+            var p = new Part { Name = name, Shape = s, On = on, Casts = casts, X = x, Y = y, Z = z, Yaw = yaw, Tint = tint, SX = size, SY = size, SZ = size }; Parts.Add(p); return p;
+        }
+        /// <summary>A patch on the ground: its colour out to r, then over soft metres into the ground's own.</summary>
+        void Patch(double x, double z, double r, int rgb, double soft, double y = .02, double rough = .03, int inner = -1)
+        {
+            const int n = 40; int mid = Flat.Vertex(x, y, z, 0, 1, 0, inner >= 0 ? inner : rgb), at = Flat.Count; double a0 = R(0, 6);
+            for (int i = 0; i < n; i++)
+            {
+                double a = i * Tau / n, w = 1 + rough * (Math.Sin(a * 3 + a0) + .7 * Math.Sin(a * 5 + a0 * 2)), c = Math.Cos(a), s = Math.Sin(a), o = r * w + soft; Flat.Vertex(x + c * r * w, y, z + s * r * w, 0, 1, 0, rgb);
+                double ox = x + c * o, oz = z + s * o; Flat.Vertex(ox, soft > 0 ? .008 : y, oz, 0, 1, 0, soft > 0 ? ground(ox, oz) : rgb);
+            }
+            for (int i = 0; i < n; i++) { int a = at + i * 2, b = at + (i + 1) % n * 2; Flat.Tri(mid, b, a); Flat.Tri(a, b, a + 1); Flat.Tri(b, b + 1, a + 1); }
+        }
+        /// <summary>A strip along x, wide in its own colour, then fading into the ground on both sides.</summary>
+        void Strip(double x0, double x1, double z, double half, int rgb, double soft, double y = .02, bool round = false)
+        {
+            int n = Math.Max(2, (int)((x1 - x0) / 1.2)), at = Flat.Count; double a0 = R(0, 6);
+            for (int i = 0; i <= n; i++)
+            {
+                double x = x0 + (x1 - x0) * i / n, w = half * (1 + .04 * Math.Sin(x * .9 + a0)); if (round) { double lim = Math.Sqrt(Math.Max(0, 25.2 * 25.2 - (half + soft) * (half + soft))); x = Math.Max(-lim, Math.Min(lim, x)); }
+                foreach (var (d, soil) in new[] { (-w - soft, true), (-w, false), (w, false), (w + soft, true) }) Flat.Vertex(x, soil ? .008 : y, z + d, 0, 1, 0, soil ? ground(x, z + d) : rgb);
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) { int a = at + i * 4 + k, b = a + 4; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+        }
+        static Shape Round(double r, double x = 0, double z = 0, double y = 0, double tall = 1, int n = 44)
+        {
+            var s = new Shape(); int mid = s.Vertex(x, y, z, 0, 1, 0, 0xffffff); for (int i = 0; i < n; i++) { double a = i * Tau / n; s.Vertex(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r * tall, 0, 1, 0, 0xffffff); }
+            for (int i = 0; i < n; i++) s.Tri(mid, mid + 1 + (i + 1) % n, mid + 1 + i); return s;
+        }
+        static Shape Slab(double x0, double x1, double z0, double z1, double y)
+        {
+            var s = new Shape(); int n = Math.Max(1, (int)((x1 - x0) / 2)); for (int i = 0; i <= n; i++) { double x = x0 + (x1 - x0) * i / n; s.Vertex(x, y, z0, 0, 1, 0, 0xffffff); s.Vertex(x, y, z1, 0, 1, 0, 0xffffff); }
+            for (int i = 0; i < n; i++) { int a = i * 2; s.Tri(a, a + 1, a + 2); s.Tri(a + 2, a + 1, a + 3); } return s;
+        }
+        void Water(double x, double z, double r, int rgb, double y) => Pools.Add((Round(r, x, z, y), rgb, false));
+        /// <summary>A ring on the ground, whole or in dashes, white until it is tinted.</summary>
+        static Shape Hoop(double r, double w, int dashes = 0, double part = .6, int kind = 0)
+        {
+            var s = new Shape(); int n = dashes > 0 ? dashes : 1, m = dashes > 0 ? 3 : 64; for (int d = 0; d < n; d++) Arc(s, 0, 0, 0, r - w / 2, r + w / 2, d * Tau / n, (dashes > 0 ? part : 1) * Tau / n, m, 0xffffff, kind); return s;
+        }
+        static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0)
+        {
+            int at = s.Count; for (int i = 0; i <= n; i++) { double a = from + span * i / n, c = Math.Cos(a), e = Math.Sin(a); s.Vertex(x + c * r0, y, z + e * r0, 0, 1, 0, rgb, 1, kind); s.Vertex(x + c * r1, y, z + e * r1, 0, 1, 0, rgb, 1, kind); }
+            for (int i = 0; i < n; i++) { int a = at + i * 2; s.Tri(a, a + 2, a + 1); s.Tri(a + 2, a + 3, a + 1); }
+        }
+        Shape Named(string name, Func<Shape> make) { if (!shapes.TryGetValue(name, out var s)) shapes[name] = s = make(); return s; }
+        Part Hoop(double x, double z, double r, double w, int dashes, int tint, double y = .045) => Put("hoop", Named("hoop" + r + "/" + w + "/" + dashes, () => Hoop(r, w, dashes)), x, y, z, 0, 1, tint, null, false);
+        int Dim(double k) => Look.Times(look.Grass, k * .84);
+        void Blob(double x, double y, double z, double r, int rgb, int kind = 0) => Effects.Ball(Air, x, y, z, r, rgb, kind);
+        void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb, int kind = 0) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz); Effects.Dart(Air, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, kind); }
+        /// <summary>Steam or smoke rising from a spot without end: n puffs, one after another.</summary>
+        void Wisp(double x, double y, double z, int n, double high, double size, double secs, int c0, int c1, int id)
+        {
+            for (int i = 0; i < n; i++) { double k = Frac(now / secs + (double)i / n + H(id)), a = H(id, i) * 6; Blob(x + Math.Sin(now * .8 + a) * .25 * k + (H(id, i + 9) - .5) * .5, y + high * k, z + Math.Cos(now * .7 + a) * .2 * k, size * (.5 + .8 * k) * Math.Min(1, (1 - k) * 3), Look.Mix(c0, c1, k)); }
+        }
+        /// <summary>Foam along an edge (straight, from one point to another): a white ribbon that swells and thins as the waves come and go.</summary>
+        void Froth(double x0, double z0, double x1, double z1, double y, double w)
+        {
+            double dx = x1 - x0, dz = z1 - z0, l = Math.Sqrt(dx * dx + dz * dz), nx = -dz / l, nz = dx / l; int n = Math.Max(2, (int)(l / .34)), at = Air.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                double u = i / (double)n, q = u * l, a = w * (.55 + .3 * Math.Sin(q * 2.1 + now * 1.3) + .25 * Math.Sin(q * 5.3 - now * 1.9)), b = w * (.5 + .3 * Math.Sin(q * 2.7 - now) + .2 * Math.Sin(q * 6.1 + now * 2.3)); double x = x0 + dx * u, z = z0 + dz * u;
+                Air.Vertex(x + nx * a, y, z + nz * a, 0, 1, 0, 0xffffff, 1, 2); Air.Vertex(x - nx * b, y, z - nz * b, 0, 1, 0, 0xffffff, 1, 2);
+            }
+            for (int i = 0; i < n; i++) { int a = at + i * 2; Air.Tri(a, a + 1, a + 2); Air.Tri(a + 2, a + 1, a + 3); Air.Tri(a, a + 2, a + 1); Air.Tri(a + 2, a + 3, a + 1); }
+        }
+        void Shore(double x, double z, double r, int reeds, int lilies)
+        {
+            Lay("stones", x, z, R(0, 6), r); for (int i = 0; i < reeds; i++) { double a = R(0, Tau), q = r + R(-.1, .5); Set("reeds" + i % 3, x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.15)); }
+            for (int i = 0; i < lilies; i++) { double a = R(0, Tau), q = r * Math.Sqrt(R(.2, .8)); Lay(i % 3 == 1 ? "lilyflower" : "lily", x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.2), 0xffffff, .07); }
+        }
+
+        /* ---- water and ice ---- */
+        void Waters()
+        {
+            foreach (var a in f.Fords) // a flooded saddle between the islands, falling off its open sides
+            {
+                double w = a.X1 - a.X0, l = a.Z1 - a.Z0, cx = (a.X0 + a.X1) / 2, cz = (a.Z0 + a.Z1) / 2; Stand.Box(cx, -7.3, cz, w, 13.6, l, look.Cliff, low: .5); Pools.Add((Slab(a.X0 - .1, a.X1 + .1, a.Z0, a.Z1, -.12), 0x35b4cc, false));
+                foreach (int s in new[] { -1, 1 })
+                {
+                    double x = s > 0 ? a.X1 : a.X0; for (int k = 0; k < 12; k++) { double z = a.Z0 + (k + .5) * l / 12, o = .16 + H(k) * .16; Stand.Box(x + s * o / 2, -6.9, z, o, 13.5, l / 12 + .02, Look.Mix(0x8fdbe6, 0xd6f4f8, H(k, 3)), shade: 1, low: .92); }
+                    int id = s;
+                    moves.Add((b, t) =>
+                    {
+                        Froth(x - id * .02, a.Z0, x - id * .02, a.Z1, -.1, .24);
+                        for (int k = 0; k < 26; k++) { double q = Frac(now * .75 + H(k, id)), y = -.2 - 13.4 * q * (.35 + .65 * q); Streak(x + id * (.3 + q * .3), y, a.Z0 + .4 + (l - .8) * H(k, id + 5), .06 * id, -1, 0, .9 + q, .07, 0xffffff); }
+                        for (int k = 0; k < 9; k++) { double q = Frac(now * .5 + H(k, id + 7)); Blob(x + id * (.7 + q * 1.3), Battle.WaterY + .2 + q * 1.4, a.Z0 + 1 + (l - 2) * H(k, id + 8), .75 * Math.Sin(q * Math.PI), 0xf2fcff); }
+                    });
+                }
+                for (int k = 0; k < 14; k++) { double x = R(a.X0 + .8, a.X1 - .8), z = R(-2.4, 2.4); Effects.Ball(Stand, x, -.12, z, R(.16, .34), Look.Mix(0xb9b3a6, look.Rock, .4), 0); } // stones one could step on
+                for (int k = 0; k < 8; k++) Set("reeds" + k % 3, (k % 2 == 0 ? -1 : 1) * R(5.4, 8.2), R(-3, 3), R(0, 6), 1, 1, 1, -.12);
+            }
+            foreach (var l in f.Lakes)
+            {
+                Patch(l.x, l.z, l.r + .7, 0xe6d3a0, .9, .02, .02); Water(l.x, l.z, l.r, Look.Mix(look.Water, 0x8fe6e0, .42), .045); Water(l.x, l.z, l.deep, Look.Times(look.Water, .8), .055); Shore(l.x, l.z, l.r, f.Whirl ? 5 : 16, f.Whirl ? 0 : 9);
+                if (!f.Whirl) Put("lip", Named("lip", () => Hoop(l.deep, .09)), l.x, .065, l.z, 0, 1, 0xdff6f8, null, false);
+            }
+            if (f.Whirl)
+            {
+                var foam = Put("foam", 0, 0, 0, 0, 1, 0xffffff, null, false); var arrows = Put("chevrons", 0, 0, 0, 0, 1, 0x6fc3de, null, false); Water(0, 0, .9, Look.Times(look.Water, .35), .075); // the eye
+                moves.Add((b, t) => { foam.Yaw = -.9 * now; arrows.Yaw = -.18 * now; for (int k = 0; k < 14; k++) { double q = Frac(now * .16 + H(k)), r = 4.8 * (1 - q) + .5, a = -now * .9 - 7 * q * q + H(k, 2) * 6; Blob(Math.Cos(a) * r, .1 - q * .05, Math.Sin(a) * r, .13 * (1 - q * .5), 0xffffff); } });
+            }
+            foreach (var m in f.Marsh)
+            {
+                Patch(m.X, m.Z, m.R + .35, 0x5e5236, .7, .02, .05); Water(m.X, m.Z, m.R, 0x4f8a6a, .045); Shore(m.X, m.Z, m.R, (int)(m.R * 3), (int)(m.R * 2.2)); if (m.R > 2.8) { double a = R(0, 6); Set("stump", m.X + Math.Cos(a) * m.R * .45, m.Z + Math.Sin(a) * m.R * .45, a, 1.15); }
+                int id = (int)(m.X * 7 + m.Z * 3); moves.Add((b, t) => { for (int k = 0; k < 2; k++) { double q = Frac(now * .4 + H(id, k)), i = Math.Floor(now * .4 + H(id, k)), a = H((int)i, id + k) * 6, r = m.R * .8 * H((int)i, k + 4); Blob(m.X + Math.Cos(a) * r, .04 + .05 * q, m.Z + Math.Sin(a) * r, .13 * Math.Sin(q * Math.PI), 0xa9cf8a); } }); // it bubbles
+            }
+            foreach (var p in f.Bush)
+            {
+                Patch(p.X, p.Z, p.R, Dim(.74), .7, .02, .05); int n = (int)(p.R * p.R * 1.15); int[] fruit = { 0xe0404e, 0x6a4a9e, 0xffffff };
+                for (int k = 0; k < n; k++)
+                {
+                    double r = Math.Sqrt((k + .5) / n) * (p.R - .35), a = k * 2.39996, s = R(.78, 1.05) * (1.05 - r / p.R * .3), x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r; int col = look.Leaves[k % look.Leaves.Length]; Stand.Add(Kit("puffbush"), x, -.05, z, R(0, 6), s, 1, 1, col);
+                    for (int j = 0; j < 3; j++) { double q = R(0, 6); Effects.Ball(Stand, x + Math.Cos(q) * s * .6, s * R(.6, 1.05), z + Math.Sin(q) * s * .6, .06, fruit[k % 3], 0); }
+                }
+            }
+            foreach (var a in f.Ice) // sea ice between the islands
+            {
+                double cz = (a.Z0 + a.Z1) / 2; Stand.Box((a.X0 + a.X1) / 2, -7.1, cz, a.X1 - a.X0, 13.9, a.Z1 - a.Z0, 0x9fcfe8, low: .55); Pools.Add((Slab(a.X0, a.X1, a.Z0, a.Z1, -.1), 0xa9dcf0, false)); Lay("floeice", 0, cz, 0, 1, 0xffffff, -.09); foreach (int s in new[] { -1, 1 }) Stand.Add(Kit("icicles"), s > 0 ? a.X1 + .1 : a.X0 - .1, -.05, cz, Math.PI / 2, 1);
+                for (int k = 0; k < 14; k++) { int s = k % 2 == 0 ? -1 : 1; double w = R(.7, 1.8); Stand.Box(s * (a.X1 + R(1.4, 7)), Battle.WaterY + .1, R(-7, 7), w, .4, w * R(.6, 1.1), 0xe6f5fb, R(0, 3)); }
+            }
+            foreach (var g in f.Geysers)
+            {
+                Patch(g.x, g.z, g.r + .35, 0xeee5cf, .9, .02, .06, 0xd8c8a2); Lay("sinter", g.x, g.z, R(0, 6), g.r); Water(g.x, g.z, g.r * .58, 0x35a8d8, .05); Pools.Add((Round(g.r * .2, g.x, g.z, .062), 0x1f4a60, false)); bool blew = false; int id = (int)(g.x * 3 + g.z * 5 + 40);
+                moves.Add((b, t) =>
+                {
+                    Wisp(g.x, .15, g.z, 3, 1.8, .2, 2.6, 0xf4f8fa, 0xffffff, id); if (t < 0) { blew = false; return; }
+                    double k = (t - g.ph) / Field.GeyserT, since = Frac(k) * Field.GeyserT, till = Field.GeyserT - since; bool past = t >= Field.GeyserT0 && t - since >= Field.GeyserT0 - 1e-6;
+                    if (t + till >= Field.GeyserT0 && till < 1.2) for (int i = 0; i < 7; i++) { double q = Frac(now * 2.2 + H(i, id)), a = H(i, id + 1) * 6, r = g.r * .5 * H(i, id + 2); Blob(g.x + Math.Cos(a) * r, .06 + q * .25, g.z + Math.Sin(a) * r, .2 * Math.Sin(q * Math.PI) * (1.6 - till), 0xeaf8fd); }
+                    if (past && since < 1.5) // the column of hot water, steam at its head
+                    {
+                        double up = Math.Min(1, since * 5) * Math.Min(1, (1.5 - since) * 2.2), high = 5.6 * up; for (int i = 0; i < 16; i++) { double q = Frac(now * 2.4 + i / 16.0); Blob(g.x + (H(i, 1) - .5) * .35 * (1 + q), high * q, g.z + (H(i, 2) - .5) * .35 * (1 + q), (.3 + .32 * q) * (.5 + .5 * up), i % 3 == 0 ? 0x9fdcf0 : 0xf4fcff); }
+                        for (int i = 0; i < 9; i++) { double a = i * .7 + now, q = Frac(now * 1.3 + H(i, 3)); Blob(g.x + Math.Cos(a) * (.3 + q * 1.5), high * (1 - q * q * .8), g.z + Math.Sin(a) * (.3 + q * 1.5), .3 * (1 - q) + .1, 0xffffff); }
+                        if (!blew) { blew = true; Fx?.Wave(g.x, .08, g.z, g.r * .6, g.r * 1.7, .5, 0xffffff, 0xd6eef6); Fx?.Shock(.18); }
+                    }
+                    else blew = false;
+                });
+            }
+            foreach (var s in f.Springs)
+            {
+                Patch(s.X, s.Z, s.R + .55, Look.Mix(Dim(.8), 0x3f9a4a, .35), 1, .02, .03); Water(s.X, s.Z, s.R, 0x2fa3ac, .045); Water(s.X, s.Z, s.R * .5, 0x1f7f98, .055); Shore(s.X, s.Z, s.R, 6, 10); var hoop = Hoop(s.X, s.Z, s.R + .75, .16, 28, 0x9ff0dc, .06); int[] petals = { 0xffffff, 0xffd1e6, 0xfff1a0, 0xc9b6ff };
+                for (int k = 0; k < 26; k++) { double a = R(0, 6.28), r = s.R + R(.7, 1.7); for (int j = 0; j < 3; j++) Effects.Ball(Stand, s.X + Math.Cos(a) * r + R(-.2, .2), .12, s.Z + Math.Sin(a) * r + R(-.2, .2), .07, petals[k % 4], 0); }
+                moves.Add((b, t) =>
+                {
+                    int own = -1; if (b != null) { int n = 0; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.Y < .6 && f.InSpring(u.X, u.Z)) n += u.Team == 0 ? 1 : -1; own = n > 0 ? 0 : n < 0 ? 1 : -1; } hoop.Tint = own < 0 ? 0x9ff0dc : Side(own);
+                    double q = Frac(now * .5); Arc(Air, s.X, .07, s.Z, .4 + q * 1.6, .47 + q * 1.6, 0, Tau, 24, 0xdffaf6); for (int k = 0; k < 16; k++) { double u = Frac(now * .35 + H(k)), a = H(k, 1) * 6.28, r = s.R * Math.Sqrt(H(k, 2)); Blob(s.X + Math.Cos(a) * r, .1 + u * 1.5, s.Z + Math.Sin(a) * r, .07 * Math.Sin(u * Math.PI), own < 0 ? 0xe8fff4 : 0x9ff5cc, 2); }
+                });
+            }
+            if (f.Tide)
+            {
+                Strip(-24.9, 24.9, 0, Field.TdW - .2, Look.Mix(0xe9d6a4, Dim(1), .15), .9, .018, true); Lay("wrack", 0, 0); var sea = new Shape(); double w = Field.TdW + .1;
+                for (int i = 0; i <= 26; i++) { double z0 = -w, x = -25.3 + 50.6 * i / 26; for (int s = 0; s < 2; s++) { double z = s == 0 ? z0 : w, lim = Math.Sqrt(25.4 * 25.4 - z * z); sea.Vertex(Math.Max(-lim, Math.Min(lim, x)), 0, z, 0, 1, 0, 0xffffff); } } for (int i = 0; i < 26; i++) { int a = i * 2; sea.Tri(a, a + 1, a + 2); sea.Tri(a + 2, a + 1, a + 3); }
+                Pools.Add((sea, Look.Mix(look.Water, 0x5fd0dc, .35), false)); int at = Pools.Count - 1; Level[at] = -.3;
+                moves.Add((b, t) =>
+                {
+                    double lv = t < 0 ? 0 : Field.TideLv(t), y = -.06 + lv * .24; Level[at] = lv > .01 ? y : -.5; if (lv < .03) return;
+                    foreach (int s in new[] { -1, 1 }) Froth(-25, s * w, 25, s * w, y + .02, .26 * lv); // the foam along both its edges
+                    for (int k = 0; k < 26; k++) { double u = Frac(now * .13 + H(k)), s = k % 2 == 0 ? 1 : -1, x = s * (24 - 22 * u), z = (H(k, 1) - .5) * 2 * (w - .6); Air.Box(x, y + .03, z, .12, .03, (.5 + H(k, 2) * 1.4) * Math.Sin(u * Math.PI) * lv, 0xffffff); } // crests running in from the sea
+                });
+            }
+            if (f.Thin)
+            {
+                var under = new Shape(); foreach (int i in Field.ThTiles) { double x = Field.ThX0 + i % Field.ThNX * Field.ThS - .12, z = Field.ThZ0 + i / Field.ThNX * Field.ThS - .12, w = Field.ThS + .24; int v = under.Vertex(x, .015, z, 0, 1, 0, 0xffffff); under.Vertex(x + w, .015, z, 0, 1, 0, 0xffffff); under.Vertex(x, .015, z + w, 0, 1, 0, 0xffffff); under.Vertex(x + w, .015, z + w, 0, 1, 0, 0xffffff); under.Tri(v, v + 2, v + 1); under.Tri(v + 1, v + 2, v + 3); }
+                Pools.Add((under, Look.Times(look.Water, .6), false)); Set("pondrim", 0, 0);
+                foreach (int i in Field.ThTiles)
+                {
+                    double x = Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS, z = Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS; int col = Look.Mix(0xd4ebf6, 0xffffff, H(i) * .7); var floe = Put("floe", x, .02, z, 0, 1, col, null, false); var crack = Put("crack", x, .02, z, H(i, 1) * 6, 1, 0xffffff, null, false); var bits = Put("icebits", x, .03, z, H(i, 2) * 6, 1, 0xffffff, null, false); int was = 0;
+                    moves.Add((b, t) =>
+                    {
+                        int st = b == null ? 0 : b.ThinState(i); floe.Shown = st < 2; crack.Shown = st == 1; bits.Shown = st == 2; floe.Tint = st == 1 ? 0xb4d2e0 : col; bits.Yaw = H(i, 2) * 6 + now * .15; bits.Y = .03 + .012 * Math.Sin(now * 2 + i);
+                        if (st == 2 && was < 2) { Fx?.Wave(x, .06, z, .4, 1.7, .6, 0xffffff, 0xcfe9f6); for (int k = 0; k < 9; k++) Fx?.Bead(x + (H(k) - .5), .1, z + (H(k, 1) - .5), (H(k, 2) - .5) * 3, 2 + H(k, 3) * 2.5, (H(k, 4) - .5) * 3, .7, .14, .05, 0xf4fcff, 0xbfe6f2, 9); } was = st;
+                    });
+                }
+            }
+        }
+        /// <summary>How high pool i stands now, for those that move (by its place in Pools).</summary>
+        public readonly Dictionary<int, double> Level = new Dictionary<int, double>();
+
+        /* ---- fire ---- */
+        /// <summary>A fire: one tongue in the middle, smaller ones licking up round it, each bright at the foot and darker towards the tip.</summary>
+        void Flame(double x, double y, double z, double size, int outer, int inner)
+        {
+            int id = (int)(x * 13 + z * 7); Tongue(x, y, z, .62 * size, 1.75 * size * (1 + .1 * Math.Sin(now * 9 + id)), outer, inner, id);
+            for (int i = 0; i < 4; i++) { double a = i * Tau / 4 + .5 + id, u = Frac(now * 1.5 + i * .29), r = .4 * size; Tongue(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r, .34 * size * (1.1 - u * .5), size * (.5 + .6 * u), outer, inner, id + i * 2 + 1); }
+        }
+        static readonly double[] Lick = { .55, .92, 1, .84, .56, .27, 0 };
+        void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id)
+        {
+            const int n = 7; int at = Air.Count; for (int k = 0; k < Lick.Length; k++)
+            {
+                double u = k / (Lick.Length - 1.0), sx = Math.Sin(now * 6 - u * 4 + id) * .26 * u * r, sz = Math.Cos(now * 5 - u * 4 + id) * .26 * u * r, w = Lick[k] * r; int col = Look.Mix(inner, outer, Clamp(u * 1.7 - .25));
+                for (int i = 0; i < n; i++) { double a = i * Tau / n + u * 1.2 + now * .6; Air.Vertex(x + sx + Math.Cos(a) * w, y + h * u, z + sz + Math.Sin(a) * w, Math.Cos(a), .3, Math.Sin(a), col, 1, 2); }
+            }
+            for (int k = 0; k + 1 < Lick.Length; k++) for (int i = 0; i < n; i++) { int a = at + k * n + i, b = at + k * n + (i + 1) % n; Air.Tri(a, a + n, b); Air.Tri(b, a + n, b + n); }
+        }
+        void Fire()
+        {
+            foreach (var l in f.Lava)
+            {
+                Strip(l.X0 - .4, l.X1 - .7, 0, l.Z1 + .1, Look.Mix(Dim(.7), 0xff6a1a, .5), 1.7, .02, true); var q = new Shape(); double[][] fall = { new[] { 25.62, 0, 2.15 }, new[] { 25.45, -.55, 2.1 }, new[] { 20.5, -5.6, 1.85 }, new[] { 15.78, -10.6, 1.5 }, new[] { 12.78, -12.3, 1.3 }, new[] { 9.8, -14.05, 1.1 } }; int row = 0;
+                void Row(double x, double y, double w, double nx, double ny) { q.Vertex(x, y, -w, nx, ny, 0, 0xffffff); q.Vertex(x, y, w, nx, ny, 0, 0xffffff); if (row++ > 0) { int a = q.Count - 4; q.Tri(a, a + 1, a + 2); q.Tri(a + 2, a + 1, a + 3); } }
+                for (double x = l.X0; x < 25.4; x += 1.5) Row(x, .045, l.Z1 * (x < l.X0 + 1 ? .7 : 1), 0, 1); foreach (var p in fall) Row(p[0] + .25, p[1] + (p[1] == 0 ? .045 : 0), p[2], .7, .7); Pools.Add((q, 0xff5a14, true));
+                Set("vent", l.X0 - 1.4, 0); for (double x = l.X0 + 2.4; x < 24; x += 5) foreach (int s in new[] { -1, 1 }) Set("bank", x, s * (l.Z1 + .12), s > 0 ? 0 : Math.PI);
+                moves.Add((b, t) =>
+                {
+                    for (int k = 0; k < 12; k++) { double u = Frac(now * .45 + H(k)), n = Math.Floor(now * .45 + H(k)), x = l.X0 + 1 + (l.X1 - l.X0 - 3) * H((int)n, k), z = (H((int)n, k + 40) - .5) * 3.4; Blob(x, .03 + u * .06, z, .32 * Math.Sin(u * Math.PI), u < .8 ? 0xffb03a : 0xffe890, 2); if (k % 2 == 0) Blob(x + .1, .2 + u * 1.7, z, .06 * (1 - u), 0xffc24a, 2); }
+                    Wisp(l.X0 - 1.4, 1.3, 0, 5, 3, .38, 3.4, 0x6a5f5a, 0xa89f98, 3); Wisp(10.5, Battle.WaterY + .2, 0, 6, 3.4, .7, 3, 0xffffff, 0xe8f0f2, 5);
+                });
+            }
+            if (f.Braz) foreach (var (x, z) in Field.BrP)
+                {
+                    Patch(x, z, 1.3, Look.Mix(Dim(.8), 0x7a6a58, .5), .8, .02, .05); Set("brazier", x, z, R(0, 6)); Hoop(x, z, Field.BrR, .13, 22, 0xffa040); int id = (int)(x * 3 + z);
+                    moves.Add((b, t) => { Flame(x, 1.6, z, 1, 0xf4511a, 0xffe47a); for (int k = 0; k < 5; k++) { double u = Frac(now * .6 + H(k, id)); Blob(x + Math.Sin(now + k * 2 + id) * .35 * u + (H(k, 2) - .5) * .5, 2.1 + u * 2, z + Math.Cos(now + k) * .3 * u, .065 * (1 - u), k % 2 == 0 ? 0xff9a2a : 0xffe06a, 2); } });
+                }
+            if (f.Altar)
+            {
+                Patch(0, 0, 2.5, Look.Mix(Dim(.85), 0xa49c90, .5), 1.1, .02, .04); Set("altar", 0, 0); var hoop = Hoop(0, 0, Field.AltR, .14, 0, 0xfff0c0); var runes = Put("runes", 0, 0, 0, 0, 1, 0xffe08a, null, false); int was = -1;
+                moves.Add((b, t) =>
+                {
+                    var (p, own) = b == null ? (0, -1) : b.AltarState; int lit = own < 0 ? 0xffe08a : own == 0 ? 0x5b93ff : 0xff6a55; Flame(0, 2.25, 0, own < 0 ? .8 : 1.15, own < 0 ? 0xffa83a : lit, own < 0 ? 0xfff6c8 : Look.Mix(lit, 0xffffff, .75)); runes.Tint = lit; hoop.Tint = own < 0 ? 0xfff0c0 : lit;
+                    if (Math.Abs(p) > .02) Arc(Air, 0, .06, 0, Field.AltR - .32, Field.AltR + .32, -Math.PI / 2, Tau * Math.Abs(p) * (p > 0 ? 1 : -1), 40, p > 0 ? 0x5b93ff : 0xff6a55, 2); // how far round its side has filled it
+                    if (own >= 0 && own != was) { Fx?.Wave(0, .1, 0, 1, Field.AltR, .6, Look.Mix(lit, 0xffffff, .4), lit); Fx?.Spark(0, 2.9, 0, 1.3, 0xffffff, lit); } was = own;
+                    if (own >= 0) foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && u.Team == own && !u.Under && u.Inside == null) { double q = Frac(now * .8 + H(u.GetHashCode() & 1023)); Blob(u.X + Math.Sin(q * 9) * .3, u.Y + Fighter.HeadH(u) * (.4 + q * .8), u.Z + Math.Cos(q * 9) * .3, .06 * (1 - q), Look.Mix(lit, 0xffffff, .4), 2); }
+                });
+            }
+        }
+
+        /* ---- stone, wood and iron ---- */
+        void Machines()
+        {
+            if (f.Wall)
+            {
+                double r = f.Circles[0].R; Set("arena", 0, 0); int sand = 0xd9c18c, rake = 0xcbb07a; Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, 0xb98a5a); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
+            }
+            if (f.Wind)
+            {
+                var sails = new List<Part>(); foreach (var (x, z, yaw) in Mills) { Set("mill", x, z, yaw); sails.Add(Put("sails", x + Math.Sin(yaw) * 1.5, 3.4, z + Math.Cos(yaw) * 1.5, yaw)); } double turn = 0;
+                moves.Add((b, t) =>
+                {
+                    var (dir, s) = t < 0 ? (1, 0) : Field.WindAt(t); turn += dt * (.7 + s * 6); foreach (var q in sails) q.Roll = -turn; if (s < .05) return;
+                    for (int k = 0; k < 46; k++) { double u = Frac(now * .75 + H(k)), n = Math.Floor(now * .75 + H(k)), x = dir * (-16 + 32 * u), z = -21 + 42 * H((int)n, k), y = .4 + 3.4 * H((int)n, k + 50) + .3 * Math.Sin(u * 7 + k); if (k % 5 == 0) Blob(x, y, z, .11 * s, look.Leaves[k % look.Leaves.Length]); else Streak(x, y, z, dir, .1 * Math.Cos(u * 7 + k), 0, 1.1 * s, .035 * s, 0xffffff); }
+                });
+            }
+            if (f.Fog)
+            {
+                (double x, double z, double cx, double cz) Rim(double deg, double m) { double a = deg * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a), r = 30; while (r > 5 && !f.Circles.Any(o => (r * c - o.X) * (r * c - o.X) + (r * s - o.Z) * (r * s - o.Z) < (o.R - m) * (o.R - m))) r -= .2; return (r * c, r * s, c, s); }
+                foreach (double d in new[] { 145.0, 180, 215, 250, 290, 325 }) { var (x, z, c, s) = Rim(d, 1.8); Set("lamp", x, z, Math.Atan2(s, -c), 1.15); double lx = x - c * .74, lz = z - s * .74; Patch(lx, lz, .3, Look.Mix(Dim(1), 0xffe0a0, .4), 2.2, .02); int id = (int)d; moves.Add((b, t) => { for (int k = 0; k < 4; k++) { double a = now * (.9 + .3 * k) * (k % 2 == 0 ? 1 : -1) + k * 1.6 + id, r = .5 + .25 * Math.Sin(now * 1.3 + k); Blob(lx + Math.Cos(a) * r, 2.05 + .3 * Math.Sin(a * 1.7), lz + Math.Sin(a) * r, .04, 0xfff0b0, 2); } }); }
+                for (double d = 8; d < 360; d += 15) { var (x, z, c, s) = Rim(d + R(-4, 4), .7); if (d > 40 && d < 125 && d % 2 < 1) Set("reeds1", x, z, R(0, 6)); else { Set("reeds" + (int)(d / 15) % 3, x, z, R(0, 6), 1.1); Set("reeds2", x + R(-.6, .6), z + R(-.6, .6), R(0, 6)); } }
+                foreach (var (x, z, y) in Menhirs) Set("menhir", x, z, y, 1.1);
+                moves.Add((b, t) =>
+                {
+                    for (int k = 0; k < 26; k++) // low mist creeping over the grass: paler in the middle, the ground's own colour at the edge
+                    {
+                        double u = Frac(now * .02 + H(k)), x = -28 + 56 * u, z = -20 + 40 * H(k, 1) + 2 * Math.Sin(u * 9 + k), l = 2.2 + 2.4 * H(k, 2), w = .7 + .6 * H(k, 3), how = .5 * Math.Sin(u * Math.PI); if (!f.OnGround(x - l, z) || !f.OnGround(x + l, z) || !f.OnGround(x, z - w) || !f.OnGround(x, z + w)) continue;
+                        const int n = 16; int mid = Air.Vertex(x, .05 + k * .001, z, 0, 1, 0, Look.Mix(ground(x, z), 0xe8f0f0, how)); for (int i = 0; i < n; i++) { double a = i * Tau / n, q = 1 + .12 * Math.Sin(a * 3 + k), px = x + Math.Cos(a) * l * q, pz = z + Math.Sin(a) * w * q; Air.Vertex(px, .05 + k * .001, pz, 0, 1, 0, ground(px, pz)); }
+                        for (int i = 0; i < n; i++) Air.Tri(mid, mid + 1 + (i + 1) % n, mid + 1 + i);
+                    }
+                });
+            }
+            for (int g = 0; g < f.Rings.Length; g++) // the land that falls away, ring by ring, arc by arc
+            {
+                var ring = f.Rings[g]; for (int k = 0; k < Field.CrN; k++)
+                {
+                    double a0 = ring.off + k * Tau / Field.CrN, a1 = a0 + Tau / Field.CrN, mid = (a0 + a1) / 2, rm = (ring.r0 + ring.r1) / 2, cx = Math.Cos(mid) * rm, cz = Math.Sin(mid) * rm, at = ring.t + k * Field.CrStep; var p = Put("arc", Sector(ring.r0 + .03, ring.r1 - .03, a0 + .004, a1 - .004, cx, cz, g * 7 + k), cx, 0, cz); int id = g * 6 + k; bool fell = false;
+                    moves.Add((b, t) =>
+                    {
+                        double left = at - t; p.Shown = true; p.At(cx, 0, cz); p.Tilt = p.Roll = 0; if (t < 0 || left > 2.5) { fell = false; return; }
+                        if (left > 0) { double s = .03 * (1 - left / 2.5); p.X += s * Math.Sin(now * 47 + id); p.Z += s * Math.Cos(now * 41 + id); p.Y = -s * 2; if (dt > 0 && H((int)(now * 60), id) < .25) { double a = a0 + (a1 - a0) * H((int)(now * 60), id + 9), r = H((int)(now * 60), id + 5) < .5 ? ring.r0 : ring.r1; Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .8, 0, .6, .12, .3, Fx.Dust, Fx.Dust); } return; }
+                        if (!fell) { fell = true; Fx?.Shock(.3); for (int i = 0; i < 9; i++) { double a = a0 + (a1 - a0) * i / 8.0; Fx?.Bead(Math.Cos(a) * ring.r0, 0, Math.Sin(a) * ring.r0, Math.Cos(a) * .8, 1, Math.Sin(a) * .8, .9, .3, .55, Fx.Dust, Fx.Dust, 0, 1.5); } }
+                        double q = -left; p.Y = -.5 * 13 * q * q; double lean = Math.Min(.7, q * .5); p.Roll = -lean * Math.Cos(mid); p.Tilt = lean * Math.Sin(mid); if (p.Y < -17) p.Shown = false;
+                    });
+                }
+            }
+            for (int i = 0; i < f.Pads.Length; i++)
+            {
+                var q = f.Pads[i]; Patch(q.X, q.Z, q.R + .2, Dim(.72), .8, .02, .04); var p = Put("pad" + i % 3, q.X, 0, q.Z, i * 1.3, q.R / 2); double sq = 0;
+                moves.Add((b, t) =>
+                {
+                    if (b != null) foreach (var u in b.Fighters) if (!u.Dead && u.Arc != null && u.Y > .02 && u.Y < 1.6 && sq < .55 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R * 1.2) { sq = 1; Fx?.Wave(q.X, .3, q.Z, q.R * .8, q.R * 1.5, .35, 0xffffff, 0xf4e0d0); }
+                    sq = Math.Max(0, sq - dt * 2.2); double k = Math.Sin(sq * Math.PI * 2.5) * sq, s = q.R / 2, br = 1 + .015 * Math.Sin(now * 1.8 + q.X); p.SX = p.SZ = s * (1 + k * .12) / br; p.SY = s * (1 - k * .4) * br;
+                });
+            }
+            foreach (var k in f.Kegs)
+            {
+                var ks = new Part[3]; int i = Array.IndexOf(f.Kegs, k); for (int j = 0; j < 3; j++) { double a = j * 2.094 + i * .9 + .5; ks[j] = Put("keg", k.x + Math.Cos(a) * .5, 0, k.z + Math.Sin(a) * .5, i * 1.9 + j * 2.3); } bool was = false; var black = Put("scorch", Named("scorch", () => { var s = new Shape(); Arc(s, 0, 0, 0, 0, 1.3, 0, Tau, 18, 0x2a2420); for (int a = 0; a < 9; a++) Arc(s, 0, .002, 0, 1, 1.9 + .4 * H(a), a * .7, .3, 1, 0x3a322c); return s; }), k.x, .03, k.z, i, 1, 0xffffff, null, false);
+                moves.Add((b, t) =>
+                {
+                    bool lit = false, gone = false; if (b != null) foreach (var s in b.KegStacks) if (s.x == k.x && s.z == k.z) { lit = s.lit; gone = s.gone; } black.Shown = gone;
+                    for (int j = 0; j < 3; j++) { ks[j].Shown = !gone; ks[j].Size(lit ? 1 + .07 * Math.Sin(now * 40) : 1); ks[j].Tilt = lit ? .06 * Math.Sin(now * 31 + j) : 0; if (lit && !gone) { double a = now * 50 + j * 2; Blob(ks[j].X + .12 * Math.Cos(a), 1.2 + .1 * Math.Sin(a * 1.3), ks[j].Z + .12 * Math.Sin(a), .11, 0xffe070, 2); Streak(ks[j].X, 1.2, ks[j].Z, Math.Cos(a), 1, Math.Sin(a), .28, .03, 0xffa030, 2); } }
+                    if (gone && !was) Fx?.Blast(k.x, .2, k.z, Field.KegR * .85, 0xffb02e, 0x6a625a, true); was = gone;
+                });
+            }
+            for (int i = 0; i < f.Traps.Length; i++)
+            {
+                int n = i; var q = f.Traps[i]; var cov = Put("pitcover", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); var hole = Put("pithole", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); bool was = false;
+                moves.Add((b, t) => { bool open = b != null && b.PitCovers.ElementAt(n).open; cov.Shown = !open; hole.Shown = open; if (open && !was) { Fx?.Puff(q.x, .2, q.z, 8, 1.7, .2, 0xd9b45a, 1.4); Fx?.Wave(q.x, .08, q.z, .6, 1.9, .4, 0xd9b45a, 0x8a6a42); } was = open; });
+            }
+            for (int i = 0; i < f.Crys.Length; i++)
+            {
+                int n = i; var q = f.Crys[i]; Patch(q.x, q.z, .5, Look.Mix(Dim(1), 0xffe27a, .55), 1.1, .02, .06); Set("crysrock", q.x, q.z, i * 1.3, 1.2); var gem = Put("crysgem", q.x, 1.3, q.z, 0, 1.25, 0xffffff, null, false); Fighter had = null;
+                moves.Add((b, t) =>
+                {
+                    var by = b == null ? null : b.Crystals.ElementAt(n).by; gem.Yaw = i * 1.3 + now * .9; if (by == null) { gem.Shown = true; gem.Size(1.25); gem.At(q.x, 1.35 + Math.Sin(now * 2 + n) * .1, q.z); for (int k = 0; k < 4; k++) { double u = Frac(now * .4 + H(k, n)), a = H(k, n + 5) * 6 + now; Blob(q.x + Math.Cos(a) * .6, .4 + u * 1.8, q.z + Math.Sin(a) * .6, .055 * Math.Sin(u * Math.PI), 0xfff2a0, 2); } }
+                    else { gem.Shown = !by.Dead && !by.Removed && !by.Under && by.Inside == null; gem.Size(.42); gem.At(by.X, by.Y + Fighter.HeadH(by) * 1.2 + .45 + .05 * Math.Sin(now * 3), by.Z); gem.Yaw = now * 2.2; if (had == null) { Fx?.Spark(q.x, 1.4, q.z, 1.2, 0xffffff, 0xffd84a); Fx?.Wave(q.x, .1, q.z, .4, 2.2, .5, 0xffe27a, 0xffd84a); } }
+                    had = by;
+                });
+            }
+            for (int i = 0; i < f.Towers.Length; i++)
+            {
+                int n = i; var q = f.Towers[i]; double back = q.team == 0 ? Math.PI : 0; Patch(q.x, q.z, 1.4, Look.Mix(Dim(.8), 0x9a9184, .45), .9, .02, .05); Set("tower" + q.team, q.x, q.z, back); Hoop(q.x, q.z, Field.WtR, .1, 44, Side(q.team)); var bow = Put("bow", q.x, 3.5, q.z, back); var bolt = Put("bolt", 0, 0, 0, 0, 1, 0xffffff, null, false); double yaw = back;
+                moves.Add((b, t) =>
+                {
+                    bolt.Shown = false; if (b == null) { bow.Yaw = yaw = back; return; } var s = b.FieldTowers.ElementAt(n); if (s.last == null) return; double tx = s.last.X, tz = s.last.Z, ty = s.last.Y + .9, want = Math.Atan2(tx - q.x, tz - q.z), d = Math.IEEERemainder(want - yaw, Tau); yaw += d * Math.Min(1, dt * 14); bow.Yaw = yaw;
+                    double e = (t - s.at) / .2; if (e >= 0 && e < 1) { double sx = q.x + Math.Sin(want) * .7, sz = q.z + Math.Cos(want) * .7; bolt.Shown = true; bolt.At(sx + (tx - sx) * e, 3.6 + (ty - 3.6) * e, sz + (tz - sz) * e); bolt.Yaw = want; bolt.Tilt = Math.Atan2(3.6 - ty, Math.Sqrt((tx - sx) * (tx - sx) + (tz - sz) * (tz - sz))); }
+                });
+            }
+            if (f.Spires) { int i = 0; foreach (var (x, z) in Field.SpP) { Patch(x, z, 1, Look.Mix(Dim(.85), 0xb8693c, .5), .9, .02, .06); Set("spire" + i % 4, x, z, i * 1.37, 1, .92 + .2 * H(i)); i++; } }
+            if (f.Hives) for (int i = 0; i < Field.HvP.Length; i++)
+                {
+                    int n = i; var (x, z) = Field.HvP[i]; Patch(x, z, .8, Look.Mix(Dim(.8), 0xc9a24a, .35), .9, .02, .05); Set("hive", x, z, .25 - i * .25); var hoop = Hoop(x, z, Field.HvR, .14, 26, 0xffd23f);
+                    moves.Add((b, t) =>
+                    {
+                        bool mad = b != null && b.HiveSwarming(n); double hot = b == null ? 0 : b.HiveAnger(n); hoop.Tint = mad ? 0xe8402a : hot > .66 ? 0xff8a2a : hot > .33 ? 0xffb035 : 0xffd23f; int bees = mad ? 34 : 6 + (int)(hot * 8); double wide = mad ? Field.HvR : 1.15;
+                        for (int j = 0; j < bees; j++)
+                        {
+                            double way = j % 2 == 0 ? -1 : 1, a = now * (2 + j % 5 * .6) * way + j * 2.4, r = wide * (mad ? .15 + .85 * Frac(j * .37) : .75 + .25 * Frac(j * .37)), y = (mad ? .4 + 1.6 * Frac(j * .61) : 1.2 + .8 * Frac(j * .61)) + Math.Sin(now * 7 + j) * .15, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r, dx = -Math.Sin(a) * way, dz = Math.Cos(a) * way;
+                            Effects.Ball(Air, px, y, pz, .085, 0xffcf3a, 0); Effects.Ball(Air, px - dx * .08, y, pz - dz * .08, .07, 0x3a2c16, 0); Air.Box(px, y + .09, pz, .2, .012, .07, 0xffffff, a, .5 * Math.Sin(now * 60 + j));
+                        }
+                    });
+                }
+            if (f.Cages) for (int i = 0; i < Field.CgP.Length; i++)
+                {
+                    int n = i; var (x, z) = Field.CgP[i]; Patch(x, z, 1.5, Look.Mix(Dim(.8), 0x8a6a4a, .45), .9, .02, .05); Set("cage", x, z); var gate = Put("gate", x, 0, z); var open = Put("gateopen", x, 0, z); var hoop = Hoop(x, z, Field.CgR, .14, 0, Pale); int was = -1;
+                    moves.Add((b, t) =>
+                    {
+                        int own = b == null ? -1 : b.CageOpen(n); var (tm, how) = b == null ? (-1, 0) : b.CageMeter(n); gate.Shown = own < 0; open.Shown = own >= 0; hoop.Tint = Side(tm); if (how > .02) Arc(Air, x, .055, z, Field.CgR - .36, Field.CgR - .08, -Math.PI / 2, Tau * Clamp(how), 30, Side(tm), 2);
+                        if (own >= 0 && was < 0) { Fx?.Puff(x, .2, z + 1.4, 7, 1.6, .18, Fx.Dust); Fx?.Spark(x + .5, 1, z + 1.1, .8, 0xffffff, 0xffd84a); } was = own;
+                    });
+                }
+            if (f.Turn)
+            {
+                Patch(0, 0, 2.2, Look.Mix(Dim(.8), 0x8d8a84, .4), 1, .02, .04); Set("hub", 0, 0); Lay("track", 0, 0, 0, 1, Dim(.72)); Lay("turnarrows", 0, 0); var beam = Put("beam", 0, 0, 0); moves.Add((b, t) => beam.Yaw = -Field.VtAng(Math.Max(0, t)));
+            }
+            if (f.Hglass)
+            {
+                Patch(0, 0, Field.HgR - .1, Look.Mix(Dim(1.05), 0xf6e2b4, .5), .25, .018, 0); Set("hourglass", 0, 0, .3); int ink = Look.Mix(Dim(.6), 0x6a5030, .4); Lay("clock", 0, 0, 0, 1, ink); var hand = Put("clockhand", 0, 0, 0, 0, 1, ink, null, false); moves.Add((b, t) => { hand.Yaw = -Tau * now / 60; for (int k = 0; k < 7; k++) Blob(0, 2.3 - Frac(now * 1.4 + k / 7.0) * .75, 0, .035, 0xe8ad4c); });
+            }
+            if (f.Portals) for (int i = 0; i < 2; i++)
+                {
+                    var (x, z) = Field.PtP[i]; Patch(x, z, 1.9, Look.Mix(Dim(.8), 0x6a4aa8, .4), .9, .02, .04); Set("portal", x, z); var swirl = Put("portalswirl", x, 0, z, 0, 1, 0xffffff, null, false); int id = i;
+                    moves.Add((b, t) => { swirl.Yaw = -1.6 * now; for (int k = 0; k < 10; k++) { double u = Frac(now * .4 + H(k, id)), a = k * 2.4 + now * 1.5 + u * 3, r = Field.PtR * (1 - u * .7); Blob(x + Math.Cos(a) * r, .1 + u * 2, z + Math.Sin(a) * r, .09 * Math.Sin(u * Math.PI), k % 2 == 0 ? 0xe4d8ff : 0xb88cff, 2); } });
+                }
+            if (f.Cannon) for (int i = 0; i < Field.CnP.Length; i++)
+                {
+                    int n = i; var (x, z) = Field.CnP[i]; Set("gunfloor", x, z, x < 0 ? 0 : Math.PI); double rest = Math.Atan2(-z, -x); var gun = Put("gun", x, .14, z, -rest); var hoop = Hoop(x, z, Field.CnR, .14, 0, 0xb0aca4); double was = -9;
+                    moves.Add((b, t) =>
+                    {
+                        gun.At(x, .14, z); if (b == null) { gun.Yaw = -rest; hoop.Tint = 0xb0aca4; was = -9; return; } var c = b.Cannons.ElementAt(n); hoop.Tint = c.own < 0 ? 0xb0aca4 : Side(c.own); double cos = Math.Cos(c.aim), sin = Math.Sin(c.aim), k = Math.Max(0, 1 - (t - c.fired) / .35), d = Math.IEEERemainder(-c.aim - gun.Yaw, Tau); gun.Yaw += d * Math.Min(1, dt * 10); gun.X -= cos * k * .4; gun.Z -= sin * k * .4;
+                        if (c.fired > was && c.fired > 0) { double mx = x + cos * 1.8, mz = z + sin * 1.8; Fx?.Spark(mx, 1.6, mz, .9, 0xfff6c0, 0xffb040); for (int j = 0; j < 9; j++) Fx?.Bead(mx, 1.6, mz, cos * (1 + H(j) * 3) + (H(j, 1) - .5), .4 + H(j, 2), sin * (1 + H(j) * 3) + (H(j, 3) - .5), .7 + H(j, 4) * .5, .2, .5, 0xffffff, 0xcfcac2, -.5, 2.5); Fx?.Shock(.25); } was = c.fired;
+                    });
+                }
+            if (f.Cannon)
+            {
+                var balls = Enumerable.Range(0, 4).Select(i => Put("ball", 0, 0, 0)).ToArray(); var fly = new List<(double x, double z)>();
+                moves.Add((b, t) =>
+                {
+                    foreach (var q in balls) q.Shown = false; if (b == null) { fly.Clear(); return; } int i = 0; var on = new List<(double x, double z)>(); foreach (var q in b.CannonBalls) { if (i >= 4) break; double u = Clamp(q.k), l = Math.Sqrt((q.x - q.x0) * (q.x - q.x0) + (q.z - q.z0) * (q.z - q.z0)), h = 1.5 + l * .18; on.Add((q.x, q.z)); var p = balls[i++]; p.Shown = true; p.At(q.x0 + (q.x - q.x0) * u, 1.6 * (1 - u) + 4 * h * u * (1 - u), q.z0 + (q.z - q.z0) * u); Arc(Air, q.x, .06, q.z, Field.CnAoe - .16, Field.CnAoe, 0, Tau, 30, 0xff6a4a, 2); }
+                    foreach (var q in fly) if (!on.Contains(q)) Fx?.Blast(q.x, .1, q.z, Field.CnAoe * .8, 0xffb02e, 0x7a7068, true); fly.Clear(); fly.AddRange(on);
+                });
+            }
+            if (f.Rocks)
+            {
+                Set("ridge", 0, 0); foreach (double lane in new[] { -Field.RkL, 0, Field.RkL })
+                {
+                    double end = Math.Sqrt(25.5 * 25.5 - lane * lane) - .4; Strip(Field.RkX0, end, lane, 1.05, Look.Mix(0x8f8168, Dim(.9), .35), .7, .02); var wait = Put("boulder", -27, 4.85, lane); double z = lane;
+                    moves.Add((b, t) => { double p = b == null ? 0 : b.BoulderComing(z), x = -27 + (Field.RkX0 + 27) * p * p; wait.At(x, Field.RkR + 3.6 * (1 - p * p), z); wait.Roll = -(x + 27) / Field.RkR; if (p > 0) { int col = Math.Sin(now * 14) > 0 ? 0xffb23a : 0xff7a2a; for (double q = -20; q < end - 1; q += 3) { Streak(q, .08, z - .55, 1, 0, .6, .75, .09, col, 2); Streak(q, .08, z + .55, 1, 0, -.6, .75, .09, col, 2); } } });
+                }
+                var roll = Enumerable.Range(0, 4).Select(i => Put("boulder", 0, 0, 0)).ToArray();
+                moves.Add((b, t) =>
+                {
+                    int i = 0; if (b != null) foreach (var (x, z) in b.Boulders) { if (i >= 4) break; double over = Math.Max(0, x - Math.Sqrt(25.5 * 25.5 - z * z) + Field.RkR * .5); var p = roll[i++]; p.At(x, Field.RkR - over * over * .9, z); p.Roll = -(x - Field.RkX0) / Field.RkR; p.Shown = p.Y > Battle.WaterY - 1; if (dt > 0 && over == 0 && H((int)(now * 60), i) < .5) Fx?.Bead(x - 1.1, .15, z + (H((int)(now * 60), 7) - .5) * 1.8, -1, .9, 0, .7, .22, .5, Fx.Dust, Fx.Dust, 0, 1.5); }
+                    for (; i < 4; i++) roll[i].Shown = false;
+                });
+            }
+            if (f.Draw)
+            {
+                Set("drawgates", 0, 0); double g = Field.DbGap; foreach (int side in new[] { 1, -1 })
+                {
+                    int s = side; var leaf = Put("leaf", 0, -.02, s * g, s > 0 ? 0 : Math.PI); var bell = Put("bell", 0, 3.45, s * (g + .35)); var chains = new[] { -1, 1 }.Select(x => (x, p: Put("chain", Named("chain", () => { var c = new Shape(); for (int k = 0; k < 14; k++) c.Box(0, (k + .5) / 14, 0, k % 2 == 0 ? .13 : .05, .085, k % 2 == 0 ? .05 : .13, 0x4a4850); return c; }), 0, 0, 0))).ToArray();
+                    moves.Add((b, t) =>
+                    {
+                        double lift = t < 0 ? 1 : Field.DbLift(t), a = 1.25 * lift; leaf.Tilt = a; double reach = g - .15, ly = -.02 + reach * Math.Sin(a) + .1 * Math.Cos(a), lz = s * g - s * reach * Math.Cos(a);
+                        foreach (var (x, p) in chains) { double tx = x * 2.5, ty = 3.15, tz = s * (g + .35), dx = tx - x * 2.4, dy = ty - ly, dz = tz - lz, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); p.At(x * 2.4, ly, lz); p.SY = l; p.Tilt = Math.Acos(Math.Max(-1, Math.Min(1, dy / l))); p.Yaw = Math.Atan2(dx, dz); }
+                        double ahead = t < 0 ? 0 : Field.DbLift(t + Field.DbWarn); bell.Tilt = t >= 0 && lift < .01 && ahead > .01 ? .5 * Math.Sin(now * 14 + s) : 0;
+                    });
+                }
+            }
+        }
+        /// <summary>A piece of the falling land: turf on top, ragged rock below, in the space of (cx, cz).</summary>
+        Shape Sector(double r0, double r1, double a0, double a1, double cx, double cz, int id)
+        {
+            var s = new Shape(); const int n = 12, m = 4; int rock = look.Cliff; for (int i = 0; i <= n; i++) for (int k = 0; k <= m; k++) { double a = a0 + (a1 - a0) * i / n, r = r0 + (r1 - r0) * k / m, x = Math.Cos(a) * r, z = Math.Sin(a) * r; s.Vertex(x - cx, 0, z - cz, 0, 1, 0, ground(x, z)); }
+            for (int i = 0; i < n; i++) for (int k = 0; k < m; k++) { int a = i * (m + 1) + k, b = a + m + 1; s.Tri(a, b, a + 1); s.Tri(a + 1, b, b + 1); }
+            double[] P(double r, double a, double y) => new[] { Math.Cos(a) * r - cx, y, Math.Sin(a) * r - cz };
+            for (int i = 0; i < n; i++)
+            {
+                double a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n;
+                double d0 = 1.6 + 1.7 * H(i + id * 13), d1 = 1.6 + 1.7 * H(i + 1 + id * 13); int ca = Look.Times(rock, .88 + .2 * H(i, id)), turf = Look.Times(look.Grass, .66);
+                foreach (var (r, inner) in new[] { (r0, true), (r1, false) }) { double ox = inner ? 60 * Math.Cos((a + b) / 2) : 0, oz = inner ? 60 * Math.Sin((a + b) / 2) : 0; ox -= cx; oz -= cz; void Side(double y0, double e0, double e1, int col, double low) { s.Facet(P(r, a, -y0), P(r, b, -y0), P(r, b, -e1), col, .9, .9, low, ox, -y0, oz); s.Facet(P(r, a, -y0), P(r, b, -e1), P(r, a, -e0), col, .9, low, low, ox, -y0, oz); } Side(0, .28, .28, turf, .8); Side(.28, d0, d1, ca, .45); }
+            }
+            foreach (double a in new[] { a0, a1 }) for (int k = 0; k < 3; k++) { double q0 = r0 + (r1 - r0) * k / 3, q1 = r0 + (r1 - r0) * (k + 1) / 3; double[] o = P((q0 + q1) / 2, (a0 + a1) / 2, -1); s.Facet(P(q0, a, 0), P(q1, a, 0), P(q1, a, -2.2), Look.Times(rock, .95), .85, .85, .5, o[0], o[1], o[2]); s.Facet(P(q0, a, 0), P(q1, a, -2.2), P(q0, a, -2.2), Look.Times(rock, .95), .85, .5, .5, o[0], o[1], o[2]); }
+            for (int i = 0; i < 14; i++) { double a = a0 + (a1 - a0) * (.06 + .88 * H(i, id + 3)), r = r0 + (r1 - r0) * (.15 + .7 * H(i, id + 4)); var p = P(r, a, 0); int col = Look.Times(look.Leaves[i % look.Leaves.Length], .9); for (int k = 0; k < 4; k++) { double q = H(i, k + 20) * 6, h = .3 + .3 * H(i, k + 30), w = .07; int v = s.Vertex(p[0] - Math.Sin(q) * w, 0, p[2] + Math.Cos(q) * w, 0, 1, 0, Look.Times(col, .8), .8); s.Vertex(p[0] + Math.Sin(q) * w, 0, p[2] - Math.Cos(q) * w, 0, 1, 0, Look.Times(col, .8), .8); s.Vertex(p[0] + Math.Cos(q) * .16, h, p[2] + Math.Sin(q) * .16, 0, 1, 0, Look.Mix(col, 0xfff3b0, .25)); s.Tri(v, v + 1, v + 2); } }
+            return s;
+        }
+
+        /* ---- the sky's doing ---- */
+        void Weather()
+        {
+            foreach (var q in f.Quick)
+            {
+                Patch(q.X, q.Z, q.R, 0xe2c284, .9, .02, .02, 0xb48e54); Lay("drift", q.X, q.Z, R(0, 6), q.R); var turn = Put("swirl", q.X, .03, q.Z, 0, q.R, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
+                {
+                    turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Bead(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, 0xe8c98a, 0xf0dcb0, 3);
+                });
+            }
+            if (f.Quick.Length > 2) { var a = f.Quick[0]; Set("wreck", a.X + 1.3, a.Z - 1.1, .4); a = f.Quick[1]; Set("ribs", a.X - 1.2, a.Z + .7, .4); a = f.Quick[2]; Set("ribs", a.X + 1, a.Z - .9, 2.2, .85); }
+            if (f.Meteor)
+            {
+                foreach (var (x, z, r) in Craters) { Patch(x, z, r * 1.25, Look.Mix(Dim(.8), 0x5d5a86, .6), .8, .015, .05); Set("crater", x, z, R(0, 6), r); }
+                var stars = Enumerable.Range(0, 3).Select(i => Put("star", 0, 0, 0, 0, 1, 0xffffff, null, false)).ToArray(); var due = new List<(double x, double z)>();
+                moves.Add((b, t) =>
+                {
+                    foreach (var s in stars) s.Shown = false; if (b == null) { due.Clear(); return; } int i = 0; var on = new List<(double x, double z)>();
+                    foreach (var s in b.StarsFalling)
+                    {
+                        if (i >= 3) break; double left = s.t - t, k = Clamp(left / Field.StarWarn), r = Field.StarR; on.Add((s.x, s.z)); Arc(Air, s.x, .07, s.z, r - .13, r + .05, 0, Tau, 36, 0xffc23a, 2); double q = r * k; Arc(Air, s.x, .075, s.z, Math.Max(0, q - .16), q, 0, Tau, 30, 0xfff2b0, 2); for (int a = 0; a < 4; a++) { double c = a * Tau / 4 + now * 2; Streak(s.x + Math.Cos(c) * (r + .5), .08, s.z + Math.Sin(c) * (r + .5), Math.Cos(c), 0, Math.Sin(c), .3, .08, 0xffc23a, 2); }
+                        var p = stars[i++]; if (left < .75) { p.Shown = true; double h = left * 26; p.At(s.x - h * .32, h + .4, s.z - h * .18); p.Roll = .31; p.Tilt = -.17; p.Yaw = 0; }
+                    }
+                    foreach (var q in due) if (!on.Contains(q)) { Fx?.Blast(q.x, .1, q.z, Field.StarR, 0xffd84a, 0x8a86b0, true); Fx?.Spark(q.x, .8, q.z, 1.6, 0xffffff, 0xffe066); } due.Clear(); due.AddRange(on);
+                });
+            }
+            if (f.Twister) for (int i = 0; i < 2; i++)
+                {
+                    int n = i; var body = Put("twist", 0, 0, 0); var bits = Put("twistbits", 0, 0, 0, 0, 1, 0xffffff, null, false);
+                    moves.Add((b, t) =>
+                    {
+                        var (x, z) = Field.TwPos(n, Math.Max(0, t)); body.At(x, 0, z); bits.At(x, .3 + .25 * Math.Sin(now * 2.3), z); body.Yaw = -now * 5; bits.Yaw = -now * 3.6; double s = 1 + .04 * Math.Sin(now * 6 + n); body.SX = body.SZ = s; body.Tilt = .07 * Math.Cos(now * 1.3 + n); body.Roll = .07 * Math.Sin(now * 1.7 + n * 2);
+                        for (int k = 0; k < 15; k++) { double u = Frac(now * .9 + H(k, n)), a = k * 2.4 - now * 4, r = .7 + u * 1.7; Blob(x + Math.Cos(a) * r, .12 + u * .55, z + Math.Sin(a) * r, .34 * Math.Sin(u * Math.PI), 0xdccba6); }
+                    });
+                }
+            if (f.Blizzard)
+            {
+                for (int k = 0; k < 40; k++) { double a = R(0, Tau), d = R(4, 23), x = Math.Cos(a) * d, z = Math.Sin(a) * d; if (Math.Abs(z) > 2.6 && Math.Abs(z) < 15.5 && Math.Abs(x) < 12.6) continue; int at = Stand.Count; double s = R(.7, 1.5); Effects.Ball(Stand, x, 0, z, s, k % 3 == 0 ? 0xe6eef6 : 0xf8fbfe, 0); for (int i = at; i < Stand.Count; i++) { Stand.Pos[i * 3] = (float)(x + (Stand.Pos[i * 3] - x) * 1.7); Stand.Pos[i * 3 + 1] *= .28f; } }
+                moves.Add((b, t) =>
+                {
+                    for (int k = 0; k < 230; k++) { double sp = .3 + .2 * H(k, 2), u = Frac(now * sp + H(k)), n = Math.Floor(now * sp + H(k)), x = -28 + 56 * u, z = -24 + 48 * H((int)n % 997, k) + 9 * u, y = 9 * Frac(H(k, 3) - u * .8); Streak(x, y, z, 1, -.25, .35, .35 + .5 * H(k, 4), .035 + .02 * H(k, 5), k % 4 == 0 ? 0xc4d6ea : 0xffffff); }
+                    if (b != null) foreach (var u in b.Fighters) if (u.Cold && !u.Dead && !u.Removed && u.IceT <= 0) { double y = u.Y + Fighter.HeadH(u) * 1.15 + .4, s = .3 + .04 * Math.Sin(now * 6 + u.X); for (int k = 0; k < 3; k++) { double a = now * 1.5 + k * 1.047; Air.Box(u.X, y, u.Z, s * 2, .06, .08, k == 0 ? 0xd9f1ff : 0x8fd0ff, a, kind: 2); } }
+                });
+            }
+            if (f.Storm)
+            {
+                for (int k = 0; k < 18; k++) { double a = R(0, Tau), d = R(3, 22), x = Math.Cos(a) * d, z = Math.Sin(a) * d; if (Math.Abs(z) > 2.6 && Math.Abs(z) < 15.5 && Math.Abs(x) < 12.6) continue; double s = R(.7, 1.5); Patch(x, z, s, Look.Times(ground(x, z), .75), .5, .012, .06); Pools.Add((Round(s * .9, x, z, .03, .75, 20), 0x6a86a4, false)); }
+                moves.Add((b, t) =>
+                {
+                    for (int k = 0; k < 260; k++) { double sp = 1.5 + .5 * H(k, 2), u = Frac(now * sp + H(k)), n = Math.Floor(now * sp + H(k)) % 997, x = -24 + 48 * H((int)n, k), z = -24 + 48 * H((int)n, k + 300), y = 13 * (1 - u); if (y < .7) { if (k % 4 == 0) Arc(Air, x, .05, z, .2, .27, 0, Tau, 9, 0xdfe8f4); continue; } Streak(x + u * 2.8, y, z, .22, -1, 0, .55, .022, 0xc9d8ec); }
+                    if (b == null) return; var next = b.LightningNext; if (next != null && !next.Dead) { double r = next.R + .45, q = now * 9; Arc(Air, next.X, .07, next.Z, r, r + .13, 0, Tau, 26, 0xffe066, 2); for (int k = 0; k < 3; k++) { double a = q + k * 2.1; Bolt(next.X + Math.Cos(a) * r, .3, next.Z + Math.Sin(a) * r, next.X + Math.Cos(a + 1) * r * .7, Fighter.HeadH(next) * 1.1, next.Z + Math.Sin(a + 1) * r * .7, 4, .25, .03, (int)(now * 18) + k); } }
+                    var (hit, at) = b.LightningLast; double e = t - at; if (hit == null || e < 0 || e > .34) return; double top = hit.Y + Fighter.HeadH(hit); int seed = (int)(at * 100); Bolt(hit.X + 2.2, top + 17, hit.Z - 4, hit.X, top, hit.Z, 10, 1.3, .17 * (1 - e / .34) + .03, seed); Bolt(hit.X + 1.4, top + 10, hit.Z - 2.3, hit.X - 3, top + 4, hit.Z - 3.4, 5, .8, .08 * (1 - e / .34) + .02, seed + 3); if (e < dt * 1.5) { Fx?.Spark(hit.X, top, hit.Z, 1.4, 0xffffff, 0xfff0a0); Fx?.Wave(hit.X, .08, hit.Z, .4, hit.R + 1.8, .4, 0xfff6c8, 0xffe066); Fx?.Shock(.45); }
+                });
+            }
+            foreach (var p in f.Poppies) // red poppies as far as the patch goes, on deeper green
+            {
+                Patch(p.X, p.Z, p.R, Dim(.78), .8, .02, .04); Flat.Add(Kit("poppies"), p.X, 0, p.Z, R(0, 6), p.R / 4.5, 1, 4.5 / p.R); int id = (int)(p.X * 3 + p.Z * 7);
+                moves.Add((b, t) => { for (int k = 0; k < 12; k++) { double u = Frac(now * .2 + H(k, id)), a = H(k, id + 1) * 6, r = p.R * Math.Sqrt(H(k, id + 2)); Blob(p.X + Math.Cos(a) * r + Math.Sin(now * .9 + k) * .4, .5 + u * 1.6, p.Z + Math.Sin(a) * r, .055 * Math.Sin(u * Math.PI), 0xffeeb0, 2); } });
+            }
+        }
+        /// <summary>A jagged bolt from one place to another.</summary>
+        void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int seed)
+        {
+            double px = x0, py = y0, pz = z0; for (int i = 1; i <= n; i++) { double k = i / (double)n, s = i == n ? 0 : wild; double x = x0 + (x1 - x0) * k + (H(seed, i) - .5) * 2 * s, y = y0 + (y1 - y0) * k + (H(seed, i + 20) - .5) * s * .6, z = z0 + (z1 - z0) * k + (H(seed, i + 40) - .5) * 2 * s; Streak((x + px) / 2, (y + py) / 2, (z + pz) / 2, x - px + 1e-6, y - py, z - pz, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz)) * .62, w, 0xfffbe0, 2); px = x; py = y; pz = z; }
+        }
+
+        /* ---- the living and the dead ---- */
+        void Beasts()
+        {
+            if (f.Flytrap) for (int i = 0; i < Field.FtP.Length; i++)
+                {
+                    int n = i; var (x, z) = Field.FtP[i]; Patch(x, z, 1, Look.Mix(Dim(.7), 0x6b5a3a, .5), 1, .02, .05); Set("trapplant", x, z, i); Lay("trapring", x, z); var head = Put("head", new Shape(), x, 2.2, z, 0, 1.45); var up = Put("trapup", -.3, 0, 0, 0, 1, 0xffffff, head); var low = Put("traplow", -.3, 0, 0, 0, 1, 0xffffff, head); double open = .6, bend = 0, yaw = -Math.PI / 2; bool was = false;
+                    moves.Add((b, t) =>
+                    {
+                        var (shut, face) = b == null ? (false, 0) : b.FlytrapState(n); double want = shut ? .06 + .1 * Math.Abs(Math.Sin(now * 9)) : .62 + .06 * Math.Sin(now * 2 + n), way = shut ? face : Math.PI / 2 + 1.2 * Math.Sin(now * .5 + n * 2); open += (want - open) * Math.Min(1, dt * (shut ? 18 : 4)); yaw += Math.IEEERemainder(-way - yaw, Tau) * Math.Min(1, dt * 9); bend += ((shut ? 1 : 0) - bend) * Math.Min(1, dt * 9);
+                        head.Yaw = yaw; head.At(x + Math.Cos(way) * .6 * bend, 2.2 - 1.05 * bend, z + Math.Sin(way) * .6 * bend); up.Roll = open; low.Roll = -open * .35; if (shut && !was) Fx?.Puff(head.X, 1.2, head.Z, 5, 1.2, .14, 0x8fd14f); was = shut;
+                    });
+                }
+            if (f.Quake)
+            {
+                Set("cracks", 0, 0); double was = -9;
+                moves.Add((b, t) =>
+                {
+                    if (b == null) { was = -9; return; } double at = b.QuakeAt, next = at < 0 ? Field.QkOff + Field.QkWarn : at + Field.QkCd; if (dt > 0 && next - t < Field.QkWarn && next > t) { double a = H((int)(now * 60)) * 6.28, r = 22 * Math.Sqrt(H((int)(now * 60), 1)); Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .7, 0, .5, .1, .24, Fx.Dust, Fx.Dust); Fx?.Shock(.12); }
+                    if (at > was && at > 0) { Fx?.Shock(1); for (int k = 0; k < 90; k++) { double a = k * 2.4, r = 21 * Math.Sqrt((k + .5) / 90); Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, (H(k) - .5) * 1.5, 1.6 + 1.6 * H(k, 1), (H(k, 2) - .5) * 1.5, .9, .12, .32, Fx.Dust, Fx.Dust, 0, 1.6); } } was = at;
+                });
+            }
+            if (f.Grave)
+            {
+                Set("graves", 0, 0); moves.Add((b, t) =>
+                {
+                    for (int k = 0; k < 14; k++) { double u = Frac(now * .12 + H(k)), n = Math.Floor(now * .12 + H(k)), x = -20 + 40 * H((int)n, k), z = (H((int)n, k + 20) - .5) * 6; Blob(x + Math.Sin(now + k) * .5, .3 + u * 1.5, z + Math.Cos(now * .8 + k) * .4, .075 * Math.Sin(u * Math.PI), 0x9dffcf, 2); }
+                    if (b != null) foreach (var c in b.Fighters) if (c.Dead && Battle.Stirs(c)) { double k = Clamp((c.DeadT - .2) / (Field.GvT - .2)), r = .3 + .7 * k; Arc(Air, c.X, .05, c.Z, r - .12, r, 0, Tau, 24, 0x7dffc0, 2); for (int i = 0; i < 5; i++) { double u = Frac(now * 1.2 + H(i)), a = i * 1.26 + now * 2; Blob(c.X + Math.Cos(a) * r * .8, u * 1.3, c.Z + Math.Sin(a) * r * .8, .1 * k * (1 - u), 0xb0ffd8, 2); } }
+                });
+            }
+            if (f.Lair) Dragon();
+        }
+        void Dragon()
+        {
+            Patch(0, 0, 3.4, Look.Mix(Dim(.6), 0x4a3a2c, .7), 2.6, .02, .06, 0x3a2e26); Set("lair", 0, 0); var hoop = Hoop(0, 0, Field.DrR, .16, 40, 0xff8a4a); var body = Put("drbody", 0, .92, 0, Math.PI / 2, 1.35); var neck = Put("drneck", 0, .85, 1.05, 0, 1, 0xffffff, body); var head = Put("drhead", 0, .02, 1.42, 0, 1, 0xffffff, neck); var eyes = Put("dreyes", 0, 0, 0, 0, 1, 0xffffff, head, false); var jaw = Put("drjaw", 0, -.13, .22, 0, 1, 0xffffff, head);
+            var wing = new[] { 1, -1 }.Select(s => (s, p: Put("drwing", .5 * s, 1, .4, 0, 1, 0xffffff, body))).ToArray(); double span = Math.Acos(Field.DrCone), yaw = Math.PI / 2, nk = .5, hd = -.42, jw = 0, wg = 0; bool burned = false;
+            var warn = Put("cone", Named("cone", () => { var s = new Shape(); for (int k = 0; k < 5; k++) Arc(s, 0, 0, 0, 1.6 + k * 1.1, 2.4 + k * 1.1, -span, span * 2, 14, 0xffffff, 2); return s; }), 0, .06, 0, 0, 1, 0xff7a2a, null, false);
+            moves.Add((b, t) =>
+            {
+                var (awake, fx, fz, wind) = b == null ? (false, 1, 0, false) : b.Dragon; double since = b == null ? 99 : t - b.DragonFireAt; bool fire = since >= 0 && since < .55;
+                double wy = Math.PI / 2, wn = .5, wh = -.42, wj = 0, ww = 0; if (awake || fire) { wy = Math.Atan2(fx, fz); wn = -.5; wh = .45; ww = .3; if (wind) { wn = -.8; wh = .35; wj = .25; ww = .8; } if (fire) { wn = -.05; wh = .35; wj = .6; ww = 1; } }
+                double k = Math.Min(1, dt * (fire ? 14 : 5)); yaw += Math.IEEERemainder(wy - yaw, Tau) * Math.Min(1, dt * 4); nk += (wn - nk) * k; hd += (wh - hd) * k; jw += (wj - jw) * k; wg += (ww - wg) * Math.Min(1, dt * 4); double breath = awake ? 0 : .02 * Math.Sin(now * 1.4);
+                body.Yaw = yaw; body.SY = 1.35 * (1 + breath); neck.Tilt = nk + breath; head.Tilt = hd; jaw.Tilt = jw; eyes.Shown = awake; foreach (var (s, p) in wing) { p.SX = s * (.32 + .68 * wg); p.Roll = s * (.2 + .25 * wg + (awake ? .06 * Math.Sin(now * 3) : 0)); p.Yaw = s * .5 * (1 - wg); }
+                hoop.Tint = awake ? Math.Sin(now * 8) > 0 ? 0xff6a2a : 0xff9a4a : 0xe8b48a; warn.Shown = wind; warn.Yaw = Math.Atan2(-fz, fx);
+                double reach = 1.35 * (1.05 + Math.Cos(nk) * 1.42 + .85), hx = Math.Sin(yaw) * reach, hz = Math.Cos(yaw) * reach, hy = .92 + 1.35 * (.85 - Math.Sin(nk) * 1.42);
+                if (!awake && !fire) { for (int i = 0; i < 3; i++) { double u = Frac(now * .4 + i / 3.0), s = (.1 + u * .17) * Math.Min(1, (1 - u) * 4), x = hx + u * .5 + Math.Sin(u * 6 + i) * .15, y = hy + .6 + u * 1.7; foreach (var (dx, dy, w, r) in new[] { (0, 1, 1.0, 0.0), (0, -1, 1.0, 0.0), (0, 0, 1.3, .8) }) Air.Box(x + dx * s, y + dy * s, hz + u * .2, s * 2 * w, s * .4, .05, 0xffffff, 0, 0, r, 1, 1, 2); } Wisp(hx, hy, hz, 2, .9, .1, 2.4, 0x9a9188, 0xc9c2ba, 11); }
+                else if (wind && dt > 0) for (int i = 0; i < 2; i++) Fx?.Bead(hx + (H((int)(now * 60), i) - .5) * .4, hy, hz + (H((int)(now * 60), i + 2) - .5) * .4, 0, .8, 0, .3, .12, .05, 0xffc24a, 0xff7a1a, 0, 0, 2);
+                if (fire && dt > 0) for (int i = 0, n = Math.Max(1, (int)(dt * 420)); i < n; i++) { int q = (int)(now * 60) * 7 + i; double a = (H(q) - .5) * 2 * span, v = 7 + 7 * H(q, 1), c = Math.Cos(a), s = Math.Sin(a), dx = fx * c - fz * s, dz = fx * s + fz * c; Fx?.Bead(hx, hy, hz, dx * v, -hy * 1.8, dz * v, .45 + .2 * H(q, 2), .18, .55 + .25 * H(q, 3), i % 3 == 0 ? 0xfff0a0 : 0xffb030, 0xe8401a, -1.5, 1.2, 2); }
+                if (fire && !burned) Fx?.Shock(.5); burned = fire;
+            });
+        }
+    }
+}
