@@ -34,12 +34,13 @@ namespace BattleSim.Core
         readonly Random rnd;
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow;
-        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8];
+        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8], wheel = new Pose[4];
         readonly Pose cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
         double? lx, lz;
+        double rolled; // how far the wheels have turned
         double blown, blownV, swayed, swayedV; // how far a cloak has been carried back and aside, and how fast it goes on
         int blow;
         bool dead, wolf;
@@ -56,7 +57,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) seg[i] = P("seg" + i); for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape");
+            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i);
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -204,7 +205,7 @@ namespace BattleSim.Core
             double sq = Hit * .1; body.Size(1 + sq * .5, 1 - sq, 1 + sq * .5);
             if (rig == "human") Human(f, dt);
             else if (rig == "rider") Rider(f, dt);
-            else if (rig == "engine") Engine(f);
+            else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f); }
             else Beast(f, dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
         }

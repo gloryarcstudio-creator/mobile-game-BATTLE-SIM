@@ -143,7 +143,26 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double run = 0;
                 for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); run = Math.Max(run, mo.Bones[c].RX); }
                 var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 300; i++) { still.Step(null, 1 / 60.0); if (i > 120) { low = Math.Min(low, still.Bones[c].RX); high = Math.Max(high, still.Bones[c].RX); } }
-                TestContext.WriteLine($"{k}: {run:0.00} at a run, {low:0.00} to {high:0.00} at rest"); if (k != "banner") Assert.That(run, Is.InRange(.2, 1.3), k); // the banner walks behind the others, alone he stands Assert.That(low, Is.GreaterThan(-.06), k); Assert.That(high, Is.LessThan(.15), k);
+                TestContext.WriteLine($"{k}: {run:0.00} at a run, {low:0.00} to {high:0.00} at rest"); if (k != "banner") Assert.That(run, Is.InRange(.2, 1.3), k); // the banner walks behind the others, alone he stands
+                Assert.That(low, Is.GreaterThan(-.06), k); Assert.That(high, Is.LessThan(.15), k);
+            }
+        }
+
+        /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
+        [Test]
+        public void WheelsRollWithTheGround()
+        {
+            foreach (var k in new[] { "catapult", "ballista" })
+            {
+                var m = models[k]; int w = m.Find("wheel0"); Assert.That(w, Is.GreaterThan(0), k);
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 24)); b.Add(new Placement("brawler", 1, 0, -24)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double turned = 0, way = 0, before = 0, x = f.X, z = f.Z;
+                for (int i = 0; i < 90; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double r = mo.Bones[w].RX, d = r - before; if (d < -Math.PI) d += Math.PI * 2; if (d > Math.PI) d -= Math.PI * 2; if (i > 30) { turned += d; way += Math.Sqrt((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z)); }
+                    before = r; x = f.X; z = f.Z;
+                }
+                TestContext.WriteLine($"{k}: {way:0.00} m, {turned:0.00} rad"); if (way > .2) Assert.That(turned * .42 * m.Scale / way, Is.InRange(.8, 1.25), k);
+                var still = new FighterMotion(m, k, 3); for (int i = 0; i < 60; i++) still.Step(null, 1 / 60.0); Assert.That(still.Bones[w].RX, Is.EqualTo(0).Within(1e-6), k);
             }
         }
 
