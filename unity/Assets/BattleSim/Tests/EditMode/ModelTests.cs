@@ -311,6 +311,21 @@ namespace BattleSim.Tests
             Assert.That(open, Is.InRange(.3, .7), "bells");
         }
 
+        /// <summary>Horses swish their tails, prick their ears and lay them back in a charge, and neigh; their gear is not dyed with the coat.</summary>
+        [Test]
+        public void HorsesAreAlive()
+        {
+            foreach (var k in new[] { "rider", "steppe" })
+            {
+                var m = models[k]; int jaw = m.Find("jaw"), ear = m.Find("earL"), tail = m.Find("tail"), end = m.Find("tl2"); Assert.That(new[] { jaw, ear, tail, end }.Min(), Is.GreaterThan(0), k);
+                var calm = new FighterMotion(m, k, 3); double side = 0, step = 0, was = 0, lo = 9, hi = -9; for (int i = 0; i < 1200; i++) { calm.Step(null, 1 / 60.0); double y = calm.Bones[tail].RZ, e = calm.Bones[ear].RY; side = Math.Max(side, Math.Abs(y)); if (i > 0) step = Math.Max(step, Math.Abs(y - was)); was = y; lo = Math.Min(lo, e); hi = Math.Max(hi, e); }
+                Assert.That(side, Is.InRange(.35, 1), k); Assert.That(step, Is.LessThan(.15), k); Assert.That(hi - lo, Is.GreaterThan(.15), k + "'s ears");
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, k, 3); double open = 0, back = 0, trail = 0, jump = 0, e0 = double.NaN;
+                for (int i = 0; i < 900 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); double e = mo.Bones[end].RY; if (!double.IsNaN(e0)) jump = Math.Max(jump, Math.Abs(e - e0)); e0 = e; open = Math.Max(open, mo.Bones[jaw].RX); back = Math.Min(back, mo.Bones[ear].RX); trail = Math.Max(trail, Math.Abs(e)); }
+                TestContext.WriteLine($"{k}: tail {side:0.00}, open {open:0.00}, ears {back:0.00}, end of the tail {trail:0.00}, jump {jump:0.00}"); Assert.That(open, Is.InRange(.3, .7), k + " neighs"); Assert.That(back, Is.LessThan(-.4), k); Assert.That(trail, Is.InRange(.1, 1.5), k); Assert.That(jump, Is.LessThan(.35), k);
+            }
+        }
+
         /// <summary>Insects search with their feelers and open their jaws for a bite.</summary>
         [Test]
         public void InsectsFeelAndBite()

@@ -28,7 +28,7 @@ namespace BattleSim.Core
             }
             double open = Clamp(flare, -.35, 1.25), flick = Sin(twitch * Math.PI * 3) * twitch * .45, l = open + (twitched < 0 ? flick : 0), r = open + (twitched > 0 ? flick : 0);
             earL.RY += (float)(l * .8); earR.RY -= (float)(r * .8); earL.RZ -= (float)(l * .3); earR.RZ += (float)(r * .3);
-            if (k == "hound") { back = To(back, Math.Min(1.1, .7 * m + .9 * Math.Max(0, -flare) + (atk > 0 ? .5 : 0)), dt, 9); earL.RX -= (float)back; earR.RX -= (float)back; } // laid back at a run and at a bite
+            if (k == "hound" || rig == "rider") { back = To(back, Math.Min(1.1, .7 * m + .9 * Math.Max(0, -flare) + (atk > 0 ? .5 : 0)), dt, 9); earL.RX -= (float)back; earR.RX -= (float)back; } // laid back at a run and at a bite
             if (!trunk) return;
             double wave = limp ? 0 : 1 - Math.Min(1, curl); wingL.RZ += (float)(sway * .5 + .06 * wave * Sin(idle * .9));
             nose1.RX += (float)(.16 * wave * Sin(idle * 1.3 - .8) - .55 * curl); nose1.RZ += (float)(sway * .7 + .1 * wave * Sin(idle * .9 - .8));
