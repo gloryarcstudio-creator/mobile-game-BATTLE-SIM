@@ -300,6 +300,17 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"tail {side:0.00}, {swings} swings, pant {pant:0.00}, ears {back:0.00}, jump {jump:0.00}, bite {bite:0.00}"); Assert.That(back, Is.LessThan(-.5)); Assert.That(bite, Is.GreaterThan(.45)); Assert.That(jump, Is.LessThan(.4));
         }
 
+        /// <summary>The stag flicks his tail and ears while he waits and bells when he strikes.</summary>
+        [Test]
+        public void TheStagFlicksHisTail()
+        {
+            var m = models["stag"]; int jaw = m.Find("jaw"), ear = m.Find("earL"), tail = m.Find("tail"); Assert.That(new[] { jaw, ear, tail }.Min(), Is.GreaterThan(0));
+            var calm = new FighterMotion(m, "stag", 3); double side = 0, step = 0, was = 0, lo = 9, hi = -9; for (int i = 0; i < 1200; i++) { calm.Step(null, 1 / 60.0); double y = calm.Bones[tail].RY, e = calm.Bones[ear].RY; side = Math.Max(side, Math.Abs(y)); if (i > 0) step = Math.Max(step, Math.Abs(y - was)); was = y; lo = Math.Min(lo, e); hi = Math.Max(hi, e); }
+            Assert.That(side, Is.InRange(.3, .8)); Assert.That(step, Is.LessThan(.2)); Assert.That(hi - lo, Is.GreaterThan(.15), "ears");
+            var b = new Battle(data, 5); b.Add(new Placement("stag", 0, 0, 10)); b.Add(new Placement("shield", 1, 0, -10)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, "stag", 3); double open = 0; for (int i = 0; i < 900 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); open = Math.Max(open, mo.Bones[jaw].RX); }
+            Assert.That(open, Is.InRange(.3, .7), "bells");
+        }
+
         /// <summary>The dragon folk's small wings beat together at a run and only breathe at rest.</summary>
         [Test]
         public void SmallWingsBeat()
