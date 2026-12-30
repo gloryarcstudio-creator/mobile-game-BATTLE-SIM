@@ -44,7 +44,7 @@ namespace BattleSim
         /// <summary>A fighter's: his mesh has its own colours. how: how thick the coat lies, flash: a blow just taken, seen: 1 solid, less is see-through (all in steps, so a crowd shares a few materials).</summary>
         public static Material Body(Coat coat = Coat.None, float how = 1, float flash = 0, float seen = 1)
         {
-            int h = coat == Coat.None ? 0 : Mathf.Clamp(Mathf.CeilToInt(how * 5), 0, 5), k = Mathf.Clamp(Mathf.CeilToInt(flash * 5), 0, 5), s = Mathf.Clamp(Mathf.CeilToInt(seen * 5), 1, 5), key = (int)coat * 216 + h * 36 + k * 6 + s;
+            int h = coat == Coat.None ? 0 : Mathf.Clamp(Mathf.CeilToInt(how * 5), 0, 5), k = Mathf.Clamp(Mathf.RoundToInt(flash * 5), 0, 5), s = Mathf.Clamp(Mathf.CeilToInt(seen * 5), 1, 5), key = (int)coat * 216 + h * 36 + k * 6 + s;
             if (bodies.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(LowPoly);
             Color c = coat == Coat.Stone ? BattleView.Hex(0xb4b6bd) : coat == Coat.Ice ? BattleView.Hex(0xbfe6ff) : coat == Coat.Ash ? BattleView.Hex(0x8a8580) : coat == Coat.Fire ? BattleView.Hex(0xff8a2a) : coat == Coat.Gold ? BattleView.Hex(0xffe2a0) : BattleView.Hex(0xfbf7ee);

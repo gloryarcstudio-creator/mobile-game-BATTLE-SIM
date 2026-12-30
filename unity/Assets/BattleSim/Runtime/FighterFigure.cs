@@ -152,7 +152,7 @@ namespace BattleSim
 
         Material Cover(Fighter f)
         {
-            float hit = motion.Hit;
+            float hit = motion.Flash;
             if (f.Dead) return Materials.Body(f.Paper ? Coat.Paper : Coat.Ash, f.Paper ? 1 : motion.Fallen, motion.Fallen < .4f ? hit : 0);
             if (f.StoneT > 0) return Materials.Body(Coat.Stone);
             if (f.IceT > 0) return Materials.Body(Coat.Ice, 1, hit);

@@ -68,7 +68,11 @@ namespace BattleSim.Core
                     case "net": Put("xnet", a.x, a.y, a.z, p.Time * 6, .12 * Math.Sin(p.Time * 9), 0, .35 + .85 * Math.Min(1, s * 1.8)); break;
                     case "trap": Put("xtrap0", a.x, a.y, a.z, spin, p.Time * 6, 0, 1); break;
                     case "glob": { double w = Math.Sin(p.Time * 18) * .05; Put("xball", a.x, a.y, a.z, spin, 0, 0, .25 + w, .23 - w, .25 + w, 0x7fe05a); Tail(p, s, At, .1, .06, 0x9ef07a); break; }
-                    case "fire": Blob(a.x, a.y, a.z, .2, 0xffe88a, 2); for (int j = 0; j < 5; j++) { double k = Math.Max(0, s - .035 * (j + 1) / Math.Max(.2, p.T)); var c = At(k); Blob(c.x + (H(j, 1) - .5) * .12, c.y + .03 * j, c.z + (H(j, 2) - .5) * .12, .24 * (1 - j * .17) * (1 + .15 * Math.Sin(now * 30 + j)), Look.Mix(0xffb02e, 0xe8401a, j / 4.0), 2); } break;
+                    case "fire": // a ball of fire with a tail behind it, one flame inside another
+                        {
+                            double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, beat = 1 + .08 * Math.Sin(now * 31 + spin); dx /= -l; dy /= -l; dz /= -l; Effects.Comet(Light, a.x, a.y, a.z, dx, dy, dz, .25 * beat, 1.25, .13 * Math.Sin(now * 19 + spin), spin, 0xff8a1f, 0xff8a1f, 0xf4511a, 0xd8300f, 2);
+                            Effects.Comet(Light, a.x - dx * .1, a.y - dy * .1, a.z - dz * .1, dx, dy, dz, .19, .7, .06 * Math.Sin(now * 23 + spin), spin, 0xfffbe0, 0xffe88a, 0xffc93a, 0xffa02a, 2); break;
+                        }
                     default: Blob(a.x, a.y, a.z, .16, 0xffffff); break;
                 }
             }

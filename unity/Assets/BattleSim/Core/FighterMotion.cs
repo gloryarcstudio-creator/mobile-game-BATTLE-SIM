@@ -23,6 +23,8 @@ namespace BattleSim.Core
         public readonly Pose[] Bones;
         /// <summary>How hard he was just hit, 1 to 0 (the figure flashes by it).</summary>
         public float Hit { get; private set; }
+        /// <summary>How pale the blow leaves him: bright at once, gone in a blink.</summary>
+        public float Flash => Hit * Hit;
         /// <summary>How far he has fallen, 0 to 1.</summary>
         public float Fallen { get; private set; }
 
@@ -32,7 +34,7 @@ namespace BattleSim.Core
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow;
         readonly Pose[] leg = new Pose[4], seg = new Pose[6];
-        readonly Pose headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
+        readonly Pose eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
@@ -48,7 +50,7 @@ namespace BattleSim.Core
             Bones = new Pose[model.Bones.Length];
             for (int i = 0; i < Bones.Length; i++) Bones[i] = new Pose();
             Pose P(string n) { int i = model.Find(n); return i < 0 ? none : Bones[i]; }
-            root = P("root"); body = P("body"); head = P("headB"); legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
+            root = P("root"); body = P("body"); head = P("headB"); eyes = P("eyes"); blinkIn = 1 + rnd.NextDouble() * 4; legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow");
             for (int i = 0; i < 4; i++) leg[i] = P("leg" + i);
             for (int i = 0; i < 6; i++) seg[i] = P("seg" + i);
@@ -97,12 +99,38 @@ namespace BattleSim.Core
         {
             dt = Clamp(dt, 0, .1);
             Rest();
-            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); return; }
+            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
-            if (dead) { Fall(f, dt); return; }
+            if (dead) { Fall(f, dt); Look(f, dt, false); return; }
             Stand(f, dt);
             if (won) Cheer(dt);
             State(f, dt);
+            Look(f, dt, won);
+        }
+
+        /// <summary>How wide his eyes are now: 1 as made, about 0 shut.</summary>
+        public float Open { get; private set; } = 1;
+        double blinkIn, blink;
+
+        /// <summary>Eyes: he blinks now and then, screws them up at a blow, opens them wide in fear, shuts them when he sleeps or falls.</summary>
+        void Look(Fighter f, double dt, bool won)
+        {
+            if (eyes == none) return;
+            if (blink > 0) blink = Math.Max(0, blink - dt / .16); else if ((blinkIn -= dt) <= 0) { blink = 1; blinkIn = rnd.NextDouble() < .18 ? .12 : 1.8 + rnd.NextDouble() * 3.6; } // sometimes twice in a row
+            double to = 1, rate = 16;
+            if (f != null)
+            {
+                if (dead) { to = Fallen > .35f ? .08 : .5; rate = 12; }
+                else if (f.SleepT > 0 || f.SunT > 0) { to = .08; rate = 7; }
+                else if (f.IceT > 0 || f.StoneT > 0) to = Open; // caught as he was
+                else if (Hit > .3f) { to = .3; rate = 34; }
+                else if (f.FearT > 0) to = 1.22;
+                else if (won) to = .62;
+                else if (atk > 0) to = .78;
+            }
+            Open = (float)To(Open, to, dt, rate);
+            bool still = f != null && (dead || f.IceT > 0 || f.StoneT > 0); double lid = still ? 1 : 1 - .92 * Sin(blink * Math.PI), y = Math.Max(.08, Math.Min(Open, Open * lid));
+            eyes.SY *= (float)y; double wide = 1 + .12 * (1 - Clamp(y)) + .3 * Math.Max(0, Open - 1); eyes.SX *= (float)wide;
         }
 
         /// <summary>What happened to him since the last frame.</summary>
@@ -390,7 +418,7 @@ namespace BattleSim.Core
             double u = 1 - atk, z = atk > 0 ? Pulse(u) : 0, s = Sin(phase), g = phase, sp = special > 0 ? Sin(special * Math.PI) : 0, a, fl; bool fight = f != null, moving = m > .5;
             void Six(double q, double wide) { double w = m * Sin(phase * q) * wide; for (int i = 0; i < 4; i++) leg[i].RY += (float)w; body.Y += (float)(m * Math.Abs(Sin(phase * q)) * .025 + (1 - m) * Sin(idle * 1.6) * .01); a = w; }
             void Four(double wide, double lag) { for (int i = 0; i < 4; i++) leg[i].RX = (float)(m * Sin(phase + (i % 2 == 1 ? 0 : Math.PI) + (i > 1 ? lag : 0)) * wide); }
-            body.RX += (float)(-.1 * Hit); a = 0;
+            body.RX += (float)(-.1 * Hit); a = 0; tail.RX += (float)(m * (.3 + Sin(g * 2) * .12) + z * .4); tail.RZ += (float)((1 - m) * Sin(idle * 2.1) * .28 + m * Sin(g) * .12);
             switch (k)
             {
                 case "slime": case "slimelet": case "jking": case "droplet": case "mimic": case "studen":

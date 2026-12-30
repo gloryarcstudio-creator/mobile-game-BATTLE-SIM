@@ -18,7 +18,7 @@ namespace BattleSim.Tests
         [Test]
         public void WatchingChangesNothingAndStaysLight()
         {
-            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var ids = data.Order.ToList(); int most = 0, seen = 0;
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var ids = data.Order.ToList(); int most = 0, seen = 0, tris = 0;
             for (int g = 0; g < 12; g++) // every fighter comes on at least once
             {
                 var blue = ids.Skip(g * 7).Take(7).Concat(new[] { "healer", "archer", "bomber" }).ToArray(); var red = ids.Skip(84 + g * 7).Take(7).Concat(new[] { "catapult", "spitter", "hammer" }).ToArray();
@@ -26,11 +26,11 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 60 * 14 && !(a.Over && a.Time > .1); i++)
                 {
                     a.Tick(); b.Tick(); if (i % 2 == 0) { fx.Step(b, Battle.Step * 2); fx.Draw(3, 12, 20); }
-                    most = Math.Max(most, fx.Count); seen += fx.Count; Assert.That(fx.Shape.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 200), Is.True); Assert.That(fx.Shape.Index.All(k => k < fx.Shape.Count), Is.True);
+                    most = Math.Max(most, fx.Count); seen += fx.Count; Assert.That(fx.Shape.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 200), Is.True); Assert.That(fx.Shape.Index.All(k => k < fx.Shape.Count), Is.True); if (i % 2 == 0) tris = Math.Max(tris, fx.Shape.Index.Count / 3);
                 }
                 Assert.That(b.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp)).SequenceEqual(a.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp))), Is.True, "the battle went another way");
             }
-            Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
+            Assert.That(tris, Is.LessThan(16000)); Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
         }
     }
 }

@@ -13,6 +13,11 @@ function patched(src = proto){
   sub('const head = part(body,GEO.ico,skin,.21*', 'const head = tagged(\'head\',body,GEO.ico,skin,.21*');
   sub('part(head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);', 'tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);');
   sub('for(const sd of [-1, 1]) part(body,GEO.ico,SHELL,.085,.075,.05,.1*sd,1.2,.17);', 'for(let k = -2; k <= 2; k++) part(body,GEO.ico,k ? 0xfff1d6 : 0xffc94a,k ? .035 : .055,k ? .035 : .055,.03,.075*k,1.2 + .022*k*k,.19);'); // the siren: a string of pearls
+  sub('part(torso,GEO.box,C.main,.5,.5,.5,0,1.15,-.3); // banner knot on the back', 'part(torso,GEO.cyl,0xd8b98a,.2,1.05,.2,0,1.24,-.45).rotation.z = Math.PI/2; for(const s of [-1, 1]) part(torso,GEO.cyl,C.light,.215,.1,.215,.3*s,1.24,-.45).rotation.z = Math.PI/2; // a rolled mat on the back');
+  sub('part(hp,GEO.box,FUR2,.15,.7,.6,.68*sd,-.05,.2);', 'const er = part(hp,GEO.ico,FUR2,.1,.44,.36,.68*sd,-.08,.12); er.rotation.set(.15, .35*sd, .12*sd);'); // a mammoth's ear
+  // the tails of the two great beasts were turned into the body; a hanging one with a tuft, on a bone of its own
+  sub('const tail = pivot(body,0,2.1,-1.3); tail.rotation.x = -.8; part(tail,GEO.box,FUR2,.15,.8,.15,0,-.35,0);', "const tail = pivot(body,0,2.2,-1.3,'tail'); tail.rotation.x = .42; part(tail,GEO.cyl,FUR2,.075,.85,.075,0,-.42,0); part(tail,GEO.ico,0x3b2b24,.13,.24,.13,0,-.92,0);");
+  sub('const tail = pivot(body,0,2.45,-1.4); tail.rotation.x = -.8; part(tail,GEO.box,FUR2,.15,.7,.15,0,-.3,0);', "const tail = pivot(body,0,2.55,-1.36,'tail'); tail.rotation.x = .4; part(tail,GEO.cyl,FUR2,.085,.85,.085,0,-.42,0); part(tail,GEO.ico,0x7d8a96,.15,.27,.15,0,-.94,0);");
   sub('window.__game = {', 'window.__mdl = {THEMES, MAPS, part, pivot, ruinParts, look:k => { T = THEMES[k]; themeKeyNow = k; return T; }, GEO, TEAM_COL, PIVOTS, rigOf, DEFS, template, raw:(t, k) => { window.__raw = true; try { return template(t, k); } finally { window.__raw = false; } }};\nwindow.__game = {');
   return h;
 }

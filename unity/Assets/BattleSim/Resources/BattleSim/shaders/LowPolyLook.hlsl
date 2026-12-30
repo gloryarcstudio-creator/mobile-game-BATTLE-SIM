@@ -49,7 +49,7 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     float hl = saturate(dot(n, normalize(l + v)));
     c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh + a * 0.25 * up * up) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
     c = lerp(c, a * 1.5, glow * 0.85);
-    return lerp(c, float3(1.3, 1.2, 1.1), flash * 0.38);
+    return c * (1 + flash * 0.55) + float3(0.2, 0.18, 0.13) * flash; // brighter, but of his own colour
 }
 
 float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHaze.rgb), saturate((distance(world, eye) - _BsSpan.x) * _BsSpan.y)); }

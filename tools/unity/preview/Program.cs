@@ -14,7 +14,7 @@ static class Preview
 {
     static readonly string Root = Environment.GetEnvironmentVariable("BATTLESIM") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../unity/Assets/BattleSim"));
     static string N(double v) => Math.Round(v, 4).ToString(CultureInfo.InvariantCulture);
-    static string One(string type, int team, double x, double y, double z, double face, FighterMotion m, bool dead) => "[\"" + type + "\"," + team + "," + N(x) + "," + N(y) + "," + N(z) + "," + N(face) + "," + N(m.Hit) + "," + (dead ? 1 : 0) + ",["
+    static string One(string type, int team, double x, double y, double z, double face, FighterMotion m, bool dead) => "[\"" + type + "\"," + team + "," + N(x) + "," + N(y) + "," + N(z) + "," + N(face) + "," + N(m.Flash) + "," + (dead ? 1 : 0) + ",["
         + string.Join(",", m.Bones.Select(p => string.Join(",", new[] { p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.Off ? 0 : p.SX, p.Off ? 0 : p.SY, p.Off ? 0 : p.SZ }.Select(v => N(v))))) + "]]";
     static readonly double Turned = double.Parse(Environment.GetEnvironmentVariable("FACE") ?? "0.6", CultureInfo.InvariantCulture);
     static string Stages(GameData data, Func<string, ModelData> of, string[] types)

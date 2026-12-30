@@ -55,6 +55,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Everyone but the two engines has eyes of his own; they blink now and then, screw up at a blow and shut for one who has fallen.</summary>
+        [Test]
+        public void TheirEyesLive()
+        {
+            Assert.That(models.Where(q => q.Value.Find("eyes") < 0).Select(q => q.Key), Is.EquivalentTo(new[] { "catapult", "ballista" }));
+            foreach (var kv in models)
+            {
+                int e = kv.Value.Find("eyes"); if (e < 0) continue; var bone = kv.Value.Bones[e]; Assert.That(kv.Value.Fine.Bone0.Count(q => q == e), Is.InRange(16, 700), kv.Key);
+                var m = new FighterMotion(kv.Value, kv.Key, 3); int shut = 0, wide = 0; for (int i = 0; i < 60 * 20; i++) { m.Step(null, 1 / 60.0); float y = m.Bones[e].SY / bone.Scl[1]; if (i < 55) Assert.That(y, Is.EqualTo(1).Within(1e-4), kv.Key); if (y < .3) shut++; else if (y > .98) wide++; }
+                Assert.That(shut, Is.InRange(8, 120), kv.Key); Assert.That(wide, Is.GreaterThan(1000), kv.Key);
+            }
+            var b = new Battle(data, 5); for (int i = 0; i < 4; i++) { b.Add(new Placement("brawler", 0, i * 1.4 - 2, 2)); b.Add(new Placement("brute", 1, i * 1.4 - 2, -2)); }
+            var figures = b.Fighters.ToDictionary(f => f, f => new FighterMotion(models[f.Def.Id], f.Def.Id, f.GetHashCode())); double least = 1; int down = 0;
+            for (int i = 0; i < 60 * 40; i++) { b.Tick(); foreach (var q in figures) { q.Value.Step(q.Key, Battle.Step); if (!q.Key.Dead && q.Value.Hit > .5f) least = Math.Min(least, q.Value.Open); if (q.Key.Dead && q.Key.DeadT > 1.5 && q.Key.DeadT < 8) { down++; Assert.That(q.Value.Open, Is.LessThan(.12f), q.Key.Def.Id); } } }
+            Assert.That(least, Is.LessThan(.5)); Assert.That(down, Is.GreaterThan(0));
+        }
+
         [Test]
         public void NobodyFallsApartInAFight()
         {
