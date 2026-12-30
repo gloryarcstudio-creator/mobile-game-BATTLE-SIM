@@ -280,11 +280,11 @@ window.ModelKit = (() => {
     const B = out.bones, ord = [], put = i => { if(ord.includes(i)) return; if(B[i].parent >= 0) put(B[i].parent); ord.push(i); }; const used = new Set([...out.mesh.b0, ...out.mesh.b1, ...B.map(b => b.parent)]); B.forEach((b, i) => { if(!b.name.startsWith('wrist') || used.has(i)) put(i); }); // an empty hand needs no wrist
     const at = ord.reduce((m, o, n) => (m[o] = n, m), []); out.bones = ord.map(i => Object.assign(B[i], {parent:B[i].parent < 0 ? -1 : at[B[i].parent]})); for(const k of ['b0', 'b1']) out.mesh[k] = out.mesh[k].map(i => at[i]); }
   /* ---- soft shadows baked into the vertices: how much of the sky each one sees past the rest of the body ---- */
-  function shade(out){
+  function shade(out, FAR = .55){
     const m = out.mesh, T = m.i.length/3, tri = new Float32Array(T*9), cen = new Float32Array(T*4);
     for(let t = 0; t < T; t++){ let x = 0, y = 0, z = 0; for(let k = 0; k < 3; k++){ const i = m.i[t*3 + k]*3; for(let a = 0; a < 3; a++) tri[t*9 + k*3 + a] = m.p[i + a]; x += m.p[i]/3; y += m.p[i + 1]/3; z += m.p[i + 2]/3; } let r = 0; for(let k = 0; k < 3; k++) r = Math.max(r, Math.hypot(tri[t*9 + k*3] - x, tri[t*9 + k*3 + 1] - y, tri[t*9 + k*3 + 2] - z)); cen.set([x, y, z, r], t*4); }
     const D = [], G = Math.PI*(3 - Math.sqrt(5)), ND = 22; for(let k = 0; k < ND; k++){ const u = (k + .5)/ND, r = Math.sqrt(u), a = k*G; D.push([r*Math.cos(a), r*Math.sin(a), Math.sqrt(1 - u)]); }
-    const n = m.p.length/3, ao = new Float32Array(n), FAR = .55, seen = new Map();
+    const n = m.p.length/3, ao = new Float32Array(n), seen = new Map();
     for(let i = 0; i < n; i++){ const px = m.p[i*3], py = m.p[i*3 + 1], pz = m.p[i*3 + 2], nx = m.n[i*3], ny = m.n[i*3 + 1], nz = m.n[i*3 + 2], key = [px, py, pz, nx, ny, nz].map(v => Math.round(v*200)).join(); if(seen.has(key)){ ao[i] = seen.get(key); continue; }
       const ox = px + nx*.012, oy = py + ny*.012, oz = pz + nz*.012, near = []; for(let t = 0; t < T; t++){ const dx = cen[t*4] - ox, dy = cen[t*4 + 1] - oy, dz = cen[t*4 + 2] - oz, r = cen[t*4 + 3] + FAR; if(dx*dx + dy*dy + dz*dz < r*r && dx*nx + dy*ny + dz*nz > -cen[t*4 + 3]) near.push(t*9); }
       let ax = Math.abs(nx) > .8 ? 0 : 1, ay = ax ? 0 : 1, tx = ay*nz, ty = -ax*nz, tz = ax*ny - ay*nx; { const l = Math.hypot(tx, ty, tz); tx /= l; ty /= l; tz /= l; } const bx = ny*tz - nz*ty, by = nz*tx - nx*tz, bz = nx*ty - ny*tx; let hit = 0;
@@ -296,5 +296,20 @@ window.ModelKit = (() => {
       ao[i] = Math.max(0, Math.min(1, 1 - 1.15*hit/ND)); seen.set(key, ao[i]); }
     m.a = Array.from(ao);
   }
-  return {build, types:() => Object.keys(DEFS)};
+  /* ---- things that stand on the field: trees, stones, ruins, far scenery. One mesh in the space of its group ----
+     look: {trunk, leaves}: a trunk in its colour gets a flared root, crowns in its colours grow lumpy, lit from above. far: how far the soft shadows reach. */
+  function prop(g, {look = {}, lod = 0, far = 1.1, round = 2, shaded = true} = {}){ LOD = lod; g.updateMatrixWorld(true);
+    const m = {p:[], n:[], c:[], t:[], k:[], b0:[], b1:[], w:[], i:[]}, inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), leaves = new Set(look.leaves || []), list = []; g.traverse(o => { if(o.isMesh) list.push(o); });
+    list.forEach((o, nth) => { const M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), X = V(), Y = V(), Z = V(); M.extractBasis(X, Y, Z); let sx = X.length(), sy = Y.length(), sz = Z.length(); if(Math.max(sx, sy, sz) < .012) return;
+      const R = new THREE.Matrix4().makeBasis(X.divideScalar(sx || 1), Y.divideScalar(sy || 1), Z.divideScalar(sz || 1)).setPosition(V().setFromMatrixPosition(M)), kind = kindOf.get(o.geometry), c = o.material.color.getHex(), mx = Math.max(sx, sy, sz); let s, tint = null;
+      const crown = (kind === 'ico' || kind === 'ico1') && mx > .42 && (leaves.has(c) || o.userData.leaf), glow = o.material.emissive && o.material.emissive.getHex() > 0x303030;
+      if(crown){ const a = nth*2.4; s = ball(sx, sy, sz, Math.min(round, mx > .7 ? 2 : 1), ([x, y, z], q) => { const k = 1 + .09*Math.sin(q[0]*5.1 + a)*Math.sin(q[1]*4.7 + a*1.7) + .07*Math.sin(q[2]*6.3 - a) - (q[1] < -.3 ? .12*(-.3 - q[1]) : 0); return [x*k, y*k, z*k]; });
+        const N = new THREE.Matrix3().getNormalMatrix(R), v = V(); tint = i => { v.fromArray(s.n, i*3).applyMatrix3(N); const u = Math.round(Math.max(0, Math.min(1, v.y*.5 + .5))*5)/5; return u > .5 ? mix(c, 0xfff6c0, (u - .5)*.42) : mul(c, .74 + .52*u); }; } // darker below, sunlit above
+      else if(kind === 'cyl' && look.trunk === c && sy > sx*3){ s = turned([[-sy/2, 1.55], [-sy/2 + sy*.05, 1.22], [-sy/2 + sy*.16, 1.02], [0, .9], [sy/2, .72]], sx > .15 ? 10 : 7, sx, sz); }
+      else { if(kind === 'ico' || kind === 'ico1'){ s = ball(sx, sy, sz, Math.min(round, mx > .5 ? 2 : mx > .16 ? 1 : 0)); } else if(kind === 'cone') s = turned([[-sy/2, 1], [sy*.36, .16], [sy*.47, .07], [sy/2, 0]], mx > 3 ? 12 : mx > .3 ? 10 : 6, sx, sz, mx > 3); else if(kind) s = refine(kind, o.geometry, sx, sy, sz, false, {}); else s = fromGeo(o.geometry, sx, sy, sz, true); }
+      const f = m.p.length/3, v = V(), n = V(), N = new THREE.Matrix3().getNormalMatrix(R), kd = o.userData.kind !== undefined ? o.userData.kind : glow || GLOWS.has(c) ? 2 : METALS.has(c) && o.userData.metal ? 1 : 0;
+      for(let k = 0; k < s.p.length; k += 3){ v.fromArray(s.p, k).applyMatrix4(R); n.fromArray(s.n, k).applyMatrix3(N).normalize(); m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.c.push(tint ? tint(k/3) : c); m.t.push(0); m.k.push(kd); m.b0.push(0); m.b1.push(0); m.w.push(1); }
+      for(const i of s.i) m.i.push(i + f); });
+    const out = {mesh:m, tris:m.i.length/3}; if(shaded) shade(out, far); else m.a = m.b0.map(() => 1); return out; }
+  return {build, prop, types:() => Object.keys(DEFS)};
 })();

@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using BattleSim.Core;
+using UnityEngine;
+
+namespace BattleSim
+{
+    /// <summary>
+    /// The camera: over the whole set-up ground while placing, close to the fight in battle (it keeps every living fighter in sight and comes nearer as
+    /// they close in), low and near for the winners, circling slowly behind the menu. A drag, the wheel or a pinch takes it over until «Следить».
+    /// </summary>
+    sealed class CameraRig
+    {
+        const float NearZoom = .45f, FarZoom = 1.7f;
+        readonly List<(double x, double y, double z)> points = new List<(double, double, double)>();
+        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, shake, pinch; Vector2 last;
+        /// <summary>The player has moved it.</summary>
+        public bool Taken => zoom != 1 || slide != Vector3.zero;
+
+        static bool Tall => Screen.height > Screen.width;
+        static float Fov => Tall ? 50 : 40;
+
+        public void Reset() { zoom = 1; slide = Vector3.zero; }
+        /// <summary>A heavy blow: how hard, 0 to 1.</summary>
+        public void Shake(float how) { shake = Mathf.Max(shake, Mathf.Clamp01(how)); }
+
+        /// <summary>Behind the menu: round the island.</summary>
+        public void Circle(Camera cam, float dt)
+        {
+            float a = Time.time * 3 * Mathf.Deg2Rad, r = Tall ? 58 : 44; var p = new Vector3(Mathf.Sin(a) * r, Tall ? 26 : 19, Mathf.Cos(a) * r);
+            Go(cam, p, Quaternion.LookRotation(new Vector3(0, -3, 0) - p), dt, 1.5f);
+        }
+
+        /// <summary>While placing: both zones, clear of the cards below. low: where the cards begin, as a part of the screen's height from the top.</summary>
+        public void Zones(Camera cam, Field f, float low, float dt)
+        {
+            points.Clear(); foreach (var z in f.Zones) foreach (double x in new[] { z.X0 - .6, z.X1 + .6 }) { points.Add((x, 0, z.Z0 - .6)); points.Add((x, 0, z.Z1 + .6)); points.Add((x, 1.7, z.Z0)); }
+            float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
+        }
+
+        /// <summary>In battle: everyone alive.</summary>
+        public void Fight(Camera cam, Battle b, bool over, float dt)
+        {
+            points.Clear(); int left = 0;
+            foreach (var u in b.Fighters)
+            {
+                if (u.Dead || u.Removed || u.Y < -1) continue; left++; double r = u.Def.Radius + .7, y = Mathf.Min((float)u.Y, 4);
+                points.Add((u.X - r, 0, u.Z)); points.Add((u.X + r, y + 1.9, u.Z)); points.Add((u.X, 0, u.Z + r));
+            }
+            if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
+            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; Look(cam, points, pitch, .9f, over ? .35f : .8f, .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
+        }
+
+        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float side, float top, float bottom, float nearest, float dt, float quick)
+        {
+            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), side, top, bottom, nearest);
+            var q = Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
+            float far = p.y / Mathf.Sin(pitch * Mathf.Deg2Rad); p -= q * Vector3.forward * far * (zoom - 1); // nearer or farther by the player's hand
+            Go(cam, p + slide, q, dt, quick);
+        }
+
+        void Go(Camera cam, Vector3 p, Quaternion q, float dt, float quick)
+        {
+            float k = placed ? 1 - Mathf.Exp(-quick * dt) : 1; placed = true; at = Vector3.Lerp(at, p, k); turn = Quaternion.Slerp(turn, q, k);
+            var jolt = Vector3.zero; if (shake > 0) { float s = shake * shake * .5f, t = Time.time * 34; jolt = new Vector3(Mathf.PerlinNoise(t, 0) - .5f, Mathf.PerlinNoise(0, t) - .5f, 0) * s; shake = Mathf.Max(0, shake - dt * 2.4f); }
+            cam.transform.SetPositionAndRotation(at + turn * jolt, turn);
+        }
+
+        /// <summary>The player's hand in battle, from OnGUI: a drag slides, the wheel comes nearer, two fingers pinch.</summary>
+        public void Hand(Event e, Camera cam)
+        {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            if (Input.touchCount >= 2)
+            {
+                float d = Vector2.Distance(Input.GetTouch(0).position, Input.GetTouch(1).position);
+                if (pinch > 0 && d > 1 && e.type == EventType.Repaint) zoom = Mathf.Clamp(zoom * pinch / d, NearZoom, FarZoom);
+                if (e.type == EventType.Repaint) pinch = d; last = e.mousePosition; return;
+            }
+            pinch = 0;
+#endif
+            if (e.type == EventType.ScrollWheel) { zoom = Mathf.Clamp(zoom * (1 + e.delta.y * .04f), NearZoom, FarZoom); e.Use(); }
+            else if (e.type == EventType.MouseDown) { last = e.mousePosition; }
+            else if (e.type == EventType.MouseDrag)
+            {
+                var d = e.mousePosition - last; last = e.mousePosition; float m = 2 * at.y / Mathf.Max(.2f, -(turn * Vector3.forward).y) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) / Screen.height; // metres to a pixel
+                var side = turn * Vector3.right; side.y = 0; slide += (-side.normalized * d.x + Vector3.back * d.y) * m; slide = Vector3.ClampMagnitude(slide, 26); e.Use();
+            }
+        }
+    }
+}

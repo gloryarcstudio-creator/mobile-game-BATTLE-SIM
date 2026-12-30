@@ -65,7 +65,7 @@ namespace BattleSim.Core
 
         static void Floats(BinaryReader r, float[] a) { for (int i = 0; i < a.Length; i++) a[i] = r.ReadSingle(); }
 
-        static Mesh ReadMesh(BinaryReader r)
+        internal static Mesh ReadMesh(BinaryReader r)
         {
             var m = new Mesh { Palette = new byte[r.ReadByte()][] };
             for (int i = 0; i < m.Palette.Length; i++) m.Palette[i] = r.ReadBytes(5);

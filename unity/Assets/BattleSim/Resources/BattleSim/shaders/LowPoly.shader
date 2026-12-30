@@ -8,6 +8,7 @@ Shader "BattleSim/LowPoly"
         _Coat ("Coat (alpha: how much)", Color) = (0, 0, 0, 0)
         _Flash ("Flash of a blow", Range(0, 1)) = 0
         _Fade ("Seen through", Range(0, 1)) = 1
+        _Pool ("Water: a pool inland", Range(0, 1)) = 0
     }
 
     SubShader
@@ -24,6 +25,7 @@ Shader "BattleSim/LowPoly"
             float4 _Coat;
             float _Flash;
             float _Fade;
+            float _Pool;
         CBUFFER_END
         struct Input
         {
@@ -46,7 +48,7 @@ Shader "BattleSim/LowPoly"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile_local_fragment _ _FADE_ON
+            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON
             #pragma multi_compile_instancing
 
             struct Mid
@@ -74,9 +76,14 @@ Shader "BattleSim/LowPoly"
                 clip(_Fade - BsDots(i.clip.xy));
             #endif
                 float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz));
+            #ifdef _WATER_ON
+                float3 c = BsWater(BsProp(_Color.rgb), i.world.xyz, v, GetMainLight().direction, _Time.y, _Pool);
+            #else
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
                 float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), v, sun.direction, sun.shadowAttenuation, _Coat, _Flash);
-                return half4(BsOut(c), 1);
+                if (i.world.w > 2.5) return half4(BsSky(c), 1);
+            #endif
+                return half4(BsOut(BsFar(c, i.world.xyz, GetCameraPositionWS())), 1);
             }
             ENDHLSL
         }
@@ -160,7 +167,7 @@ Shader "BattleSim/LowPoly"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
-            #pragma multi_compile_local_fragment _ _FADE_ON
+            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             #include "LowPolyLook.hlsl"
@@ -168,6 +175,7 @@ Shader "BattleSim/LowPoly"
             float4 _Coat;
             float _Flash;
             float _Fade;
+            float _Pool;
 
             struct Input { float4 vertex : POSITION; float3 normal : NORMAL; float4 colour : COLOR; float2 kind : TEXCOORD3; };
             struct Mid { float4 pos : SV_POSITION; float4 colour : TEXCOORD0; float3 normal : TEXCOORD1; float4 world : TEXCOORD2; SHADOW_COORDS(3) };
@@ -189,8 +197,14 @@ Shader "BattleSim/LowPoly"
             #ifdef _FADE_ON
                 clip(_Fade - BsDots(i.pos.xy));
             #endif
-                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), normalize(_WorldSpaceCameraPos - i.world.xyz), normalize(_WorldSpaceLightPos0.xyz), SHADOW_ATTENUATION(i), _Coat, _Flash);
-                return fixed4(BsOut(c), 1);
+                float3 v = normalize(_WorldSpaceCameraPos - i.world.xyz), l = normalize(_WorldSpaceLightPos0.xyz);
+            #ifdef _WATER_ON
+                float3 c = BsWater(BsProp(_Color.rgb), i.world.xyz, v, l, _Time.y, _Pool);
+            #else
+                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), v, l, SHADOW_ATTENUATION(i), _Coat, _Flash);
+                if (i.world.w > 2.5) return fixed4(BsSky(c), 1);
+            #endif
+                return fixed4(BsOut(BsFar(c, i.world.xyz, _WorldSpaceCameraPos)), 1);
             }
             ENDCG
         }

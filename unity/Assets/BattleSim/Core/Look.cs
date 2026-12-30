@@ -1,0 +1,38 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace BattleSim.Core
+{
+    /// <summary>A place's colours (themes.json, written by tools/unity/export-themes.js), each as 0xRRGGBB.</summary>
+    public sealed class Look
+    {
+        public string Id;
+        public int SkyTop, SkyBot, Grass, Grass2, Cliff, Water, Rock, Trunk;
+        public int[] Leaves;
+
+        public static Dictionary<string, Look> ReadAll(string json)
+        {
+            var all = new Dictionary<string, Look>();
+            int C(object o) => int.Parse(((string)o).TrimStart('#'), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            foreach (var kv in (Dictionary<string, object>)((Dictionary<string, object>)MiniJson.Parse(json))["themes"])
+            {
+                var t = (Dictionary<string, object>)kv.Value;
+                all[kv.Key] = new Look
+                {
+                    Id = kv.Key, SkyTop = C(t["skyTop"]), SkyBot = C(t["skyBot"]), Grass = C(t["grass"]), Grass2 = C(t["grass2"]), Cliff = C(t["cliff"]), Water = C(t["water"]), Rock = C(t["rock"]), Trunk = C(t["trunk"]),
+                    Leaves = ((List<object>)t["leaves"]).Select(C).ToArray(),
+                };
+            }
+            return all;
+        }
+
+        public static int Mix(int a, int b, double t)
+        {
+            t = Math.Max(0, Math.Min(1, t)); int f(int s) => (int)Math.Round((a >> s & 255) * (1 - t) + (b >> s & 255) * t);
+            return f(16) << 16 | f(8) << 8 | f(0);
+        }
+        public static int Times(int c, double k) { int f(int s) => (int)Math.Max(0, Math.Min(255, Math.Round((c >> s & 255) * k))); return f(16) << 16 | f(8) << 8 | f(0); }
+    }
+}

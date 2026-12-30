@@ -12,7 +12,7 @@ function patched(src = proto){
   sub('if(type !== \'ghost\') part(body,GEO.box,C.dark', 'if(type !== \'ghost\') tagged(\'belt\',body,GEO.box,C.dark');
   sub('const head = part(body,GEO.ico,skin,.21*', 'const head = tagged(\'head\',body,GEO.ico,skin,.21*');
   sub('part(head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);', 'tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);');
-  sub('window.__game = {', 'window.__mdl = {GEO, TEAM_COL, PIVOTS, rigOf, DEFS, template, raw:(t, k) => { window.__raw = true; try { return template(t, k); } finally { window.__raw = false; } }};\nwindow.__game = {');
+  sub('window.__game = {', 'window.__mdl = {THEMES, MAPS, part, pivot, ruinParts, look:k => { T = THEMES[k]; themeKeyNow = k; return T; }, GEO, TEAM_COL, PIVOTS, rigOf, DEFS, template, raw:(t, k) => { window.__raw = true; try { return template(t, k); } finally { window.__raw = false; } }};\nwindow.__game = {');
   return h;
 }
 async function open(browser, html){
@@ -21,7 +21,7 @@ async function open(browser, html){
   await p.route('http://proto.local/', r => r.fulfill({body:html, contentType:'text/html; charset=utf-8'})); await p.goto('http://proto.local/');
   await p.waitForFunction(() => window.__mdl, null, {timeout:15000}); await p.addScriptTag({path:path.join(__dirname, 'model-kit.js')}); return p;
 }
-module.exports = {patched, open};
+module.exports = {patched, open, meshBytes};
 if(require.main === module) (async () => {
   const b = await chromium.launch({args:['--use-gl=swiftshader', '--enable-unsafe-swiftshader']}), html = patched(), first = await open(b, html);
   const types = only ? only.split(',') : await first.evaluate(() => ModelKit.types()), queue = types.slice(), pages = [first]; while(pages.length < Math.min(JOBS, types.length)) pages.push(await open(b, html));
@@ -41,7 +41,10 @@ function pack(fine, plain){
   const out = [], u8 = v => out.push(Buffer.from([v & 255])), f32 = (...a) => { const b = Buffer.alloc(a.length*4); a.forEach((v, i) => b.writeFloatLE(v, i*4)); out.push(b); };
   out.push(Buffer.from('BSM1')); f32(fine.scale); u8(fine.bones.length);
   for(const b of fine.bones){ u8(b.name.length); out.push(Buffer.from(b.name, 'ascii')); u8(b.parent); u8((b.hidden ? 1 : 0) | (b.pre ? 2 : 0)); f32(...b.pos, ...b.rot, ...b.scl); if(b.pre) f32(...b.pre.pos, ...b.pre.rot, ...b.pre.scl); }
-  for(const {mesh:m} of [fine, plain]){
+  for(const {mesh:m} of [fine, plain]) out.push(meshBytes(m));
+  return require('zlib').gzipSync(Buffer.concat(out), {level:9});
+}
+function meshBytes(m){ const out = [], u8 = v => out.push(Buffer.from([v & 255])), f32 = (...a) => { const b = Buffer.alloc(a.length*4); a.forEach((v, i) => b.writeFloatLE(v, i*4)); out.push(b); };
     const pal = [], key = new Map(), n = m.b0.length, ix = new Uint8Array(n); if(n > 65535) throw new Error('too many vertices');
     for(let i = 0; i < n; i++){ const k = m.c[i] + ':' + m.t[i] + ':' + m.k[i]; if(!key.has(k)){ key.set(k, pal.length); pal.push([m.c[i] >> 16 & 255, m.c[i] >> 8 & 255, m.c[i] & 255, m.t[i], m.k[i]]); } ix[i] = key.get(k); } if(pal.length > 255) throw new Error('too many colours');
     u8(pal.length); for(const p of pal) out.push(Buffer.from(p));
@@ -51,6 +54,5 @@ function pack(fine, plain){
       for(let a = 0; a < 3; a++){ const v = Math.round((m.p[i*3 + a] - lo[a])/ext[a]*4095); put(v & 255); put(v >> 8); }
       for(let a = 0; a < 3; a++) put(Math.max(-127, Math.min(127, Math.round(m.n[i*3 + a]*31)*4)) & 255);
       put(ix[i]); put(Math.round(m.a[i]*31)*8); put(m.b0[i]); put(m.b1[i]); put(Math.round(m.w[i]*255)); }
-    let o = 2 + n*14; vb.writeUInt32LE(m.i.length, o); o += 4; const L = m.i.length; for(let k = 0; k < L; k++){ const d = m.i[k] - (k ? m.i[k - 1] : 0) + 65536 & 65535; vb[o + k] = d & 255; vb[o + L + k] = d >> 8; } out.push(vb); }
-  return require('zlib').gzipSync(Buffer.concat(out), {level:9});
-}
+    let o = 2 + n*14; vb.writeUInt32LE(m.i.length, o); o += 4; const L = m.i.length; for(let k = 0; k < L; k++){ const d = m.i[k] - (k ? m.i[k - 1] : 0) + 65536 & 65535; vb[o + k] = d & 255; vb[o + L + k] = d >> 8; } out.push(vb);
+  return Buffer.concat(out); }

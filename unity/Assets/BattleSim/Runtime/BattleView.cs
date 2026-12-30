@@ -481,7 +481,7 @@ namespace BattleSim
         void Setup(Level L, string[] allowed)
         {
             level = L;
-            SetLook(L.IsSandbox ? "meadow" : L.Theme); // the level's look: grass, water and sky
+            SetLook(L.IsSandbox ? Battle.Map.Theme : L.Theme); // the level's look: grass, water and sky
             SetField(level.IsSandbox ? Battle.Map : GameDataLoader.Fields.TryGetValue(level.Map, out var fl) ? fl : Field.Island);
             army = new Army(GameDataLoader.Data, level.Budget);
             army.Units.AddRange(level.Enemy);
@@ -505,16 +505,15 @@ namespace BattleSim
 
         void ShowZone()
         {
-            var z = Battle.Map.Zones[editTeam];
-            zoneMark.localScale = new Vector3((float)(z.X1 - z.X0), .02f, (float)(z.Z1 - z.Z0));
-            zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
+            var mf = zoneMark.GetComponent<MeshFilter>(); if (mf.sharedMesh != null) Destroy(mf.sharedMesh);
+            mf.sharedMesh = SceneryView.MeshOf(Scenery.Dashes(Battle.Map.Zones[editTeam], editTeam == 0 ? 0x5b8cf0 : 0xf0665b), "Zone");
         }
 
         void StartBattle()
         {
             if (army.Units.All(u => u.Team != 0)) { Toast("Поставь хотя бы одного синего"); return; }
             if (army.Units.All(u => u.Team != 1)) { Toast("Поставь хотя бы одного красного"); return; }
-            mode = Mode.Battle;
+            mode = Mode.Battle; rig.Reset();
             foreach (var f in placed) Destroy(f.gameObject);
             placed.Clear();
             ghost.gameObject.SetActive(false);
@@ -1168,6 +1167,7 @@ namespace BattleSim
             { if (!holds[editTeam].Remove(selected)) holds[editTeam].Add(selected); }
             if (GUI.Button(new Rect(W * .97f - bw * .9f, y, bw * .9f, h), "<b>В бой!</b>", button)) { StartBattle(); return; }
 
+            cardsAt = (top - 4) / H;
             // a press on the field, below the title and above the cards, places (or erases) fighters
             var e = Event.current;
             bool field = e.mousePosition.y > h * 2 && e.mousePosition.y < top - 4;
@@ -1267,8 +1267,10 @@ namespace BattleSim
                 if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length && GUI.Button(new Rect(W * .95f - bw, y, bw, h), "<b>Дальше</b>", button)) Leave(() => { LoadLevel(levelIdx + 1); ToPlacement(); });
                 return;
             }
-            if (!rushOn && GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) ToPlacement(); // a rush wave is fought to the end
+            if (!rushOn && GUI.Button(new Rect(W * .05f, y, bw, h), "Сдаться", button)) { ToPlacement(); return; } // a rush wave is fought to the end
+            if (rig.Taken && GUI.Button(new Rect(W * .5f - bw * .4f, y, bw * .8f, h), "Следить за боем", button)) rig.Reset(); // the camera back to its own work
             if (GUI.Button(new Rect(W * .95f - bw, y, bw, h), $"Скорость ×{speed:0.#}", button)) speed = speed >= 2 ? 1 : 2;
+            if (Event.current.mousePosition.y < y - 4) rig.Hand(Event.current, Camera.main);
         }
 
         /// <summary>The sandbox's next field (of those the battle plays like the prototype); fighters outside the new zones go.</summary>
@@ -1276,7 +1278,7 @@ namespace BattleSim
         {
             var ids = Field.Ported.Where(GameDataLoader.Fields.ContainsKey).ToList();
             var next = GameDataLoader.Fields[ids[(ids.IndexOf(Battle.Map.Id) + 1) % ids.Count]];
-            SetField(next);
+            SetLook(next.Theme); SetField(next);
             var keep = army.Units.ToList();
             army = new Army(GameDataLoader.Data, level.Budget);
             int gone = 0;
@@ -1412,27 +1414,27 @@ namespace BattleSim
             if (r) r.sharedMaterial = Materials.Get(Hex(col));
         }
 
-        /// <summary>The look the field is drawn in (the level's theme), and the sea's renderer to tint with it.</summary>
-        GameDataLoader.Look look;
-        Renderer seaR;
+        /// <summary>The look the field is drawn in (the level's theme).</summary>
+        Look look;
+        readonly SceneryView scenery = new SceneryView();
+        readonly CameraRig rig = new CameraRig();
 
         void SetLook(string id)
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
-            Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), look.SkyTop, .25f), Color.Lerp(new Color(.58f, .55f, .53f), look.Grass, .3f), new Color(.95f, .91f, .85f));
-            if (seaR != null) seaR.sharedMaterial = Materials.Get(Color.Lerp(look.Water, Color.black, .12f));
-            var cam = Camera.main; if (cam != null) cam.backgroundColor = Color.Lerp(look.SkyTop, look.SkyBot, .35f);
+            Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f), new Color(.95f, .91f, .85f));
+            var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
 
-        float shadowsWere = -1;
+        float shadowsWere = -1, shadowsAt; int smoothWas = -1;
         /// <summary>Shadows drawn as far as the camera stands from the field (the templates' own distance is shorter).</summary>
         void FarShadows(float far)
         {
 #if BATTLESIM_URP
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
             {
-                if (shadowsWere < 0) shadowsWere = urp.shadowDistance;
-                urp.shadowDistance = far;
+                if (shadowsWere < 0) { shadowsWere = urp.shadowDistance; smoothWas = urp.msaaSampleCount; }
+                urp.shadowDistance = far; if (smoothWas < 4) urp.msaaSampleCount = 4; // edges without steps
                 return;
             }
 #endif
@@ -1440,7 +1442,14 @@ namespace BattleSim
             QualitySettings.shadowDistance = far;
         }
 
-        void OnDestroy() { if (shadowsWere >= 0) FarShadows(shadowsWere); } // the project's own setting comes back when play stops
+        void OnDestroy()
+        {
+            if (shadowsWere >= 0) FarShadows(shadowsWere);
+#if BATTLESIM_URP
+            if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
+#endif
+            scenery.Clear();
+        } // the project's own setting comes back when play stops
 
         void SetField(Field f)
         {
@@ -1451,26 +1460,9 @@ namespace BattleSim
             crumbleBits.Clear(); twisterBits.Clear(); kegBits.Clear(); pitBits.Clear(); crysBits.Clear(); towerBits.Clear();
             if (land != null) Destroy(land.gameObject);
             land = new GameObject("Land").transform;
-            var grass = Materials.Get(look.Grass);
-            foreach (var c in f.Circles)
-            {
-                var top = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                top.name = "Island"; top.transform.SetParent(land);
-                float d = (float)c.R * 2;
-                top.transform.localScale = new Vector3(d, 1.5f, d);
-                top.transform.position = new Vector3((float)c.X, -1.5f, (float)c.Z);
-                top.GetComponent<Renderer>().sharedMaterial = grass;
-            }
-            foreach (var b in f.Bridges)
-            {
-                if (f.Draw) continue; // the drawbridge is drawn below, leaf by leaf
-                // planks between the islands, a little below the grass
-                var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                deck.name = "Bridge"; deck.transform.SetParent(land);
-                deck.transform.localScale = new Vector3((float)(b.X1 - b.X0), .3f, (float)(b.Z1 - b.Z0));
-                deck.transform.position = new Vector3((float)(b.X0 + b.X1) / 2, -.15f, (float)(b.Z0 + b.Z1) / 2);
-                deck.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9a6a40));
-            }
+            scenery.Show(f, look); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
+            if (f.Fog) Materials.Haze(Hex(0xc9d3d6), 26, 105); else if (f.Blizzard) Materials.Haze(Hex(Look.Mix(look.SkyBot, 0x93a4bb, .55)), 45, 160); else if (f.Storm) Materials.Haze(Hex(Look.Mix(look.SkyBot, 0x56607a, .7)), 45, 160);
+            else Materials.Haze(Hex(look.SkyBot), 95, 210);
             Transform Flat(PrimitiveType t, string name, Vector3 pos, Vector3 scale, int col)
             {
                 var o = GameObject.CreatePrimitive(t).transform; o.name = name; o.SetParent(land);
@@ -1478,11 +1470,12 @@ namespace BattleSim
                 o.position = pos; o.localScale = scale; o.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(col));
                 return o;
             }
+            Transform Wet(PrimitiveType t, string name, Vector3 pos, Vector3 scale, int col) { var o = Flat(t, name, pos, scale, col); o.GetComponent<Renderer>().sharedMaterial = Materials.Water(Hex(col), true); return o; } // moving water
             foreach (var fd in f.Fords) // shallow water over sand between the islands
             {
                 Vector3 c = new Vector3((float)(fd.X0 + fd.X1) / 2, 0, (float)(fd.Z0 + fd.Z1) / 2), sz = new Vector3((float)(fd.X1 - fd.X0), 1, (float)(fd.Z1 - fd.Z0));
                 Flat(PrimitiveType.Cube, "Ford", c + Vector3.down * 7.2f, new Vector3(sz.x, 13.4f, sz.z), 0x8a7a64);
-                Flat(PrimitiveType.Cube, "Water", c + Vector3.down * .12f, new Vector3(sz.x + .3f, .06f, sz.z), 0x3cb6cc);
+                Wet(PrimitiveType.Cube, "Water", c + Vector3.down * .12f, new Vector3(sz.x + .3f, .06f, sz.z), 0x3cb6cc);
             }
             foreach (var ic in f.Ice) // a sheet of sea ice between the islands, a wall of old ice down to the sea
             {
@@ -1493,7 +1486,7 @@ namespace BattleSim
             {
                 Vector3 c = new Vector3((float)g.x, 0, (float)g.z);
                 Flat(PrimitiveType.Cylinder, "Geyser", c + Vector3.up * .01f, new Vector3((float)(g.r + .6) * 2, .02f, (float)(g.r + .6) * 2), 0xe9e1cc);
-                Flat(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)g.r * 1.16f, .03f, (float)g.r * 1.16f), 0x4fb0d4);
+                Wet(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)g.r * 1.16f, .03f, (float)g.r * 1.16f), 0x4fb0d4);
                 Flat(PrimitiveType.Cylinder, "Throat", c + Vector3.up * .05f, new Vector3((float)g.r * .44f, .03f, (float)g.r * .44f), 0x234a5e);
             }
             if (f.Wall) // the arena's low stone wall on the rim
@@ -1506,8 +1499,7 @@ namespace BattleSim
                     blk.rotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, 0);
                 }
             }
-            RenderSettings.fog = f.Fog; // «Туманная низина»: thick haze
-            if (f.Fog) { RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Hex(0xc9d3d6); RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 120; }
+            RenderSettings.fog = false; // the game's own haze stands in for it
             foreach (var lv in f.Lava) // a river of molten rock with crusted dark banks
             {
                 Vector3 c = new Vector3((float)(lv.X0 + lv.X1) / 2, 0, (float)(lv.Z0 + lv.Z1) / 2);
@@ -1518,7 +1510,7 @@ namespace BattleSim
             {
                 Vector3 c = new Vector3((float)sp.X, 0, (float)sp.Z);
                 Flat(PrimitiveType.Cylinder, "Moss", c + Vector3.up * .01f, new Vector3((float)(sp.R + 1) * 2, .02f, (float)(sp.R + 1) * 2), 0x4f8a3a);
-                Flat(PrimitiveType.Cylinder, "Spring", c + Vector3.up * .03f, new Vector3((float)sp.R * 2, .03f, (float)sp.R * 2), 0x2b93a0);
+                Wet(PrimitiveType.Cylinder, "Spring", c + Vector3.up * .03f, new Vector3((float)sp.R * 2, .03f, (float)sp.R * 2), 0x2b93a0);
             }
             foreach (var g in f.Rings) // crumbling rings round the firm core, drawn arc by arc in the order they fall
             {
@@ -1527,7 +1519,7 @@ namespace BattleSim
                 {
                     double a = g.off + (p + .5) * 6.2832 / pieces, rm = (g.r0 + g.r1) / 2, len = rm * 6.2832 / pieces + .05;
                     int arc = p / 4;
-                    var blk = Flat(PrimitiveType.Cube, "Crumble", new Vector3((float)(Math.Cos(a) * rm), -.75f, (float)(Math.Sin(a) * rm)), new Vector3((float)(g.r1 - g.r0), 1.5f, (float)len), arc % 2 == 0 ? 0x8fb86a : 0x85ad60);
+                    var blk = Flat(PrimitiveType.Cube, "Crumble", new Vector3((float)(Math.Cos(a) * rm), -.75f, (float)(Math.Sin(a) * rm)), new Vector3((float)(g.r1 - g.r0), 1.5f, (float)len), Look.Times(look.Grass, arc % 2 == 0 ? .84 : .78));
                     blk.rotation = Quaternion.Euler(0, -(float)a * Mathf.Rad2Deg, 0);
                     crumbleBits.Add((blk, g.t + arc * Field.CrStep));
                 }
@@ -1537,12 +1529,6 @@ namespace BattleSim
                 Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
                 Flat(PrimitiveType.Cylinder, "Stem", c + Vector3.up * .1f, new Vector3((float)p.R * .8f, .1f, (float)p.R * .8f), 0xf2e6cc);
                 Flat(PrimitiveType.Cylinder, "Cap", c + Vector3.up * .22f, new Vector3((float)p.R * 2, .05f, (float)p.R * 2), 0xd94a6a);
-            }
-            foreach (var q in f.Hills) // terraced hills: a lower tier, a slope, a flat top
-            {
-                Vector3 c = new Vector3((float)q.x, 0, (float)q.z);
-                Flat(PrimitiveType.Cylinder, "Hill", c + Vector3.up * (float)q.h1 / 2, new Vector3((float)q.rb * 2, (float)q.h1 / 2, (float)q.rb * 2), 0x8fbf5e);
-                Flat(PrimitiveType.Cylinder, "HillTop", c + Vector3.up * (float)q.h / 2, new Vector3((float)q.rm * 2, (float)q.h / 2, (float)q.rm * 2), 0x9fcc6a);
             }
             if (f.Twister) for (int k = 0; k < 2; k++) twisterBits.Add(Flat(PrimitiveType.Cylinder, "Twister", Vector3.zero, new Vector3((float)Field.TwR * 1.4f, 1.6f, (float)Field.TwR * 1.4f), 0xcdd6dc));
             foreach (var k in f.Kegs) kegBits.Add(Flat(PrimitiveType.Cylinder, "Kegs", new Vector3((float)k.x, .45f, (float)k.z), new Vector3(.9f, .45f, .9f), 0x8a5a2b));
@@ -1624,7 +1610,6 @@ namespace BattleSim
             {
                 foreach (var sd in new[] { 1, -1 })
                 {
-                    Flat(PrimitiveType.Cube, "Bridge", new Vector3(0, -.15f, sd * 3.25f), new Vector3(4.8f, .3f, 1.5f), 0x9a6a40);
                     var hinge = new GameObject("Leaf").transform; hinge.SetParent(land); hinge.position = new Vector3(0, -.15f, sd * (float)Field.DbGap);
                     var leaf = Flat(PrimitiveType.Cube, "LeafDeck", Vector3.zero, new Vector3(4.8f, .3f, (float)Field.DbGap), 0x8a5a34);
                     leaf.SetParent(hinge, false); leaf.localPosition = new Vector3(0, 0, -sd * (float)Field.DbGap / 2);
@@ -1633,7 +1618,7 @@ namespace BattleSim
             }
             if (f.Thin) // the frozen pond, floe by floe
             {
-                Flat(PrimitiveType.Cube, "Pond", new Vector3(0, -.3f, 0), new Vector3(26, .1f, 8), 0x2f7fb8);
+                Wet(PrimitiveType.Cube, "Pond", new Vector3(0, -.3f, 0), new Vector3(26, .1f, 8), 0x2f7fb8);
                 foreach (int i in Field.ThTiles)
                     thinBits.Add(Flat(PrimitiveType.Cube, "Floe", new Vector3((float)(Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS), .02f, (float)(Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS)), new Vector3((float)Field.ThS - .06f, .06f, (float)Field.ThS - .06f), 0xdff2fb));
             }
@@ -1646,7 +1631,7 @@ namespace BattleSim
             if (f.Tide) // a sandy channel across the middle that the sea floods and leaves
             {
                 Flat(PrimitiveType.Cube, "TideSand", new Vector3(0, .01f, 0), new Vector3(50, .02f, (float)Field.TdW * 2), 0xe2cf98);
-                tideWater = Flat(PrimitiveType.Cube, "Tide", new Vector3(0, .05f, 0), new Vector3(50, .04f, (float)Field.TdW * 2), 0x3cb6cc);
+                tideWater = Wet(PrimitiveType.Cube, "Tide", new Vector3(0, .05f, 0), new Vector3(50, .04f, (float)Field.TdW * 2), 0x3cb6cc);
             }
             if (f.Grave) // old leaning headstones among the grass
             {
@@ -1682,7 +1667,6 @@ namespace BattleSim
                 Vector3 c = new Vector3((float)p.X, 0, (float)p.Z);
                 Flat(PrimitiveType.Cylinder, "Poppies", c + Vector3.up * .02f, new Vector3((float)p.R * 2, .02f, (float)p.R * 2), 0xd8443a);
             }
-            if (f.Blizzard || f.Storm) { RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Hex(f.Blizzard ? 0xe4eef4 : 0x6c7480); RenderSettings.fogStartDistance = 40; RenderSettings.fogEndDistance = 140; }
             foreach (var q in f.Quick) // swirling quicksand
             {
                 Vector3 c = new Vector3((float)q.X, 0, (float)q.Z);
@@ -1693,14 +1677,14 @@ namespace BattleSim
             {
                 Vector3 c = new Vector3((float)l.x, 0, (float)l.z);
                 Flat(PrimitiveType.Cylinder, "Beach", c + Vector3.up * .01f, new Vector3((float)(l.r + 1.5) * 2, .02f, (float)(l.r + 1.5) * 2), 0xe2cf98);
-                Flat(PrimitiveType.Cylinder, "Lake", c + Vector3.up * .03f, new Vector3((float)l.r * 2, .03f, (float)l.r * 2), 0x5aaedc);
-                Flat(PrimitiveType.Cylinder, "Deep", c + Vector3.up * .05f, new Vector3((float)l.deep * 2, .03f, (float)l.deep * 2), 0x2f7fb8);
+                Wet(PrimitiveType.Cylinder, "Lake", c + Vector3.up * .03f, new Vector3((float)l.r * 2, .03f, (float)l.r * 2), 0x5aaedc);
+                Wet(PrimitiveType.Cylinder, "Deep", c + Vector3.up * .05f, new Vector3((float)l.deep * 2, .03f, (float)l.deep * 2), 0x2f7fb8);
             }
             foreach (var m in f.Marsh) // murky pools with a muddy edge
             {
                 Vector3 c = new Vector3((float)m.X, 0, (float)m.Z);
                 Flat(PrimitiveType.Cylinder, "Mud", c + Vector3.up * .01f, new Vector3((float)(m.R + .65) * 2, .02f, (float)(m.R + .65) * 2), 0x5e4e34);
-                Flat(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)m.R * 2, .03f, (float)m.R * 2), 0x4f8a70);
+                Wet(PrimitiveType.Cylinder, "Pool", c + Vector3.up * .03f, new Vector3((float)m.R * 2, .03f, (float)m.R * 2), 0x4f8a70);
             }
             foreach (var bu in f.Bush) // waist-high bushes on darker ground
             {
@@ -1715,48 +1699,20 @@ namespace BattleSim
                     Flat(PrimitiveType.Sphere, "Bush", c + new Vector3((float)(Math.Cos(a) * rr), s * .45f, (float)(Math.Sin(a) * rr)), new Vector3(s * 1.2f, s, s * 1.2f), k % 3 == 0 ? 0x4f8a3a : 0x6aa84a);
                 }
             }
-            foreach (var r in f.Ruins)
-            {
-                // a broken colonnade: a base slab and three columns of uneven height
-                var g = new GameObject("Ruin").transform; g.SetParent(land);
-                g.position = new Vector3((float)r.x, 0, (float)r.z); g.rotation = Quaternion.Euler(0, (float)r.yaw * Mathf.Rad2Deg, 0);
-                var stone = Materials.Get(Hex(0xc9c2b2));
-                var slab = GameObject.CreatePrimitive(PrimitiveType.Cube).transform; slab.SetParent(g, false);
-                slab.localScale = new Vector3(3.4f, .35f, 1.1f); slab.localPosition = new Vector3(0, .17f, 0);
-                slab.GetComponent<Renderer>().sharedMaterial = stone;
-                for (int k = -1; k <= 1; k++)
-                {
-                    var col = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform; col.SetParent(g, false);
-                    float hgt = k == 0 ? 1.1f : k < 0 ? 2.2f : 1.6f;
-                    col.localScale = new Vector3(.55f, hgt / 2, .55f); col.localPosition = new Vector3(k * 1.1f, .35f + hgt / 2, 0);
-                    col.GetComponent<Renderer>().sharedMaterial = stone;
-                }
-            }
         }
 
         void BuildWorld()
         {
-            SetField(Battle.Map);
-
-            var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            sea.name = "Sea";
-            sea.transform.localScale = new Vector3(40, 1, 40);
-            sea.transform.position = new Vector3(0, (float)Battle.WaterY, 0);
-            seaR = sea.GetComponent<Renderer>(); SetLook("meadow");
+            SetLook("meadow"); SetField(Battle.Map);
 
             ghost = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
             ghost.name = "Ghost";
             Destroy(ghost.GetComponent<Collider>());
             ghost.gameObject.SetActive(false);
 
-            // the blue set-up zone, a pale square on the grass
-            var z = Battle.Map.Zones[0];
-            zoneMark = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
-            zoneMark.name = "Zone";
-            Destroy(zoneMark.GetComponent<Collider>());
-            zoneMark.localScale = new Vector3((float)(z.X1 - z.X0), .02f, (float)(z.Z1 - z.Z0));
-            zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
-            zoneMark.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9bd67e));
+            zoneMark = new GameObject("Zone").transform; zoneMark.gameObject.AddComponent<MeshFilter>(); // the set-up zone's edge
+            var zr = zoneMark.gameObject.AddComponent<MeshRenderer>(); zr.sharedMaterial = Materials.Body(); zr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ShowZone();
 
             // the sun stands behind the player's shoulder: every face turned to the camera is lit, shadows fall away from it
             Light sun = null;
@@ -1769,13 +1725,20 @@ namespace BattleSim
             var cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.Lerp(look.SkyTop, look.SkyBot, .35f);
-            cam.fieldOfView = 45;
-            // the blue side (z > 0) is the player's: it stands nearest the camera, at the bottom of the screen
-            bool portrait = Screen.height > Screen.width;
-            cam.transform.position = portrait ? new Vector3(0, 62, 46) : new Vector3(0, 38, 34);
-            cam.transform.LookAt(new Vector3(0, 0, 1));
+            cam.backgroundColor = Hex(look.SkyBot); cam.nearClipPlane = .3f; cam.farClipPlane = 420; cam.allowMSAA = true;
+            rig.Circle(cam, 0);
         }
+
+        /// <summary>The camera goes last, once everyone stands where he stands.</summary>
+        void LateUpdate()
+        {
+            var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
+            if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Circle(cam, dt);
+            scenery.Tick(cam.transform.position);
+            float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
+        }
+        /// <summary>Where the cards begin while placing, from the top of the screen (0 to 1).</summary>
+        float cardsAt = .72f;
 
         internal static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
     }

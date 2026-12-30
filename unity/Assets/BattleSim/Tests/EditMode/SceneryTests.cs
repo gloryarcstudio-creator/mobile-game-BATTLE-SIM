@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BattleSim.Core;
+using NUnit.Framework;
+
+namespace BattleSim.Tests
+{
+    public class SceneryTests
+    {
+        static Dictionary<string, Field> fields; static Dictionary<string, Look> looks;
+        static Dictionary<string, Field> Fields => fields ?? (fields = Field.FromJson(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/maps.json"))));
+        static Dictionary<string, Look> Looks => looks ?? (looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json"))));
+        static Scenery Build(string field, string look) { Battle.Map = Fields[field]; try { return new Scenery(Fields[field], Looks[look], PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + look + ".bytes")))); } finally { Battle.Map = Field.Island; } }
+
+        static void Sound(Shape s, string what)
+        {
+            Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what);
+            int against = 0, all = 0;
+            for (int k = 0; k < s.Index.Count; k += 3)
+            {
+                double[] P(List<float> l, int i) => new double[] { l[i * 3], l[i * 3 + 1], l[i * 3 + 2] }; double[] a = P(s.Pos, s.Index[k]), b = P(s.Pos, s.Index[k + 1]), c = P(s.Pos, s.Index[k + 2]), n = P(s.Normal, s.Index[k]);
+                double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l2 = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (l2 < 1e-6) continue;
+                all++; if ((nx * n[0] + ny * n[1] + nz * n[2]) / l2 < -.35) against++;
+            }
+            Assert.That(against, Is.LessThan(all * .02 + 1), what + ": faces turned inside out");
+        }
+
+        [Test]
+        public void EveryFieldIsBuiltWhole()
+        {
+            foreach (var f in Fields.Values)
+            {
+                var s = Build(f.Id, f.Theme); foreach (var (q, n) in new[] { (s.Ground, "ground"), (s.Stand, "trees"), (s.Clouds, "clouds") }) Sound(q, f.Id + " " + n);
+                Assert.That(s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles, Is.LessThan(85000), f.Id + " is too heavy for a phone");
+                for (int i = 0; i < s.Stand.Count; i++) // nothing tall grows where the fighters are set up, save the field's own ruins
+                    if (f.Ruins.Length == 0 && f.Bridges.Length == 0) foreach (var z in f.Zones) Assert.That(s.Stand.Pos[i * 3] > z.X0 && s.Stand.Pos[i * 3] < z.X1 && s.Stand.Pos[i * 3 + 2] > z.Z0 && s.Stand.Pos[i * 3 + 2] < z.Z1 && s.Stand.Pos[i * 3 + 1] < 1, Is.False, f.Id);
+            }
+        }
+
+        [Test]
+        public void EveryLookHasItsTrees()
+        {
+            foreach (var look in Looks.Keys) { var s = Build("island", look); Assert.That(s.Trees, Is.GreaterThan(15), look); Sound(s.Stand, look); Assert.That(s.Cover.Triangles, Is.GreaterThan(800), look); }
+        }
+
+        [Test]
+        public void TheSameFieldLooksTheSameEachTime()
+        {
+            var a = Build("lanes", "bloom"); var b = Build("lanes", "bloom"); Assert.That(a.Stand.Pos.SequenceEqual(b.Stand.Pos) && a.Ground.Colour.SequenceEqual(b.Ground.Colour), Is.True);
+        }
+
+        [Test]
+        public void TheGroundOneStandsOnIsDrawn()
+        {
+            foreach (var id in new[] { "island", "arena", "isthmus" })
+            {
+                var f = Fields[id]; var s = Build(id, f.Theme); double far = 0; for (int i = 0; i < s.Ground.Count; i++) if (Math.Abs(s.Ground.Pos[i * 3 + 1]) < .05) far = Math.Max(far, f.Circles.Min(c => Math.Sqrt(Math.Pow(s.Ground.Pos[i * 3] - c.X, 2) + Math.Pow(s.Ground.Pos[i * 3 + 2] - c.Z, 2)) - c.R));
+                Assert.That(far, Is.InRange(0, 2.8), id); // the turf reaches the edge and no more than a step past it (a bridge farther)
+            }
+        }
+
+        [Test]
+        public void TheCameraSeesEveryone()
+        {
+            var rnd = new Random(4);
+            for (int n = 0; n < 200; n++)
+            {
+                var pts = Enumerable.Range(0, 6 + n % 30).Select(_ => (rnd.NextDouble() * 30 - 15, rnd.NextDouble() * 3, rnd.NextDouble() * 36 - 18)).ToList(); double pitch = 25 + n % 40, fov = 40, aspect = n % 2 == 0 ? 2.1 : .46, side = .9, top = .8, bottom = .6;
+                var (x, y, z) = Framing.Fit(pts, pitch, fov, aspect, side, top, bottom, 0); double p = pitch * Math.PI / 180, t = Math.Tan(fov * Math.PI / 360), edge = 0;
+                foreach (var q in pts)
+                {
+                    double dx = q.Item1 - x, dy = q.Item2 - y, dz = q.Item3 - z, f = -dz * Math.Cos(p) - dy * Math.Sin(p), u = dy * Math.Cos(p) - dz * Math.Sin(p); Assert.That(f, Is.GreaterThan(0));
+                    double sx = Math.Abs(dx) / (f * t * aspect * side), sy = u > 0 ? u / (f * t * top) : -u / (f * t * bottom); edge = Math.Max(edge, Math.Max(sx, sy)); Assert.That(Math.Max(sx, sy), Is.LessThan(1.0001));
+                }
+                Assert.That(edge, Is.GreaterThan(.999), "it could have come nearer");
+            }
+        }
+    }
+}

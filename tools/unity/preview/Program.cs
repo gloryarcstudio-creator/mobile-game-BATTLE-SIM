@@ -1,4 +1,5 @@
 // preview <out.json> <seconds> <fps> <seed> <blue type:count,...> <red type:count,...>   a battle
+// preview <out.json> scene <field> [look]   the field's scenery (FIELD=<field> before a battle fights it there)
 // preview <out.json> stages <type,type,...>   one frame: each type in a row, standing, walking, drawing back, striking, just after, fallen
 using System;
 using System.Collections.Generic;
@@ -44,17 +45,36 @@ static class Preview
         var models = new Dictionary<string, ModelData>();
         ModelData Of(string t) => models.TryGetValue(t, out var m) ? m : models[t] = ModelData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("MODELS") ?? Path.Combine(Root, "Resources/BattleSim/models"), t + ".bytes")));
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
+        var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
+        if (a[1] == "scene")
+        {
+            var f = fields[a[2]]; string id = a.Length > 3 ? a[3] : f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; Battle.Map = f;
+            var watch = System.Diagnostics.Stopwatch.StartNew(); var s = new Scenery(f, look, PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes")))); long ms = watch.ElapsedMilliseconds;
+            static string Bytes(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); }
+            string One_(Shape q) => $"{{\"p\":\"{Bytes(q.Pos.ToArray())}\",\"n\":\"{Bytes(q.Normal.ToArray())}\",\"c\":\"{Bytes(q.Colour.ToArray())}\",\"k\":\"{Bytes(q.Kind.ToArray())}\",\"i\":\"{Bytes(q.Index.ToArray())}\"}}";
+            File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass}}},\"isles\":[{string.Join(",", f.Circles.Select(c => $"[{N(c.X)},{N(c.Z)},{N(c.R * Scenery.Foot)}]"))}],\"ground\":{One_(s.Ground)},\"cover\":{One_(s.Cover)},\"stand\":{One_(s.Stand)},\"far\":{One_(s.Far)},\"clouds\":{One_(s.Clouds)},\"dome\":{One_(s.Dome)}}}");
+            Console.WriteLine($"{a[2]} {id}: ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, stand {s.Stand.Triangles} ({s.Trees} trees), far {s.Far.Triangles}, clouds {s.Clouds.Triangles} triangles, {ms} ms"); return;
+        }
+        if (Environment.GetEnvironmentVariable("FIELD") is string on) Battle.Map = fields[on];
         double secs = double.Parse(a[1], CultureInfo.InvariantCulture); int fps = int.Parse(a[2]); var b = new Battle(data, uint.Parse(a[3]));
         for (int t = 0; t < 2; t++) foreach (var g in a[4 + t].Split(','))
         {
             var q = g.Split(':'); int n = q.Length > 1 ? int.Parse(q[1]) : 1; double z0 = q.Length > 2 ? double.Parse(q[2], CultureInfo.InvariantCulture) : 5; var d = data.Unit(q[0]); double sp = d.Radius * 2 + .55; int wide = Math.Min(n, 9);
             for (int i = 0; i < n; i++) b.Add(new Placement(q[0], t, (i % wide - (Math.Min(wide, n) - 1) / 2.0) * sp, (t == 0 ? 1 : -1) * (z0 + i / wide * sp)));
         }
-        var mo = new Dictionary<Fighter, FighterMotion>(); var sb = new StringBuilder("{\"fps\":" + fps + ",\"frames\":["); double acc = 0; int seed = 0; double over = 0;
+        var mo = new Dictionary<Fighter, FighterMotion>(); var sb = new StringBuilder("{\"fps\":" + fps + ",\"frames\":["); double acc = 0; int seed = 0; double over = 0; var eye = new double[4]; var eyes = new List<string>(); // eyes: the game's own camera (Runtime/CameraRig.cs), ASPECT: width over height
+        double aspect = double.Parse(Environment.GetEnvironmentVariable("ASPECT") ?? "2", CultureInfo.InvariantCulture); bool tall = aspect < 1;
         for (int fr = 0; fr < secs * fps; fr++)
         {
             for (acc += 1.0 / fps; acc >= Battle.Step; acc -= Battle.Step) if (b.Time < .1 || !b.Over) b.Tick(); if (b.Time > .1 && b.Over) over += 1.0 / fps;
             int won = over > .3 ? (b.Alive(0).Count > 0 ? 0 : 1) : -1;
+            {
+                bool done = over > .5; var pts = new List<(double x, double y, double z)>(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && u.Y > -1) { double r = u.Def.Radius + .7, y = Math.Min(u.Y, 4); pts.Add((u.X - r, 0, u.Z)); pts.Add((u.X + r, y + 1.9, u.Z)); pts.Add((u.X, 0, u.Z + r)); }
+                if (pts.Count == 0) { pts.Add((-4, 0, -4)); pts.Add((4, 1.7, 4)); }
+                double pitch = done ? tall ? 34 : 27 : tall ? 46 : 36, fov = tall ? 50 : 40; var (x, y1, z) = Framing.Fit(pts, pitch, fov, aspect, .9, done ? .35 : .8, .74, done ? 9 : 13); double k = fr == 0 ? 1 : 1 - Math.Exp(-(done ? 1.1 : 1.7) / fps);
+                var want = new[] { x, y1, z, pitch }; for (int i = 0; i < 4; i++) eye[i] += (want[i] - eye[i]) * k; double q = eye[3] * Math.PI / 180;
+                eyes.Add($"{{\"at\":[{N(eye[0])},{N(eye[1])},{N(eye[2])}],\"to\":[{N(eye[0])},{N(eye[1] - Math.Sin(q) * 10)},{N(eye[2] - Math.Cos(q) * 10)}],\"fov\":{fov}}}");
+            }
             sb.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); bool first = true;
             foreach (var f in b.Fighters)
             {
@@ -64,6 +84,6 @@ static class Preview
             }
             sb.Append("],\"a\":[").Append(string.Join(",", b.Arrows.Select(p => { string At(double t) => N(p.SX + (p.TX - p.SX) * t) + "," + N(p.SY * (1 - t) + p.Peak * 4 * t * (1 - t)) + "," + N(p.SZ + (p.TZ - p.SZ) * t); return "[" + At(p.Progress) + "," + At(Math.Min(1.02, p.Progress + .02)) + "]"; }))).Append("]}");
         }
-        File.WriteAllText(a[0], sb.Append("]}").ToString()); Console.WriteLine($"{b.Fighters.Count} fighters, {b.Time:0.0} s of battle, {(b.Over ? "over" : "going on")}");
+        File.WriteAllText(a[0], sb.Append("],\"path\":[").Append(string.Join(",", eyes)).Append("]}").ToString()); Console.WriteLine($"{b.Fighters.Count} fighters, {b.Time:0.0} s of battle, {(b.Over ? "over" : "going on")}");
     }
 }

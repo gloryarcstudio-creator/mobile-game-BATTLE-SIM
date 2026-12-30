@@ -53,6 +53,32 @@ namespace BattleSim
             return bodies[key] = m;
         }
 
+        static readonly Dictionary<(Color, bool), Material> waters = new Dictionary<(Color, bool), Material>();
+        /// <summary>Moving water in this colour: the sea with foam at the shores (see Shores), or a pool, calmer and without it.</summary>
+        public static Material Water(Color c, bool pool)
+        {
+            if (waters.TryGetValue((c, pool), out var m) && m != null) return m;
+            m = new Material(LowPoly);
+            if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Pool")) { m.SetFloat("_Pool", pool ? 1 : 0); m.EnableKeyword("_WATER_ON"); }
+            return waters[(c, pool)] = m;
+        }
+
+        static readonly Vector4[] shores = new Vector4[16];
+        /// <summary>The islands the sea breaks on: x, z and how wide each is at the water.</summary>
+        public static void Shores(Vector4[] isles)
+        {
+            for (int i = 0; i < shores.Length; i++) shores[i] = i < isles.Length ? isles[i] : Vector4.zero;
+            Shader.SetGlobalVectorArray("_BsIsles", shores); Shader.SetGlobalFloat("_BsIsleCount", Mathf.Min(isles.Length, shores.Length));
+        }
+
+        /// <summary>Distance paled into the sky's colour, from near to far metres.</summary>
+        public static void Haze(Color c, float near, float far)
+        {
+            Shader.SetGlobalVector("_BsHaze", c); Shader.SetGlobalVector("_BsSpan", new Vector4(near, 1 / Mathf.Max(1, far - near), 0, 0));
+        }
+
         /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
         public static void Light(Color sky, Color ground, Color sun)
         {

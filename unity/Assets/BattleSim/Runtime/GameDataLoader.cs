@@ -31,25 +31,19 @@ namespace BattleSim
         /// <summary>The fighters' book (codex.json).</summary>
         public static Codex Codex => codex ?? (codex = new Codex(Text("BattleSim/codex")));
 
-        /// <summary>A look of the field (the prototype's THEMES): sky, grass, cliffs, water, rocks.</summary>
-        public sealed class Look { public Color SkyTop, SkyBot, Grass, Grass2, Cliff, Water, Rock; }
         static Dictionary<string, Look> looks;
         /// <summary>Every look of the prototype (themes.json), by id.</summary>
-        public static Dictionary<string, Look> Looks
+        public static Dictionary<string, Look> Looks => looks ?? (looks = Look.ReadAll(Text("BattleSim/themes")));
+
+        static readonly Dictionary<string, PropData> props = new Dictionary<string, PropData>();
+        /// <summary>A look's trees, ground cover, ruins and far scenery.</summary>
+        public static PropData Props(string look)
         {
-            get
-            {
-                if (looks != null) return looks;
-                looks = new Dictionary<string, Look>();
-                var r = (Dictionary<string, object>)MiniJson.Parse(Text("BattleSim/themes"));
-                static Color C(object o) { ColorUtility.TryParseHtmlString((string)o, out var c); return c; }
-                foreach (var kv in (Dictionary<string, object>)r["themes"])
-                {
-                    var t = (Dictionary<string, object>)kv.Value;
-                    looks[kv.Key] = new Look { SkyTop = C(t["skyTop"]), SkyBot = C(t["skyBot"]), Grass = C(t["grass"]), Grass2 = C(t["grass2"]), Cliff = C(t["cliff"]), Water = C(t["water"]), Rock = C(t["rock"]) };
-                }
-                return looks;
-            }
+            if (props.TryGetValue(look, out var p)) return p;
+            var asset = Resources.Load<TextAsset>("BattleSim/props/" + look);
+            if (asset == null) throw new System.IO.FileNotFoundException("Resources/BattleSim/props/" + look + ".bytes is missing");
+            p = PropData.Read(asset.bytes); Resources.UnloadAsset(asset);
+            return props[look] = p;
         }
 
         static string Text(string path)
