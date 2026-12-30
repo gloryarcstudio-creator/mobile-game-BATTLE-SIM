@@ -68,7 +68,7 @@ namespace BattleSim.Core
                 }
                 case Fidget.Stretch:
                 {   // up to the sky and back, with a yawn
-                    double q = Ease(t / 1.1) * (1 - Ease((t - 2) / .6)), sh = .02 * Sin(t * 23) * q; Arm(armL, elbL, -.6 - 2.45 * q, .9 - .7 * q); Arm(armR, elbR, -.6 - 2.45 * q, .9 - .7 * q); armL.RZ = (float)(-.12 - .35 * q); armR.RZ = (float)(.12 + .35 * q); Point(-.3, q); body.RX = (float)(-.2 * q + sh); Footed(body.RX, 0); head.RX = (float)(-.35 * q); body.SY *= (float)(1 + .03 * q); break;
+                    double q = Ease(t / 1.1) * (1 - Ease((t - 2) / .6)), sh = .02 * Sin(t * 23) * q; Arm(armL, elbL, -.6 - 2.45 * q, .9 - .7 * q); Arm(armR, elbR, -.6 - 2.45 * q, .9 - .7 * q); armL.RZ = (float)(-.12 - .35 * q); armR.RZ = (float)(.12 + .35 * q); Point(-.3, q); body.RX = (float)(-.2 * q + sh); Footed(body.RX, 0); head.RX = (float)(-.35 * q); body.SY *= (float)(1 + .03 * q); yawn = Ease((t - .35) / .7) * (1 - Ease((t - 1.9) / .4)); break;
                 }
                 case Fidget.Tap: // a hand on his hip, a foot that cannot wait
                     armL.RX = .1f; armL.RZ = -.95f; elbL.RX = -.35f; elbL.RZ = 1.75f; legL.RZ = -.1f; legL.RX -= (float)(.1 + .16 * Math.Max(0, Sin(t * 13))); head.RY = (float)(.35 * Math.Sign(Sin(t * 2.1)) * Ease(Math.Abs(Sin(t * 2.1)) * 3)); head.RZ = .1f; body.RZ += .04f; break;

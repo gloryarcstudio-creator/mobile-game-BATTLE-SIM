@@ -304,6 +304,22 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"largest turn in a frame: joy {worstJoy:0.00} ({whoJoy}), fall {worstFall:0.00} ({whoFall}); {ways.Count} different dances"); Assert.That(worstJoy, Is.LessThan(.75)); Assert.That(worstFall, Is.LessThan(.75)); Assert.That(ways.Count, Is.GreaterThan(60));
         }
 
+        /// <summary>Lips are shut while he waits, part when he charges, strikes or is hit, and never snap from one to the other.</summary>
+        [Test]
+        public void FacesCryOut()
+        {
+            int n = 0, shouted = 0;
+            foreach (var k in data.Order)
+            {
+                var m = models[k]; int at = m.Find("mouth"), jaw = m.Find("jaw"); if (at < 0 && jaw < 0) continue; n++; var mo = new FighterMotion(m, k, 3); for (int i = 0; i < 20; i++) mo.Step(null, 1 / 60.0);
+                Assert.That(mo.Gape, Is.LessThan(.05), k + " waits with his mouth shut"); if (at >= 0) Assert.That(mo.Bones[at].SY, Is.LessThan(.01), k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 9)); b.Add(new Placement("brawler", 1, 0, -9)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); mo = new FighterMotion(m, k, 3); double was = 0, most = 0, step = 0;
+                for (int i = 0; i < 720 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); most = Math.Max(most, mo.Gape); step = Math.Max(step, Math.Abs(mo.Gape - was)); was = mo.Gape; }
+                if (most > .5) shouted++; Assert.That(step, Is.LessThan(.75), k); f.Hurt(f.MaxHp * 9 + 9999, 1, 0, 0, 0, false, null); if (!f.Dead) continue; for (int i = 0; i < 150; i++) mo.Step(f, 1 / 60.0); Assert.That(mo.Gape, Is.InRange(.1, .4), k + " lies still");
+            }
+            TestContext.WriteLine($"{n} mouths, {shouted} of them were heard"); Assert.That(n, Is.GreaterThan(80)); Assert.That(shouted, Is.GreaterThan(n * 3 / 4));
+        }
+
         [Test]
         public void WinnersTurnToTheWatcher()
         {
