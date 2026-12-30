@@ -132,7 +132,7 @@ namespace BattleSim.Core
             var f = new Fighter(this, def, p.Team, p.X, p.Z);
             if (p.Boost > 1) { f.Hp = f.MaxHp = def.Hp * p.Boost; f.Boost = p.Boost; }
             if (p.Hold) { f.Hold = true; f.Held0 = true; }
-            Fighters.Add(f); Roster.Add(f);
+            f.Blows = Roster.Count % 2; Fighters.Add(f); Roster.Add(f);
             return f;
         }
 
@@ -2984,7 +2984,10 @@ namespace BattleSim.Core
         public bool Dead, Removed, Fell;
         public Fighter Target, Near;
         /// <summary>Seconds since the last swing, shot or heal (for animation).</summary>
-        public double Attacking;
+        public double Attacking { get => attacking; set { if (value > attacking + 1e-6) Blows++; attacking = value; } }
+        double attacking;
+        /// <summary>Blows, shots and spells so far (only for drawing: figure and effects take the same turn, down or across).</summary>
+        public int Blows;
         public double Dealt, Healed;
         public int Kills;
 

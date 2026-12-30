@@ -72,6 +72,27 @@ namespace BattleSim.Tests
             Assert.That(least, Is.LessThan(.5)); Assert.That(down, Is.GreaterThan(0));
         }
 
+        /// <summary>The blade is at the foe when the harm is dealt, not after it.</summary>
+        [Test]
+        public void BlowsLandWhenTheyHurt()
+        {
+            int all = 0, good = 0; var ids = new[] { "brawler", "shield", "brute", "knight", "skeleton", "goblin", "troll", "chameleon", "spear", "alpha", "miner", "scale" };
+            for (int g = 0; g < 6; g++)
+            {
+                var b = new Battle(data, (uint)g + 3); for (int i = 0; i < 10; i++) b.Add(new Placement(ids[(i * 5 + g) % 12], i % 2, i / 2 * 1.5 - 3, i % 2 == 0 ? 3 : -3));
+                var figures = b.Fighters.ToDictionary(f => f, f => (new FighterMotion(models[f.Def.Id], f.Def.Id, 1), new[] { 0.0 }));
+                for (int i = 0; i < 60 * 25 && !(b.Over && b.Time > .1); i++)
+                {
+                    b.Tick(); foreach (var q in figures)
+                    {
+                        var (m, last) = q.Value; m.Step(q.Key, Battle.Step); if (q.Key.Dead || q.Key.Def.Kind != "melee") continue;
+                        if (q.Key.Attacking > last[0] + 1e-6 && q.Key.Attacking <= .35) { all++; if (m.Swung > .08 && m.Swung < .5) good++; } last[0] = q.Key.Attacking;
+                    }
+                }
+            }
+            Assert.That(all, Is.GreaterThan(150)); Assert.That(good / (double)all, Is.GreaterThan(.7), good + " of " + all);
+        }
+
         [Test]
         public void NobodyFallsApartInAFight()
         {

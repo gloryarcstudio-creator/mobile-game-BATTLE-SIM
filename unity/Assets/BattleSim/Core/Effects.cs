@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed class Effects
     {
-        enum Form : byte { Ball, Chip, Ring, Cross, Star, Slash, Flame }
+        enum Form : byte { Ball, Chip, Ring, Cross, Star, Slash, Flame, Thrust }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal; public bool Dead, Gone, Left; }
 
@@ -46,7 +46,7 @@ namespace BattleSim.Core
         internal void Shock(double how) => jolt = Math.Max(jolt, how);
         internal void Puff(double x, double y, double z, int n, double wide, double size, int col, double up = .6)
         {
-            for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = wide * R(.5, 1.3); Put(Form.Ball, x + Math.Cos(a) * .12, y + R(.02, .18), z + Math.Sin(a) * .12, Math.Cos(a) * v, R(.2, 1) * up, Math.Sin(a) * v, R(.4, .75), size * R(.8, 1.3), size * R(1.5, 2.3), Look.Mix(col, 0xffffff, R(0, .15)), Look.Mix(col, 0xffffff, .2), -.3, 3.2); }
+            for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = wide * R(.5, 1.3); Put(Form.Ball, x + Math.Cos(a) * .12, y + R(.02, .18), z + Math.Sin(a) * .12, Math.Cos(a) * v, R(.2, 1) * up, Math.Sin(a) * v, R(.4, .75), size * R(.75, 1.2), size * R(1.2, 1.85), Look.Mix(col, 0xffffff, R(0, .15)), Look.Mix(col, 0xffffff, .2), -.3, 3.2); }
         }
         void Chips(double x, double y, double z, double dx, double dz, int n, double speed, double size, int col, int kind)
         {
@@ -86,7 +86,7 @@ namespace BattleSim.Core
                 double lost = s.Hp - f.Hp, dx = f.X - s.X, dz = f.Z - s.Z, far = Math.Sqrt(dx * dx + dz * dz); s.Hp = f.Hp;
                 if (lost > f.MaxHp * .012 && lost > .8 && here && !s.Dead)
                 {
-                    double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.75, 1.05); int col = ChipOf(f, out int kind); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
+                    double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.58, .88); int col = ChipOf(f, out int kind); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
                     Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && (s.Heal -= dt) <= 0) { s.Heal = .45; for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); }
@@ -95,7 +95,7 @@ namespace BattleSim.Core
                 if (f.Attacking > s.Attacking + .05 && !f.Dead && here) Blow(f, head, wide, big, sin, cos); s.Attacking = f.Attacking;
                 if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
                 if (s.Y > Battle.WaterY + .6 && f.Y <= Battle.WaterY + .6) { Splash(f.X, f.Z); s.Gone = true; }
-                if (!f.Dead && here && f.Y < .1 && land && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Ball, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), -dx / dt * R(.02, .14), R(.2, .7), -dz / dt * R(.02, .14), R(.35, .6), R(.07, .13) * big, R(.18, .3) * big, Dust, Look.Mix(Dust, 0xffffff, .15), -.2, 2); }
+                if (!f.Dead && here && f.Y < .1 && land && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Ball, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), -dx / dt * R(.02, .14), R(.2, .7), -dz / dt * R(.02, .14), R(.35, .6), R(.06, .11) * big, R(.13, .22) * big, Dust, Look.Mix(Dust, 0xffffff, .15), -.2, 2); }
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .06; double a = R(0, 6.283), q = wide * R(.2, .8); Tongue(f.X + Math.Cos(a) * q, f.Y + R(.05, head * .75), f.Z + Math.Sin(a) * q, 0, R(.8, 1.7), 0, R(.35, .6), R(.12, .2), .05, 0xffc93a, 0xf0401a); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .22; Put(Form.Ball, f.X + R(-.3, .3), f.Y + R(.4, head), f.Z + R(-.3, .3), 0, R(.4, .8), 0, R(.5, .8), .05, .1, 0x9adf4a, 0xd6ff8a); }
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;
@@ -113,6 +113,21 @@ namespace BattleSim.Core
             }
         }
 
+        enum Cut { None, Down, Across, Thrust, Claws }
+        /// <summary>What his blow draws in the air; Down and Across go in turn with FighterMotion.Strike.</summary>
+        static Cut CutOf(Fighter f)
+        {
+            switch (f.Def.Id)
+            {
+                case "spear": case "angler": case "spire": case "bamboo": case "triton": case "wasp": case "mosquito": case "rider": return Cut.Thrust;
+                case "werewolf": case "bear": case "wolverine": case "griffin": case "harpy": return Cut.Claws;
+                case "shield": case "warden": case "troll": case "avenger": case "colossus": case "houndsman": return Cut.Down;
+                case "skater": case "stag": case "kraken": return Cut.Across;
+                case "ghost": case "iron": case "bouncer": case "icegolem": case "walker": case "ant": case "beetle": case "cicada": case "sandworm": case "basilisk": case "hound": case "devourer": case "slime": case "slimelet": case "jking": case "droplet": case "mimic": case "studen": case "pdragon": case "boa": case "turtle": case "toffee": case "tort": return Cut.None;
+                default: return f.Blows % 2 == 0 ? Cut.Down : Cut.Across;
+            }
+        }
+
         void Blow(Fighter f, double head, double wide, double big, double sin, double cos)
         {
             double fx = f.X + sin * (wide + .55), fz = f.Z + cos * (wide + .55), y = f.Y + head * .6;
@@ -123,7 +138,13 @@ namespace BattleSim.Core
                 case "breath": // fire from the jaws, a little of it at once and the rest close behind
                     for (int i = 0; i < 26; i++) { double a = f.Face + R(-.32, .32), v = R(4, 10), q = R(0, .5); Tongue(fx + Math.Sin(a) * v * q * .12, f.Y + head * .62, fz + Math.Cos(a) * v * q * .12, Math.Sin(a) * v, R(-1.6, .4), Math.Cos(a) * v, R(.4, .85), R(.09, .15) * big, R(.22, .36) * big, 0xffd84a, 0xe8401a, -1.4, 1.6); } break;
                 case "melee": case "charge": case "spin":
-                    if (f.Def.Id != "ghost") Put(Form.Slash, f.X, y + head * .15, f.Z, 0, 0, 0, .2, (wide + Math.Max(.7, f.Def.Range * .6)) * 1.1, .3 + .08 * big, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face, arc: rnd.Next(2) == 0 ? 1 : -1); break;
+                {
+                    var cut = CutOf(f); if (cut == Cut.None) break; double reach = (wide + Math.Max(.7, f.Def.Range * .6)) * 1.1, w = .16 + .07 * big, sy = f.Y + head * .68;
+                    if (cut == Cut.Thrust) Put(Form.Thrust, f.X + sin * (wide + reach * .5), f.Y + head * (f.Def.Has("fly") ? .7 : .52), f.Z + cos * (wide + reach * .5), 0, 0, 0, .16, reach * .7, .05 + .02 * big, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face);
+                    else if (cut == Cut.Claws) for (int i = -1; i <= 1; i++) Put(Form.Slash, f.X, sy + i * .15 * big, f.Z, 0, 0, 0, .22, reach, w * .5, 0xffffff, 0xffe2c0, kind: 2, turn: f.Face, arc: f.Blows % 2 == 0 ? 2 : -2);
+                    else Put(Form.Slash, f.X, sy, f.Z, 0, 0, 0, .22, reach, w, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face, arc: cut == Cut.Down ? 1 : 2);
+                    break;
+                }
                 case "shot": case "bolt": case "boulder":
                     if (f.Def.Kind == "shot") Put(Form.Star, fx + sin * .4, f.Y + .95, fz + cos * .4, 0, 0, 0, .1, .5, .75, 0xfff6c0, 0xffb040, kind: 2, turn: R(0, 1));
                     for (int i = 0; i < 4; i++) Put(Form.Ball, fx + sin * .4, f.Y + .95, fz + cos * .4, sin * R(.6, 2.4) + R(-.4, .4), R(.2, .8), cos * R(.6, 2.4) + R(-.4, .4), R(.5, .9), .1, R(.22, .34), 0xe8e4dc, 0xffffff, -.5, 2.6); break;
@@ -157,8 +178,9 @@ namespace BattleSim.Core
                     case Form.Ball:
                         {
                             double r = size * Math.Min(1, (1 - k) * 2.6), dx = ex - q.X, dy = ey - q.Y, dz = ez - q.Z; bool near = r * r > 3e-4 * (dx * dx + dy * dy + dz * dz) && fine < Round; // a puff before the very eye must be round, one far off may have corners
-                            if (near) { fine++; Ball(s, q.X, q.Y, q.Z, r, col, q.Kind, smooth, smoothFaces); } else Ball(s, q.X, q.Y, q.Z, r, col, q.Kind); break;
+                            if (near) { fine++; Ball(s, q.X, q.Y, q.Z, r, col, q.Kind, smooth, smoothFaces, q.Kind == 0); } else Ball(s, q.X, q.Y, q.Z, r, col, q.Kind, ico, faces, q.Kind == 0); break;
                         }
+                    case Form.Thrust: { double t = Math.Min(1, .7 + k * 1.6), back = Math.Max(0, k * 1.5 - .5), a = q.S0 * back, b = q.S0 * t, sx = Math.Sin(q.Turn), sz = Math.Cos(q.Turn), h = (b - a) * .5; if (h > .02) for (int i = -1; i <= 1; i++) { double o = i * q.S1 * 2.6, c = i == 0 ? 1 : .7; Dart(s, q.X + sx * (a + h * (i == 0 ? 1 : .8)) + sz * o, q.Y - i * i * .05, q.Z + sz * (a + h * (i == 0 ? 1 : .8)) - sx * o, sx, 0, sz, h * c, q.S1 * c * (1 - k * .6), col, q.Kind); } break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
                     case Form.Chip: { double l = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, w = size * Math.Min(1, (1 - k) * 2.2); Dart(s, q.X, q.Y, q.Z, q.VX / l, q.VY / l, q.VZ / l, w * (q.Kind == 2 ? 1.9 : 1), w * (q.Kind == 2 ? .32 : .6), col, q.Kind); break; }
                     case Form.Ring: Ring(s, q.X, q.Y, q.Z, size, (q.S1 - q.S0) * .3 * (1 - k) + .01, col, q.Kind); break;
@@ -186,9 +208,9 @@ namespace BattleSim.Core
             smooth = v.ToArray(); smoothFaces = f.ToArray();
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);
-        static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces)
+        static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces, bool soft = false)
         {
-            if (r < .004) return; int at = s.Count; foreach (var v in ico) s.Vertex(x + v[0] * r, y + v[1] * r, z + v[2] * r, v[0], v[1], v[2], col, v[1] < -.3 ? .8 : 1, kind); for (int i = 0; i < faces.Length; i += 3) s.Tri(at + faces[i], at + faces[i + 1], at + faces[i + 2]);
+            if (r < .004) return; int at = s.Count; foreach (var v in ico) { double up = soft ? .4 : 0, l = Math.Sqrt(1 + 2 * up * v[1] + up * up); s.Vertex(x + v[0] * r, y + v[1] * r, z + v[2] * r, v[0] / l, (v[1] + up) / l, v[2] / l, col, v[1] < -.3 ? .9 : 1, kind); } for (int i = 0; i < faces.Length; i += 3) s.Tri(at + faces[i], at + faces[i + 1], at + faces[i + 2]);
         }
         internal static void Dart(Shape s, double x, double y, double z, double dx, double dy, double dz, double len, double w, int col, int kind)
         {
@@ -222,16 +244,19 @@ namespace BattleSim.Core
             int end = s.Vertex(x + dx * tall + ax * sway, y + dy * tall + ay * sway, z + dz * tall + az * sway, dx, dy, dz, tip, 1, kind);
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(foot, at + j, at + i); for (int k = 0; k < 2; k++) { int p = at + k * n; s.Tri(p + i, p + j, p + n + i); s.Tri(p + j, p + n + j, p + n + i); } s.Tri(at + 2 * n + i, at + 2 * n + j, end); }
         }
-        /// <summary>The sweep of a blade: a crescent before him that runs from one side to the other, thin at its tail.</summary>
+        /// <summary>The sweep of a blade: a thin crescent before him, thick at its head and keen at its tail. arc: 1 down from above, 2 and -2 across.</summary>
         static void Slash(Shape s, Bit q, double k, int col)
         {
-            const int n = 10; double head = -1.15 + 2.5 * Math.Min(1, k * 1.5), tail = -1.15 + 2.5 * Math.Max(0, k * 1.5 - .5), r = q.S0; int at = s.Count;
+            const int n = 12; bool down = q.Arc == 1; double lead = Math.Min(1, .74 + k * 1.1), rest = Math.Max(0, k * 1.35 - .1), from = down ? 1.4 : 1.2, to = down ? -.8 : -1.05, r = q.S0, fx = Math.Sin(q.Turn), fz = Math.Cos(q.Turn), side = q.Arc < 0 ? -1 : 1; int at = s.Count; if (lead - rest < .02) return;
             for (int i = 0; i <= n; i++)
             {
-                double t = i / (double)n, a = (tail + (head - tail) * t) * q.Arc + q.Turn, w = q.S1 * Math.Sin(Math.Min(1, t * 1.15) * Math.PI * .5 + (t > .87 ? (t - .87) / .13 * 1.57 : 0)), tilt = .22 * q.Arc * Math.Sin(a - q.Turn);
-                foreach (double d in new[] { r - w, r }) s.Vertex(q.X + Math.Sin(a) * d, q.Y + tilt * d, q.Z + Math.Cos(a) * d, 0, 1, 0, col, 1, q.Kind);
+                double t = i / (double)n, a = from + (to - from) * (rest + (lead - rest) * t), w = q.S1 * Math.Sin(Math.Min(1, t * 1.12) * Math.PI * .5) * (t > .86 ? Math.Sqrt(Math.Max(0, 1 - (t - .86) * (t - .86) / .0196)) : 1), c = Math.Cos(a), e = Math.Sin(a); // round at the head
+                double rx, ry, rz, px, py, pz; // out from the shoulder, and across the crescent
+                if (down) { double lean = .28; rx = fx * c - fz * e * lean; ry = e; rz = fz * c + fx * e * lean; px = fz; py = 0; pz = -fx; } else { double o = e * side; rx = fx * c - fz * o; ry = -.12 + .2 * e; rz = fz * c + fx * o; px = 0; py = 1; pz = 0; }
+                double thick = w * .3; void V(double d, double h, double u) => s.Vertex(q.X + rx * d + px * h, q.Y + ry * d + py * h, q.Z + rz * d + pz * h, rx * u + px * (1 - Math.Abs(u)), ry * u + py, rz * u + pz * (1 - Math.Abs(u)), col, 1, q.Kind);
+                V(r, 0, 1); V(r - w * .45, thick, 0); V(r - w, 0, -1); V(r - w * .45, -thick, 0);
             }
-            for (int i = 0; i < n; i++) { int a = at + i * 2; s.Tri(a, a + 1, a + 2); s.Tri(a + 1, a + 3, a + 2); }
+            for (int i = 0; i < n; i++) for (int j = 0; j < 4; j++) { int a = at + i * 4 + j, b = at + i * 4 + (j + 1) % 4; s.Tri(a, b, a + 4); s.Tri(b, b + 4, a + 4); }
         }
     }
 }

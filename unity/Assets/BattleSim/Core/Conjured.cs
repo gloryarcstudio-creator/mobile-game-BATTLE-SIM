@@ -70,8 +70,9 @@ namespace BattleSim.Core
                     case "glob": { double w = Math.Sin(p.Time * 18) * .05; Put("xball", a.x, a.y, a.z, spin, 0, 0, .25 + w, .23 - w, .25 + w, 0x7fe05a); Tail(p, s, At, .1, .06, 0x9ef07a); break; }
                     case "fire": // a ball of fire with a tail behind it, one flame inside another
                         {
-                            double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, beat = 1 + .08 * Math.Sin(now * 31 + spin); dx /= -l; dy /= -l; dz /= -l; Effects.Comet(Light, a.x, a.y, a.z, dx, dy, dz, .25 * beat, 1.25, .13 * Math.Sin(now * 19 + spin), spin, 0xff8a1f, 0xff8a1f, 0xf4511a, 0xd8300f, 2);
-                            Effects.Comet(Light, a.x - dx * .1, a.y - dy * .1, a.z - dz * .1, dx, dy, dz, .19, .7, .06 * Math.Sin(now * 23 + spin), spin, 0xfffbe0, 0xffe88a, 0xffc93a, 0xffa02a, 2); break;
+                            double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, beat = 1 + .08 * Math.Sin(now * 31 + spin); dx /= -l; dy /= -l; dz /= -l; double gone = s * Math.Sqrt((p.TX - p.SX) * (p.TX - p.SX) + (p.TZ - p.SZ) * (p.TZ - p.SZ)), tail = Math.Min(1, .25 + gone * .6); // the tail grows as it flies
+                            Effects.Comet(Light, a.x, a.y, a.z, dx, dy, dz, .25 * beat, .3 + .95 * tail, .13 * Math.Sin(now * 19 + spin), spin, 0xff8a1f, 0xff8a1f, 0xf4511a, 0xd8300f, 2);
+                            Effects.Comet(Light, a.x - dx * .1, a.y - dy * .1, a.z - dz * .1, dx, dy, dz, .19, .24 + .46 * tail, .06 * Math.Sin(now * 23 + spin), spin, 0xfffbe0, 0xffe88a, 0xffc93a, 0xffa02a, 2); break;
                         }
                     default: Blob(a.x, a.y, a.z, .16, 0xffffff); break;
                 }
@@ -228,7 +229,7 @@ namespace BattleSim.Core
             for (int j = 0; j < Math.Min(5, u.HchN); j++) { double a = j * 2.4 + own + u.Face; Put("xburr", x + Math.Cos(a) * u.R * .85, u.Y + .5 + (Fighter.HeadH(u) - .8) * Frac(j * .43 + .2), z + Math.Sin(a) * u.R * .85, a, 0, 0, 1.1); }
             for (int j = 0; j < Math.Min(6, u.ShN); j++) { double a = u.Face + j * 2.4 + .5, y = u.Y + .5 + (Fighter.HeadH(u) - .9) * Frac(j * .43 + .3), r = u.R * .8; Fly("xneedle", x + Math.Sin(a) * r, y, z + Math.Cos(a) * r, -Math.Sin(a), -.25, -Math.Cos(a), 0, .9, 0xb67cff); }
             for (int j = 0; j < Math.Min(7, u.gN); j++) { double a = u.Face + j * 2.4, s = .32 + .05 * u.gN; Put("xcrystal", x + Math.Sin(a) * u.R * .5, u.Y + Fighter.HeadH(u) * (.62 + .1 * (j % 3)), z + Math.Cos(a) * u.R * .5, a, .7, 0, s, j % 2 == 0 ? Violet : 0xe0a8ff); } // what a druse has grown
-            if (u.WardHp > 0 && u.WardMax > 0) { double k = u.WardHp / u.WardMax, r = u.R + .45; for (int j = 0; j < 3; j++) Sketch.Hoop(Light, x, u.Y + Fighter.HeadH(u) * .5, z, r, .02 + .02 * k, 0xcdd6ff, 20, 2, Fighter.HeadH(u) * .38, t * 1.5 + j * Tau / 3); Round("xstar", Math.Max(1, (int)Math.Ceiling(k * 5)), r, u.Y + Fighter.HeadH(u) * .5, 1.4, .13, 0xffffff); } // a star shield
+            if (u.WardHp > 0 && u.WardMax > 0) { double k = u.WardHp / u.WardMax, r = u.R + .45; double h = u.Y + Fighter.HeadH(u) * .5; Sketch.Hoop(Light, x, h, z, r, .012 + .016 * k, 0xcdd6ff, 24, 2, .1, t * 1.4); Round("xstar", Math.Max(1, (int)Math.Ceiling(k * 5)), r, h, 1.4, .17, 0xf4f0ff); } // a star shield
             if (u.CnstT > 0) Put("xstar", x, top + .55, z, yaw, 0, t, .22, 0xfff0a0, true);
             if (u.Def.Stats.ContainsKey("orbitDmg")) { double far = u.Def.Stat("orbitR"), a = u.OrbA; Put("xmoon", x + Math.Sin(a) * far, u.Y + 1.3, z + Math.Cos(a) * far, now, 0, 0, 1.15); for (int j = 1; j < 7; j++) { double q = a - j * .14; Blob(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far, .1 * (1 - j / 7.0), 0xfff6cf, 2); } } // a moon-keeper's little moon
             if (u.MoonT > 0) { Ring(x, z, u.R + .45, .08, 0xdfe8ff, u.Y + .05); for (int j = 0; j < 5; j++) { double k = Frac(now * .5 + H(j) + own), a = j * 2.4 + own; Blob(x + Math.Cos(a) * (u.R + .3), u.Y + k * Fighter.HeadH(u), z + Math.Sin(a) * (u.R + .3), .05 * Math.Sin(k * Math.PI), 0xeef2ff, 2); } }
