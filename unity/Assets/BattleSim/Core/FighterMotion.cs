@@ -35,7 +35,7 @@ namespace BattleSim.Core
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow, cord, nock;
         readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3], vane = new Pose[2];
-        readonly Pose face, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
+        readonly Pose winch, claw, limbL, limbR, face, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
@@ -57,7 +57,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) seg[i] = P("seg" + i); for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
+            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -244,7 +244,7 @@ namespace BattleSim.Core
             double sq = Hit * .1; body.Size(1 + sq * .5, 1 - sq, 1 + sq * .5);
             if (rig == "human") Human(f, dt);
             else if (rig == "rider") Rider(f, dt);
-            else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f); }
+            else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f, dt); }
             else Beast(f, dt);
             drowsy = 0; if (f == null) Wait(dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
@@ -498,13 +498,6 @@ namespace BattleSim.Core
             rider.RX = (float)(m * (.06 + .16 * haste) + rear * .5 - pitch * .9 - Hit * .2 * Math.Sign(hitZ == 0 ? 1 : -hitZ)); rider.RY = (float)(k == "steppe" ? 0 : look * .2);
             if (k == "steppe") { Bowman(f, dt); return; }
             lanceA = To(lanceA, f != null && f.Run >= run ? -.06 : -1, dt, 7); lance.RX = (float)(lanceA + (-.04 - lanceA) * Math.Max(z, wind * .45) * (1 - .5 * m)); lance.Z = (float)(.22 - .12 * wind + z * .5); rider.RX += (float)(z * .16 - wind * .06); // he lowers the lance and stabs
-        }
-
-        void Engine(Fighter f)
-        {
-            double u = 1 - atk, cd = f?.Cd ?? 0, CD = f?.Def.Cooldown ?? 1; flag.RY = (float)(Sin(idle * 3.6) * .3); body.RZ = (float)(m * Sin(idle * 9) * .02);
-            if (k == "ballista") { arm.Z += (float)(-Pulse(u) * .28); stone.Off = f != null && cd >= CD * .55; body.RX -= (float)(.05 * Pulse(u)); return; }
-            arm.RX = (float)(-.35 + (atk > 0 ? (u < .3 ? Ease(u / .3) : 1 - Ease((u - .3) / .7)) * 1.9 : -.12 * Clamp(1 - cd / .6))); stone.Off = f != null && cd >= CD * .6; body.RX += (float)(.08 * Pulse(u)); // the arm flies up, the cart kicks
         }
 
         void Beast(Fighter f, double dt)

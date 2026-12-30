@@ -162,6 +162,23 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void MachinesAreWoundUpAgain()
+        {
+            foreach (var id in new[] { "catapult", "ballista" })
+            {
+                var m = models[id]; int moves = m.Find(id == "catapult" ? "arm" : "string"), stone = m.Find("stone"), winch = m.Find("winch"); Assert.That(Math.Min(moves, winch), Is.GreaterThan(0), id);
+                var b = new Battle(data, 4); b.Add(new Placement(id, 0, 0, 9)); b.Add(new Placement("treant", 1, 0, -8)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2);
+                double Drawn() => id == "catapult" ? mo.Bones[moves].RX : mo.Bones[moves].Z - m.Bones[moves].Pos[2]; double far = 0, back = 0, was = 0, spin = 0, turned = 0; int shots = 0, ready = 0, old = f.Blows;
+                for (int i = 0; i < 60 * 16 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double now = Drawn(); far = Math.Max(far, now); if (i > 0) { back = Math.Max(back, was - now); turned += Math.Abs(mo.Bones[winch].RX - spin); }
+                    if (f.Blows != old) { old = f.Blows; if (Math.Abs(was) < .2 && shots > 0) ready++; shots++; } was = now; spin = mo.Bones[winch].RX; if (now > .4) Assert.That(mo.Bones[stone].Off, Is.True, id + ": nothing lies on it while it is loose");
+                }
+                TestContext.WriteLine($"{id}: {shots} shots, {ready} from a drawn machine, out to {far:0.00}, back {back:0.000} a frame, winch {turned:0.0}"); Assert.That(shots, Is.GreaterThan(1), id); Assert.That(ready, Is.EqualTo(shots - 1), id); Assert.That(far, Is.GreaterThan(.9), id); Assert.That(back, Is.LessThan(.2), id); Assert.That(turned, Is.GreaterThan(5), id);
+            }
+        }
+
+        [Test]
         public void BeastsStrikeInMoreWaysThanOne()
         {
             var bad = new List<string>();
