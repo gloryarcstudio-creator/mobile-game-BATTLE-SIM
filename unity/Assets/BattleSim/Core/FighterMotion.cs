@@ -354,7 +354,7 @@ namespace BattleSim.Core
                 case "axer": hook.Off = !loaded; Fling(dt, sw); break;
                 case "bee": case "puffball": case "slinger": case "netter": case "gummer":
                     if (k != "gummer") Fling(dt, sw); else { Arm(armR, elbR, atk > 0 ? -2.7 + 2.0 * Ease(u / .4) : -.5 + sw * .4 - 2.0 * wind, .5 * (1 - z)); body.RX += (float)(.14 * z); }
-                    if (k == "gummer") { double size = f == null ? .7 : atk > .3 ? .01 : Clamp(1 - cd / CD, .01); hook.Size(size, size, size); hook.Off = size < .05; } else hook.Off = !loaded;
+                    if (k == "gummer") { double size = f == null ? Bubble(idle) : atk > .3 ? .01 : Clamp(1 - cd / CD, .01); hook.Size(size, size, size); hook.Off = size < .05; } else hook.Off = !loaded;
                     break;
                 case "hooker":
                 {
@@ -421,7 +421,7 @@ namespace BattleSim.Core
             switch (k)
             {
                 case "sunflower": maul.Off = f == null || !f.Rooted; turnA = f != null && f.Rooted ? Math.Min(1, turnA + dt * 3) : 0; maul.Size(turnA, .4 + .6 * turnA, turnA); break;
-                case "tort": { bool full = f != null && f.TortP != null; hook.Y += (float)((full ? Math.Abs(Sin(idle * 9)) * .05 : 0) + Sin(special * Math.PI) * 1.1); hook.RZ = (float)(full ? Sin(idle * 14) * .07 : Sin(special * Math.PI) * .5); break; }
+                case "tort": { bool full = f != null && f.TortP != null; hook.Y += (float)((full ? Math.Abs(Sin(idle * 9)) * .05 : 0) + Sin(special * Math.PI) * 1.1); hook.RZ = (float)(full ? Sin(idle * 14) * .07 : Layer + Sin(special * Math.PI) * .5); break; }
                 case "planer": hook.Off = f != null && f.PlaneOut != null; break;
                 case "snipper": { double o = f == null ? .3 : atk > 0 ? (1 - atk) * .45 : .45 + Sin(idle * 4) * .1; maul.RZ = (float)o; hook.RZ = (float)-o; break; }
                 case "turtle": if (f != null && f.InShT > 0) { legL.Off = legR.Off = armL.Off = armR.Off = true; body.Size(1.15, .55, 1.15); hook.Size(1.35, 2.1, 1.6); hook.Z = -.04f; } break;

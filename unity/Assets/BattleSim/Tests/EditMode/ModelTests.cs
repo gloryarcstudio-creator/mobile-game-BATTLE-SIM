@@ -353,14 +353,26 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"ripple {hi - lo:0.00}, joints {gap:0.00} apart, step {step:0.00}, out of step {apart:0.00}"); Assert.That(hi - lo, Is.InRange(.1, .5)); Assert.That(gap, Is.LessThan(.25)); Assert.That(step, Is.InRange(.4, .7)); Assert.That(apart, Is.GreaterThan(.2));
         }
 
-        /// <summary>Light goes through jelly (5), ice and crystal (6) and through nobody else; no crystal is dyed brown, no ice yellow.</summary>
+        /// <summary>Waiting, the gum bubble is blown up and bursts, over and over; the cake has a face at last and its upper layer sways.</summary>
+        [Test]
+        public void TheSweetFolkAreAlive()
+        {
+            var g = models["gummer"]; int hook = g.Find("hook"); var gum = new FighterMotion(g, "gummer", 3); double was = 0, big = 0, rise = 0; int bursts = 0;
+            for (int i = 0; i < 900; i++) { gum.Step(null, 1 / 60.0); double q = gum.Bones[hook].SX; if (i > 0) { rise = Math.Max(rise, q - was); if (was >= .5 && q < .5) bursts++; } big = Math.Max(big, q); was = q; }
+            Assert.That(big, Is.InRange(.9, 1.1)); Assert.That(rise, Is.LessThan(.05), "it grows, it does not jump");
+            var t = models["tort"]; Assert.That(new[] { t.Find("smile"), t.Find("eyes"), t.Find("hook") }.Min(), Is.GreaterThan(0)); var eyes = t.Bones[t.Find("eyes")]; int top = t.Find("hook"); var cake = new FighterMotion(t, "tort", 3); double lo = 9, hi = -9;
+            for (int i = 0; i < 300; i++) { cake.Step(null, 1 / 60.0); lo = Math.Min(lo, cake.Bones[top].RZ); hi = Math.Max(hi, cake.Bones[top].RZ); }
+            TestContext.WriteLine($"bubble up to {big:0.00}, {rise:0.000} a frame, {bursts} drops, layer {hi - lo:0.000}"); Assert.That(bursts, Is.GreaterThan(1)); Assert.That(hi - lo, Is.InRange(.03, .15));
+        }
+
+        /// <summary>Light goes through jelly, gum and glaze (5), ice and crystal (6) and through nobody else; no crystal is dyed brown, no ice yellow.</summary>
         [Test]
         public void LightGoesThroughJellyIceAndCrystal()
         {
             foreach (var k in data.Order)
             {
                 string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6 }), k);
-                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem"), k); Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth"), k); if (!hard || k == "mammoth") continue; // his own is fur
+                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort"), k); Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth"), k); if (!hard || k == "mammoth") continue; // his own is fur
                 var own = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
                 for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; Assert.That(Lit(2), race == "gem" ? Is.GreaterThan(Lit(1)).And.GreaterThan(.7 * Lit(0)) : Is.GreaterThan(Lit(0)), k + " stays cold"); /* crystal may be pink */ }
             }
