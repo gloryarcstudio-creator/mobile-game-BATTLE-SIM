@@ -1,5 +1,6 @@
 // preview <out.json> <seconds> <fps> <seed> <blue type:count,...> <red type:count,...>   a battle
 // preview <out.json> scene <field> [look]   the field's scenery (FIELD=<field> before a battle fights it there)
+// preview <out.json> standing [type,type,...]  each type alone, standing at ease: for export-portraits.js
 // preview <out.json> stages <type,type,...>   one frame: each type in a row, standing, walking, drawing back, striking, just after, fallen
 using System;
 using System.Collections.Generic;
@@ -66,6 +67,14 @@ static class Preview
         var data = GameData.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/game-data.json")));
         var models = new Dictionary<string, ModelData>();
         ModelData Of(string t) => models.TryGetValue(t, out var m) ? m : models[t] = ModelData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("MODELS") ?? Path.Combine(Root, "Resources/BattleSim/models"), t + ".bytes")));
+        if (a[1] == "posed") // one frame: everyone where a screen has him ([type,team,x,y,z,face],...), at ease: for screens.js
+        {
+            using var q = System.Text.Json.JsonDocument.Parse(a[2]); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[{\"u\":[" + string.Join(",", q.RootElement.EnumerateArray().Select((u, i) => { var m = new FighterMotion(Of(u[0].GetString()), u[0].GetString(), i); for (int k = 0; k < 12; k++) m.Step(null, 1.0 / 30); return One(u[0].GetString(), u[1].GetInt32(), u[2].GetDouble(), u[3].GetDouble(), u[4].GetDouble(), u[5].GetDouble(), m, false); })) + "],\"a\":[]}]}"); return;
+        }
+        if (a[1] == "standing") // one frame for each type, standing at ease: for the portraits (export-portraits.js)
+        {
+            var ids = a.Length > 2 ? a[2].Split(',') : data.Order.ToArray(); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[" + string.Join(",", ids.Select(t => { var m = new FighterMotion(Of(t), t, 1); m.Step(null, 0); m.Step(null, 1.0 / 30); return "{\"u\":[" + One(t, 0, 0, 0, 0, 0, m, false) + "],\"a\":[]}"; })) + "]}"); return;
+        }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
         if (a[1] == "scene")

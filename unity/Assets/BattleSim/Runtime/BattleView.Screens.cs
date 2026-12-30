@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BattleSim.Core;
+using UnityEngine;
+
+namespace BattleSim
+{
+    /// <summary>The screens you play on: the menu, placing the army, the battle and its result. The books and the shop are in BattleView.Books.cs; how it all looks is in Ui.cs.</summary>
+    public sealed partial class BattleView
+    {
+        const float Gap = 8; // units
+        readonly Swipe menuList = new Swipe(), cardList = new Swipe(), raceTabs = new Swipe();
+        /// <summary>The enemy the player has asked about by touching him, and whether the notes over the cards are folded away.</summary>
+        string asked; bool folded;
+
+        void OnGUI()
+        {
+            Ui.Begin(); if (standIn != null) { StandInGUI(); return; }
+            switch (mode) { case Mode.Menu: MenuGUI(); break; case Mode.Shop: ShopGUI(); break; case Mode.Codex: CodexGUI(); break; case Mode.Medals: MedalsGUI(); break; case Mode.RacePick: RacePickGUI(); break; case Mode.Place: PlaceGUI(); break; default: BattleGUI(); break; }
+            FxGUI(); ToastGUI();
+        }
+
+        void ToastGUI()
+        {
+            if (toastFor <= 0 || string.IsNullOrEmpty(toast)) return; float w = Mathf.Min(Ui.Safe.width - 40, Mathf.Min(420, Ui.Wide(toast, 14, true) + 30)), h; float a = Mathf.Clamp01(toastFor / .25f); var old = GUI.color; GUI.color = new Color(1, 1, 1, a);
+            bool aside = mode == Mode.Place && Ui.W > Ui.H; if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside ? 60 : mode == Mode.Place ? 112 : 62), w, h = Ui.Tall(toast, 14, w - 26) + 18); Ui.Panel(r, Ui.Kind.Dark); Ui.Text(new Rect(r.x + 13, r.y, r.width - 26, h - 4), toast, 14, Ui.White, TextAnchor.MiddleCenter, true, true); GUI.color = old;
+        }
+
+        /// <summary>The top of a book or the shop: the way back, the name, and what is left of the screen for the rest.</summary>
+        Rect Head(string name, out bool back)
+        {
+            var s = Ui.Safe; back = Ui.Button(new Rect(s.x + 10, s.y + 8, 46, 46), "", Ui.Kind.Blue, 15, "back"); Ui.Title(new Rect(s.x + 62, s.y + 8, s.width - 124, 44), name, 24, Ui.White); return new Rect(s.x + 10, s.y + 64, s.width - 20, s.height - 70);
+        }
+        static string FaceOf(string race) => GameDataLoader.Data.FightersOf(race).First().Id;
+
+        /* ---- the menu ---- */
+
+        readonly Dictionary<int, List<string>> foes = new Dictionary<int, List<string>>();
+        /// <summary>Whom one meets on a level, the most numerous first.</summary>
+        List<string> FoesOf(int i) => foes.TryGetValue(i, out var l) ? l : foes[i] = levels[i].Enemy.GroupBy(u => u.Type).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
+
+        /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won. Above them the other ways to play.</summary>
+        void MenuGUI()
+        {
+            var s = Ui.Safe; bool wide = Ui.W > Ui.H, modes = campaign.All || campaign.Stars(2) >= 1; float w = Mathf.Min(s.width - 20, wide ? 700 : 460), x = s.center.x - w / 2; int per = wide ? 2 : 1; float cw = (w - Gap * (per - 1)) / per; const float th = 78;
+            var rows = new List<(int level, string head, float y, int col)>(); float y = 0; float logo = wide ? 64 : 132; y += logo; float books = y; y += 58; float play = y; if (modes) y += 92; int col = 0; void Heading(string t) { if (col > 0) { y += th + Gap; col = 0; } rows.Add((-1, t, y, 0)); y += 34; } Heading($"Поход  ★ {campaign.Total}");
+            for (int i = 0; i < levels.Length; i++) { if (levels[i].IsSandbox) Heading("Свободная игра"); else if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus)) Heading("Испытания мастера"); rows.Add((i, null, y, col)); if (++col == per) { col = 0; y += th + Gap; } } if (col > 0) y += th + Gap; y += 12;
+
+            menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
+            if (Seen(0, logo)) { if (wide) { Ui.Title(new Rect(0, o + 6, Ui.W, 52), "Битва островов", 38, Ui.Gold, TextAnchor.MiddleCenter, 3); } else { Ui.Title(new Rect(0, o + 34, Ui.W, 50), "Битва", 46, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 76, Ui.W, 50), "островов", 46, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
+            float bw = (w - Gap) / 2; if (Ui.Button(new Rect(x, o + books, bw, 50), "Бойцы", Ui.Kind.Blue, 17, "book")) { codexList.Reset(); mode = Mode.Codex; } if (Ui.Button(new Rect(x + bw + Gap, o + books, bw, 50), "Награды", Ui.Kind.Gold, 17, "medal")) { medalList.Reset(); mode = Mode.Medals; }
+            { string n = $"{medalsGot.Count}/{Medals.All.Length}"; float k = Ui.Wide(n, 11) + 16; Ui.Panel(new Rect(x + w - k + 4, o + books - 7, k, 21), Ui.Kind.Pit); Ui.Text(new Rect(x + w - k + 4, o + books - 7, k, 21), n, 11, Ui.White); }
+            if (modes) Modes(new Rect(x, o + play, w, 84));
+            int hot = -1; for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i) && campaign.Stars(i) == 0) { hot = i; break; }
+            foreach (var (i, head, top, c) in rows)
+            {
+                if (!Seen(top, th)) continue; if (head != null) { float hw = Ui.LineWide(head, 17); Ui.Panel(new Rect(Ui.Safe.center.x - hw / 2 - 16, o + top + 1, hw + 32, 27), Ui.Kind.Pit); Ui.Line(new Rect(x, o + top + 1, w, 27), head, 17, Ui.White, TextAnchor.MiddleCenter); continue; }
+                if (Tile(new Rect(x + c * (cw + Gap), o + top, cw, th), i, i == hot)) { LoadLevel(i); ToPlacement(); }
+            }
+            // the wallet and the day's gift
+            { string n = sparks.N.ToString(); float k = Ui.Wide(n, 16) + 74; if (Ui.Button(new Rect(s.x + 10, o + 8, k, 42), "", Ui.Kind.Dark)) { askBuy = null; shopList.Reset(); mode = Mode.Shop; } Ui.Icon(new Rect(s.x + 17, o + 15, 24, 24), "spark"); Ui.Text(new Rect(s.x + 44, o + 8, k - 70, 38), n, 16, Ui.White, TextAnchor.MiddleLeft); Ui.Icon(new Rect(s.x + 10 + k - 32, o + 14, 25, 25), "bag"); }
+            if (ads.GiftReady(Today)) { if (Ui.Button(new Rect(s.xMax - 96, o + 8, 86, 42), $"+{Ads.Gift}", Ui.Kind.Red, 16, "gift")) TakeGift(); }
+            menuList.End();
+        }
+
+        /// <summary>The daily challenge, the rush and the battle of the races, side by side.</summary>
+        void Modes(Rect r)
+        {
+            float w = (r.width - Gap * 2) / 3; string day = Daily.DayKey(DateTime.Now); var g = GameDataLoader.Daily.Gen(day); var rec = dailyRec.Of(day); int s = dailyRec.StreakOn(day); var run = rushRec.Run != null && rushRec.Run.Wave > 1 ? rushRec.Run : null; var cup = raceRec.Cup;
+            bool Tile(int i, Ui.Kind k, string icon, string name, string sub) { var q = new Rect(r.x + i * (w + Gap), r.y, w, r.height); bool hit = Ui.Button(q, "", k); Ui.Icon(new Rect(q.center.x - 15, q.y + 6, 30, 30), icon); Ui.Title(new Rect(q.x + 2, q.y + 36, w - 4, 20), name, 13.5f, Ui.White); Ui.Line(new Rect(q.x + 2, q.y + 56, w - 4, 18), sub, 10.5f, Ui.White, TextAnchor.MiddleCenter, true); return hit; }
+            string stars = rec != null && rec.Stars > 0 ? new string('★', rec.Stars) + new string('☆', 3 - rec.Stars) : s > 0 ? $"серия {s}" : g.Title;
+            if (Tile(0, Ui.Kind.Gold, "sun", "День", stars)) { LoadDaily(); ToPlacement(); return; }
+            if (Tile(1, Ui.Kind.Red, "flame", "Натиск", run != null ? $"волна {run.Wave}" : rushRec.Best > 0 ? $"рекорд {rushRec.Best}" : "волна за волной")) { LoadRush(); ToPlacement(); return; }
+            if (Tile(2, Ui.Kind.Cyan, "crown", "Битва рас", cup != null ? $"турнир {cup.I + 1}/{cup.Order.Count}" : raceRec.Wins > 0 ? $"побед {raceRec.Wins}" : "раса на расу")) { OpenRacePick(); return; }
+            if (run != null) // begin the rush anew: a second tap within 3 s
+            {
+                var q = new Rect(r.x + 2 * w + Gap - 27, r.y - 6, 32, 32); bool sure = Time.unscaledTime < rushNewAsk; if (Ui.Button(q, "", sure ? Ui.Kind.Green : Ui.Kind.Dark, 12, sure ? "check" : "again")) { if (sure) { rushRec.Run = null; SaveRush(); rushNewAsk = 0; LoadRush(); ToPlacement(); } else { rushNewAsk = Time.unscaledTime + 3; Toast("Начать натиск с первой волны? Нажми ещё раз"); } }
+            }
+        }
+
+        bool Tile(Rect r, int i, bool hot)
+        {
+            var L = levels[i]; bool open = campaign.Open(i); bool hit = Ui.Button(r, "", !open ? Ui.Kind.Shut : hot ? Ui.Kind.Hot : Ui.Kind.Level) && open; float ty = r.y + 7;
+            Ui.Panel(new Rect(r.x + 11, r.y + 13, 46, 48), open ? Ui.Kind.Slot : Ui.Kind.Grey); if (!open) Ui.Icon(new Rect(r.x + 20, r.y + 21, 28, 28), "lock"); else if (L.IsSandbox) Ui.Icon(new Rect(r.x + 19, r.y + 20, 30, 30), "map"); else Ui.Title(new Rect(r.x + 11, r.y + 13, 46, 44), (i + 1).ToString(), 19, Ui.White);
+            float side = L.IsSandbox || !open ? 12 : 92; Ui.Title(new Rect(r.x + 68, ty, r.width - 68 - side, 26), L.Name, L.Name.Length > 17 ? 14 : 16.5f, open ? Ui.White : Ui.Pale, TextAnchor.MiddleLeft);
+            if (!open) { Ui.Text(new Rect(r.x + 68, r.y + 34, r.width - 80, 24), "Пройди предыдущий уровень", 12.5f, Ui.Pale, TextAnchor.MiddleLeft, true); return false; } if (L.IsSandbox) { Ui.Text(new Rect(r.x + 68, r.y + 33, r.width - 80, 32), "Любые бойцы, любое поле, обе стороны твои", 12.5f, Ui.Pale, TextAnchor.UpperLeft, true, true); return hit; }
+            var who = FoesOf(i); float fx = r.x + 66, step = 31; int most = (int)((r.width - 66 - side) / step); for (int k = 0; k < who.Count && k < most; k++) { Ui.Panel(new Rect(fx + k * step, r.y + 36, 28, 28), Ui.Kind.Pit); Ui.Face(new Rect(fx + k * step + 1, r.y + 37, 26, 26), who[k], Red); }
+            Ui.Stars(new Rect(r.xMax - 88, r.y + 12, 78, 26), campaign.Stars(i)); Ui.Line(new Rect(r.xMax - 92, r.y + 42, 80, 22), $"¤ {L.Budget}", 14, Ui.White, TextAnchor.MiddleRight); return hit;
+        }
+
+        /* ---- placing the army ---- */
+
+        void PlaceGUI()
+        {
+            var s = Ui.Safe; var data = GameDataLoader.Data; int spent = army.Spent; bool wide = Ui.W > Ui.H; float top = s.y + 8, left = s.x + 10, right = s.xMax - 10;
+            // along the top: back, the level, the gold (in the sandbox: whose side, and the field)
+            if (Ui.Button(new Rect(left, top, 46, 46), "", Ui.Kind.Blue, 15, "back")) { ClearBattle(); mode = Mode.Menu; toastFor = 0; foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); return; }
+            float under = top + 52; if (level.IsSandbox)
+            {
+                float k = (right - left - 46 - Gap * 2) / 2; if (Ui.Button(new Rect(left + 46 + Gap, top, k, 46), Battle.Map.Name, Ui.Kind.Dark, Battle.Map.Name.Length > 12 ? 11.5f : 14, "map", 24)) NextField();
+                if (Ui.Button(new Rect(right - k, top, k, 46), editTeam == 0 ? "Синие" : "Красные", editTeam == 0 ? Ui.Kind.Blue : Ui.Kind.Red, 15, "swap")) { editTeam = 1 - editTeam; ShowZone(); }
+            }
+            else
+            {
+                string gold = $"¤ {level.Budget - spent}"; float gw = Ui.LineWide($"¤ {level.Budget}", 17) + 26; var n = new Rect(left + 46 + Gap, top, right - left - 46 - Gap * 2 - gw, 46); Ui.Panel(n, Ui.Kind.Dark); Ui.Text(new Rect(n.x + 12, n.y, n.width - 20, 42), level.Name, level.Name.Length > 18 ? 13 : 16, Ui.White, TextAnchor.MiddleLeft);
+                Ui.Panel(new Rect(right - gw, top, gw, 46), Ui.Kind.Dark); Ui.Line(new Rect(right - gw, top, gw, 42), gold, 17, level.Budget - spent < Cheapest() ? BattleView.Hex(0xffb0a8) : Ui.White, TextAnchor.MiddleCenter);
+                if (rushOn) { string line = rushWave.Title + (rushWave.Boost > 1 ? $" · закалка ❤×{rushWave.Boost:0.##}" : ""), gifts = Rush.BoonLine(rushRec.Run.Boons); if (gifts != "") line += " · " + Ui.Plain(gifts); float lw = Mathf.Min(right - left, Ui.LineWide(line, 12, true) + 24); Ui.Panel(new Rect(left, under, lw, 26), Ui.Kind.Pit); Ui.Line(new Rect(left + 12, under, lw - 16, 26), line, 12, Ui.White, TextAnchor.MiddleLeft, true); under += 30; if (rushRec.Run.Offer != null) { GiftGUI(); return; } } // the wave's gift comes first
+            }
+
+            // along the foot: the tools and the way into battle, over them the cards
+            const float cw = 64, ch = 88; float go = wide ? 140 : Mathf.Min(170, right - left - 4 * 52 - 4), y = wide ? s.yMax - ch - 8 : s.yMax - 58, tx = wide ? right - go - 104 : left; int tools = 0; // on a wide screen all of it stands in one row
+            bool Tool(string icon, bool on) { int i = tools++; return Ui.Button(wide ? new Rect(tx + i % 2 * 48, y + i / 2 * 45, 45, 42) : new Rect(tx + i * 52, y, 46, 50), "", on ? Ui.Kind.CardOn : Ui.Kind.Card, 15, icon, wide ? 24 : 27); }
+            if (Tool("erase", erase)) { erase = !erase; Toast(erase ? "Ластик: проведи по бойцам, чтобы убрать их" : "Снова расставляем"); } if (Tool("flag", !erase && holds[editTeam].Contains(selected))) { erase = false; if (!holds[editTeam].Remove(selected)) holds[editTeam].Add(selected); Toast($"{data.Unit(selected).Name}: {(holds[editTeam].Contains(selected) ? "стоять на месте, пока враг не подойдёт" : "сразу в атаку")}"); } // the order for every fighter of the chosen card
+            if (Tool("undo", false)) Undo(); if (Tool("bin", false)) { army.Units.RemoveAll(u => u.Team == editTeam); undo.Clear(); }
+            if (Ui.Button(new Rect(right - go, wide ? y + 12 : y - 2, go, wide ? 62 : 54), "В бой!", Ui.Kind.Green, 21, "swords", 28)) { StartBattle(); return; }
+            float cy = wide ? y : y - ch - 12, step = cw + 6, reach = wide ? tx - 8 : Ui.W; var deck = Deck();
+            cardList.Begin(new Rect(0, cy - 8, reach, ch + 14), left + deck.Count * step + 6 + (wide ? 0 : Ui.W - right), true);
+            for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; } } cardList.End(); float high = cy - 8;
+            if (level.IsSandbox) // the peoples, to leaf through the cards faster
+            {
+                high -= 46; var races = data.Races; float at = 0; int now = data.Races.ToList().FindIndex(r => r.Id == data.Unit(deck[Mathf.Clamp((int)((cardList.At + step * .6f) / step), 0, deck.Count - 1)]).Race); raceTabs.Begin(new Rect(0, high, Ui.W, 44), left * 2 + races.Count * 44, true);
+                for (int i = 0; i < races.Count; i++) { float cx = left + i * 44 - raceTabs.At; if (cx < Ui.W && cx > -44) { if (Ui.Button(new Rect(cx, 3, 40, 40), "", i == now ? Ui.Kind.CardOn : Ui.Kind.Card)) { cardList.Go(at * step); Toast(races[i].Name); } Ui.Face(new Rect(cx + 4, 5, 32, 32), FaceOf(races[i].Id), editTeam == 0 ? Blue : Red); } at += data.FightersOf(races[i].Id).Count(); } raceTabs.End();
+            }
+            var note = Notes(wide ? new Rect(left, under, 300, 0) : new Rect(left, high - 4, right - left, 0), wide); if (!wide) high = note.y - 4;
+            cardsAt = high / Ui.H;
+
+            // a touch on the field between them places fighters (or takes them away); one on an enemy asks about him
+            var e = Event.current; var p = Ui.At; bool field = p.y > under && p.y < high && !note.Contains(p);
+            if (!field) { if (e.type == EventType.MouseUp) EndPaint(); return; }
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseMove) && Ground(e.mousePosition, out var g))
+            {
+                if (e.type == EventType.MouseDown && !level.IsSandbox && !army.InZone(0, g.x, g.y)) { var foe = army.Units.Where(u => u.Team == 1 && Sq(u, g) < 2.2).OrderBy(u => Sq(u, g)).Take(1).ToList(); if (foe.Count > 0) { asked = foe[0].Type; folded = false; e.Use(); return; } }
+                ShowGhost(g); if (e.type == EventType.MouseDown) { PaintAt(g, true); e.Use(); } else if (e.type == EventType.MouseDrag && stroke != null) { PaintAt(g, false); e.Use(); }
+            }
+            if (e.type == EventType.MouseUp) { EndPaint(); ghost.gameObject.SetActive(false); }
+        }
+        static double Sq(Placement u, Vector2 g) => (u.X - g.x) * (u.X - g.x) + (u.Z - .5 - g.y) * (u.Z - .5 - g.y);
+        int cheap; string[] cheapOf; int Cheapest() { if (cheapOf != cards) { cheapOf = cards; cheap = cards.Min(k => GameDataLoader.Data.Unit(k).Cost); } return cheap; }
+
+        string[] deckOf; List<string> deck;
+        /// <summary>The cards in the order they lie: in the sandbox people by people.</summary>
+        List<string> Deck()
+        {
+            if (deckOf == cards) return deck; deckOf = cards; if (!level.IsSandbox) return deck = cards.ToList(); var d = GameDataLoader.Data; var at = d.Races.Select((r, i) => (r.Id, i)).ToDictionary(q => q.Id, q => q.i); return deck = cards.OrderBy(k => at[d.Unit(k).Race]).ToList();
+        }
+
+        bool Card(Rect r, string id)
+        {
+            var d = GameDataLoader.Data.Unit(id); bool on = !erase && selected == id, poor = !level.IsSandbox && d.Cost > level.Budget - army.Spent; if (on) r.y -= 5; bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); Ui.Face(new Rect(r.x + 3, r.y + 3, r.width - 6, r.width - 6), id, editTeam == 0 ? Blue : Red, poor && !on ? .45f : 1);
+            Ui.Line(new Rect(r.x, r.yMax - 28, r.width, 20), $"¤ {d.Cost}", 13.5f, poor ? BattleView.Hex(0xc23b3b) : Ui.Navy, TextAnchor.MiddleCenter); if (holds[editTeam].Contains(id)) Ui.Icon(new Rect(r.xMax - 22, r.y + 2, 20, 20), "flag"); return hit;
+        }
+
+        /// <summary>Over the cards: who the chosen fighter is (or the enemy asked about), whom one meets, and what the stars ask for. r: where its foot stands (wide: its top).</summary>
+        Rect Notes(Rect r, bool wide)
+        {
+            var data = GameDataLoader.Data; bool foe = asked != null; string id = asked ?? selected; var d = data.Unit(id); var cx = GameDataLoader.Codex.Of(id); float w = r.width; string text = foe ? "Боится" : d.Desc; bool stars = !level.IsSandbox && !rushOn && !raceOn;
+            float th = folded ? 0 : foe ? 34 : Mathf.Min(38, Ui.Tall(text, 12, w - 66)), h = folded ? 40 : 34 + th + (level.IsSandbox ? 10 : 36); r = new Rect(r.x, wide ? r.y : r.y - h, w, h); if (Ui.Button(r, "", Ui.Kind.Cream)) { if (foe) asked = null; else folded = !folded; }
+            float f = folded ? 32 : 46; Ui.Face(new Rect(r.x + 5, r.y + 3, f, f), id, foe || editTeam == 1 ? Red : Blue); float x = r.x + f + 10; string name = d.Name; Ui.Text(new Rect(x, r.y + 5, 200, 22), name, 14.5f, foe ? BattleView.Hex(0xb03030) : Ui.Navy, TextAnchor.MiddleLeft); float nw = Ui.Wide(name, 14.5f) + 8; if (cx != null) Ui.Line(new Rect(x + nw, r.y + 5, w - nw - f - 20, 22), Short(cx.Numbers, w - nw - f - 24), 11.5f, Ui.Soft, TextAnchor.MiddleLeft, true); if (folded) return r;
+            if (foe) { Ui.Text(new Rect(x, r.y + 30, 60, 26), "Боится", 12, Ui.Soft, TextAnchor.MiddleLeft, true); Faces(new Rect(x + 50, r.y + 29, w - f - 74, 29), cx?.Fears, Blue); } else Ui.Text(new Rect(x, r.y + 28, w - f - 20, th), text, 12, Ui.Soft, TextAnchor.UpperLeft, true, true);
+            if (level.IsSandbox) return r; float y = r.yMax - 37; var who = army.Units.Where(u => u.Team == 1).GroupBy(u => u.Type).OrderByDescending(g => g.Count()).ToList(); float ex = r.x + 10, room = stars ? w - 158 : w - 20; int shown = Mathf.Min(who.Count, (int)(room / 54));
+            for (int i = 0; i < shown; i++) { var q = new Rect(ex + i * 54, y, 26, 26); Ui.Face(q, who[i].Key, Red); Ui.Text(new Rect(q.x + 27, y, 28, 26), $"×{who[i].Count()}", 11.5f, Ui.Navy, TextAnchor.MiddleLeft); if (Ui.Tap(new Rect(q.x, y, 52, 28))) asked = who[i].Key; }
+            if (stars) { int sp = army.Spent; bool three = sp <= level.Stars[1], two = sp <= level.Stars[0]; Ui.Stars(new Rect(r.xMax - 148, y + 3, 56, 18), three ? 3 : two ? 2 : 1); Ui.Line(new Rect(r.xMax - 86, y, 78, 26), $"до ¤ {(three || !two ? level.Stars[three ? 1 : 0] : level.Stars[1])}", 11.5f, Ui.Navy, TextAnchor.MiddleLeft); } return r;
+        }
+        /// <summary>The first parts of a stat line that fit.</summary>
+        static string Short(string s, float w) { while (Ui.LineWide(s, 11.5f, true) > w && s.LastIndexOf(" · ", StringComparison.Ordinal) is int i && i > 0) s = s.Substring(0, i); return s; }
+        /// <summary>A row of portraits, as many as fit, then how many more there are.</summary>
+        static void Faces(Rect r, string[] ids, ArmyColours army)
+        {
+            if (ids == null || ids.Length == 0) { Ui.Text(r, "никого", 12, Ui.Soft, TextAnchor.MiddleLeft, true); return; } float step = r.height + 2; int fit = (int)(r.width / step), n = ids.Length <= fit ? ids.Length : fit - 1; for (int i = 0; i < n; i++) Ui.Face(new Rect(r.x + i * step, r.y, r.height, r.height), ids[i], army); if (ids.Length > n) Ui.Text(new Rect(r.x + n * step, r.y, step + 6, r.height), $"+{ids.Length - n}", 11.5f, Ui.Soft, TextAnchor.MiddleLeft);
+        }
+
+        /// <summary>The rush's gift before a wave: one of three, for the rest of the run.</summary>
+        void GiftGUI()
+        {
+            var run = rushRec.Run; Ui.Shade(); float w = Mathf.Min(Ui.Safe.width - 28, 380); var high = run.Offer.Select(k => Mathf.Max(66, Ui.Tall(Rush.BoonDesc(k, run.Wave), 12, w - 108) + 44)).ToList(); float h = 84 + high.Sum(q => q + 8), at = 0, x = Ui.Safe.center.x - w / 2, y = Ui.Safe.center.y - h / 2; Ui.Panel(new Rect(x, y, w, h), Ui.Kind.Cream); Ribbon(new Rect(x + 24, y - 20, w - 48, 44), $"Волна {run.Wave}: выбери дар", Ui.Kind.Red);
+            Ui.Text(new Rect(x + 16, y + 30, w - 32, 38), "Усиления действуют до конца натиска и складываются", 12.5f, Ui.Soft, TextAnchor.MiddleCenter, true, true);
+            for (int i = 0; i < run.Offer.Count; i++)
+            {
+                var k = run.Offer[i]; var B = Rush.BoonOf(k); int had = run.Boons.TryGetValue(k, out var c) ? c : 0; var r = new Rect(x + 12, y + 70 + at, w - 24, high[i]); at += high[i] + 8; bool hit = Ui.Button(r, "", Ui.Kind.Card); Ui.Panel(new Rect(r.x + 10, r.y + 8, 48, 48), Ui.Kind.Pit); if (B.Types != null) Ui.Face(new Rect(r.x + 12, r.y + 10, 44, 44), B.Types[0], Blue); else Ui.Icon(new Rect(r.x + 18, r.y + 16, 32, 32), k == "gold" ? "coin" : "medal");
+                Ui.Text(new Rect(r.x + 66, r.y + 6, r.width - 76, 22), B.Name + (had > 0 ? $"  ×{had}" : ""), 15, Ui.Navy, TextAnchor.MiddleLeft); Ui.Text(new Rect(r.x + 66, r.y + 28, r.width - 80, high[i] - 30), Rush.BoonDesc(k, run.Wave), 12, Ui.Soft, TextAnchor.UpperLeft, true, true);
+                if (hit) { string desc = Rush.BoonDesc(k, run.Wave).TrimEnd('.'); Rush.Pick(run, k); SaveRush(); LoadRush(); ToPlacement(); Toast($"{B.Name}: {desc}"); return; } // the wave again: new gold, new veterans
+            }
+        }
+        /// <summary>A title on a plate wider than the window it heads.</summary>
+        static void Ribbon(Rect r, string text, Ui.Kind k) { Ui.Panel(r, k); Ui.Title(new Rect(r.x + 8, r.y, r.width - 16, r.height - 4), text, Mathf.Min(24, (r.width - 24) / Mathf.Max(1, Ui.Wide(text, 24)) * 24), Ui.White); }
+
+        /* ---- the battle ---- */
+
+        void BattleGUI()
+        {
+            var s = Ui.Safe; int b = battle.Alive(0).Count, r = battle.Alive(1).Count; float w = Mathf.Min(s.width - 130, 260), x = s.center.x - w / 2, y = s.y + 8, foot = s.yMax - 58;
+            // the balance of the two armies
+            Ui.Panel(new Rect(x, y, w, 40), Ui.Kind.Dark); { int n0 = Math.Max(1, battleSetup.Count(u => u.Team == 0)), n1 = Math.Max(1, battleSetup.Count(u => u.Team == 1)); float inner = w - 12, k = b + r == 0 ? .5f : Mathf.Clamp((float)(b / (double)n0 / (b / (double)n0 + r / (double)n1)), .14f, .86f); if (b == 0) k = 0; if (r == 0) k = 1; bar = Mathf.Lerp(bar, k, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)); if (Event.current.type == EventType.Repaint) { float px = inner * bar; if (px > 24) Ui.Panel(new Rect(x + 6, y + 5, px, 27), Ui.Kind.Blue); if (inner - px > 24) Ui.Panel(new Rect(x + 6 + px, y + 5, inner - px, 27), Ui.Kind.Red); } Ui.Title(new Rect(x + 16, y + 4, 60, 26), b.ToString(), 17, Ui.White, TextAnchor.MiddleLeft); Ui.Title(new Rect(x + w - 76, y + 4, 60, 26), r.ToString(), 17, Ui.White, TextAnchor.MiddleRight); }
+            Ui.Icon(new Rect(s.center.x - 14, y + 4, 29, 29), "swords"); Ui.Title(new Rect(s.center.x - 40, y + 38, 80, 20), $"{(int)battle.Time / 60}:{(int)battle.Time % 60:00}", 13, Ui.White);
+            if (battle.Over && overFor > .5f) { ResultGUI(b, r); return; }
+            if (!rushOn && Ui.Button(new Rect(s.x + 10, y, 46, 46), "", Ui.Kind.Dark, 15, "white", 26)) { ToPlacement(); return; } // a rush wave is fought to the end
+            if (Ui.Button(new Rect(s.xMax - 56, y, 46, 46), "", speed >= 2 ? Ui.Kind.Gold : Ui.Kind.Dark, 15, speed >= 2 ? "fast" : "slow", 26)) speed = speed >= 2 ? 1 : 2;
+            if (rig.Taken && Ui.Button(new Rect(s.center.x - 92, foot, 184, 46), "Следить за боем", Ui.Kind.Blue, 14, "eye")) rig.Reset(); // the camera back to its own work
+            var p = Ui.At; if (p.y > y + 52 && (!rig.Taken || p.y < foot)) rig.Hand(Event.current, Camera.main);
+        }
+        float bar = .5f;
+
+        /// <summary>The first time the result is shown: stars, records, medals and pay.</summary>
+        void Settle(bool won, int stars, int b, int r)
+        {
+            recorded = true; dailyLine = null; medalLine = null;
+            bool cupBefore = raceOn && raceRec.Fight.Cup && raceRec.Cup != null;
+            bool camp = dailyDay == null && !rushOn && !raceOn && !level.IsSandbox; int st0 = camp ? campaign.Stars(levelIdx) : 0;
+            if (dailyDay != null) // the day's record and the streak
+            {
+                bool better = dailyRec.Result(dailyDay, won, stars, army.Spent); PlayerPrefs.SetString(DailyKey, dailyRec.Save()); PlayerPrefs.Save();
+                var rec = dailyRec.Of(dailyDay); int s = dailyRec.StreakOn(dailyDay);
+                string best = rec.Stars > 0 ? $"{new string('★', rec.Stars)} · {rec.Spent} золота" : "пока нет победы";
+                string ser = string.CompareOrdinal(dailyRec.LastWin, dailyDay) >= 0 && s > 0 ? $"Серия побед: {s} {DailyRecord.Plural(s)} подряд" + (dailyRec.Best > s ? $" · рекорд {dailyRec.Best}" : "")
+                    : s > 0 ? $"Серия {s} {DailyRecord.Plural(s)}. Победи сегодня, чтобы продлить" : "Победи, чтобы начать серию";
+                dailyLine = $"{(better ? "Новый рекорд дня" : "Лучшее сегодня")}: {best}\n{ser}";
+            }
+            else if (raceOn) { dailyLine = string.Join("\n", GameDataLoader.RaceWar.Result(raceRec, raceRec.Fight, won)); SaveRace(); } // races beaten, the tournament
+            else if (rushOn) { rushLines = rush.Result(rushRec, won, battleSetup, battle, army.Spent, rushWave.Value, cards); SaveRush(); } // survivors and gold go on, or the run ends
+            else if (stars > 0 && campaign.Record(levelIdx, stars)) { PlayerPrefs.SetString(StarsKey, campaign.Save()); PlayerPrefs.Save(); }
+            sparkLine = null; lastPay = 0; lastPaid = false;
+            if (!level.IsSandbox) // never in the sandbox, where both sides are the player's
+            {
+                int fresh = RecordMedals(won, cupBefore && won && raceRec.Cup == null);
+                var parts = new List<string>(); // the sparks for this battle, after the medals
+                int pay = sparks.Result(won, camp && won ? Math.Max(0, stars - st0) : 0, fresh, dailyDay, dailyRec.Streak, Today, parts);
+                ads.Battle(won); SaveShop();
+                if (pay > 0) { sparkLine = $"✦ +{pay} {Sparks.Word(pay)}, всего {sparks.N}"; lastPay = won ? pay : 0; }
+            }
+            if (won) StartFx(level.IsSandbox ? "confetti" : shop.Fx);
+        }
+
+        void ResultGUI(int b, int r)
+        {
+            bool won = b > 0 && r == 0; int stars = level.StarsFor(won, army.Spent); if (!recorded) { shownFor = 0; Settle(won, stars, b, r); } if (Event.current.type == EventType.Repaint) shownFor += Time.unscaledDeltaTime; if (sumOpen) { SummaryGUI(); return; }
+            string text = level.IsSandbox ? (won ? "Победа синих!" : r > 0 && b == 0 ? "Победа красных!" : "Ничья") : won ? "Победа!" : r > 0 && b == 0 ? "Поражение" : "Ничья"; if (rushOn) text = won ? $"Волна {battleWave} отбита!" : $"Пройдено волн: {battleWave - 1}";
+            var lines = new List<string>(); if (rushOn) { lines.AddRange(rushLines ?? new List<string>()); if (!won && rushRec.Best > 0) lines.Add($"Рекорд: {rushRec.Best}"); } else if (!level.IsSandbox && (won || !raceOn)) lines.Add(won ? $"Потрачено ¤ {army.Spent}" : "Попробуй другую расстановку"); if (dailyLine != null) lines.AddRange(dailyLine.Split('\n')); if (medalLine != null) lines.Add(medalLine); if (sparkLine != null) lines.AddRange(sparkLine.Split('\n'));
+            bool showStars = !rushOn && !level.IsSandbox, two = Ui.H < 480; float all = two ? Mathf.Min(Ui.Safe.width - 28, 610) : Mathf.Min(Ui.Safe.width - 28, 350), w = two ? all / 2 : all, lw = w - 36; // on a low screen what to press stands beside what was won
+            bool Icons(string l) => l.IndexOfAny(new[] { '★', '✦', '¤', '❤' }) >= 0 && Ui.LineWide(l, 14) <= w - 24; var high = lines.Select(l => Icons(l) ? 24 : Ui.Tall(l, 13.5f, lw) + 5).ToList(); bool more = lastPay > 0 && !lastPaid;
+            float told = (showStars ? 74 : 0) + high.Sum(), press = (more ? 52 : 0) + 58 + 50, h = 40 + (two ? Mathf.Max(told, press) : told + 12 + press) + 12, x = Ui.Safe.center.x - all / 2, y = (Ui.H > Ui.W ? Ui.Safe.y + Mathf.Min(140, 100 + (Ui.H - h) * .06f) : Mathf.Max(Ui.Safe.y + 90, Ui.Safe.center.y - h / 2)) + (1 - Mathf.Clamp01(shownFor * 5)) * 30; resultTo = (y + h) / Ui.H; Ui.Panel(new Rect(x, y, all, h), Ui.Kind.Cream); Ribbon(new Rect(x - 6, y - 26, all + 12, 54), text, won ? Ui.Kind.Green : level.IsSandbox ? Ui.Kind.Blue : Ui.Kind.Red); float at = y + 40;
+            if (showStars) { for (int i = 0; i < 3; i++) { float k = Mathf.Clamp01(shownFor * 3.2f - .6f - i * .7f), size = (i == 1 ? 72 : 58) * (i < stars ? .4f + .6f * Mathf.Sin(k * Mathf.PI * .62f) / Mathf.Sin(Mathf.PI * .62f) : 1); float cx = x + w / 2 + (i - 1) * 70, cy = at + (i == 1 ? 28 : 36); if (i >= stars || k < .15f) Ui.Icon(new Rect(cx - (i == 1 ? 36 : 29), cy - (i == 1 ? 36 : 29), i == 1 ? 72 : 58, i == 1 ? 72 : 58), "nostar", .5f); if (i < stars && k > 0) Ui.Icon(new Rect(cx - size / 2, cy - size / 2, size, size), "star"); } at += 74; }
+            for (int i = 0; i < lines.Count; i++) { if (Icons(lines[i])) Ui.Line(new Rect(x + 12, at, w - 24, high[i]), lines[i], 14, Ui.Navy, TextAnchor.MiddleCenter); else Ui.Text(new Rect(x + 18, at, lw, high[i]), lines[i], 13.5f, Ui.Soft, TextAnchor.MiddleCenter, true, true); at += high[i]; } at += 12; if (two) { x += w - 6; at = y + 40 + Mathf.Max(0, (told - press) / 2); }
+            if (more) { if (Ui.Button(new Rect(x + 40, at, w - 80, 44), $"Ещё +{lastPay} за ролик", Ui.Kind.Violet, 14, "film")) Rewarded(() => { lastPaid = true; sparks.Add(lastPay); SaveShop(); sparkLine = $"✦ +{lastPay * 2} {Sparks.Word(lastPay * 2)}, всего {sparks.N}"; Toast($"Спасибо! +{lastPay} {Sparks.Word(lastPay)}"); }); at += 52; }
+            // the way on: its words and what it does
+            string next = null; Action then = null; if (rushOn) { next = won ? "Следующая волна" : "Новый натиск"; then = () => { LoadRush(); ToPlacement(); }; } // the run already moved on (or ended)
+            else if (raceOn) { var c = raceRec.Cup; bool stage = won && raceRec.Fight.Cup && c != null && c.Me == raceRec.Fight.Me; next = stage ? $"Этап {c.I + 1}" : "Новая битва"; then = () => { if (stage) { raceRec.Fight = RaceWar.CupFight(c); SaveRace(); LoadRace(); ToPlacement(); } else OpenRacePick(); }; }
+            else if (won && !level.IsSandbox && dailyDay == null && levelIdx + 1 < levels.Length) { next = "Дальше"; then = () => { LoadLevel(levelIdx + 1); ToPlacement(); }; }
+            string again = won ? "К расстановке" : "Ещё раз"; bool one = next == null; if (one) { next = again; then = ToPlacement; } if (Ui.Button(new Rect(x + 24, at, w - 48, 52), next, Ui.Kind.Green, 19, one ? "again" : "next")) { Leave(then); return; } at += 58;
+            float bw = (w - 48 - Gap) / 2; if (one || rushOn) { if (Ui.Button(new Rect(x + 24, at, bw, 44), "Меню", Ui.Kind.Blue, 14)) Leave(() => { ClearBattle(); mode = Mode.Menu; }); } else if (Ui.Button(new Rect(x + 24, at, bw, 44), again, Ui.Kind.Blue, 13)) Leave(ToPlacement); if (Ui.Button(new Rect(x + 24 + bw + Gap, at, bw, 44), "Сводка", Ui.Kind.Blue, 14, "list")) { sumList.Reset(); sumOpen = true; }
+        }
+        float shownFor, resultTo = 1; // how far down the screen the window reaches: the camera shows the winners below it
+    }
+}

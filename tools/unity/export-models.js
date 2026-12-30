@@ -12,6 +12,7 @@ function patched(src = proto){
   sub('if(type !== \'ghost\') part(body,GEO.box,C.dark', 'if(type !== \'ghost\') tagged(\'belt\',body,GEO.box,C.dark');
   sub('const head = part(body,GEO.ico,skin,.21*', 'const head = tagged(\'head\',body,GEO.ico,skin,.21*');
   sub('part(head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); part(head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);', 'tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,-.35,.1,.92); tagged(\'eye\',head,GEO.box,0x222222,.12,.12,.08,.35,.1,.92);');
+  sub('for(const sd of [-1, 1]) part(body,GEO.ico,SHELL,.085,.075,.05,.1*sd,1.2,.17);', 'for(let k = -2; k <= 2; k++) part(body,GEO.ico,k ? 0xfff1d6 : 0xffc94a,k ? .035 : .055,k ? .035 : .055,.03,.075*k,1.2 + .022*k*k,.19);'); // the siren: a string of pearls
   sub('window.__game = {', 'window.__mdl = {THEMES, MAPS, part, pivot, ruinParts, look:k => { T = THEMES[k]; themeKeyNow = k; return T; }, GEO, TEAM_COL, PIVOTS, rigOf, DEFS, template, raw:(t, k) => { window.__raw = true; try { return template(t, k); } finally { window.__raw = false; } }};\nwindow.__game = {');
   return h;
 }

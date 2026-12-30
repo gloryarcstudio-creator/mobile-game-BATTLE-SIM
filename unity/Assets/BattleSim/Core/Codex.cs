@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace BattleSim.Core
 {
@@ -9,7 +11,32 @@ namespace BattleSim.Core
     /// </summary>
     public sealed class Codex
     {
-        public sealed class Entry { public string Stat, Tip; public string[] Beats, Fears; }
+        public sealed class Entry
+        {
+            public string Stat, Tip; public string[] Beats, Fears;
+            /// <summary>The stat line in two: health, blow and reach for one short line (its ❤ and ⚔ are drawn as icons), and what else he can do, in words.</summary>
+            public string Numbers, Skill;
+        }
+
+        static readonly Regex harm = new Regex(@"^(\d+(?:,\d+)?(?:/с)?)(?=$|,| (?!стрел|желан))");
+        static readonly Regex point = new Regex(@"(?<=\d)\.(?=\d)");
+        /// <summary>The prototype marks every part of the line with an emoji; the game's typefaces have none, so words stand in for those that carry a meaning.</summary>
+        static void Part(Entry e)
+        {
+            var parts = e.Stat.Split(new[] { " · " }, System.StringSplitOptions.None); var nums = new List<string>(); var skill = new List<string>(); bool blow = parts.Any(p => p.StartsWith("⚔"));
+            foreach (var part in parts.Select(x => point.Replace(x, ",")))
+            {
+                string p = part.Trim(), bare = Bare((p.StartsWith("💰") ? p.Substring(2) : p).Replace("❤", "здоровье").Replace("⚔", "урон").Replace("💰", "золота")); if (p.StartsWith("❤") || p == "ближний бой") { nums.Add(p); continue; } if (p.StartsWith("📏")) { nums.Add("дальность " + bare); continue; }
+                if (p.StartsWith("⚔")) { int c = p.IndexOf(", ", System.StringComparison.Ordinal); nums.Add(c < 0 ? p : p.Substring(0, c)); if (c > 0) skill.Add(p.Substring(c + 2).Replace("🐕 ×3 по ❤ 55", "с ним 3 пса, здоровье каждого 55")); continue; }
+                if (bare.StartsWith("комета") && e.Stat.Contains("навылет")) continue; // the prototype's book takes the ballista's bolt for a comet
+                var m = harm.Match(bare); if (m.Success && !p.StartsWith("💚")) { if (!blow) { nums.Add("⚔ " + m.Value); blow = true; } skill.Add("урон " + bare); } else skill.Add(p.StartsWith("💚") ? "лечит " + bare : bare);
+            }
+            e.Numbers = string.Join(" · ", nums); e.Skill = string.Join(". ", skill.Select(x => { x = x.TrimEnd('.'); return char.ToUpper(x[0]) + x.Substring(1); })) + (skill.Count > 0 ? "." : "");
+        }
+        static string Bare(string s)
+        {
+            var b = new StringBuilder(); foreach (char c in s) if (!char.IsSurrogate(c) && (c < 0x2190 || c == '−' || c == '≈' || c == '≤' || c == '≥') && c != 0x200d && !(c == ' ' && (b.Length == 0 || b[b.Length - 1] == ' '))) b.Append(c); return b.ToString().Trim();
+        }
 
         readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
 
@@ -19,11 +46,12 @@ namespace BattleSim.Core
             foreach (var kv in (Dictionary<string, object>)r["fighters"])
             {
                 var m = (Dictionary<string, object>)kv.Value;
-                entries[kv.Key] = new Entry
+                var e = entries[kv.Key] = new Entry
                 {
                     Stat = (string)m["stat"], Tip = (string)m["tip"],
                     Beats = ((List<object>)m["beats"]).Cast<string>().ToArray(), Fears = ((List<object>)m["fears"]).Cast<string>().ToArray(),
                 };
+                Part(e);
             }
         }
 

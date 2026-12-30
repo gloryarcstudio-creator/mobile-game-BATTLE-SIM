@@ -37,8 +37,8 @@ namespace BattleSim
             float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
         }
 
-        /// <summary>In battle: everyone alive.</summary>
-        public void Fight(Camera cam, Battle b, bool over, float dt)
+        /// <summary>In battle: everyone alive. At the end the winners stand below the result's window (under: how far down the screen it reaches), if there is room.</summary>
+        public void Fight(Camera cam, Battle b, bool over, float under, float dt)
         {
             points.Clear(); int left = 0;
             foreach (var u in b.Fighters)
@@ -47,7 +47,7 @@ namespace BattleSim
                 points.Add((u.X - r, 0, u.Z)); points.Add((u.X + r, y + 1.9, u.Z)); points.Add((u.X, 0, u.Z + r));
             }
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
-            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; Look(cam, points, pitch, .9f, over ? .35f : .8f, .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
+            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f; Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
         }
 
         void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float side, float top, float bottom, float nearest, float dt, float quick)
