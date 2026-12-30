@@ -311,6 +311,21 @@ namespace BattleSim.Tests
             Assert.That(open, Is.InRange(.3, .7), "bells");
         }
 
+        /// <summary>Insects search with their feelers and open their jaws for a bite.</summary>
+        [Test]
+        public void InsectsFeelAndBite()
+        {
+            foreach (var k in new[] { "ant", "queen", "beetle", "sprayer", "cicada", "wasp", "mosquito" })
+            {
+                var m = models[k]; int feel = m.Find("feelL"), tip = m.Find("feelR2"), man = m.Find("manR"); Assert.That(Math.Min(feel, tip), Is.GreaterThan(0), k); Assert.That(man > 0, Is.EqualTo(k != "mosquito"), k); double lo = 9, hi = -9, jump = 0, was = 0, open = -9, shut = 9, snap = 0, jaw = 0;
+                var calm = new FighterMotion(m, k, 3); for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); double y = calm.Bones[feel].RX; lo = Math.Min(lo, y); hi = Math.Max(hi, y); if (i > 0) jump = Math.Max(jump, Math.Abs(y - was)); was = y; }
+                Assert.That(hi - lo, Is.InRange(.15, 1.2), k + " feels"); Assert.That(jump, Is.LessThan(.12), k);
+                if (man < 0) continue; var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 8)); b.Add(new Placement("shield", 1, 0, -8)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, k, 3);
+                for (int i = 0; i < 1200 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[man].RY; open = Math.Max(open, y); shut = Math.Min(shut, y); if (i > 0) snap = Math.Max(snap, Math.Abs(y - jaw)); jaw = y; }
+                TestContext.WriteLine($"{k}: feelers {lo:0.00} to {hi:0.00}, jaws {shut:0.00} to {open:0.00}, snap {snap:0.00}"); Assert.That(open - shut, Is.InRange(.2, .8), k + " bites"); Assert.That(snap, Is.LessThan(.45), k);
+            }
+        }
+
         /// <summary>The dragon folk's small wings beat together at a run and only breathe at rest.</summary>
         [Test]
         public void SmallWingsBeat()
