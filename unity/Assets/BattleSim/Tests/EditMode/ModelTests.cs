@@ -337,6 +337,22 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"tucked {tuck:0.00}, reaches {reach:0.00}, screams {open:0.00}, jump {jump:0.00}"); Assert.That(tuck, Is.InRange(.8, 1.4)); Assert.That(reach, Is.LessThan(-.9)); Assert.That(open, Is.InRange(.3, .7)); Assert.That(jump, Is.LessThan(.55), "a quick blow, no leap");
         }
 
+        /// <summary>The bearers inside the paper dragon walk, each a little after the one before; waiting, a ripple runs down his body and the drums stay joined.</summary>
+        [Test]
+        public void ThePaperDragonIsCarried()
+        {
+            var m = models["pdragon"]; int one = m.Find("stepL0"), five = m.Find("stepL4"), jaw = m.Find("wingL"); Assert.That(new[] { one, five, jaw }.Min(), Is.GreaterThan(0));
+            var calm = new FighterMotion(m, "pdragon", 3); double lo = 9, hi = -9, gap = 0; int s3 = m.Find("seg3");
+            for (int i = 0; i < 600; i++)
+            {
+                calm.Step(null, 1 / 60.0); double x = calm.Bones[s3].X; lo = Math.Min(lo, x); hi = Math.Max(hi, x); Assert.That(Math.Abs(calm.Bones[one].RX), Is.LessThan(.05f));
+                for (int k = 0; k + 1 < 6; k++) { var a = calm.Bones[m.Find("seg" + k)]; var b = calm.Bones[m.Find("seg" + (k + 1))]; double dx = a.X - .5 * Math.Sin(a.RY) - (b.X + .5 * Math.Sin(b.RY)), dz = a.Z - .5 * Math.Cos(a.RY) - (b.Z + .5 * Math.Cos(b.RY)); gap = Math.Max(gap, Math.Sqrt(dx * dx + dz * dz)); }
+            }
+            var fight = new Battle(data, 5); fight.Add(new Placement("pdragon", 0, 0, 14)); fight.Add(new Placement("shield", 1, 0, -14)); fight.Tick(); var f = fight.Fighters[0]; var mo = new FighterMotion(m, "pdragon", 3); double step = 0, apart = 0;
+            for (int i = 0; i < 240; i++) { fight.Tick(); mo.Step(f, Battle.Step); step = Math.Max(step, mo.Bones[one].RX); apart = Math.Max(apart, Math.Abs(mo.Bones[one].RX - mo.Bones[five].RX)); }
+            TestContext.WriteLine($"ripple {hi - lo:0.00}, joints {gap:0.00} apart, step {step:0.00}, out of step {apart:0.00}"); Assert.That(hi - lo, Is.InRange(.1, .5)); Assert.That(gap, Is.LessThan(.25)); Assert.That(step, Is.InRange(.4, .7)); Assert.That(apart, Is.GreaterThan(.2));
+        }
+
         /// <summary>Insects search with their feelers and open their jaws for a bite.</summary>
         [Test]
         public void InsectsFeelAndBite()
