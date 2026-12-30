@@ -42,7 +42,7 @@ namespace BattleSim.Core
         /// <summary>One tongue of fire: a bright round foot and a red tip that points where it flies.</summary>
         internal void Tongue(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0) => Put(Form.Flame, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, 2, R(0, 6.283));
         internal void Spark(double x, double y, double z, double size, int c0, int c1) => Put(Form.Star, x, y, z, 0, 0, 0, .18, size, size * 1.6, c0, c1, kind: 2, turn: R(0, 1));
-        internal void Wave(double x, double y, double z, double r0, double r1, double life, int c0, int c1) => Put(Form.Ring, x, y, z, 0, 0, 0, life, r0, r1, c0, c1);
+        internal void Wave(double x, double y, double z, double r0, double r1, double life, int c0, int c1) => Put(Form.Ring, x, y, z, 0, 0, 0, life, r0, r1, c0, c1, arc: -4);
         internal void Shock(double how) => jolt = Math.Max(jolt, how);
         internal void Puff(double x, double y, double z, int n, double wide, double size, int col, double up = .6)
         {
@@ -62,7 +62,7 @@ namespace BattleSim.Core
         }
         void Splash(double x, double z)
         {
-            double y = Battle.WaterY; Put(Form.Ring, x, y + .15, z, 0, 0, 0, .8, .4, 2.6, 0xffffff, 0xcfeaf2); Put(Form.Ring, x, y + .12, z, 0, 0, 0, 1.1, .2, 1.5, 0xe6f6fa, 0xbfe2ec);
+            double y = Battle.WaterY; Put(Form.Ring, x, y + .15, z, 0, 0, 0, .8, .4, 2.6, 0xffffff, 0xcfeaf2, arc: -4); Put(Form.Ring, x, y + .12, z, 0, 0, 0, 1.1, .2, 1.5, 0xe6f6fa, 0xbfe2ec, arc: -3);
             for (int i = 0; i < 14; i++) { double a = R(0, 6.283), v = R(.4, 2.2); Put(Form.Ball, x, y + .1, z, Math.Cos(a) * v, R(3, 7.5), Math.Sin(a) * v, R(.6, 1.1), R(.12, .28), .08, 0xf4fcff, 0xbfe6f2, 11); }
         }
         static int ChipOf(Fighter f, out int kind)
@@ -199,7 +199,7 @@ namespace BattleSim.Core
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
                     case Form.Chip: { double l = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, w = size * Math.Min(1, (1 - k) * 2.2); Dart(s, q.X, q.Y, q.Z, q.VX / l, q.VY / l, q.VZ / l, w * (q.Kind == 2 ? 1.9 : 1), w * (q.Kind == 2 ? .32 : .6), col, q.Kind); break; }
-                    case Form.Ring: Ring(s, q.X, q.Y, q.Z, size, (q.Kind == 2 ? Math.Min(.32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col, q.Kind); break;
+                    case Form.Ring: Ring(s, q, k, size, (q.Kind == 2 || q.Arc != 0 ? Math.Min(.32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col); break;
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it
@@ -263,11 +263,22 @@ namespace BattleSim.Core
             for (int i = 0; i < 4; i++) { double c = i == 0 ? 1 : i == 2 ? -1 : 0, e = i == 1 ? 1 : i == 3 ? -1 : 0; s.Vertex(x + (rx * c + ux * e) * w, y + (ry * c + uy * e) * w, z + (rz * c + uz * e) * w, rx * c + ux * e, ry * c + uy * e, rz * c + uz * e, col, 1, kind); }
             for (int i = 0; i < 4; i++) { int j = m + (i + 1) % 4; s.Tri(a, m + i, j); s.Tri(b, j, m + i); }
         }
-        internal static void Ring(Shape s, double x, double y, double z, double r, double w, int col, int kind)
+        /// <summary>A wave that runs outwards. Light and sound (Kind 2, or Arc given): crescents that turn as they go, -Arc of them (three if not said); with Arc above 0 they tremble, so many lobes to each. Dust (Kind 0): a bank of small clouds that rolls out and melts, the smaller ones first.</summary>
+        void Ring(Shape s, Bit q, double k, double r, double w, int col)
         {
-            int n = (int)Math.Min(40, 24 + r * 4), at = s.Count; double inner = Math.Max(0, r - w), top = Math.Max(0, r - w * .4), rise = Math.Min(.3, w * .3); // a low smooth mound that runs outwards
-            for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a); s.Vertex(x + c * inner, y, z + e * inner, -c * .35, .94, -e * .35, col, 1, kind); s.Vertex(x + c * top, y + rise, z + e * top, 0, 1, 0, col, 1, kind); s.Vertex(x + c * r, y, z + e * r, c * .5, .87, e * .5, col, .86, kind); }
-            for (int i = 0; i < n; i++) { int a = at + i * 3, b = at + (i + 1) % n * 3; for (int k = 0; k < 2; k++) { s.Tri(a + k, b + k, a + k + 1); s.Tri(b + k, b + k + 1, a + k + 1); } }
+            double own = q.X * 7 + q.Z * 5 + q.S1;
+            if (q.Kind == 2 || q.Arc != 0)
+            {
+                int m = q.Arc < 0 ? (int)-q.Arc : 3, lobes = (int)Math.Max(0, q.Arc), n = Math.Max(14, lobes * 7); double step = 2 * Math.PI / m, fat = Math.Min(w * 2.1, r * .5), span = step * (1.28 - .5 * k); int edge = q.Kind == 2 ? Look.Mix(Look.Times(q.C1, .95), col, .1) : col;
+                for (int i = 0; i < m; i++) Sketch.Sickle(s, q.X, q.Y, q.Z, r, fat, own + k * 1.1 + i * step, span, n, edge, Look.Mix(q.C0, col, k * .5), q.Kind, Math.Min(.22, fat * .5), lobes > 0 ? Math.Min(.17, r * .07) * (1 - k * .4) : 0, lobes, k * 9);
+                return;
+            }
+            int heaps = (int)Math.Min(12, 5 + r * 2.2); w = Math.Min(w, .8); col = Look.Mix(col, Dust, .5);
+            for (int i = 0; i < heaps; i++)
+            {
+                double size = Sketch.H(i, (int)(own * 3)), a = (i + .6 * (size - .5)) * 2 * Math.PI / heaps + own, left = Math.Max(0, Math.Min(1, (size - k * 1.2 + .45) * 2.2)), g = (w * (.5 + .45 * size) + .03) * left, d = Math.Max(0, r - w * .5); if (g < .015) continue;
+                Cloud(s, clouds[i % clouds.Length], smoothFaces, q.X + Math.Cos(a) * d, q.Y + g * .3, q.Z + Math.Sin(a) * d, g, own * 3 + i * 2.1 + k * 2, col);
+            }
         }
         /// <summary>A tongue of fire on its way: bright at the foot, red at the tip, the tip swaying and leaning the way it flies.</summary>
         static void Flame(Shape s, Bit q, double k, double r)

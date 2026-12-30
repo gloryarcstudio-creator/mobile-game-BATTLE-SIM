@@ -19,9 +19,9 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { double a = i * 2.4, q = wide * R(.7, 1.25); Put(Form.Star, x + Math.Cos(a) * q, y + head * R(.05, .7), z + Math.Sin(a) * q, 0, up * R(.6, 1.3), 0, R(.45, .85), size * 2.4, size, from, to, kind: 2, turn: R(0, 1.5)); }
         }
         /// <summary>Sound made visible: rings that run out one behind another.</summary>
-        void Rings(double x, double y, double z, double r, int n, int from, int to, int kind = 2, double life = .5)
+        void Rings(double x, double y, double z, double r, int n, int from, int to, int kind = 2, double life = .5, double arc = 0)
         {
-            for (int i = 0; i < n; i++) Put(Form.Ring, x, y + .02 * i, z, 0, 0, 0, life + .13 * i, r * .12, r * (1 - .2 * i), from, to, kind: kind);
+            for (int i = 0; i < n; i++) Put(Form.Ring, x, y + .02 * i, z, 0, 0, 0, life + .13 * i, r * .12, r * (1 - .2 * i), from, to, kind: kind, arc: arc);
         }
         /// <summary>A puff of magic smoke that swallows someone up.</summary>
         void Poof(double x, double y, double z, double wide, double head, int from, int to, int n = 7)
@@ -50,11 +50,11 @@ namespace BattleSim.Core
                 case "slam": if (!land) break; Leave(Trace.Cracks, x, z, r, 4, R(0, 6.283)); Clods(x, z, 6, r, .12, Look.Mix(Dust, 0x5a4028, .6)); Puff(x, .05, z, 6, 2.6, .2, Dust, .8); Put(Form.Ring, x, .06, z, 0, 0, 0, .3, .3, r * 1.3, Look.Mix(Dust, 0xffffff, .3), Dust); jolt = Math.Max(jolt, .45); break;
                 case "topple": // a giant falls full length
                     for (int i = 0; i < 4; i++) { double d = r * (i + .7) / 4.2, X = x + sin * d, Z = z + cos * d; if (!Battle.OnGround(X, Z)) break; Billow(X, 0, Z, 5, 1.5, Look.Mix(Dust, 0x8a7458, .2), Look.Mix(Dust, 0xffffff, .2), .8, 1.1); Clods(X, Z, 4, 1.4, .17, Look.Mix(Dust, 0x5a4028, .6)); if (i % 2 == 1) Leave(Trace.Cracks, X, Z, 1.7, 6, R(0, 6.283)); } jolt = 1; break;
-                case "roar": Rings(x, y + h * .7, z, r, 3, 0xffffff, 0xffd89a); if (land) { Rings(x, .06, z, r, 1, Look.Mix(Dust, 0xffffff, .4), Dust, 0); Billow(x, 0, z, 8, r * .5, Dust, Look.Mix(Dust, 0xffffff, .3), .4, .8); } jolt = Math.Max(jolt, .5); break;
-                case "dare": Rings(x, y + h * .8, z, r, 2, 0xfff0c0, 0xff7a4a); Put(Form.Star, x + sin * .5, y + h, z + cos * .5, 0, 0, 0, .2, .4, .8, 0xffffff, 0xff9a4a, kind: 2, turn: R(0, 1)); break;
-                case "howl": Rings(x, y + h * .75, z, r, 3, 0xe6e0ff, 0x7a6ad0, 2, .7); break;
-                case "chime": Rings(x, y + h * .6, z, r, 3, 0xfff6c0, 0xf2c94c, 2, .55); Motes(x, y, z, .5, h, 5, 0xfff6c0, 0xffd23f); break;
-                case "moon": Rings(x, .08, z, r, 2, 0xffffff, 0xb8c8ff, 2, .8); Motes(x, y, z, r * .5, h, 12, 0xffffff, 0xc8d4ff, 1.1); break;
+                case "roar": Rings(x, y + h * .7, z, r, 3, 0xfff4d8, 0xff9a3a, arc: 3); if (land) { Rings(x, .06, z, r, 1, Look.Mix(Dust, 0xffffff, .4), Dust, 0); Billow(x, 0, z, 8, r * .5, Dust, Look.Mix(Dust, 0xffffff, .3), .4, .8); } jolt = Math.Max(jolt, .5); break;
+                case "dare": Rings(x, y + h * .8, z, r, 2, 0xfff0c0, 0xff7a4a, arc: 4); Put(Form.Star, x + sin * .5, y + h, z + cos * .5, 0, 0, 0, .2, .4, .8, 0xffffff, 0xff9a4a, kind: 2, turn: R(0, 1)); break;
+                case "howl": Rings(x, y + h * .75, z, r, 3, 0xe6e0ff, 0x7a6ad0, 2, .7, 2); break;
+                case "chime": Rings(x, y + h * .6, z, r, 3, 0xfff6c0, 0xf2c94c, 2, .55, -4); Motes(x, y, z, .5, h, 5, 0xfff6c0, 0xffd23f); break;
+                case "moon": Rings(x, .08, z, r, 2, 0xffffff, 0x7090ff, 2, .8, -5); Motes(x, y, z, r * .5, h, 12, 0xffffff, 0xc8d4ff, 1.1); break;
                 case "hush": Rings(x, y + h * .7, z, r, 2, 0xd8d0ff, 0x8a7ac8, 2, .5); Poof(x, y + h * .4, z, .4, h * .5, 0xc8c0e8, 0xe8e4f8, 4); break;
                 case "bless": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xffd23f, 0xfff6c0, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 8, 0xfffbe0, 0xffd23f); break;
                 case "charm": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xff6fb5, 0xffd0e6, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 6, 0xffe0f0, 0xff6fb5); break;
@@ -63,7 +63,7 @@ namespace BattleSim.Core
                 case "hex": Poof(x, y, z, r + .1, h, 0xff8fd0, 0xffd6f0); Motes(x, y, z, r + .3, h, 8, 0xffffff, 0xff8fd0); break;
                 case "fairy": Motes(x, y, z, r + .2, h, 7, 0xffffff, 0xffb3ea, .8); Poof(x, y, z, r * .8, h, 0xffc8ee, 0xffeaf8, 4); break;
                 case "blink": Poof(x, y, z, r, h, 0x8fa8ff, 0xe0e8ff, 6); Motes(x, y, z, r + .2, h, 7, 0xffffff, 0x9fb8ff, 2); if (land) Rings(x, .07, z, r + .8, 1, 0xffffff, 0x9fb8ff, 2, .35); break;
-                case "gate": Rings(x, .07, z, r + 1, 2, 0xf4ffd8, 0x8fd45a, 2, .6); Motes(x, y, z, r + .5, h, 10, 0xf8ffe0, 0x9fe06a, 1.8); break;
+                case "gate": Rings(x, .07, z, r + 1, 2, 0xf4ffd8, 0x8fd45a, 2, .6, -4); Motes(x, y, z, r + .5, h, 10, 0xf8ffe0, 0x9fe06a, 1.8); break;
                 case "mirage": Poof(x, y, z, r, h, 0xe8cf98, 0xf8ecd0, 7); break;
                 case "pop": Poof(x, y, z, r * .8, h * .8, Look.Mix(Dust, 0xffffff, .2), 0xffffff, 5); break;
                 case "goo": Spray(x, y + .5, z, 12, 1.8 + r, 3.6, .15, new[] { 0x7fe05a, 0xa8f088, 0x5cc040 }, 0, .7, 11); break;
@@ -71,7 +71,7 @@ namespace BattleSim.Core
                 case "plague": Poof(x, y, z, r * .45, 1.4, 0x9ab82a, 0xd6e88a, 9); Spray(x, .5, z, 10, r * 1.3, 3.5, .13, new[] { 0xa5d43c, 0x7fae2a }, 0, .8); break;
                 case "confetti": for (int i = 0; i < 2; i++) Spray(x, y + h * .7, z, 13, 2 + 1.4 * i, 5.5, .1, party, 0, 1.3, 6); Put(Form.Star, x, y + h * .8, z, 0, 0, 0, .16, .5, 1.1, 0xffffff, 0xffe066, kind: 2, turn: R(0, 1)); break;
                 case "coins": Spray(x, y + h, z, 9, 1.6, 4.4, .1, new[] { 0xffd23f, 0xf2b01e }, 1, 1); break;
-                case "gust": Puff(x, y + .3, z, 6, 2.4, .16, 0xf4f8fb); Rings(x, y + .3, z, 1.9, 2, 0xffffff, 0xd6e6f0, 0, .4); break;
+                case "gust": Puff(x, y + .3, z, 6, 2.4, .16, 0xf4f8fb); Rings(x, y + .3, z, 1.9, 2, 0xffffff, 0xd6e6f0, 0, .4, -3); break;
                 case "lance": Put(Form.Star, x - sin * r, y + h * .6, z - cos * r, 0, 0, 0, .2, .8, 1.7, 0xffffff, 0xffd060, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 14, 7, .2, 0xffe08a, 2); if (land) Puff(x, .05, z, 5, 2.6, .2, Dust); jolt = Math.Max(jolt, .3); break;
                 case "cull": Put(Form.Star, x, y + h * .7, z, 0, 0, 0, .2, .6, 1.4, 0xffffff, 0xff5a4a, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 7, 4, .14, 0xff7a5a, 2); break;
                 case "sweep": for (int i = 0; i < 9; i++) { double a = q.Face + Math.PI + (i / 8.0 - .5) * 2.6; Put(Form.Cloud, x + Math.Sin(a) * r * .7, .1, z + Math.Cos(a) * r * .7, Math.Sin(a) * 2.4, R(.3, .9), Math.Cos(a) * 2.4, R(.4, .7), .12, R(.26, .4), Dust, Look.Mix(Dust, 0xffffff, .2), -.3, 3, 0, R(0, 6.283)); } jolt = Math.Max(jolt, .25); break;

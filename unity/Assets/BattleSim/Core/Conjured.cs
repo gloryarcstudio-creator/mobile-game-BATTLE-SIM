@@ -118,23 +118,23 @@ namespace BattleSim.Core
             }
             foreach (var f in b.Flames) // a trail of many fires has fewer, larger tongues in each
             {
-                double k = Clamp(f.T * 2), id = f.X * 3 + f.Z * 5; int n = Math.Max(2, (int)((4 + f.R * 3) * Math.Min(1, 14.0 / b.Flames.Count))); double big = n < 4 ? 1.35 : 1; Sketch.Arc(Light, f.X, .035, f.Z, 0, f.R * .95 * k, 0, Tau, 14, 0x3a2620);
+                double k = Clamp(f.T * 2), id = f.X * 3 + f.Z * 5; int n = Math.Max(2, (int)((4 + f.R * 3) * Math.Min(1, 14.0 / b.Flames.Count))); double big = n < 4 ? 1.35 : 1; Sketch.Disc(Light, f.X, .035, f.Z, f.R * .95 * k, 14, 0x2a1a16, 0x5c4430);
                 for (int j = 0; j < n; j++) { double a = j * 2.4 + id, r = f.R * .78 * Math.Sqrt((j + .3) / n); Sketch.Tongue(Light, now, f.X + Math.Cos(a) * r, .02, f.Z + Math.Sin(a) * r, .2 * big * k * (1 + .2 * Math.Sin(now * 11 + j)), big * (.5 + .45 * H(j, 7)) * k * (1 + .2 * Math.Sin(now * 9 + j * 2)), 0xf0481a, 0xffe06a, id + j); }
             }
             foreach (var c in b.Comets)
             {
-                double k = Clamp(1 - c.T / c.Total), f = Clamp(1 - c.T / .55); Ring(c.X, c.Z, c.R * (1 + .02 * Math.Sin(now * 12)), .11, 0xffe066); Sketch.Arc(Light, c.X, .045, c.Z, 0, c.R * k, 0, Tau, 26, 0xf6c945, 2); for (int j = 0; j < 5; j++) { double a = j * Tau / 5 + now; Put("xstar", c.X + Math.Cos(a) * c.R, .1, c.Z + Math.Sin(a) * c.R, 0, -Math.PI / 2, a, .16, 0xfff6c0, true); }
+                double k = Clamp(1 - c.T / c.Total), f = Clamp(1 - c.T / .55); Sketch.Rim(Light, c.X, .055, c.Z, c.R * (1 + .02 * Math.Sin(now * 12)), .12, 0xffd84a, now * .9); Sketch.Disc(Light, c.X, .045, c.Z, c.R * k, 26, 0xfff0a0, 0xf2a62e, 2); for (int j = 0; j < 5; j++) { double a = j * Tau / 5 + now; Put("xstar", c.X + Math.Cos(a) * c.R, .1, c.Z + Math.Sin(a) * c.R, 0, -Math.PI / 2, a, .16, 0xfff6c0, true); }
                 if (c.T >= .55) continue; double ux = c.X - (c.Src?.X ?? c.X), uz = c.Z - (c.Src?.Z ?? c.Z), l = Math.Sqrt(ux * ux + uz * uz) + 1e-6; ux /= l; uz /= l; double x = c.X - ux * 5 * (1 - f), y = 11 * (1 - f) + .3, z = c.Z - uz * 5 * (1 - f); Put("xstar", x, y, z, Facing(x, z), 0, now * 9, .55, 0xffe98a, true);
                 for (int j = 0; j < 7; j++) { double q = (j + 1) * .42; Blob(x - ux * q * .45, y + q, z - uz * q * .45, .36 * (1 - j / 8.0), Look.Mix(0xfff2b0, 0xff9a4a, j / 6.0), 2); }
             }
             foreach (var e in b.Past) // a pale dial where her shadow will thrust again, its hand running out
             {
-                double r = e.U.Def.Stat("pastR") + .25, k = Clamp(e.W / Math.Max(.1, e.U.Def.Stat("pastT"))); Ring(e.X, e.Z, r, .09, 0x7fe8ff); for (int j = 0; j < 12; j++) { double a = j * Tau / 12, c = Math.Cos(a), s = Math.Sin(a); Sketch.Arc(Light, e.X, .06, e.Z, r * .72, r * .88, a - .05, .1, 1, 0xd6f7ff, 2); }
+                double r = e.U.Def.Stat("pastR") + .25, k = Clamp(e.W / Math.Max(.1, e.U.Def.Stat("pastT"))); Sketch.Rim(Light, e.X, .055, e.Z, r, .1, 0x5fd8f8, now * .7); for (int j = 0; j < 12; j++) { double a = j * Tau / 12, c = Math.Cos(a), s = Math.Sin(a); Sketch.Arc(Light, e.X, .06, e.Z, r * .72, r * .88, a - .05, .1, 1, 0xd6f7ff, 2); }
                 foreach (var (len, w, a) in new[] { (r * .7, .05, Tau * k), (r * .45, .07, Tau * k * .3) }) Streak(e.X + Math.Cos(a) * len / 2, .08, e.Z + Math.Sin(a) * len / 2, Math.Cos(a), 0, Math.Sin(a), len / 2, w, 0xffffff);
             }
             foreach (var q in b.Beds)
             {
-                double k = Clamp(Math.Min(q.T / .4, (q.Total - q.T) / .6)); Sketch.Arc(Light, q.X, .02, q.Z, 0, q.R * k, 0, Tau, 24, 0x58a83e); Put("xbed", q.X, 0, q.Z, q.X * 3, 0, 0, q.R * k, 1.5 * k, q.R * k); Ring(q.X, q.Z, q.R * k, .06, 0xb9f08a);
+                double k = Clamp(Math.Min(q.T / .4, (q.Total - q.T) / .6)); Sketch.Disc(Light, q.X, .02, q.Z, q.R * k, 24, 0x78c84a, 0x46943a); Put("xbed", q.X, 0, q.Z, q.X * 3, 0, 0, q.R * k, 1.5 * k, q.R * k); Sketch.Rim(Light, q.X, .055, q.Z, q.R * k, .08, 0x9fe070, now * .25);
                 for (int j = 0; j < 7; j++) { double u = Frac(now * .4 + H(j)), a = H(j, 1) * Tau, r = q.R * Math.Sqrt(H(j, 2)); Blob(q.X + Math.Cos(a) * r, .2 + u * 1.3, q.Z + Math.Sin(a) * r, .055 * k * Math.Sin(u * Math.PI), 0xd8ffb0, 2); }
             }
             foreach (var w in b.Walls)
@@ -144,8 +144,8 @@ namespace BattleSim.Core
             foreach (var f in b.Floes)
             {
                 double k = Clamp(Math.Min((f.Total - f.T) / .3, f.T * 2)), r = f.R * k; int id = (int)(f.X * 11 + f.Z * 7);
-                if (!f.Broke) { Sketch.Arc(Light, f.X, .03, f.Z, 0, r, 0, Tau, 22, 0xd9f1fc); Ring(f.X, f.Z, r, .12, 0xffffff, .034, 22, 0); for (int j = 0; j < 7; j++) { double a = H(j, id) * Tau, d = r * .75 * H(j, id + 3), c = a + 1 + H(j, id + 5); Streak(f.X + Math.Cos(a) * d, .036, f.Z + Math.Sin(a) * d, Math.Cos(c), 0, Math.Sin(c), r * .18, .014, 0x7fb9d6); } }
-                else { Sketch.Arc(Light, f.X, .03, f.Z, 0, r, 0, Tau, 22, 0x1f5c80); Ring(f.X, f.Z, r, .16, 0xf2fbff, .036, 22, 0); for (int j = 0; j < 8; j++) { double a = j * 2.4 + now * .12, d = r * (.35 + .5 * H(j, id)); Light.Box(f.X + Math.Cos(a) * d, .06 + .02 * Math.Sin(now * 2 + j), f.Z + Math.Sin(a) * d, .3 + .3 * H(j, 2), .08, .25 + .2 * H(j, 3), 0xe6f6ff, j); } }
+                if (!f.Broke) { Sketch.Disc(Light, f.X, .03, f.Z, r, 22, 0xbfe4f6, 0xeaf8ff); Ring(f.X, f.Z, r, .12, 0xffffff, .034, 22, 0); for (int j = 0; j < 7; j++) { double a = H(j, id) * Tau, d = r * .75 * H(j, id + 3), c = a + 1 + H(j, id + 5); Streak(f.X + Math.Cos(a) * d, .036, f.Z + Math.Sin(a) * d, Math.Cos(c), 0, Math.Sin(c), r * .18, .014, 0x7fb9d6); } }
+                else { Sketch.Disc(Light, f.X, .03, f.Z, r, 22, 0x123e5c, 0x2f7ca6); Ring(f.X, f.Z, r, .16, 0xf2fbff, .036, 22, 0); for (int j = 0; j < 8; j++) { double a = j * 2.4 + now * .12, d = r * (.35 + .5 * H(j, id)); Light.Box(f.X + Math.Cos(a) * d, .06 + .02 * Math.Sin(now * 2 + j), f.Z + Math.Sin(a) * d, .3 + .3 * H(j, 2), .08, .25 + .2 * H(j, 3), 0xe6f6ff, j); } }
             }
             foreach (var w in b.Waves) // a crest that rolls down its strip, foam on its lip
             {
@@ -217,7 +217,7 @@ namespace BattleSim.Core
             if (u.Def.Stats.ContainsKey("lull") && u.LulT > 0) { int n = Math.Min(4, (int)Math.Ceiling(u.LulT / u.Def.Stat("lull") * 4)); double c = Math.Cos(yaw), s = Math.Sin(yaw); for (int j = 0; j < n; j++) { double o = (j - (n - 1) / 2.0) * .42; Put("xnote", x + c * o, head + .3 + (j % 2) * .18 + .06 * Math.Sin(t * 5 + j), z - s * o, yaw, 0, .1 * Math.Sin(t * 4 + j), .32, j % 2 == 0 ? 0xffc93c : 0xb98ae6, true); } }
             if (b.Time - u.DieAt < 1.1) Die(x, head + .45 + Math.Max(0, .3 - (b.Time - u.DieAt)) * 1.5, z, yaw, u.DieFace);
             if (u.SleepT > 0) for (int j = 0; j < 2; j++) { double k = Frac(now * .5 + j * .5 + own * .13), s = (.1 + .09 * k) * Math.Min(1, (1 - k) * 3), c = Math.Cos(yaw), n = Math.Sin(yaw), o = .25 + k * .35 + .06 * Math.Sin(k * 9); Zed(x + c * o, top + .15 + k * .75, z - n * o, yaw, s, 0xf0e2ff); }
-            if (u.MarkT > 0) { double r = u.R + .35, a = now * 2; for (int j = 0; j < 4; j++) { double q = a + j * Tau / 4; Sketch.Arc(Light, x, u.Y + .07, z, r, r + .1, q, .9, 5, 0xffb81a, 2); } Put("xcrystal", x, head + .25 + .08 * Math.Sin(t * 6), z, t, Math.PI, 0, .32, 0xffc21a, true); head += .5; } // a wasp's mark: a pointer over him
+            if (u.MarkT > 0) { double r = u.R + .35, a = now * 2; for (int j = 0; j < 4; j++) { double q = a + j * Tau / 4; Sketch.Sickle(Light, x, u.Y + .07, z, r + .1, .16, q, 1.25, 7, 0xff9a10, 0xffe27a); } Put("xcrystal", x, head + .25 + .08 * Math.Sin(t * 6), z, t, Math.PI, 0, .32, 0xffc21a, true); head += .5; } // a wasp's mark: a pointer over him
             if (u.ConfT > 0) { for (int j = 0; j < 2; j++) Sketch.Cord(Light, q => (x + Math.Cos(q * 9 + t * 5 + j * Math.PI) * (.1 + .3 * q), head + .1 + .05 * j, z + Math.Sin(q * 9 + t * 5 + j * Math.PI) * (.1 + .3 * q)), 12, q => .035, j == 0 ? 0xb27cf0 : 0xf0c8ff, 2, 3); head += .3; } // his head spins
             if (u.Daze > 0) Round("xstar", 3, .42, top + .22, 5, .13, 0xffe066);
             if (u.Blind > 0) { double k = Clamp(u.Blind / .4); for (int j = 0; j < 3; j++) { double a = t * 3.2 + j * Tau / 3; Put("xfeather", x + Math.Cos(a) * .55, top + .3 + .06 * Math.Sin(t * 5 + j * 2), z + Math.Sin(a) * .55, a, .3, .5 * Math.Sin(t * 4 + j), 1.1 * k); } }
@@ -232,8 +232,8 @@ namespace BattleSim.Core
             if (u.WardHp > 0 && u.WardMax > 0) { double k = u.WardHp / u.WardMax, r = u.R + .45; double h = u.Y + Fighter.HeadH(u) * .5; Sketch.Hoop(Light, x, h, z, r, .012 + .016 * k, 0xcdd6ff, 24, 2, .1, t * 1.4); Round("xstar", Math.Max(1, (int)Math.Ceiling(k * 5)), r, h, 1.4, .17, 0xf4f0ff); } // a star shield
             if (u.CnstT > 0) Put("xstar", x, top + .55, z, yaw, 0, t, .22, 0xfff0a0, true);
             if (u.Def.Stats.ContainsKey("orbitDmg")) { double far = u.Def.Stat("orbitR"), a = u.OrbA; Put("xmoon", x + Math.Sin(a) * far, u.Y + 1.3, z + Math.Cos(a) * far, now, 0, 0, 1.15); for (int j = 1; j < 7; j++) { double q = a - j * .14; Blob(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far, .1 * (1 - j / 7.0), 0xfff6cf, 2); } } // a moon-keeper's little moon
-            if (u.MoonT > 0) { Ring(x, z, u.R + .45, .08, 0xdfe8ff, u.Y + .05); for (int j = 0; j < 5; j++) { double k = Frac(now * .5 + H(j) + own), a = j * 2.4 + own; Blob(x + Math.Cos(a) * (u.R + .3), u.Y + k * Fighter.HeadH(u), z + Math.Sin(a) * (u.R + .3), .05 * Math.Sin(k * Math.PI), 0xeef2ff, 2); } }
-            if (u.LagT > 0) { double r = u.R + .45; for (int j = 0; j < 12; j++) Sketch.Arc(Light, x, u.Y + .05, z, r, r + .1, j * Tau / 12, .3, 2, 0xe8b84a, 2); double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow
+            if (u.MoonT > 0) { for (int j = 0; j < 3; j++) Sketch.Sickle(Light, x, u.Y + .05, z, u.R + .45, .15, now * 1.3 + own + j * Tau / 3, 1.75, 10, 0x7090ff, 0xffffff); for (int j = 0; j < 5; j++) { double k = Frac(now * .5 + H(j) + own), a = j * 2.4 + own; Blob(x + Math.Cos(a) * (u.R + .3), u.Y + k * Fighter.HeadH(u), z + Math.Sin(a) * (u.R + .3), .05 * Math.Sin(k * Math.PI), 0xeef2ff, 2); } }
+            if (u.LagT > 0) { double r = u.R + .45; for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); } double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow
             if (u.Rooted) Put("xroots", x, u.Y, z, own, 0, 0, u.R + .55);
             if (u.Net > 0) Net(u, Clamp(u.Net / .5));
             if (u.RootT > 0 && !(u.GrabT > 0) && u.BcBy == null && !u.Def.Has("fly")) Sketch.Hoop(Light, x, u.Y + .08, z, u.R + .12, .05, 0x6f8f3a, 14, 0); // held where he stands

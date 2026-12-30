@@ -18,6 +18,29 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { int a = at + i * 2; s.Tri(a, a + 2, a + 1); s.Tri(a + 2, a + 3, a + 1); }
         }
 
+        /// <summary>A round patch on the ground, one colour in the middle and another at the edge.</summary>
+        public static void Disc(Shape s, double x, double y, double z, double r, int n, int core, int edge, int kind = 0)
+        {
+            int m = s.Vertex(x, y, z, 0, 1, 0, core, 1, kind); for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n; s.Vertex(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r, 0, 1, 0, edge, 1, kind); }
+            for (int i = 0; i < n; i++) s.Tri(m, m + 1 + (i + 1) % n, m + 1 + i);
+        }
+        /// <summary>A crescent lying on the ground, pointed at both ends and fullest near the front one: r is its outer rim, w how wide it is there, edge and core its colours. It may rise to a crest and tremble (waver, so many lobes along it).</summary>
+        public static void Sickle(Shape s, double x, double y, double z, double r, double w, double from, double span, int n, int edge, int core, int kind = 2, double rise = 0, double waver = 0, double lobes = 0, double phase = 0)
+        {
+            int at = s.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                double t = (double)i / n, f = Math.Pow(Math.Max(0, Math.Sin(Math.PI * Math.Pow(t, 1.5))), .7), a = from + span * t, c = Math.Cos(a), e = Math.Sin(a), o = Math.Max(0, r + waver * f * Math.Sin(lobes * 2 * Math.PI * t + phase)), m = Math.Max(0, o - w * f * .42), q = Math.Max(0, o - w * f);
+                s.Vertex(x + c * q, y, z + e * q, 0, 1, 0, edge, 1, kind); s.Vertex(x + c * m, y + rise * f, z + e * m, 0, 1, 0, core, 1, kind); s.Vertex(x + c * o, y, z + e * o, 0, 1, 0, edge, 1, kind);
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k < 2; k++) { int a = at + i * 3 + k; s.Tri(a, a + 3, a + 1); s.Tri(a + 3, a + 4, a + 1); }
+        }
+        /// <summary>The rim of a place under a spell: crescents that chase one another round it.</summary>
+        public static void Rim(Shape s, double x, double y, double z, double r, double w, int rgb, double turn, int kind = 2)
+        {
+            if (r < .05) return; int m = (int)Math.Max(3, Math.Min(16, Math.Round(r * 4.2))); double step = 2 * Math.PI / m; for (int i = 0; i < m; i++) Sickle(s, x, y, z, r, w * 1.7, turn + i * step, step * 1.22, 7, Look.Times(rgb, .82), Look.Mix(rgb, 0xffffff, .45), kind);
+        }
+
         /// <summary>A round cord through n + 1 places (at: how far along, 0 to 1), as thick as wide says there.</summary>
         public static void Cord(Shape s, Func<double, (double x, double y, double z)> at, int n, Func<double, double> wide, int rgb, int kind = 0, int sides = 5)
         {
