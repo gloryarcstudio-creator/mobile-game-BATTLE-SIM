@@ -6,7 +6,7 @@ using System.Text;
 
 namespace BattleSim.Core
 {
-    /// <summary>A mesh being put together: places, normals, colours with the baked soft shadow, what each surface is (0 plain, 1 metal, 2 glowing, 3 drawn as it is).</summary>
+    /// <summary>A mesh being put together: places, normals, colours with the baked soft shadow, what each surface is (0 plain, 1 metal, 2 glowing, 3 drawn as it is, 4 turf) and how far the wind bends it.</summary>
     public sealed class Shape
     {
         public readonly List<float> Pos = new List<float>(), Normal = new List<float>();
@@ -14,6 +14,9 @@ namespace BattleSim.Core
         public readonly List<byte> Colour = new List<byte>();
         public readonly List<byte> Kind = new List<byte>();
         public readonly List<int> Index = new List<int>();
+        public const int Turf = 4;
+        /// <summary>How far the wind moves a place, 0 to 15, kept above its kind: the tip of a blade of grass 15, its foot 0.</summary>
+        public static int Bent(double k, int kind = 0) => kind + 16 * (int)Math.Max(0, Math.Min(15, Math.Round(k * 15)));
         public int Count => Kind.Count;
         public int Triangles => Index.Count / 3;
 
@@ -56,15 +59,15 @@ namespace BattleSim.Core
         }
 
         /// <summary>Something made elsewhere, set down here. tint: its colours multiplied so; paint: a colour for what was left white.</summary>
-        public void Add(ModelData.Mesh m, double x, double y, double z, double yaw, double size, double tint = 1, double tall = 1, int paint = 0xffffff)
+        public void Add(ModelData.Mesh m, double x, double y, double z, double yaw, double size, double tint = 1, double tall = 1, int paint = 0xffffff, double sway = 0)
         {
-            double c = Math.Cos(yaw), s = Math.Sin(yaw); int from = Count;
+            double c = Math.Cos(yaw), s = Math.Sin(yaw); int from = Count; // sway: how far its crown moves in the wind
             for (int i = 0; i < m.Count; i++)
             {
                 double px = m.Pos[i * 3] * size, py = m.Pos[i * 3 + 1] * size * tall, pz = m.Pos[i * 3 + 2] * size, nx = m.Normal[i * 3], ny = m.Normal[i * 3 + 1], nz = m.Normal[i * 3 + 2]; var p = m.Palette[m.Colour[i]];
                 int rgb = p[0] << 16 | p[1] << 8 | p[2]; if (tint != 1 && p[4] != 2) rgb = Look.Times(rgb, tint);
                 if (paint != 0xffffff) rgb = (rgb >> 16 & 255) * (paint >> 16 & 255) / 255 << 16 | (rgb >> 8 & 255) * (paint >> 8 & 255) / 255 << 8 | (rgb & 255) * (paint & 255) / 255;
-                Vertex(x + px * c + pz * s, y + py, z - px * s + pz * c, nx * c + nz * s, ny, -nx * s + nz * c, rgb, m.Shade[i], p[4]);
+                Vertex(x + px * c + pz * s, y + py, z - px * s + pz * c, nx * c + nz * s, ny, -nx * s + nz * c, rgb, m.Shade[i], sway > 0 && p[4] < 3 ? Bent(sway * Math.Max(0, Math.Min(1, (py - .7) / 3)), p[4]) : p[4]);
             }
             foreach (var i in m.Index) Index.Add(from + i);
         }

@@ -90,14 +90,14 @@ namespace BattleSim.Core
             var c = f.Circles[me]; double r = c.R, y0 = -.003 * me; int rings = Math.Max(5, (int)Math.Round(r / .85)); var g = Ground;
             double Edge(double a) => r + .06 + .3 * Noise(Math.Cos(a) * r * .5 + 20, Math.Sin(a) * r * .5 + 20 + me * 9); // never inside the ground one can stand on
             /* the top: rings of six more triangles each */
-            int start = g.Vertex(c.X, y0, c.Z, 0, 1, 0, GroundAt(c.X, c.Z)), prev = start, rim = 0; int around = rings * 6;
+            int start = g.Vertex(c.X, y0, c.Z, 0, 1, 0, GroundAt(c.X, c.Z), 1, Shape.Turf), prev = start, rim = 0; int around = rings * 6;
             for (int k = 1; k <= rings; k++)
             {
                 int n = k * 6, row = g.Count;
                 for (int i = 0; i < n; i++)
                 {
                     double a = i * 2 * Math.PI / n, d = k == rings ? Edge(a) : r * k / rings, x = c.X + Math.Cos(a) * d, z = c.Z + Math.Sin(a) * d; int col = GroundAt(x, z);
-                    if (k == rings && !Covered(x, z, me, .3)) col = Look.Mix(col, lite, .55); g.Vertex(x, y0, z, 0, 1, 0, col);
+                    if (k == rings && !Covered(x, z, me, .3)) col = Look.Mix(col, lite, .55); g.Vertex(x, y0, z, 0, 1, 0, col, 1, Shape.Turf);
                 }
                 for (int s = 0; s < 6; s++)
                     for (int j = 0; j < k; j++)
@@ -120,7 +120,7 @@ namespace BattleSim.Core
                 for (int i = 0; i < around; i++)
                 {
                     double a = i * 2 * Math.PI / around, d = Edge(a) + q.d, nr = Math.Sqrt(1 - q.ny * q.ny), x = c.X + Math.Cos(a) * d, z = c.Z + Math.Sin(a) * d; int col = Look.Mix(GroundAt(x, z), lite, .5);
-                    g.Vertex(x, y0 + q.y * (q.y < -.2 ? hang[i] : 1), z, Math.Cos(a) * nr, q.ny, Math.Sin(a) * nr, q.y < -.3 ? Look.Mix(col, look.Grass2, .7) : col, q.sh);
+                    g.Vertex(x, y0 + q.y * (q.y < -.2 ? hang[i] : 1), z, Math.Cos(a) * nr, q.ny, Math.Sin(a) * nr, q.y < -.3 ? Look.Mix(col, look.Grass2, .7) : col, q.sh, Shape.Turf);
                 }
             for (int k = 0; k + 1 < lip.Length; k++)
                 for (int i = 0; i < around; i++)
@@ -213,8 +213,8 @@ namespace BattleSim.Core
         void Hill(double x, double z, double rb, double rm, double rt, double h1, double h)
         {
             const int n = 48; var g = Ground; var rows = new (double r, double y, double up, double tone)[] { (rb + .1, .01, .75, .9), (rb - .15, h1 * .18, .72, .94), (rm + .12, h1 * .97, .8, 1.04), (rm - .05, h1 + .02, .9, 1.08), (rt + .1, h * .985, .8, 1.06), (rt - .1, h, 1, 1.1), (rt * .5, h, 1, 1.08) }; int at = g.Count;
-            foreach (var q in rows) for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, w = Math.Sqrt(1 - q.up * q.up), px = x + Math.Cos(a) * q.r, pz = z + Math.Sin(a) * q.r; g.Vertex(px, q.y, pz, Math.Cos(a) * w, q.up, Math.Sin(a) * w, Look.Times(GroundAt(px, pz), q.tone), q.tone < 1 ? .72 : 1); }
-            int mid = g.Vertex(x, h, z, 0, 1, 0, Look.Times(GroundAt(x, z), 1.08));
+            foreach (var q in rows) for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, w = Math.Sqrt(1 - q.up * q.up), px = x + Math.Cos(a) * q.r, pz = z + Math.Sin(a) * q.r; g.Vertex(px, q.y, pz, Math.Cos(a) * w, q.up, Math.Sin(a) * w, Look.Times(GroundAt(px, pz), q.tone), q.tone < 1 ? .72 : 1, Shape.Turf); }
+            int mid = g.Vertex(x, h, z, 0, 1, 0, Look.Times(GroundAt(x, z), 1.08), 1, Shape.Turf);
             for (int k = 0; k + 1 < rows.Length; k++) for (int i = 0; i < n; i++) { int j = (i + 1) % n, a = at + k * n + i, b = at + k * n + j; g.Tri(a, a + n, b); g.Tri(b, a + n, b + n); }
             for (int i = 0; i < n; i++) g.Tri(mid, at + (rows.Length - 1) * n + (i + 1) % n, at + (rows.Length - 1) * n + i);
         }
@@ -278,15 +278,11 @@ namespace BattleSim.Core
         {
             double area = c.R * c.R / (25.5 * 25.5); (double x, double z) Spot(double rim) { double a = Rnd(0, 6.2832), r = Math.Sqrt(Rnd()) * (c.R - rim); return (c.X + Math.Cos(a) * r, c.Z + Math.Sin(a) * r); }
             var L = look.Leaves; bool bare = f.Wall;
-            for (int i = 0; i < (bare ? 60 : 420) * area; i++) // tufts of grass, thicker where the grass is dark
+            int cr = look.Grass >> 16 & 255, cg = look.Grass >> 8 & 255, cb = look.Grass & 255; bool lush = cg > Math.Max(cr, cb) || flowers.ContainsKey(look.Id); // sand, ash and snow bear little
+            for (int i = 0; i < (bare ? 60 : lush ? 760 : 380) * area; i++) // tufts of grass, in drifts where the grass is dark
             {
-                var (x, z) = Spot(.7); if (!Plain(x, z)) continue; if (Noise(x * .16 + 40, z * .16 + 11) * .68 + Noise(x * .43 + 7, z * .43 + 90) * .32 < .4 && Rnd() < .6) continue;
-                double y = f.HillY(x, z), s = Rnd(.7, 1.15); int g = GroundAt(x, z);
-                for (int k = 0, n = 4 + (int)(Rnd() * 3); k < n; k++)
-                {
-                    double a = Rnd(0, 6.283), h = Rnd(.3, .62) * s, lean = Rnd(.05, .26), px = x + Rnd(-.16, .16), pz = z + Rnd(-.16, .16), w = .075, dx = -Math.Sin(a) * w, dz = Math.Cos(a) * w; int col = Look.Mix(L[(i + k) % L.Length], g, .2), foot = Look.Times(g, .74);
-                    int p = Cover.Vertex(px - dx, y, pz - dz, 0, 1, 0, foot, .8), q = Cover.Vertex(px + dx, y, pz + dz, 0, 1, 0, foot, .8), t = Cover.Vertex(px + Math.Cos(a) * lean, y + h, pz + Math.Sin(a) * lean, 0, 1, 0, Look.Mix(Look.Times(col, .95), 0xfff6c0, k % 3 == 0 ? .3 : .08)); Cover.Tri(p, q, t);
-                }
+                var (x, z) = Spot(.7); if (!Plain(x, z)) continue; double thick = Noise(x * .16 + 40, z * .16 + 11) * .68 + Noise(x * .43 + 7, z * .43 + 90) * .32; if (thick < .4 && Rnd() < .65 || thick < .52 && Rnd() < .35) continue;
+                Grass(x, z, Rnd(.6, 1.05) + .35 * Step(.5, .7, thick), 4 + (int)(Rnd() * 3), i);
             }
             for (int i = 0; i < 34 * area; i++) { var (x, z) = Spot(1.2); if (!Plain(x, z)) continue; double s = Rnd(.09, .2); Rock(Cover, x, f.HillY(x, z) + s * .1, z, s * 1.3, s * .75, s, Look.Mix(look.Rock, 0xffffff, .1), false, true); } // pebbles
             if (flowers.TryGetValue(look.Id, out var fl)) for (int i = 0; i < 46 * area; i++) { var (x, z) = Spot(1.4); if (!Plain(x, z)) continue; for (int k = 0; k < 4; k++) Flower(x + Rnd(-.55, .55), f.HillY(x, z), z + Rnd(-.55, .55), fl[i % fl.Length], look.Leaves[k % L.Length]); }
@@ -301,14 +297,29 @@ namespace BattleSim.Core
             for (int tries = 0; want > 0 && tries < 900 && props.Trees.Count > 0; tries++)
             {
                 double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
-                want--; Trees++; stand.Add((x, z, s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12));
-                Pool(x, z, 1.1 * s); // the shade at its foot
+                want--; Trees++; stand.Add((x, z, s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
+                Pool(x, z, 1.1 * s); Skirt(x, z, .5 * s, 5); // the shade at its foot
             }
             for (int i = 0; i < 16 * area + 2; i++)
             {
                 double a = Rnd(0, 6.2832), r = Rnd(c.R * .3, c.R - .8), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; if (!Free(x, z, .5, x0 - 1.2, x1 + 1.2, z0 - 1.2, z1) || open != null && open(x, z)) continue; double s = Rnd(.45, 1.2);
-                Rock(Stand, x, s * .12, z, s, s * .85, s * 1.05, Look.Mix(look.Rock, 0xffffff, .08)); if (Rnd() < .6) Rock(Stand, x + s * 1.1, s * .05, z + s * Rnd(-.6, .6), s * .45, s * .4, s * .5, look.Rock, false, true); Pool(x, z, s * 1.35);
+                Rock(Stand, x, s * .12, z, s, s * .85, s * 1.05, Look.Mix(look.Rock, 0xffffff, .08)); if (Rnd() < .6) Rock(Stand, x + s * 1.1, s * .05, z + s * Rnd(-.6, .6), s * .45, s * .4, s * .5, look.Rock, false, true); Pool(x, z, s * 1.35); Skirt(x, z, s * 1.05, 4);
             }
+        }
+        /// <summary>A tuft of blades that bend in the wind.</summary>
+        void Grass(double x, double z, double s, int n, int tone)
+        {
+            var L = look.Leaves; double y = f.HillY(x, z); int g = GroundAt(x, z);
+            for (int k = 0; k < n; k++)
+            {
+                double a = Rnd(0, 6.283), h = Rnd(.3, .62) * s, lean = Rnd(.05, .26), px = x + Rnd(-.16, .16) * s, pz = z + Rnd(-.16, .16) * s, w = .075, dx = -Math.Sin(a) * w, dz = Math.Cos(a) * w; int col = Look.Mix(L[(tone + k) % L.Length], g, .2), foot = Look.Times(g, .74);
+                int p = Cover.Vertex(px - dx, y, pz - dz, 0, 1, 0, foot, .8), q = Cover.Vertex(px + dx, y, pz + dz, 0, 1, 0, foot, .8), t = Cover.Vertex(px + Math.Cos(a) * lean, y + h, pz + Math.Sin(a) * lean, 0, 1, 0, Look.Mix(Look.Times(col, .95), 0xfff6c0, k % 3 == 0 ? .3 : .08), 1, Shape.Bent(h / .8)); Cover.Tri(p, q, t);
+            }
+        }
+        /// <summary>Taller grass at the foot of a tree or a stone, where nobody treads.</summary>
+        void Skirt(double x, double z, double r, int n)
+        {
+            for (int k = 0; k < n; k++) { double a = Rnd(0, 6.283), d = r * Rnd(.8, 1.25), px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d; if (Plain(px, pz)) Grass(px, pz, Rnd(1.05, 1.5), 4, k); }
         }
         readonly Func<double, double, bool> open;
         /// <summary>How far a thing reaches about its foot, below a fighter's waist.</summary>
@@ -320,18 +331,18 @@ namespace BattleSim.Core
         /// <summary>A soft dark ring on the ground where something stands.</summary>
         void Pool(double x, double z, double r)
         {
-            const int n = 10; int g = Look.Times(GroundAt(x, z), .62), at = Cover.Vertex(x, .012, z, 0, 1, 0, g, .8); for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; if (!f.OnGround(px, pz)) { px = x; pz = z; } Cover.Vertex(px, .008, pz, 0, 1, 0, GroundAt(px, pz)); }
+            const int n = 10; int g = Look.Times(GroundAt(x, z), .62), at = Cover.Vertex(x, .012, z, 0, 1, 0, g, .8, Shape.Turf); for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; if (!f.OnGround(px, pz)) { px = x; pz = z; } Cover.Vertex(px, .008, pz, 0, 1, 0, GroundAt(px, pz), 1, Shape.Turf); }
             for (int i = 0; i < n; i++) Cover.Tri(at, at + 1 + (i + 1) % n, at + 1 + i);
         }
         void Flower(double x, double y, double z, int col, int leaf)
         {
-            double h = Rnd(.14, .3), a0 = Rnd(0, 6.283), r = Rnd(.08, .12), tx = Rnd(-.3, .3), tz = Rnd(-.3, .3); var s = Cover; int q = s.Vertex(x - .015, y, z, 0, 1, 0, leaf, .7), w = s.Vertex(x + .015, y, z, 0, 1, 0, leaf, .7), t = s.Vertex(x, y + h, z, 0, 1, 0, leaf); s.Tri(q, w, t);
+            double h = Rnd(.14, .3), a0 = Rnd(0, 6.283), r = Rnd(.08, .12), tx = Rnd(-.3, .3), tz = Rnd(-.3, .3); var s = Cover; int q = s.Vertex(x - .015, y, z, 0, 1, 0, leaf, .7), w = s.Vertex(x + .015, y, z, 0, 1, 0, leaf, .7), sway = Shape.Bent(h * 1.1), t = s.Vertex(x, y + h, z, 0, 1, 0, leaf, 1, sway); s.Tri(q, w, t);
             for (int k = 0; k < 5; k++)
             {
                 double a = a0 + k * 1.2566, b = a - .5, c = a + .5; double[] P(double g, double d, double u) => new[] { x + Math.Cos(g) * d, y + h + u + (Math.Cos(g) * tx + Math.Sin(g) * tz) * d, z + Math.Sin(g) * d }; double[] m = P(a, 0, 0), e = P(b, r, .02), i = P(c, r, .02);
-                int v0 = s.Vertex(m[0], m[1], m[2], 0, 1, 0, Look.Times(col, .85)), v1 = s.Vertex(e[0], e[1], e[2], 0, 1, 0, col), v2 = s.Vertex(i[0], i[1], i[2], 0, 1, 0, col); s.Tri(v0, v2, v1);
+                int v0 = s.Vertex(m[0], m[1], m[2], 0, 1, 0, Look.Times(col, .85), 1, sway), v1 = s.Vertex(e[0], e[1], e[2], 0, 1, 0, col, 1, sway), v2 = s.Vertex(i[0], i[1], i[2], 0, 1, 0, col, 1, sway); s.Tri(v0, v2, v1);
             }
-            double cr = r * .4; int o = s.Vertex(x, y + h + .035, z, 0, 1, 0, 0xffc83a), at = s.Count; for (int k = 0; k < 4; k++) s.Vertex(x + Math.Cos(k * 1.571) * cr, y + h + .02, z + Math.Sin(k * 1.571) * cr, 0, 1, 0, 0xf2a72e); for (int k = 0; k < 4; k++) s.Tri(o, at + (k + 1) % 4, at + k);
+            double cr = r * .4; int o = s.Vertex(x, y + h + .035, z, 0, 1, 0, 0xffc83a, 1, sway), at = s.Count; for (int k = 0; k < 4; k++) s.Vertex(x + Math.Cos(k * 1.571) * cr, y + h + .02, z + Math.Sin(k * 1.571) * cr, 0, 1, 0, 0xf2a72e, 1, sway); for (int k = 0; k < 4; k++) s.Tri(o, at + (k + 1) % 4, at + k);
         }
 
         /* ---- clouds: heaps of soft balls, flat below ---- */

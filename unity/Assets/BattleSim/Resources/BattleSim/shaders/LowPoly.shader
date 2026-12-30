@@ -55,7 +55,7 @@ Shader "BattleSim/LowPoly"
             {
                 float4 clip : SV_POSITION;
                 float4 colour : TEXCOORD0;
-                float3 normal : TEXCOORD1;
+                float4 normal : TEXCOORD1; // w: the sun left by the clouds
                 float4 world : TEXCOORD2;
             };
 
@@ -63,8 +63,8 @@ Shader "BattleSim/LowPoly"
             {
                 Mid o;
                 UNITY_SETUP_INSTANCE_ID(i);
-                o.world = float4(TransformObjectToWorld(i.place.xyz), i.kind.x);
-                o.normal = TransformObjectToWorldNormal(i.normal);
+                o.world = float4(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y), i.kind.x);
+                o.normal = float4(TransformObjectToWorldNormal(i.normal), BsClouds(o.world.xz, _Time.y));
                 o.clip = TransformWorldToHClip(o.world.xyz);
                 o.colour = float4(BsLinear(i.colour.rgb), i.colour.a);
                 return o;
@@ -80,8 +80,10 @@ Shader "BattleSim/LowPoly"
                 float3 c = BsWater(BsProp(_Color.rgb), i.world.xyz, v, GetMainLight().direction, _Time.y, _Pool);
             #else
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
-                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), v, sun.direction, sun.shadowAttenuation, _Coat, _Flash);
-                if (i.world.w > 2.5) return half4(BsSky(c), 1);
+                float3 a = i.colour.rgb * BsProp(_Color.rgb);
+                if (i.world.w > 3.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, GetCameraPositionWS()));
+                float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash);
+                if (abs(i.world.w - 3.0) < 0.5) return half4(BsSky(c), 1);
             #endif
                 return half4(BsOut(BsFar(c, i.world.xyz, GetCameraPositionWS())), 1);
             }
@@ -106,7 +108,7 @@ Shader "BattleSim/LowPoly"
             float4 Vert(Input i) : SV_POSITION
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                float4 p = TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(i.place.xyz), TransformObjectToWorldNormal(i.normal), _LightDirection));
+                float4 p = TransformWorldToHClip(ApplyShadowBias(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y), TransformObjectToWorldNormal(i.normal), _LightDirection));
             #if UNITY_REVERSED_Z
                 p.z = min(p.z, UNITY_NEAR_CLIP_VALUE);
             #else
@@ -131,7 +133,7 @@ Shader "BattleSim/LowPoly"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            float4 Vert(Input i) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(i); return TransformObjectToHClip(i.place.xyz); }
+            float4 Vert(Input i) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(i); return TransformWorldToHClip(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y)); }
             half4 Frag() : SV_Target { return 0; }
             ENDHLSL
         }
@@ -148,7 +150,7 @@ Shader "BattleSim/LowPoly"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             struct Mid { float4 clip : SV_POSITION; float3 normal : TEXCOORD0; };
-            Mid Vert(Input i) { Mid o; UNITY_SETUP_INSTANCE_ID(i); o.clip = TransformObjectToHClip(i.place.xyz); o.normal = TransformObjectToWorldNormal(i.normal); return o; }
+            Mid Vert(Input i) { Mid o; UNITY_SETUP_INSTANCE_ID(i); o.clip = TransformWorldToHClip(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y)); o.normal = TransformObjectToWorldNormal(i.normal); return o; }
             half4 Frag(Mid i) : SV_Target { return half4(normalize(i.normal), 0); }
             ENDHLSL
         }
@@ -178,15 +180,15 @@ Shader "BattleSim/LowPoly"
             float _Pool;
 
             struct Input { float4 vertex : POSITION; float3 normal : NORMAL; float4 colour : COLOR; float2 kind : TEXCOORD3; };
-            struct Mid { float4 pos : SV_POSITION; float4 colour : TEXCOORD0; float3 normal : TEXCOORD1; float4 world : TEXCOORD2; SHADOW_COORDS(3) };
+            struct Mid { float4 pos : SV_POSITION; float4 colour : TEXCOORD0; float4 normal : TEXCOORD1; float4 world : TEXCOORD2; SHADOW_COORDS(3) };
 
             Mid Vert(Input v)
             {
                 Mid o;
                 UNITY_INITIALIZE_OUTPUT(Mid, o);
-                o.pos = UnityObjectToClipPos(v.vertex);
-                o.world = float4(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.x);
-                o.normal = UnityObjectToWorldNormal(v.normal);
+                o.world = float4(BsWind(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.y, _Time.y), v.kind.x);
+                o.pos = mul(UNITY_MATRIX_VP, float4(o.world.xyz, 1));
+                o.normal = float4(UnityObjectToWorldNormal(v.normal), BsClouds(o.world.xz, _Time.y));
                 o.colour = float4(BsLinear(v.colour.rgb), v.colour.a);
                 TRANSFER_SHADOW(o);
                 return o;
@@ -201,8 +203,10 @@ Shader "BattleSim/LowPoly"
             #ifdef _WATER_ON
                 float3 c = BsWater(BsProp(_Color.rgb), i.world.xyz, v, l, _Time.y, _Pool);
             #else
-                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), v, l, SHADOW_ATTENUATION(i), _Coat, _Flash);
-                if (i.world.w > 2.5) return fixed4(BsSky(c), 1);
+                float3 a = i.colour.rgb * BsProp(_Color.rgb);
+                if (i.world.w > 3.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
+                float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash);
+                if (abs(i.world.w - 3.0) < 0.5) return fixed4(BsSky(c), 1);
             #endif
                 return fixed4(BsOut(BsFar(c, i.world.xyz, _WorldSpaceCameraPos)), 1);
             }

@@ -58,7 +58,7 @@ namespace BattleSim
             for (int i = 0; i < n; i++)
             {
                 pos[i] = new Vector3(s.Pos[i * 3], s.Pos[i * 3 + 1], s.Pos[i * 3 + 2]); nor[i] = new Vector3(s.Normal[i * 3], s.Normal[i * 3 + 1], s.Normal[i * 3 + 2]);
-                col[i] = new Color32(s.Colour[i * 4], s.Colour[i * 4 + 1], s.Colour[i * 4 + 2], s.Colour[i * 4 + 3]); what[i] = new Vector2(s.Kind[i], 0);
+                col[i] = new Color32(s.Colour[i * 4], s.Colour[i * 4 + 1], s.Colour[i * 4 + 2], s.Colour[i * 4 + 3]); what[i] = new Vector2(s.Kind[i] & 15, (s.Kind[i] >> 4) / 15f);
             }
             var mesh = new Mesh { name = name, indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16, vertices = pos, normals = nor, colors32 = col };
             mesh.SetUVs(3, what); mesh.SetTriangles(s.Index, 0); mesh.RecalculateBounds(); mesh.UploadMeshData(true);

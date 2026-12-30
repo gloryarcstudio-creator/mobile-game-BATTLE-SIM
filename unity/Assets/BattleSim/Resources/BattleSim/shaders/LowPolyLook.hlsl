@@ -34,12 +34,37 @@ float3 BsProp(float3 c)
 #endif
 }
 
-// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is); n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
+// one soft random number for each place, and soft noise made of them
+float BsHash(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
+float BsNoise(float2 p)
+{
+    float2 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u);
+    return lerp(lerp(BsHash(i), BsHash(i + float2(1, 0)), u.x), lerp(BsHash(i + float2(0, 1)), BsHash(i + float2(1, 1)), u.x), u.y);
+}
+// where the wind carries a place that bends (0 to 1): gusts run over the field, the grass shivers in them
+float3 BsWind(float3 world, float bend, float t)
+{
+    float gust = 0.5 + 0.5 * sin(world.x * 0.21 + world.z * 0.13 - t * 1.15 + sin(world.z * 0.17 + t * 0.21) * 1.3), way = 0.06 + 0.2 * gust * gust + 0.045 * sin(t * 3.1 + world.x * 1.7 + world.z * 1.1);
+    return world + float3(0.9, -0.22, 0.44) * (way * bend);
+}
+// turf seen near by: short strokes of lighter and darker green, a little earth showing. a: its colour, linear; eye: how far off it is
+float3 BsTurf(float3 a, float2 p, float eye)
+{
+    float near = 1.0 - saturate((eye - 22.0) / 50.0), wide = BsNoise(p * 0.85 + 3.7);
+    p += float2(sin(p.y * 1.9 + wide * 5.0), sin(p.x * 1.6 - wide * 4.0)) * 0.1; // no straight rows
+    float fine = BsNoise(float2(p.x * 0.8 + p.y * 0.6, (p.y * 0.8 - p.x * 0.6) * 0.42) * 6.3), low = BsNoise(float2((p.x * 0.45 - p.y * 0.89) * 0.45, p.x * 0.89 + p.y * 0.45) * 5.7 + 9.0);
+    a *= 1.0 + (wide - 0.5) * 0.18 + (smoothstep(0.5, 0.85, fine) * 0.12 - smoothstep(0.5, 0.85, low) * 0.1) * near;
+    return lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * saturate((a.g - max(a.r, a.b)) * 6.0)); // drier here and there, where it is grass
+}
+// the shadows of clouds that drift over the field: how much of the sun is left
+float BsClouds(float2 p, float t) { float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }
+
+// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf (laid by BsTurf); n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
 float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float flash)
 {
-    if (kind > 2.5) return a;
+    if (abs(kind - 3.0) < 0.5) return a;
     if (dot(n, v) < -0.2) n = -n; // the inside of a robe
-    float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * (1.0 - coat.a);
+    float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a);
     a = lerp(a * (1.0 - 0.16 * metal), BsProp(coat.rgb) * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn), groundC = lerp(float3(0.30, 0.26, 0.24), BsLinear(_BsGround.rgb), _BsLookOn), sunC = lerp(float3(1.11, 1.02, 0.86), BsLinear(_BsSun.rgb) * 1.25, _BsLookOn);
     float up = n.y * 0.5 + 0.5, lam = smoothstep(-0.35, 0.95, dot(n, l)) * lerp(0.35, 1.0, sh);

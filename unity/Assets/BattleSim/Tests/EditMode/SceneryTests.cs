@@ -40,6 +40,19 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void GrassAndCrownsBendInTheWind()
+        {
+            foreach (var look in new[] { "meadow", "frost", "autumn", "desert" })
+            {
+                var s = Build("island", look); int blades = 0, crowns = 0;
+                for (int i = 0; i < s.Cover.Count; i++) { int bend = s.Cover.Kind[i] >> 4; if (bend > 0) { blades++; Assert.That(s.Cover.Pos[i * 3 + 1], Is.GreaterThan(.1), look + ": what stands in the earth stays there"); } Assert.That(s.Cover.Kind[i] & 15, Is.LessThan(5)); }
+                for (int i = 0; i < s.Stand.Count; i++) if (s.Stand.Kind[i] >> 4 > 0) { crowns++; Assert.That(s.Stand.Pos[i * 3 + 1], Is.GreaterThan(.7), look); }
+                for (int i = 0; i < s.Ground.Count; i++) if ((s.Ground.Kind[i] & 15) == Shape.Turf) Assert.That(s.Ground.Kind[i] >> 4, Is.EqualTo(0));
+                TestContext.WriteLine($"{look}: {blades} blades and petals, {crowns} places in the crowns"); Assert.That(blades, Is.GreaterThan(400), look); Assert.That(crowns, Is.GreaterThan(300), look); Assert.That(s.Ground.Kind.Count(k => k == Shape.Turf), Is.GreaterThan(1000), look);
+            }
+        }
+
+        [Test]
         public void EveryLookHasItsTrees()
         {
             foreach (var look in Looks.Keys) { var s = Build("island", look); Assert.That(s.Trees, Is.GreaterThan(15), look); Sound(s.Stand, look); Assert.That(s.Cover.Triangles, Is.GreaterThan(800), look); }

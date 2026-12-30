@@ -24,7 +24,7 @@ namespace BattleSim
             for (int i = 0; i < s.Count; i++)
             {
                 pos.Add(new Vector3(s.Pos[i * 3], s.Pos[i * 3 + 1], s.Pos[i * 3 + 2])); nor.Add(new Vector3(s.Normal[i * 3], s.Normal[i * 3 + 1], s.Normal[i * 3 + 2]));
-                col.Add(new Color32(s.Colour[i * 4], s.Colour[i * 4 + 1], s.Colour[i * 4 + 2], s.Colour[i * 4 + 3])); what.Add(new Vector2(s.Kind[i], 0));
+                col.Add(new Color32(s.Colour[i * 4], s.Colour[i * 4 + 1], s.Colour[i * 4 + 2], s.Colour[i * 4 + 3])); what.Add(new Vector2(s.Kind[i] & 15, (s.Kind[i] >> 4) / 15f));
             }
             mesh.indexFormat = s.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16; mesh.SetVertices(pos); mesh.SetNormals(nor); mesh.SetColors(col); mesh.SetUVs(3, what); mesh.SetTriangles(s.Index, 0, false); mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200);
         }
