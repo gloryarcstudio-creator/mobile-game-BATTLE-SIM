@@ -53,6 +53,18 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheGroundOfALookIsSoundAndLow()
+        {
+            foreach (var look in Looks.Keys)
+            {
+                var s = Build("island", look); Sound(s.Cover, look + " ground"); Assert.That(s.Cover.Triangles, Is.LessThan(20000), look);
+                int glow = s.Cover.Kind.Count(k => (k & 15) == 2), white = Enumerable.Range(0, s.Cover.Count).Count(i => s.Cover.Kind[i] == 0 && s.Cover.Pos[i * 3 + 1] > .06 && s.Cover.Colour[i * 4] > 225 && s.Cover.Colour[i * 4 + 2] > 225);
+                if (look == "volcano") { Assert.That(glow, Is.GreaterThan(400), "molten rock in the cracks"); for (int i = 0; i < s.Cover.Count; i++) if ((s.Cover.Kind[i] & 15) == 2) Assert.That(s.Cover.Pos[i * 3 + 1], Is.LessThan(.05), "it lies in the ground"); }
+                if (look == "frost" || look == "glacier") Assert.That(white, Is.GreaterThan(150), look + ": snowdrifts");
+            }
+        }
+
+        [Test]
         public void EveryLookHasItsTrees()
         {
             foreach (var look in Looks.Keys) { var s = Build("island", look); Assert.That(s.Trees, Is.GreaterThan(15), look); Sound(s.Stand, look); Assert.That(s.Cover.Triangles, Is.GreaterThan(800), look); }

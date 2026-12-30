@@ -9,7 +9,7 @@ namespace BattleSim.Core
     /// sea, clouds. Made of numbers alone (no Unity here), the same every time for the same field and look. Nothing in it changes the battle: the
     /// ground a fighter stands on is still Field.OnGround.
     /// </summary>
-    public sealed class Scenery
+    public sealed partial class Scenery
     {
         /// <summary>Island tops, cliffs, bridges: shadows fall on them.</summary>
         public readonly Shape Ground = new Shape();
@@ -286,11 +286,7 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < 34 * area; i++) { var (x, z) = Spot(1.2); if (!Plain(x, z)) continue; double s = Rnd(.09, .2); Rock(Cover, x, f.HillY(x, z) + s * .1, z, s * 1.3, s * .75, s, Look.Mix(look.Rock, 0xffffff, .1), false, true); } // pebbles
             if (flowers.TryGetValue(look.Id, out var fl)) for (int i = 0; i < 46 * area; i++) { var (x, z) = Spot(1.4); if (!Plain(x, z)) continue; for (int k = 0; k < 4; k++) Flower(x + Rnd(-.55, .55), f.HillY(x, z), z + Rnd(-.55, .55), fl[i % fl.Length], look.Leaves[k % L.Length]); }
-            if (props.Patches.Count > 0 && !bare) for (int i = 0; i < 26 * area + 1; i++) // a look's own ground cover
-                {
-                    var (x, z) = Spot(Math.Min(4.4, c.R * .6)); bool ok = true; for (int k = 0; k < 8 && ok; k++) ok = Plain(x + Math.Cos(k * .785) * 3.4, z + Math.Sin(k * .785) * 3.4) && Plain(x + Math.Cos(k * .785) * 1.7, z + Math.Sin(k * .785) * 1.7);
-                    if (ok && Plain(x, z) && !f.Hills.Any(q => Near(x, z, q.x, q.z, q.rb + 4))) Cover.Add(props.Patches[(int)(Rnd() * props.Patches.Count)], x, 0, z, Rnd(0, 6.283), 1);
-                }
+            if (!bare) Lie(c, area);
             /* trees and big stones, off the fighters' ground */
             double x0 = Math.Min(f.Zones[0].X0, f.Zones[1].X0) - 1.5, x1 = Math.Max(f.Zones[0].X1, f.Zones[1].X1) + 1.5, z0 = Math.Min(f.Zones[0].Z0, f.Zones[1].Z0) - 1.5, z1 = Math.Max(f.Zones[0].Z1, f.Zones[1].Z1) + 1.5;
             int want = (int)Math.Max(6, 26 * area * (f.Fog ? .65 : 1)); var stand = new List<(double x, double z, double r)>();
