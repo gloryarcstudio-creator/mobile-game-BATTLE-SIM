@@ -162,6 +162,20 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The dragon folk's small wings beat together at a run and only breathe at rest.</summary>
+        [Test]
+        public void SmallWingsBeat()
+        {
+            foreach (var k in new[] { "scale", "spike", "flamepriest" })
+            {
+                var m = models[k]; int l = m.Find("vaneL"), r = m.Find("vaneR"); Assert.That(Math.Min(l, r), Is.GreaterThan(0), k + " has wings");
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, jump = 0, was = double.NaN;
+                for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[r].RY; Assert.That(mo.Bones[l].RY, Is.EqualTo(-y).Within(1e-4), k); lo = Math.Min(lo, y); hi = Math.Max(hi, y); if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(y - was)); was = y; }
+                var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 400; i++) { still.Step(null, 1 / 60.0); if (i > 60) { double y = still.Bones[r].RY; low = Math.Min(low, y); high = Math.Max(high, y); } }
+                TestContext.WriteLine($"{k}: {lo:0.00} to {hi:0.00} at a run, jump {jump:0.00}, {low:0.00} to {high:0.00} at rest"); Assert.That(hi - lo, Is.GreaterThan(.2), k); Assert.That(jump, Is.LessThan(.2), k); Assert.That(high - low, Is.InRange(.03, hi - lo), k);
+            }
+        }
+
         /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
         [Test]
         public void WheelsRollWithTheGround()

@@ -34,7 +34,7 @@ namespace BattleSim.Core
         readonly Random rnd;
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow;
-        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3];
+        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3], vane = new Pose[2];
         readonly Pose cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
@@ -57,7 +57,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) seg[i] = P("seg" + i); for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i);
+            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -107,13 +107,13 @@ namespace BattleSim.Core
         {
             dt = Clamp(dt, 0, .1);
             Rest();
-            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
-            if (dead) { Fall(f, dt); Drape(dt, 0, 0); Wag(f, dt); Look(f, dt, false); return; }
+            if (dead) { Fall(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Look(f, dt, false); return; }
             Stand(f, dt);
             if (won) Cheer(dt);
             State(f, dt);
-            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -body.RY * .5 - body.RZ); Wag(f, dt);
+            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -body.RY * .5 - body.RZ); Wag(f, dt); Vanes(f, dt);
             Look(f, dt, won);
         }
 
@@ -171,6 +171,18 @@ namespace BattleSim.Core
                 tl[i].RZ += (float)((i == 0 ? .75 : .3) * (fallTwist > 0 ? -1 : 1) * e); // beside his legs, not under them
                 tl[i].RX += (float)(lift * (i == 0 ? .7 : -.28) + .05 * slow * Sin(idle * 1.3 - late) + .07 * step * Sin(phase * 2 - late) + e * (i == 0 ? droop : 0));
             }
+        }
+
+        double vaneT, open = .2; // small wings on the back: the beat, and how far they are spread
+        /// <summary>They breathe at rest, beat at a run and open wide for a blow, a cast or a fall.</summary>
+        void Vanes(Fighter f, double dt)
+        {
+            if (vane[0] == none) return;
+            bool still = f != null && (f.IceT > 0 || f.StoneT > 0 || f.SleepT > 0); double e = dead ? Ease(Fallen) : 0;
+            if (!still && !dead) vaneT += dt * (1.6 + 9 * m + 5 * Math.Sin(Math.Min(1, atk) * Math.PI));
+            open = To(open, dead ? .9 : still ? open : Math.Max(Math.Max(.22 + .3 * m, atk > 0 ? .95 : 0), Math.Max(special > 0 ? 1 : 0, Math.Max(air, Hit * .8))), dt, 9);
+            double beat = Sin(vaneT) * (.05 + .22 * m + .12 * open) * (1 - e);
+            for (int i = 0; i < 2; i++) { int sg = i == 0 ? -1 : 1; vane[i].RY += (float)(sg * ((1 - open) * .75 - open * .25 - beat * .7 - .32 * e)); vane[i].RZ += (float)(sg * (beat + open * .12 - .06)); }
         }
 
         static double BlowTime(Fighter f) => Math.Min(.45, Math.Max(.26, f.Def.Cooldown * .55));
