@@ -58,6 +58,14 @@ window.ModelKit = (() => {
     for(let k = 0; k < n.length; k += 3){ const l = Math.hypot(n[k], n[k + 1], n[k + 2]) || 1; s.n[k] = n[k]/l; s.n[k + 1] = n[k + 1]/l; s.n[k + 2] = n[k + 2]/l; }
     return s;
   }
+  /* cloth that hangs: folds that deepen from the height y1 down to y0, one to every second corner round it; the hollows are darker (dim) */
+  function creased(s, y0, y1, amp, seg, deep = .85){
+    let first = null; const n = seg/2; s.dim = [];
+    for(let k = 0; k < s.p.length; k += 3){ const x = s.p[k], z = s.p[k + 2], r = Math.hypot(x, z), i = k/3; s.dim[i] = 1; if(r < .02) continue; const a = Math.atan2(x, z); if(first === null) first = a; const t = Math.max(0, Math.min(1, (y1 - s.p[k + 1])/(y1 - y0))); if(!t) continue;
+      const f = Math.cos(n*(a - first))*(1 + .35*Math.sin(3*a + 1)), q = 1.015 - amp*Math.max(0, 1.1 - f)*Math.pow(t, .8); s.p[k] *= q; s.p[k + 2] *= q; s.dim[i] = 1 - deep*Math.max(0, .55 - f*.45)*Math.pow(t, .6); }
+    return smooth(s); }
+  /* how many corners go round the foot of a shape */
+  function ring(s){ let y = 9; for(let k = 1; k < s.p.length; k += 3) if(Math.hypot(s.p[k - 1], s.p[k + 1]) > .05) y = Math.min(y, s.p[k]); const at = new Set(); for(let k = 0; k < s.p.length; k += 3) if(s.p[k + 1] < y + 1e-4 && Math.hypot(s.p[k], s.p[k + 2]) > .05) at.add(Math.round(Math.atan2(s.p[k], s.p[k + 2])*200)); return at.size - (at.has(628) && at.has(-628) ? 1 : 0); }
   /* a turned shape: rings [y, r, hard?] from the bottom up; a hard ring splits its normals; capped at both ends */
   function turned(rings, seg, sx = 1, sz = 1, facet){ if(LOD){ seg = Math.max(5, Math.round(seg*.5)); if(rings.length === 4) rings = [[rings[0][0], 1, 1], [rings[3][0], 1, 1]].map((r, k) => k && rings[3][1] < .05 ? [r[0], rings[3][1]] : r); }
     const s = S(), R = rings.length, slopes = [];
@@ -172,6 +180,7 @@ window.ModelKit = (() => {
     if(human && type !== 'harpy' && type !== 'owl') for(const sd of ['L', 'R']){ const a = by('arm' + sd), mine = parts.filter(p => p.bone === a && p.first !== 0 && p.first !== 1), at = p => { const c = V().setFromMatrixPosition(p.R); return {y:c.y, r:Math.hypot(c.x, c.z), z:Math.max(p.sx, p.sy, p.sz)}; }, long = mine.some(p => at(p).z > .5 && at(p).y > -1.2);
       for(const p of mine){ const q = at(p); p.held = long ? !(q.y > -.5 && q.y < .18 && q.r < .15 && q.z < .4) : q.y < -.6 || q.r > .15 && q.y < -.3; } }
     if(head) for(const p of parts) if(p.inHead === true && p.kind === 'cone' && p.sx > headW.r.x*.8 && p.sz > headW.r.z*.8){ const c = V().setFromMatrixPosition(p.R), up = V().setFromMatrixColumn(p.R, 1); p.hat = Math.hypot(c.x - headW.p.x, c.z - headW.p.z) < headW.r.x*.3 && c.y > headW.p.y && up.y > .9; }
+    if(head && HATUP[type]) for(const p of parts) if(p.inHead === true && p.tag !== 'head'){ const c = V().setFromMatrixPosition(p.R); if(c.y > headW.p.y - headW.r.y*.1 && Math.max(p.sx, p.sz) > headW.r.x*.9){ p.R = new THREE.Matrix4().makeTranslation(0, HATUP[type], 0).multiply(p.R); } } // caps that sat over the eyes
     /* the eyes hang on a bone of their own, so that they can blink: those the face draws (see face), else each pair of small things that look forward from the head */
     let eyesB = -1; const eyesAt = (parent, y, z) => { if(eyesB < 0) eyesB = add('eyes', null, parent, V(0, y, z)); };
     if(!head || !drawnEyes(race, type)) lookOut(type, parts, BEASTEYES[type] ? null : head, BEASTEYES[type] ? null : headW, bones);
@@ -189,7 +198,7 @@ window.ModelKit = (() => {
         if(o.head) b0 = b1 = headB;
         if(o.eye && eyesB >= 0) b0 = b1 = eyesB;
         if(o.skin) [b0, b1, w] = o.skin(k/3);
-        m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.b0.push(b0); m.b1.push(b1); m.w.push(w); m.c.push(o.vcol ? o.vcol(k/3, s) : c0); m.t.push(t); m.k.push(kd); }
+        m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.b0.push(b0); m.b1.push(b1); m.w.push(w); m.c.push(o.vcol ? o.vcol(k/3, s) : c0); m.t.push(t); m.k.push(kd); if(s.dim) (m.d = m.d || {})[m.p.length/3 - 1] = s.dim[k/3]; }
       for(const i of s.i) m.i.push(i + f); };
     const ctx = {add, eyesAt, covered, type, rig, race, facet, parts, emit, W, bones, by, head:headW && {c:V(headW.p.x, headW.neck, headW.p.z)}, headW, headB, human};
     if(CLOTHED.has(type)) drape(ctx); if(human && by('bow') > 0) strung(ctx);
@@ -203,7 +212,7 @@ window.ModelKit = (() => {
       if(human && p.tag !== 'head') s = shaped(p, ctx, o); else if(p.tag === 'head') s = face(p, ctx, o);
       if(s === false) continue;
       if(!s && p.eye && p.kind === 'box' && (!human || race !== 'paper')) s = ball(p.sx*.58, p.sy*.58, p.sz*.58, p.sx > .1 ? 2 : 1); // a beast's eyes are round
-      if(!s){ s = refine(p.kind, p.geo, p.sx, p.sy, p.sz, facet && !(p.kind === 'cone' && p.sy > .9 && type === 'icewitch'), {beast:!human && /beast|rider/.test(rig) && race !== 'paper' && race !== 'jelly', soft:/^(griffin|dragon|drakeling)$/.test(type), hat:p.inHead && human && p.hat, blade:METALS.has(p.c0) || p.c0 === 0xe8ecf2 ? bladeEnd(p, parts) : 0}); if(W[p.bone] && !p.inHead){ const c = V().setFromMatrixPosition(p.R); o.bend = p.held ? 'hand' : o.bend || (c.y < W[p.bone].y - .02 || (p.R.elements && Math.abs(c.z) > .3) ? 'low' : 'top'); } }
+      if(!s){ s = refine(p.kind, p.geo, p.sx, p.sy, p.sz, facet && !(p.kind === 'cone' && p.sy > .9 && type === 'icewitch'), {beast:!human && /beast|rider/.test(rig) && race !== 'paper' && race !== 'jelly', soft:/^(griffin|dragon|drakeling)$/.test(type), hat:p.inHead && human && p.hat, blade:METALS.has(p.c0) || p.c0 === 0xe8ecf2 ? bladeEnd(p, parts) : 0}); if(human && p.kind === 'cone' && !p.inHead && p.sy >= .8 && Math.max(p.sx, p.sz) >= .36 && !facet && race !== 'paper' && race !== 'gear' && names[0] && p.bone === by('body')) creased(s, -p.sy/2, p.sy*.12, .075, ring(s)); if(W[p.bone] && !p.inHead){ const c = V().setFromMatrixPosition(p.R); o.bend = p.held ? 'hand' : o.bend || (c.y < W[p.bone].y - .02 || (p.R.elements && Math.abs(c.z) > .3) ? 'low' : 'top'); } }
       emit(s, p.R, p.bone, p.c0, p.c1, o); }
     if(type === 'pendulum') for(const p of parts) if(p.c0 === 0x5e361c && !p.inHead && !p.skip && p.sx > .6) emit(loft([[-.02, p.sx*.5, p.sz*.5, 0, 0, .06], [-.015, p.sx*.515, p.sz*.52, 0, 0, .06], [.035, p.sx*.515, p.sz*.52, 0, 0, .06], [.04, p.sx*.5, p.sz*.5, 0, 0, .06]], 16), p.R, p.bone, ...teamOf2('main'), {});
     if(human) extras(ctx);
@@ -338,7 +347,7 @@ window.ModelKit = (() => {
     const t = x.parts.find(p => p.tag === 'torso'), belt = x.parts.find(p => p.tag === 'belt'), robe = x.parts.find(p => (!t || p.bone === t.bone) && p.kind === 'cone' && !p.inHead && p.sy >= .95 && Math.max(p.sx, p.sz) >= .4), at = p => V().setFromMatrixPosition(p.R), L = []; if(!t && !robe) return null;
     if(t && x.facet){ const w = t.sx/2, h = t.sy, d = t.sz/2, y = at(t).y; L.push([y - h/2, w*.9, d*.9], [y - h*.2, w*.86, d*.9], [y + h*.3, w*1.08, d*1.08], [y + h/2, w*.8, d*.8]); }
     else if(t){ const w = t.sx/2, h = t.sy, d = t.sz/2, y = at(t).y; if(TUNIC[x.race] && belt && t.c0 !== t.c1 && x.type !== 'walker' && !robe){ const b = at(belt).y, bw = belt.sx*.5, bd = belt.sz*.5, len = x.race === 'dwarf' || x.race === 'goblin' ? .13 : .2; L.push([b - len - .012, bw*1.2, bd*1.48], [b - len*.45, bw*1.06, bd*1.2], [Math.max(b, y - h/2), bw*.94, bd*.98]); } else L.push([y - h/2 - .02, w*.94, d*.96]);
-      L.push([y - h*.3, w*.86, d*.9], [y - h*.1, w*.88, d*.965], [y + h*.16, w*1.06, d*1.13], [y + h*.36, w*1.12, d*1.06], [y + h*.47, w*.98, d*.88], [y + h/2 + .035, w*.56, d*.6]); }
+      for(const q of cloth(x, t).slice(1)) if(y + h*q[0] > L[L.length - 1][0] + .004) L.push([y + h*q[0] + (q[3] || 0), w*q[1], d*q[2]*1.004]); }
     const vest = t && x.parts.find(p => p.kind === 'box' && !p.tag && p.bone === t.bone && !p.inHead && Math.abs(p.sx/t.sx - 1) < .1 && p.sz > t.sz && p.sz < t.sz*1.3 && p.sy > .5), hem = vest && x.parts.find(p => p.kind === 'cyl' && p.bone === t.bone && p.c0 === vest.c0 && p.sx > .3 && p.sy > .4); let gown = null;
     if(hem){ vest.skip = hem.skip = true; const y = at(hem).y, lo = y - hem.sy/2, hi = at(vest).y + vest.sy/2, w = t.sx/2, d = t.sz/2; gown = [[lo, hem.sx*1.08, hem.sz*1.1], [lo + .05, hem.sx*1.1, hem.sz*1.12], [y, hem.sx, hem.sz], [y + hem.sy*.36, hem.sx*.92, hem.sz*.9], [hi - .5, w*1.04, d*1.16], [hi - .34, w*.98, d*1.1], [hi - .14, w*1.12, d*1.22], [hi, w*1.16, d*1.18]]; const top = L.filter(q => q[0] > hi + .02); L.length = 0; L.push(...gown, ...top); } // a gown: a vest and a round skirt become one piece, drawn in at the waist
     const q = robe && at(robe).y, h = robe && robe.sy, C = !robe ? [] : x.facet ? [[-h/2, 1], [h/2, 0]] : [[-h/2, 1], [-h/2 + .05, 1], [-h/2 + .14, .9], [-h*.2, .7], [h*.08, .56], [h*.3, .42], [h/2, .2]];
@@ -349,7 +358,7 @@ window.ModelKit = (() => {
     const sash = belt && t ? at(belt).y - .04 : x.race === 'paper' ? .84 : lo; return {t, robe, shells, sash, gown:gown && {L:gown, p:vest}, out, lay, lo, hi, bone:(t || robe).bone, front:y => out(y, 0)}; }
   function sheet(rows, cols, pt){ const s = S(); for(let i = 0; i <= rows; i++) for(let j = 0; j <= cols; j++){ const q = pt(i, j); push(s, [q.x, q.y, q.z], [0, 0, 0]); } for(let i = 0; i < rows; i++) for(let j = 0; j < cols; j++){ const a = i*(cols + 1) + j, b = a + cols + 1; s.i.push(a, b, b + 1, a, b + 1, a + 1); } return s; }
   function clothe(x){
-    const {race, type} = x, T = x.facet && !(x.parts.some(p => p.tag === 'torso') && race !== 'paper') || race === 'undead' && type !== 'blackknight' || type === 'walker' || type === 'pendulum' ? null : trunk(x); masks(x); hair(x); scarf(x); if(type === 'plague') coat(x); if(!T) return; x.gown = T.gown || T.robe; if(T.gown){ const b = x.parts.find(p => p.tag === 'belt'); if(b){ b.sx *= 1.12; b.sz *= 1.2; } } if(T.gown) x.emit(loft(T.gown.L, 18), I4(), T.bone, T.gown.p.c0, T.gown.p.c1, {}); const at = p => V().setFromMatrixPosition(p.R), D = p => [p.sx, p.sy, p.sz], col = (p, k) => V().setFromMatrixColumn(p.R, k), straps = [], done = [];
+    const {race, type} = x, T = x.facet && !(x.parts.some(p => p.tag === 'torso') && race !== 'paper') || race === 'undead' && type !== 'blackknight' || type === 'walker' || type === 'pendulum' ? null : trunk(x); masks(x); hair(x); scarf(x); if(type === 'plague') coat(x); if(!T) return; x.gown = T.gown || T.robe; if(T.gown){ const b = x.parts.find(p => p.tag === 'belt'); if(b){ b.sx *= 1.12; b.sz *= 1.2; } } if(T.gown) x.emit(creased(loft(T.gown.L, 18), T.gown.L[0][0], T.gown.L[3][0] + .12, .075, LOD ? 9 : 18), I4(), T.bone, T.gown.p.c0, T.gown.p.c1, {}); const at = p => V().setFromMatrixPosition(p.R), D = p => [p.sx, p.sy, p.sz], col = (p, k) => V().setFromMatrixColumn(p.R, k), straps = [], done = [];
     /* belts, ropes and breastplates that go all the way round: the prototype's were boxes with the trunk inside */
     if(T.t && type !== 'pinata') for(const p of x.parts.filter(p => !p.tag && !p.skip && p.kind === 'box' && p.bone === T.bone && p.inHead !== true && Math.abs(at(p).x) < .03 && Math.abs(col(p, 1).y) > .98 && p.sx > T.t.sx*.8 && p.sx < T.t.sx*1.5 && p.sz > T.t.sz*.85).sort((a, b) => b.sy - a.sy)){
       const c = at(p), h = p.sy, y0 = c.y - h/2, y1 = c.y + h/2, plate = h > .22, off = plate ? .032 : .02, k = LOD ? 3 : plate ? 8 : 4, L = [], seen = y => { const q = Math.max(T.lo + .01, Math.min(T.hi - .1, y)); return [T.out(q, Math.PI/2), T.out(q, 0)]; };
@@ -363,6 +372,7 @@ window.ModelKit = (() => {
     for(const q of done){ const {p, c, w, h, off} = q; p.skip = true; const big = w > .25 && h > .25, n = LOD ? [2, 3] : [Math.max(3, Math.min(8, Math.round(h/.08) + 2)), Math.max(3, Math.min(10, Math.round(w/.07) + 2))];
       const edge = (k, N) => k === 0 ? -1 : k === N ? 1 : (LOD ? 0 : -1 + 2*(k - 1)/(N - 2)*.94 + .06), y0 = c.y - h/2, y1 = Math.min(T.hi - .05, c.y + h/2), s = sheet(n[0], n[1], (i, j) => { const v = edge(i, n[0]), u = edge(j, n[1]), rim = Math.abs(u) === 1 || Math.abs(v) === 1, round = big ? 1 - .1*Math.pow(Math.abs(v), 6) : 1; return T.lay(c.x + u*w/2*round, (y0 + y1)/2 + v*(y1 - y0)/2*(big ? 1 - .06*Math.pow(Math.abs(u), 6) : 1), rim ? -.004 : off).p; });
       outward(s, V(0, 0, 1)); smooth(s); x.emit(s, I4(), T.bone, p.c0, p.c1, {}); }
+    x.T = T; x.busy = straps.length || T.shells.some(q => q.hi > T.hi - .25) || done.some(q => Math.abs(q.c.x) < q.w/2 + .06 && q.c.y + q.h/2 > T.hi - .24);
     for(const q of straps) strap(...q);
     for(const p of x.parts){ if(p.skip || p.tag || p.bone !== T.bone || p.inHead === true || Math.max(...D(p)) > .3) continue; const c = at(p), q = done.filter(o => Math.abs(c.x - o.c.x) < o.w/2 && Math.abs(c.y - o.c.y) < o.h/2 && Math.abs(c.z - o.face) < .09).pop(); if(!q) continue; const l = T.lay(c.x, c.y, q.off + Math.max(0, c.z - q.face)); p.R = I4().makeRotationY(l.a).multiply(p.R).setPosition(l.p); if(p.inHead === 2) p.inHead = false; } // buttons and rivets go with what they sat on
     function strap(p, c, dir, w){ const over = q => done.reduce((m, o) => q.z > 0 && Math.abs(q.x - o.c.x) < o.w/2 + .05 && Math.abs(q.y - o.c.y) < o.h/2 + .05 ? Math.max(m, o.off) : m, 0), m = V(-dir.y, dir.x, 0).normalize(), N = LOD ? 10 : 30, off = .017, rows = w > .15 && !LOD ? [[-.5, -.004], [-.44, off + .006], [-.22, off + .01], [0, off + .012], [.22, off + .01], [.44, off + .006], [.5, -.004]] : [[-.5, -.004], [-.4, off], [.4, off], [.5, -.004]], pt = (k, e) => { const a = k/N*Math.PI*2, o = V(c.x, c.y, 0).addScaledVector(m, rows[e][0]*w), g = V(dir.x, dir.y, 0).normalize().multiplyScalar(Math.cos(a)).add(V(0, 0, Math.sin(a))), inside = t => { const q = o.clone().addScaledVector(g, t); return q.y > T.sash && q.y < T.hi && Math.hypot(q.x, q.z) < T.out(q.y, Math.atan2(q.x, q.z)); }; let b = 1.4; while(b > .04 && !inside(b)) b -= .03; let t = b; b += .03; for(let z = 0; z < 7; z++){ const v = (t + b)/2; inside(v) ? t = v : b = v; } const at = o.clone().addScaledVector(g, t); return o.addScaledVector(g, t + rows[e][1] + over(at)); };
@@ -919,7 +929,7 @@ window.ModelKit = (() => {
   const HAIR = {brawler:[0x6b4226, .5], shield:[0x4a2f1e, .55], archer:[0xb8642c, .6], healer:[0x7a4a28, 1.25], bomber:[0x3a2a22, .45], drummer:[0xd9a441, 1.35], hooker:[0x33271f, .6], hammer:[0x8a5a3b, .5], spear:[0x5a3a22, .5], chief:[0xe4ddd0, .95], bee:[0xc98a3c, .55], netter:[0x3f2c1e, .6], banner:[0xc9853a, .7], falcon:[0x9a5a2a, .75], houndsman:[0x5a3a22, .6], storm:[0x3e4260, .55], cloudmaid:[0xaeb9cf, 1.3], gustlash:[0x8d99b5, .7], zarnica:[0xe7d9a0, 1.2], ranger:[0xeedb9a, 1.35], dancer:[0xdfe4ee, .75], dawn:[0xf6d36a, 1.5], hawkeye:[0xb8643a, .8], harpist:[0xe9e6f2, 1.5], siren:[0xe8607a, 1.6], harpy:[0x3e4260, 1.2]};
   function hair(x){ const k = HAIR[x.type]; const hd = x.parts.find(p => p.tag === 'head'); if(!k || !hd) return; for(const p of x.parts) if(p.inHead === true && p.kind === 'box' && !p.tag && p.c0 === k[0] && p.sy > hd.sy*.6 && Math.abs(V().setFromMatrixColumn(p.R, 1).y) > .95) p.skip = true; const c = V().setFromMatrixPosition(hd.R), r = V(hd.sx, hd.sy, hd.sz), n = LOD ? 10 : 30, m = LOD ? 3 : 7, cap = x.covered && x.type !== 'hammer' ? 1.12 : 0, steel = x.type === 'shield' || x.type === 'spear' || x.type === 'banner' || x.type === 'chief', s = S();
     const line = a => { const f = Math.abs(a); const L = [[0, .56], [.7, .54], [1.0, .3], [1.25, -.12], [1.45, -.2], [1.7, -.12], [1.95, -.1 - k[1]*.45], [2.3, -.1 - k[1]*.8], [3.2, -k[1] - .05]]; let i = 0; while(i < L.length - 2 && f > L[i + 1][0]) i++; const u = (f - L[i][0])/(L[i + 1][0] - L[i][0]), e = u*u*(3 - 2*u); return L[i][1] + (L[i + 1][1] - L[i][1])*e + (f < .8 ? .07*Math.sin(a*2 + .6) : 0); }; // the hairline: over the brow, down before the ears, up behind them and down to the neck
-    for(let i = 0; i <= m + 1; i++) for(let j = 0; j < n; j++){ const a = j/n*Math.PI*2 - Math.PI, lo = line(a) + (LOD ? 0 : (j % 2 ? .05 : -.05)), hi = cap ? x.type === 'shield' ? .1 : steel ? .12 : .42 : 1, u = Math.min(1, i/m), last = i === m + 1; let y = cap ? Math.min(hi, hi + (lo - hi)*u) : Math.cos(Math.acos(1) + (Math.acos(Math.max(-1, lo)) - 0)*u); if(!cap && lo < -1) y = 1 + (lo - 1)*u; const base = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(-.75, Math.min(1, y)), 2))), lock = LOD ? 1 : 1 + (j % 2 ? .018 : -.012)*u, R = (last ? base*.9 : (base*(x.type === 'hammer' ? 1.01 : x.type === 'shield' ? 1.03 : 1.07) + (cap ? (i ? .02 : -.05) : .02*u))*lock); push(s, [c.x + Math.sin(a)*R*r.x, c.y + (cap ? y : y*1.07)*r.y, c.z + (Math.cos(a)*R - (y < -.6 ? .05 : 0))*r.z], [0, 0, 0]); }
+    for(let i = 0; i <= m + 1; i++) for(let j = 0; j < n; j++){ const a = j/n*Math.PI*2 - Math.PI, lo = line(a) + (LOD ? 0 : (j % 2 ? .05 : -.05)), hi = cap ? (x.type === 'shield' ? .1 : steel ? .12 : .42) + (steel ? (HATUP[x.type] || 0)/hd.sy : 0) : 1, u = Math.min(1, i/m), last = i === m + 1; let y = cap ? Math.min(hi, hi + (lo - hi)*u) : Math.cos(Math.acos(1) + (Math.acos(Math.max(-1, lo)) - 0)*u); if(!cap && lo < -1) y = 1 + (lo - 1)*u; const base = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(-.75, Math.min(1, y)), 2))), lock = LOD ? 1 : 1 + (j % 2 ? .018 : -.012)*u, R = (last ? base*.9 : (base*(x.type === 'hammer' ? 1.01 : x.type === 'shield' ? 1.03 : 1.07) + (cap ? (i ? .02 : -.05) : .02*u))*lock); push(s, [c.x + Math.sin(a)*R*r.x, c.y + (cap ? y : y*1.07)*r.y, c.z + (Math.cos(a)*R - (y < -.6 ? .05 : 0))*r.z], [0, 0, 0]); }
     for(let i = 0; i <= m; i++) for(let j = 0; j < n; j++){ const q = (j + 1) % n, a = i*n, b = a + n; s.i.push(a + j, b + j, b + q, a + j, b + q, a + q); } let v = 0; const A = V(), B = V(), C = V(); for(let i = 0; i < s.i.length; i += 3){ A.fromArray(s.p, s.i[i]*3).sub(c); B.fromArray(s.p, s.i[i + 1]*3).sub(c); C.fromArray(s.p, s.i[i + 2]*3).sub(c); v += A.dot(B.cross(C)); } if(v < 0) for(let i = 0; i < s.i.length; i += 3){ const z = s.i[i]; s.i[i] = s.i[i + 1]; s.i[i + 1] = z; }
     smooth(s); x.emit(s, I4(), hd.bone, k[0], k[0], {head:x.head, team:0}); }
   /* beards: the prototype's were a board and a spike; this one grows round the jaw in locks, down to a point or to two plaits */
@@ -942,7 +952,7 @@ window.ModelKit = (() => {
   const BARE = {undead:1, giant:1, lizard:1, wild:1, flora:1, jelly:1, gear:1, shroom:1, ice:1, sand:0, drake:1, gem:1};
   const TROUSERS = {human:[0x5b5f6b, 0x8a7656, 0x6a5a48, 0x4f5560], dwarf:[0x6b5a48, 0x59554f], goblin:[0x6e5a40, 0x57503f], orc:[0x5e4a38, 0x4e443c], elf:[0x8c8468, 0x6c7358], sky:[0x5d6680, 0x77809a], sea:[0x2f5f6b], sand:[0xb99a66], shroom:[0xe2d3b0, 0xd8c6a4], flora:[0x5c9440, 0x4f8a45], ice:[0x7fa6c4, 0x93b4cc], star:[0x34327a, 0x2c3a78], fae:[0xe6efd2, 0xf2dbe8]}; // the army's colour stays on the coat and the hat
   /* what stands on the ground: boots with a sole, a heel and a round toe; bare feet with toes, paws and claws; plates for the clockwork folk */
-  const TIGHT = {chief:1, warden:1, blackknight:1, walker:1, alpha:1, gustlash:1, zarnica:1, cloudmaid:1, scale:1, flamepriest:1, firetail:1, spike:1, storm:1, snaketooth:1, varan:1, chimer:1};
+  const TIGHT = {thorn:1, chief:1, warden:1, blackknight:1, walker:1, alpha:1, gustlash:1, zarnica:1, cloudmaid:1, scale:1, flamepriest:1, firetail:1, spike:1, storm:1, snaketooth:1, varan:1, chimer:1};
   function feet(p, x, {w, h, d, thin, bare, boot}){
     const {race, type} = x, tight = TIGHT[type], y0 = -h/2, bw = w*(thin ? .8 : 1.12), top = Math.min(.13, h*.24), own = race === 'lizard' || race === 'drake' || race === 'wild' || race === 'jelly' || race === 'ice' || race === 'gem', hd = own && x.parts.find(q => q.tag === 'head'), c = race === 'gear' ? 0x7a5c38 : hd ? mul(hd.c0, race === 'gem' ? .92 : .9) : boot, claws = race === 'lizard' || race === 'drake' ? 3 : race === 'wild' ? 3 : 0, put = (s, c, k) => x.emit(s, p.R, p.bone, c, c, Object.assign({bend:'low', team:0}, k));
     const L = claws ? [[-1.0, .55, .75], [-.7, .8, 1.05], [-.1, .84, 1.2], [.5, .98, .85], [1.0, .92, .6], [1.28, .55, .4]] : [[-1.12, .5, .55], [-1.0, .82, .95], [-.55, .9, 1.22], [.1, .92, 1.25], [.75, 1.06, .95], [1.35, 1.04, .74], [1.75, .78, .56], [1.92, .3, .3]], R = LOD ? L.filter((q, k) => k % 2 === 1 || k === L.length - 1) : tight ? L.filter((q, k) => k !== 1 && k !== 3) : L, n = LOD ? 6 : tight ? 8 : 12, cut = bare ? 0 : top*.2;
@@ -980,6 +990,11 @@ window.ModelKit = (() => {
     const at = (j, t, off) => { const a = j/n*Math.PI*2, l = len(a) + rag(j)*t, k = 1 + .22*t + off, sn = Math.sin(a), cs = Math.cos(a), pw = 2.6, R = Math.pow(Math.pow(Math.abs(sn)/w, pw) + Math.pow(Math.abs(cs)/d, pw), -1/pw); return V(sn*R*k*(1 - .06*t), b - .02 - l*t, cs*(R*k + .05*t)); };
     const part = (t0, t1, m, off, c, face) => { const s = sheet(m, n, (i, j) => at(j, t0 + (t1 - t0)*i/m, off)); outward(s); if(face < 0) for(let k = 0; k < s.i.length; k += 3){ const q = s.i[k]; s.i[k] = s.i[k + 1]; s.i[k + 1] = q; } seal(smooth(s)); x.emit(s, I, x.by('body'), TEAM_COL[0][c], TEAM_COL[1][c], {}); };
     part(0, .84, LOD || tight ? 1 : 3, .02, 'main', 1); part(.84, 1, 1, .02, 'light', 1); if(!LOD) part(.1, 1, 1, -.01, 'dark', -1); }
+  /* the trunk of someone in a tunic: [height, wide, deep, more height, forward] as shares of the box it was; the cloth bags a little over the belt */
+  function cloth(x, t){ const b = x.parts.find(p => p.tag === 'belt'), y = p => V().setFromMatrixPosition(p.R).y, top = b && TUNIC[x.race] && t.c0 !== t.c1 ? (y(b) + b.sy*.5 - y(t))/t.sy : -1;
+    const long = x.parts.some(p => p.bone === t.bone && !p.tag && !p.inHead && (p.kind === 'cone' && p.sy >= .5 && Math.max(p.sx, p.sz) >= .36 || p.kind === 'cyl' && p.sx > .3 && p.sy > .4)); // in a gown there is no bagging over the belt
+    if(long || top < -.45 || top > -.12) return [[-.5, .94, .96, -.02], [-.3, .86, .9], [-.1, .88, .96, 0, .005], [.16, 1.06, 1.12, 0, .01], [.36, 1.14, 1.06], [.47, 1.02, .88], [.5, .56, .6, .035]];
+    return [[-.5, .94, .96, -.02], [top - .02, .87, .9], [top + .04, 1.03, 1.1, 0, .004], [top + .15, .97, 1.07, 0, .006], [.16, 1.06, 1.13, 0, .01], [.36, 1.15, 1.07], [.47, 1.04, .9], [.5, .56, .6, .035]]; }
   function shaped(p, x, o){
     const {type, race} = x, nm = x.bones[p.bone].name;
     if(type === 'walker' && nm.startsWith('leg') && p.kind === 'box' && p.sy < .12 && p.sz > .4){ o.bend = 'low'; return moved(loft([[-.05, .125, .215], [-.035, .132, .225], [.0, .128, .22, 0, -.0], [.045, .105, .17, 0, -.035], [.085, .085, .11, 0, -.08], [.1, .06, .08, 0, -.09]], LOD ? 8 : 10), 0, .0, -.005); } // iron shoes
@@ -1016,6 +1031,7 @@ window.ModelKit = (() => {
       if(!LOD && !thin && p.c0 === TEAM_COL[0].main && p.c1 === TEAM_COL[1].main) x.emit(moved(loft([[-.036, w*.9, d*.9], [-.024, w*1.12, d*1.12], [.02, w*1.16, d*1.16], [.034, w*.94, d*.94]], 10, false), 0, -h*.4, 0), p.R, p.bone, TEAM_COL[0].light, TEAM_COL[1].light, {bend:'low'}); // a turned-up cuff
       if(race === 'gem' || race === 'ice' && type !== 'angler'){ if(race === 'ice' && type !== 'icegolem') cuff(p, x, -h*.37, w*1.1, d*1.12, .05); return hard(loft([[-h/2 - .01, w*.78, d*.78], [-h*.3, w*1.08, d*1.08], [-.03, w*.88, d*.9], [h*.12, w*1.04, d*1.06], [h*.36, w*1.26, d*1.24], [h/2 + .03, w*.72, d*.72]], 6)); } // cut like a crystal
       return loft(thin ? [[-h/2, w*.5, d*.5], [-h*.12, w*.42, d*.42], [-.02, w*.62, d*.6], [.03, w*.62, d*.6], [h*.24, w*.42, d*.42], [h*.36, w*.62, d*.62], [h*.44, w*.86, d*.88], [h*.5, w*.8, d*.82], [h*.55, w*.4, d*.4]]
+        : p.c0 === TEAM_COL[0].main && p.c1 === TEAM_COL[1].main && !LOD ? [[-h/2 - .01, w*.8, d*.8], [-h*.375, w*.94, d*.94], [-h*.32, w*1.2, d*1.2], [-h*.19, w*1.12, d*1.14], [-.02, w*.94, d*.92, 0, -.004], [h*.1, w*1.1, d*1.14], [h*.34, w*1.24, d*1.22], [h*.47, w*1.2, d*1.16], [h/2 + .03, w*.72, d*.72]]
         : [[-h/2 - .01, w*.8, d*.8], [-h*.36, w*.92, d*.92], [-h*.16, w*1.0, d*1.02], [-.01, w*.92, d*.96], [h*.14, w*1.02, d*1.06], [h*.34, w*1.22, d*1.2], [h*.47, w*1.18, d*1.14], [h/2 + .03, w*.7, d*.7]], 10);
     }
     if((nm === 'armL' || nm === 'armR') && p.first === 1 && p.kind === 'ico' && p.sx < .1){ // a hand: a mitten of a fist with a thumb
@@ -1028,7 +1044,7 @@ window.ModelKit = (() => {
       if(thin) return loft([[-h/2, w*.8, d*.8], [-h*.3, w*.6, d*.62], [-h*.05, w*.95, d*1.0], [h*.25, w*1.12, d*1.12], [h*.42, w*1.1, d*1.02], [h/2 + .02, w*.6, d*.7]], 14);
       if(x.facet) return loft([[-h/2, w*.9, d*.9, 0, 0, .1], [-h*.2, w*.86, d*.9, 0, 0, .1], [h*.3, w*1.08, d*1.08, 0, 0, .1], [h/2, w*.8, d*.8, 0, 0, .1]], 12);
       if(x.shelled) return loft([[-h/2 - .02, w*.94, d*.96], [-h*.3, w*.86, d*.9], [-h*.1, w*.88, d*.96, 0, .005], [h*.16, w*.98, d*1.02], [h*.36, w*.84, d*.8], [h/2, w*.5, d*.5]], 16); // under a breastplate
-      return loft([[-h/2 - .02, w*.94, d*.96], [-h*.3, w*.86, d*.9], [-h*.1, w*.88, d*.96, 0, .005], [h*.16, w*1.06, d*1.12, 0, .01], [h*.36, w*1.12, d*1.06], [h*.47, w*.98, d*.88], [h/2 + .035, w*.56, d*.6]], 16);
+      return loft(cloth(x, p).map(q => [q[0]*h + (q[3] || 0), w*q[1], d*q[2], 0, q[4] || 0]), 16);
     }
     if(p.tag === 'belt'){ x.belt = p; const s = loft([[-p.sy/2, p.sx*.47, p.sz*.49], [-p.sy*.3, p.sx*.5, p.sz*.53], [p.sy*.3, p.sx*.49, p.sz*.52], [p.sy/2, p.sx*.46, p.sz*.48]], 16);
       if(race !== 'undead' && race !== 'jelly' && race !== 'candy' && race !== 'shroom') x.emit(moved(box(.12, p.sy*1.05, .05, .015), 0, 0, p.sz*.52), p.R, p.bone, 0xf2c94c, 0xf2c94c, {team:0, k:1}); return s; }
@@ -1037,7 +1053,7 @@ window.ModelKit = (() => {
     if(LOD && Math.max(p.sx, p.sy, p.sz) < .045) return false;
     if(p.tag === 'eye'){ return false; } // the face draws its own
     if(p.inHead && p.kind === 'box' && METALS.has(p.c0) && x.headW && p.sx > x.headW.r.x*1.7 && p.sz > x.headW.r.z*1.7 && race === 'human'){ // a steel cap: a dome with a rolled rim
-      const w = p.sx*.5, h = p.sy, d = p.sz*.5; return turned([[-h*.5, 1.1], [-h*.42, 1.17], [-h*.3, 1.15], [-h*.24, 1.02], [h*.1, .98], [h*.36, .8], [h*.56, .5], [h*.66, .12], [h*.74, .1], [h*.8, .02]], 18, w, d); }
+      const w = Math.max(p.sx*.5, x.headW.r.x*1.05), h = p.sy, d = Math.max(p.sz*.5, x.headW.r.z*1.05); return turned([[-h*.5, 1.1], [-h*.42, 1.17], [-h*.3, 1.15], [-h*.24, 1.02], [h*.1, .98], [h*.36, .8], [h*.56, .5], [h*.66, .12], [h*.74, .1], [h*.8, .02]], 18, w, d); }
     return null;
   }
   /* ---- faces ---- */
@@ -1066,16 +1082,23 @@ window.ModelKit = (() => {
     return ball(r, h, r, 2, ([a, b, c], q) => { const j = q[1] < 0 ? 1 + q[1]*.16 : 1, f = q[2] > 0 && q[1] < .2 ? 1 + .05*q[2] : 1; if(x.covered && q[1] > .35) b = h*(.35 + (q[1] - .35)*.55); return [a*j, b, c*j*f]; }); // a jaw a little narrower than the brow
   }
   const teamOf2 = k => [TEAM_COL[0][k], TEAM_COL[1][k]];
+  const HATUP = {archer:.075, spear:.06, shield:.075, houndsman:.03, brawler:.02};
   const TUNIC = {human:1, elf:1, dwarf:1, orc:1, goblin:1, sea:1, sky:1, star:1, demon:1, sand:1, drake:1, fae:1, ice:1, shroom:1, flora:1};
+  function pouch(){ return loft([[-.075, .03, .02], [-.06, .052, .036, 0, .006], [-.01, .055, .04, 0, .008], [.0, .062, .047, 0, .008], [.05, .055, .034], [.06, .04, .02]], 8); }
   function extras(x){ // a neck, a collar, a tunic's skirt
     const {race, type, headW, parts, emit} = x; if(!headW) return; const t = parts.find(p => p.tag === 'torso'), hd = parts.find(p => p.tag === 'head');
     if(!t || !hd || type === 'ghost') return; const top = V().setFromMatrixPosition(t.R).y + t.sy/2, r = race === 'undead' ? .06 : race === 'giant' ? t.sx*.2 : Math.min(.13, t.sx*.17), I = new THREE.Matrix4(), body = t.bone;
     const lo = top - .04, hi = headW.neck + .06; if(hi - lo > .02) emit(moved(turned(race === 'giant' ? [[lo - .05, 1.9], [lo + (hi - lo)*.22, 1.35], [lo + (hi - lo)*.6, 1.08], [hi, 1.0]] : [[lo, 1.25], [(lo + hi)/2, 1.0], [hi, 1.0]], race === 'giant' ? 16 : 10, r, r), 0, 0, 0), I, body, mul(hd.c0, .93), mul(hd.c0, .93), {team:0});
     if(race === 'gem' && x.belt && !x.parts.some(p => p.skip && p.kind === 'cone' && p.sy >= .95)) tassets(x); if(race === 'ice') icicles(x);
     if((LOIN[race] || race === 'candy' && /^(gummer|toffee|zefir)$/.test(type)) && x.belt && x.belt.c0 !== x.belt.c1 && !x.gown) loin(x, V().setFromMatrixPosition(x.belt.R).y, x.belt.sx*.5, x.belt.sz*.52);
-    if(TUNIC[race] && type !== 'bamboo' && x.belt && t.c0 !== t.c1 && type !== 'walker' && !x.gown){ const b = V().setFromMatrixPosition(x.belt.R).y, w = x.belt.sx*.5, d = x.belt.sz*.5, len = race === 'dwarf' || race === 'goblin' ? .13 : .2, dk = teamOf2('main');
-      emit(loft([[b - len, w*1.16, d*1.42], [b - len + .012, w*1.2, d*1.48], [b - len*.45, w*1.06, d*1.2], [b, w*.94, d*.98]], 16, true), I, body, dk[0], dk[1]);
-      emit(loft([[b - len - .012, w*1.2, d*1.47], [b - len + .028, w*1.2, d*1.48]], 16, false), I, body, TEAM_COL[0].light, TEAM_COL[1].light); }
+    if(TUNIC[race] && type !== 'bamboo' && x.belt && t.c0 !== t.c1 && type !== 'walker' && !x.gown){ const b = V().setFromMatrixPosition(x.belt.R).y, w = x.belt.sx*.5, d = x.belt.sz*.5, len = race === 'dwarf' || race === 'goblin' ? .13 : .2, dk = teamOf2('main'), fold = .1;
+      emit(creased(loft([[b - len, w*1.16, d*1.42], [b - len + .012, w*1.2, d*1.48], [b - len*.45, w*1.08, d*1.23], [b, w*.94, d*.98]], 16, true), b - len, b, fold, LOD ? 8 : 16), I, body, dk[0], dk[1]);
+      emit(creased(loft([[b - len - .012, w*1.2, d*1.47], [b - len + .028, w*1.2, d*1.48]], 16, false), b - len, b, fold, LOD ? 8 : 16), I, body, TEAM_COL[0].light, TEAM_COL[1].light); }
+    if(!LOD && !TIGHT[type] && x.T && x.T.t && TUNIC[race] && race !== 'orc' && t.c0 !== t.c1 && !x.gown && !x.shelled && !x.busy){ // a slit at the neck with a bright edge, laced
+      const T = x.T, y1 = T.hi - .045, y0 = y1 - .17, L = (dx, y, off) => T.lay(dx, y, off).p, put = (s, a, b, o = {}) => { outward(s, V(0, 0, 1)); emit(smooth(s), I, body, a, b, o); };
+      put(sheet(3, 2, (i, j) => { const u = i/3; return L((j - 1)*.08*u, y0 + (y1 - y0)*u, .007); }), mul(hd.c0, .9), mul(hd.c1, .9), {team:0});
+      for(const sg of [-1, 1]) put(sheet(3, 2, (i, j) => { const u = i/3; return L(sg*(.08*u + j*.018 - .004), y0 - .035*(1 - u)*j/2 + (y1 - y0)*u, j === 1 ? .02 : .002); }), TEAM_COL[0].light, TEAM_COL[1].light); }
+    if(!LOD && !TIGHT[type] && race === 'human' && x.belt && x.belt.c0 !== x.belt.c1 && !x.gown && x.T){ const b = V().setFromMatrixPosition(x.belt.R).y, q = x.T.lay(-.2, b, .03), R = I4().makeRotationY(q.a).setPosition(V(q.p.x, b - .055, q.p.z)); emit(pouch(), R, body, 0x7a5232, 0x7a5232, {team:0}); emit(moved(ball(.014, .014, .012, 0), 0, -.012, .05), R, body, 0xf2c94c, 0xf2c94c, {team:0, k:1}); }
     if(t.c0 !== t.c1 && race !== 'undead' && race !== 'orc' && race !== 'giant' && !x.facet) emit(moved(turned([[-.035, 1.0], [-.01, 1.16], [.03, 1.12], [.05, .95]], 14, t.sx*.3, t.sz*.42), 0, top - .01, 0), I, body, TEAM_COL[0].dark, TEAM_COL[1].dark); // a rolled collar in the army's dark colour
   }
 
@@ -1111,7 +1134,7 @@ window.ModelKit = (() => {
           const qx = sy*e1z - sz*e1y, qy = sz*e1x - sx*e1z, qz = sx*e1y - sy*e1x, w = f*(dx*qx + dy*qy + dz*qz); if(w < 0 || u + w > 1) continue; const d = f*(e2x*qx + e2y*qy + e2z*qz); if(d > .004 && d < best) best = d; }
         hit += 1 - best/FAR; if(dy < 0){ const g = -oy/dy; if(g > 0 && g < FAR) hit += .5*(1 - g/FAR); } }
       ao[i] = Math.max(0, Math.min(1, 1 - 1.15*hit/ND)); seen.set(key, ao[i]); }
-    m.a = Array.from(ao);
+    if(m.d){ for(const i in m.d) ao[i] *= m.d[i]; delete m.d; } m.a = Array.from(ao);
   }
   /* ---- things that stand on the field: trees, stones, ruins, far scenery. One mesh in the space of its group ----
      look: {trunk, leaves}: a trunk in its colour gets a flared root, crowns in its colours grow lumpy, lit from above. far: how far the soft shadows reach. */
