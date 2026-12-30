@@ -9,7 +9,7 @@ namespace BattleSim.Core
     /// a minus swings a hanging limb forward. Poses for each kind of fighter follow the prototype's Unit.animate(), with knees and elbows,
     /// a wind-up before the blow, a flinch when struck and a proper fall added.
     /// </summary>
-    public sealed class FighterMotion
+    public sealed partial class FighterMotion
     {
         public sealed class Pose
         {
@@ -42,8 +42,8 @@ namespace BattleSim.Core
         double? lx, lz;
         double rolled; // how far the wheels have turned
         double blown, blownV, swayed, swayedV; // how far a cloak has been carried back and aside, and how fast it goes on
-        int blow;
-        bool dead, wolf;
+        int blow; double lastShare;
+        bool dead, wolf; double kneltAt, gone = 1;
         double fallBack = 1, fallRoll, fallTwist, fallV, fall;
         double aR = double.NaN, zR;
 
@@ -80,7 +80,8 @@ namespace BattleSim.Core
         }
 
         /// <summary>Turns the right wrist so that what it holds points at way (0 up, a quarter turn forward), by share.</summary>
-        void Point(double way, double share) { double d = way - tipR - armR.RX - elbR.RX - wriR.RX - body.RX; d -= Math.Round(d / (Math.PI * 2)) * Math.PI * 2; wriR.RX += (float)(d * share); }
+        void Point(double way, double share) { double d = way - tipR - armR.RX - elbR.RX - wriR.RX - body.RX; d -= Math.Round((d - pointed) / (Math.PI * 2)) * Math.PI * 2; if (Math.Abs(d) > Math.PI * 2.2) d -= Math.Sign(d) * Math.PI * 2; pointed = d; wriR.RX += (float)(d * share); }
+        double pointed; // the turn it had last: he never spins it round the other way
 
         void Rest()
         {
@@ -106,12 +107,14 @@ namespace BattleSim.Core
         public void Step(Fighter f, double dt, bool won = false)
         {
             dt = Clamp(dt, 0, .1);
+            if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
             Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
-            if (dead) { Fall(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Look(f, dt, false); return; }
-            Stand(f, dt);
-            if (won) Cheer(dt);
+            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Look(f, dt, false); return; }
+            Reel(dt); Stand(f, dt);
+            if (won) Cheer(f, dt); else joyful = false;
+            if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             State(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -body.RY * .5 - body.RZ); Wag(f, dt); Vanes(f, dt);
             Look(f, dt, won);
@@ -212,6 +215,7 @@ namespace BattleSim.Core
                 double share = (lastHp - f.Hp) / Math.Max(1, f.MaxHp); Hit = (float)Math.Max(Hit, Clamp(.35 + share * 2.5));
                 double kx = f.KX, kz = f.KZ, l = Math.Sqrt(kx * kx + kz * kz); if (l < .2 && f.LastBy != null) { kx = f.X - f.LastBy.X; kz = f.Z - f.LastBy.Z; l = Math.Sqrt(kx * kx + kz * kz); }
                 if (l > 1e-4) { double c = Math.Cos(f.Face), s = Sin(f.Face); hitX = (kx * c - kz * s) / l; hitZ = (kx * s + kz * c) / l; } else { hitX = 0; hitZ = -1; }
+                Jolt(share); lastShare = share;
             }
             Hit = (float)Math.Max(0, Hit - dt * 3.6); lastHp = f.Hp;
             air = To(air, !f.Def.Has("fly") && f.Y > .25 || f.Arc != null || f.GumT > 0 ? 1 : 0, dt, 14);
@@ -223,9 +227,9 @@ namespace BattleSim.Core
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
             if (f.Dead && !dead)
             {
-                dead = true; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2;
+                dead = true; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare);
             }
-            else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; } // raised again
+            else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; kneltAt = kneel = flung = 0; } // raised again
         }
 
         /* ---- alive ---- */
@@ -269,10 +273,6 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             if (bow != none) bow.RX = -(armL.RX + elbL.RX) - body.RX; // a bow stands upright
-            if (Hit > 0) // a flinch away from the blow
-            {
-                double h = Sin(Clamp(Hit) * Math.PI / 2) * .9; body.RX += (float)(hitZ * .30 * h); body.RZ -= (float)(hitX * .26 * h); body.RY += (float)((hitX + .25 * (blow % 2 == 0 ? 1 : -1)) * .3 * h); { var foot = hitX > 0 ? legR : legL; var bent = hitX > 0 ? kneeR : kneeL; foot.RX -= (float)(hitZ * .42 * h); bent.RX += (float)(.3 * h); } head.RX += (float)(hitZ * .3 * h); armL.RZ -= (float)(.25 * h); if (atk <= 0) armR.RZ += (float)(.2 * h); kneeL.RX += (float)(.2 * h); kneeR.RX += (float)(.2 * h); body.Y -= (float)(.03 * h);
-            }
         }
 
         /// <summary>A blow with what is in the right hand: raised as it comes due, struck down or across in turn, back to guard.</summary>
@@ -591,20 +591,11 @@ namespace BattleSim.Core
             if (f.Arc != null) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first
         }
 
-        void Cheer(double dt)
-        {
-            if (rig == "engine") return; double t = (cheerT += dt) % 1.15, j = t < .5 ? Sin(t / .5 * Math.PI) : 0, land = t >= .5 && t < .68 ? Sin((t - .5) / .18 * Math.PI) : 0;
-            if (beastly) { headP.RX -= (float)(.45 * j); root.Y += (float)(j * .15); return; }
-            if (rig == "rider") { root.Y += (float)(j * .15); body.RX -= (float)(.2 * j); rider.RX -= (float)(.15 * j); return; }
-            root.Y += (float)(j * .42); double w = Sin(cheerT * 12) * .2; if (k != "banner" && k != "hammer" && k != "bomber") { Arm(armL, elbL, -2.75 + w, .25); Arm(armR, elbR, -2.75 - w, .25); armL.RZ = -.35f; armR.RZ = .35f; }
-            legL.RX = (float)(-.35 * j - .35 * land); legR.RX = (float)(-.1 * j - .35 * land); kneeL.RX = (float)(.8 * j + .7 * land); kneeR.RX = (float)(.5 * j + .7 * land); body.Y -= (float)(.08 * land); head.RX -= .2f;
-        }
-
         /// <summary>He falls away from the blow, speeding up, bounces once and lies, limbs loose.</summary>
         void Fall(Fighter f, double dt)
         {
             if (k == "pdragon") { Beast(f, dt); Fallen = (float)Math.Min(1, Fallen + dt * 1.5); root.SY *= 1 - .55f * Fallen; return; }
-            const double flat = Math.PI / 2; fallV += dt * (5 + 11 * Sin(Math.Min(flat, fall + .15))); fall += fallV * dt; if (fall > flat) { fall = flat; fallV = fallV > 2.2 ? -fallV * .28 : 0; } if (fall < 0) fall = 0;
+            const double flat = Math.PI / 2; bool down = kneel > 0; if (down) { kneel -= dt; kneltAt = Math.Min(1, kneltAt + dt / .3); } else fallV += dt * (5 + 11 * Sin(Math.Min(flat, fall + .15))); if (!down) fall += fallV * dt; if (fall > flat) { fall = flat; fallV = fallV > 2.2 ? -fallV * .28 : 0; } if (fall < 0) fall = 0;
             double q = fall / flat, e = Ease(q); Fallen = (float)q; double thick = rig == "human" ? .13 : gait != null ? broad * .9 : k == "sandworm" ? .4 : .28; // so that he lies on the ground, not in it
             if (rig == "human")
             {
@@ -614,6 +605,8 @@ namespace BattleSim.Core
                 armL.RY = armR.RY = (float)(-fallTwist * e); // his body lies a little turned, his arms lie flat
                 if (wriR != none) Point(Math.PI, e); // what he held lies along the ground
                 legL.RX = (float)(-.45 * e * (b < 0 ? 1 : -.3)); kneeL.RX = (float)(.75 * e); legR.RX = (float)(.08 * e); kneeR.RX = (float)(.2 * e); legL.RZ = (float)(-.16 * e); legR.RZ = (float)(.14 * e); head.RX = (float)(b < 0 ? .1 - .25 * e : .2 * e); head.RY = (float)(fallTwist * .8 * e);
+                if (kneltAt > 0) { double n = Ease(kneltAt) * (1 - Ease(e * 1.6)); body.Y -= (float)(.35 * n); kneeL.RX += (float)((1.55 - kneeL.RX) * n); kneeR.RX += (float)((1.55 - kneeR.RX) * n); legL.RX *= (float)(1 - n); legR.RX *= (float)(1 - n); body.RX += (float)((.22 + .06 * Sin(idle * 9)) * n); head.RX += (float)(.55 * n); Arm(armL, elbL, (armL.RX + elbL.RX) * (1 - n) - .1 * n, .25 * n); armL.RZ = (float)(armL.RZ * (1 - n) - .16 * n); armR.RZ = (float)(armR.RZ * (1 - n) + .16 * n); }
+                if (flung > 0) { double a = Sin(q * Math.PI) * (fallV >= 0 && q < 1 ? 1 : 0); root.Y += (float)(flung * a); legL.RX -= (float)(.7 * a); legR.RX -= (float)(.45 * a); }
                 if (k == "hammer") { maul.X = .35f * (float)e; maul.Rot(-3.4, 0, .5); } if (k == "reaper") { hook.Off = maul.Off = true; } if (k == "ghost" || k == "genie") thick = .3;
             }
             else { double side = hitX >= 0 ? -1 : 1; root.RZ = (float)(side * fall); root.RX = (float)(fallRoll * .4 * e); for (int i = 0; i < 4; i++) { leg[i].RX = (float)((i % 2 == 0 ? .3 : -.2) * e - (i < 2 ? .35 : 0) * e); shin[i].RX = (float)((i < 2 ? .8 + .25 * i : -.35 - .12 * i) * e); } headP.RX = (float)(.3 * e); wingL.RZ -= (float)(.5 * e); wingR.RZ += (float)(.5 * e); lance.RX = -.06f; }

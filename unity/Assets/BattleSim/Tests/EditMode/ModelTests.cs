@@ -176,6 +176,27 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Winners rejoice, each folk in its own way, without a jerk; the blow and the fall carry on from the pose they find him in.</summary>
+        [Test]
+        public void JoyAndFallsAreSmooth()
+        {
+            double worstJoy = 0, worstFall = 0; string whoJoy = "", whoFall = ""; var ways = new HashSet<string>();
+            foreach (var k in data.Order)
+            {
+                var m = models[k]; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); var was = new float[m.Bones.Length * 3]; double moved = 0, step = 0; int bone = 0; string shape = "";
+                void Look(bool first)
+                {
+                    step = 0; for (int i = 0; i < mo.Bones.Length; i++) { var p = mo.Bones[i]; for (int a = 0; a < 3; a++) { float r = a == 0 ? p.RX : a == 1 ? p.RY : p.RZ, y = p.Y; Assert.That(float.IsNaN(r) || float.IsNaN(y), Is.False, k + " " + m.Bones[i].Name); string n = m.Bones[i].Name; if (!first && !n.StartsWith("hook") && !n.StartsWith("maul") && !n.StartsWith("wing") && !n.StartsWith("vane")) { double d = Math.Abs(Math.IEEERemainder(r - was[i * 3 + a], Math.PI * 2)); if (d > step) { step = d; bone = i; } } was[i * 3 + a] = r; } }
+                }
+                for (int i = 0; i < 60; i++) mo.Step(f, 1 / 60.0); Look(true);
+                for (int i = 0; i < 360; i++) { mo.Step(f, 1 / 60.0, true); Look(false); moved += step; if (step > worstJoy) { worstJoy = step; whoJoy = k + " " + m.Bones[bone].Name; } if (i % 45 == 44) shape += Math.Round(mo.Bones[Math.Max(0, m.Find("armR"))].RX, 1) + "/" + Math.Round(mo.Bones[Math.Max(0, m.Find("body"))].RX, 1) + " "; }
+                Assert.That(moved, Is.GreaterThan(1), k + " rejoices"); ways.Add(shape);
+                mo.Step(f, 1 / 60.0); Look(true); f.Hurt(f.MaxHp * 9 + 9999, 1, 0, 0, 0, false, null); if (!f.Dead) continue; // some are saved by a skill of theirs
+                for (int i = 0; i < 180; i++) { mo.Step(f, 1 / 60.0); Look(false); if (step > worstFall) { worstFall = step; whoFall = k + " " + m.Bones[bone].Name + " at " + i; } } Assert.That(mo.Fallen, Is.EqualTo(1).Within(.02), k + " lies");
+            }
+            TestContext.WriteLine($"largest turn in a frame: joy {worstJoy:0.00} ({whoJoy}), fall {worstFall:0.00} ({whoFall}); {ways.Count} different dances"); Assert.That(worstJoy, Is.LessThan(.75)); Assert.That(worstFall, Is.LessThan(.75)); Assert.That(ways.Count, Is.GreaterThan(60));
+        }
+
         /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
         [Test]
         public void WheelsRollWithTheGround()
