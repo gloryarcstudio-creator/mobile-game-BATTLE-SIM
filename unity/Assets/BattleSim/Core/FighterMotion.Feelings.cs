@@ -191,6 +191,27 @@ namespace BattleSim.Core
             root.RX = (float)Math.Atan2(-yz, zz); root.RY = (float)Math.Asin(Clamp(xz, -1, 1)); root.RZ = (float)Math.Atan2(-xy, xx);
         }
 
+        /// <summary>X(rx) * Y(ry) * Z(rz) as three rows.</summary>
+        static double[] Turned(double rx, double ry, double rz)
+        {
+            double a = Math.Cos(rx), A = Sin(rx), b = Math.Cos(ry), B = Sin(ry), c = Math.Cos(rz), C = Sin(rz);
+            return new[] { b * c, -b * C, B, a * C + A * B * c, a * c - A * B * C, -A * b, A * C - a * B * c, A * c + a * B * C, a * b };
+        }
+
+        double offT, offSpin; // how long the horseman has been out of the saddle
+        /// <summary>The horse goes down and its rider flies on over its head or shoulder, turns over in the air and lies apart from it. Told in the fighter's own space, then in that of the falling horse.</summary>
+        void Thrown(double side, double dt)
+        {
+            if (offT <= 0) offSpin = (rnd.NextDouble() - .5) * .8; offT += dt; const double air = .62; double u = Math.Min(1, offT / air), slide = 1 - Math.Exp(-Math.Max(0, offT - air) * 7), way = u * .86 + slide * .14, over = hitZ <= .25 && fast < .35 ? -1 : 1; // over: 1 face down over the head, -1 on his back
+            double x = -side * ((over > 0 ? 1.7 : 2.4) * way), z = -.08 + (over > 0 ? 1.7 + fast : .25) * way, bump = offT > air ? Math.Max(0, Sin(Math.Min(Math.PI, (offT - air) * 13))) * .1 : 0, y = 1.5 + (.2 - 1.5) * u * u + 1.5 * u * (1 - u) + bump, pitch = over * Math.PI / 2 * Ease(Math.Min(1, u * 1.06)), yaw = (-side * .75 + offSpin) * way;
+            double[] w = Turned(0, yaw, 0), p = Turned(pitch, 0, 0), h = Turned(root.RX, root.RY, root.RZ), d = new double[9], r = new double[9];
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { double s = 0; for (int n = 0; n < 3; n++) s += w[i * 3 + n] * p[n * 3 + j]; d[i * 3 + j] = s; }
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { double s = 0; for (int n = 0; n < 3; n++) s += h[n * 3 + i] * d[n * 3 + j]; r[i * 3 + j] = s; } // the horse's turn undone
+            y -= root.Y; rider.X = (float)(h[0] * x + h[3] * y + h[6] * z); rider.Y = (float)(h[1] * x + h[4] * y + h[7] * z); rider.Z = (float)(h[2] * x + h[5] * y + h[8] * z);
+            rider.RX = (float)Math.Atan2(-r[5], r[8]); rider.RY = (float)Math.Asin(Clamp(r[2], -1, 1)); rider.RZ = (float)Math.Atan2(-r[1], r[0]);
+            double e = Ease(u); lance.RX = (float)(-.06 + (-1.45 + .06) * e); lance.Z += (float)((over > 0 ? .02 - lance.Z : .1 - lance.Z) * e); // what he held lies along the ground
+        }
+
         double kneel, flung; // kneel: he sinks to his knees before he falls, for so long; flung: how high the blow throws him
 
         /// <summary>Chosen when he dies: a hard blow throws him, a light one may bring him to his knees first.</summary>

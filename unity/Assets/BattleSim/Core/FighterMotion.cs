@@ -82,6 +82,7 @@ namespace BattleSim.Core
 
         /// <summary>Turns the right wrist so that what it holds points at way (0 up, a quarter turn forward), by share.</summary>
         void Point(double way, double share) { double d = way - tipR - armR.RX - elbR.RX - wriR.RX - body.RX; d -= Math.Round((d - pointed) / (Math.PI * 2)) * Math.PI * 2; if (Math.Abs(d) > Math.PI * 2.2) d -= Math.Sign(d) * Math.PI * 2; pointed = d; wriR.RX += (float)(d * share); }
+        double fast; // how fast he went when he fell, 0 to 1
         double pointed; // the turn it had last: he never spins it round the other way
 
         void Rest()
@@ -228,9 +229,9 @@ namespace BattleSim.Core
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
             if (f.Dead && !dead)
             {
-                dead = true; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare); if (f.FallX != 0 || f.FallZ != 0) { kneel = flung = 0; fallBack = 1; fallRoll = fallTwist = 0; fallV = .9; }
+                dead = true; fast = Clamp(Math.Max(v, f.Run > 0 ? 3 : 0) / 6, 0, 1); offT = 0; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare); if (f.FallX != 0 || f.FallZ != 0) { kneel = flung = 0; fallBack = 1; fallRoll = fallTwist = 0; fallV = .9; }
             }
-            else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; kneltAt = kneel = flung = 0; } // raised again
+            else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; offT = 0; kneltAt = kneel = flung = 0; } // raised again
         }
 
         /* ---- alive ---- */
@@ -616,7 +617,7 @@ namespace BattleSim.Core
             }
             else { double side = hitX >= 0 ? -1 : 1; root.RZ = (float)(side * fall); root.RX = (float)(fallRoll * .4 * e); for (int i = 0; i < 4; i++) { leg[i].RX = (float)((i % 2 == 0 ? .3 : -.2) * e - (i < 2 ? .35 : 0) * e); shin[i].RX = (float)((i < 2 ? .8 + .25 * i : -.35 - .12 * i) * e); } headP.RX = (float)(.3 * e); wingL.RZ -= (float)(.5 * e); wingR.RZ += (float)(.5 * e); lance.RX = -.06f; }
             if (f.FallX != 0 || f.FallZ != 0) Fell(Math.Atan2(f.FallX, f.FallZ) - f.Face, fall, e);
-            root.Y += (float)(thick * Sin(fall)); if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen") { root.RZ = root.RX = 0; root.Y = 0; body.Size(1 + .55 * e, 1 - .72 * e, 1 + .55 * e); } // a jelly melts flat
+            root.Y += (float)(thick * Sin(fall)); if (rig == "rider") Thrown(hitX >= 0 ? -1 : 1, dt); if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen") { root.RZ = root.RX = 0; root.Y = 0; body.Size(1 + .55 * e, 1 - .72 * e, 1 + .55 * e); } // a jelly melts flat
         }
 
         /* ---- turns for the engine ---- */

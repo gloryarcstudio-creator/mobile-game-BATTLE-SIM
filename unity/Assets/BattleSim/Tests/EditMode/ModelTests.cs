@@ -197,6 +197,20 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"largest turn in a frame: joy {worstJoy:0.00} ({whoJoy}), fall {worstFall:0.00} ({whoFall}); {ways.Count} different dances"); Assert.That(worstJoy, Is.LessThan(.75)); Assert.That(worstFall, Is.LessThan(.75)); Assert.That(ways.Count, Is.GreaterThan(60));
         }
 
+        /// <summary>A slain horseman flies out of the saddle and comes to lie on the ground, apart from his horse.</summary>
+        [Test]
+        public void HorsemenAreThrown()
+        {
+            foreach (var k in new[] { "rider", "steppe" }) foreach (var way in new[] { -1.0, 1.0 })
+            {
+                var m = models[k]; int r = m.Find("rider"); var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3);
+                for (int i = 0; i < 30; i++) mo.Step(f, 1 / 60.0); f.Hurt(9999, way, 0, 0, 0, false, null); Assert.That(f.Dead, Is.True); double top = 0, jump = 0; double[] last = null;
+                for (int i = 0; i < 120; i++) { mo.Step(f, 1 / 60.0); var q = Places(m, mo)[r]; var at = new[] { q[3], q[7], q[11] }; top = Math.Max(top, at[1]); if (last != null) jump = Math.Max(jump, Math.Sqrt(Enumerable.Range(0, 3).Sum(a => (at[a] - last[a]) * (at[a] - last[a])))); last = at; }
+                TestContext.WriteLine($"{k}: {last[0]:0.00} {last[1]:0.00} {last[2]:0.00}, highest {top:0.00}, fastest {jump:0.00} m a frame");
+                Assert.That(top, Is.InRange(1.5, 2.2)); Assert.That(last[1], Is.InRange(.1, .35)); Assert.That(Math.Sqrt(last[0] * last[0] + last[2] * last[2]), Is.InRange(1.9, 3.8)); Assert.That(jump, Is.LessThan(.16));
+            }
+        }
+
         /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
         [Test]
         public void WheelsRollWithTheGround()
