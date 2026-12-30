@@ -1,0 +1,199 @@
+// Vertex colour carries the model's own colours, its alpha the baked soft shadow; TEXCOORD3.x says what the surface is. A mesh with
+// none of these (a cube, a sphere) is drawn in _Color alone.
+Shader "BattleSim/LowPoly"
+{
+    Properties
+    {
+        [MainColor] _Color ("Colour", Color) = (1, 1, 1, 1)
+        _Coat ("Coat (alpha: how much)", Color) = (0, 0, 0, 0)
+        _Flash ("Flash of a blow", Range(0, 1)) = 0
+        _Fade ("Seen through", Range(0, 1)) = 1
+    }
+
+    SubShader
+    {
+        PackageRequirements { "com.unity.render-pipelines.universal": "12.0" }
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "LowPolyLook.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            float4 _Color;
+            float4 _Coat;
+            float _Flash;
+            float _Fade;
+        CBUFFER_END
+        struct Input
+        {
+            float4 place : POSITION;
+            float3 normal : NORMAL;
+            float4 colour : COLOR;
+            float2 kind : TEXCOORD3;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForwardOnly" }
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_local_fragment _ _FADE_ON
+            #pragma multi_compile_instancing
+
+            struct Mid
+            {
+                float4 clip : SV_POSITION;
+                float4 colour : TEXCOORD0;
+                float3 normal : TEXCOORD1;
+                float4 world : TEXCOORD2;
+            };
+
+            Mid Vert(Input i)
+            {
+                Mid o;
+                UNITY_SETUP_INSTANCE_ID(i);
+                o.world = float4(TransformObjectToWorld(i.place.xyz), i.kind.x);
+                o.normal = TransformObjectToWorldNormal(i.normal);
+                o.clip = TransformWorldToHClip(o.world.xyz);
+                o.colour = float4(BsLinear(i.colour.rgb), i.colour.a);
+                return o;
+            }
+
+            half4 Frag(Mid i) : SV_Target
+            {
+            #ifdef _FADE_ON
+                clip(_Fade - BsDots(i.clip.xy));
+            #endif
+                float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz));
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
+                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), v, sun.direction, sun.shadowAttenuation, _Coat, _Flash);
+                return half4(BsOut(c), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            float3 _LightDirection;
+
+            float4 Vert(Input i) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                float4 p = TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(i.place.xyz), TransformObjectToWorldNormal(i.normal), _LightDirection));
+            #if UNITY_REVERSED_Z
+                p.z = min(p.z, UNITY_NEAR_CLIP_VALUE);
+            #else
+                p.z = max(p.z, UNITY_NEAR_CLIP_VALUE);
+            #endif
+                return p;
+            }
+
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            float4 Vert(Input i) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(i); return TransformObjectToHClip(i.place.xyz); }
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            struct Mid { float4 clip : SV_POSITION; float3 normal : TEXCOORD0; };
+            Mid Vert(Input i) { Mid o; UNITY_SETUP_INSTANCE_ID(i); o.clip = TransformObjectToHClip(i.place.xyz); o.normal = TransformObjectToWorldNormal(i.normal); return o; }
+            half4 Frag(Mid i) : SV_Target { return half4(normalize(i.normal), 0); }
+            ENDHLSL
+        }
+    }
+
+    // the same for a project without URP
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Pass
+        {
+            Tags { "LightMode" = "ForwardBase" }
+            Cull Off
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
+            #pragma multi_compile_local_fragment _ _FADE_ON
+            #include "UnityCG.cginc"
+            #include "AutoLight.cginc"
+            #include "LowPolyLook.hlsl"
+            float4 _Color;
+            float4 _Coat;
+            float _Flash;
+            float _Fade;
+
+            struct Input { float4 vertex : POSITION; float3 normal : NORMAL; float4 colour : COLOR; float2 kind : TEXCOORD3; };
+            struct Mid { float4 pos : SV_POSITION; float4 colour : TEXCOORD0; float3 normal : TEXCOORD1; float4 world : TEXCOORD2; SHADOW_COORDS(3) };
+
+            Mid Vert(Input v)
+            {
+                Mid o;
+                UNITY_INITIALIZE_OUTPUT(Mid, o);
+                o.pos = UnityObjectToClipPos(v.vertex);
+                o.world = float4(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.x);
+                o.normal = UnityObjectToWorldNormal(v.normal);
+                o.colour = float4(BsLinear(v.colour.rgb), v.colour.a);
+                TRANSFER_SHADOW(o);
+                return o;
+            }
+
+            fixed4 Frag(Mid i) : SV_Target
+            {
+            #ifdef _FADE_ON
+                clip(_Fade - BsDots(i.pos.xy));
+            #endif
+                float3 c = BsLook(i.colour.rgb * BsProp(_Color.rgb), i.colour.a, i.world.w, normalize(i.normal), normalize(_WorldSpaceCameraPos - i.world.xyz), normalize(_WorldSpaceLightPos0.xyz), SHADOW_ATTENUATION(i), _Coat, _Flash);
+                return fixed4(BsOut(c), 1);
+            }
+            ENDCG
+        }
+        UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
+    }
+}

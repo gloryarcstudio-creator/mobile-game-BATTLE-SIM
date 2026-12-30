@@ -3,24 +3,60 @@ using UnityEngine;
 
 namespace BattleSim
 {
-    /// <summary>One shared material per colour, for the pipeline in use (URP if present, else the built-in one).</summary>
+    /// <summary>What covers a fighter from head to foot for a while.</summary>
+    enum Coat { None, Stone, Ice, Ash, Fire, Paper, Gold }
+
+    /// <summary>Shared materials, all of the game's own low-poly shader (Resources/BattleSim/shaders), which suits either pipeline.</summary>
     static class Materials
     {
-        static readonly Dictionary<Color, Material> cache = new Dictionary<Color, Material>();
+        static readonly Dictionary<Color, Material> plain = new Dictionary<Color, Material>();
+        static readonly Dictionary<int, Material> bodies = new Dictionary<int, Material>();
+        static readonly int ColorId = Shader.PropertyToID("_Color"), CoatId = Shader.PropertyToID("_Coat"), FlashId = Shader.PropertyToID("_Flash"), FadeId = Shader.PropertyToID("_Fade"),
+            SkyId = Shader.PropertyToID("_BsSky"), GroundId = Shader.PropertyToID("_BsGround"), SunId = Shader.PropertyToID("_BsSun"), OnId = Shader.PropertyToID("_BsLookOn");
         static Shader shader;
 
+        static Shader LowPoly
+        {
+            get
+            {
+                if (shader != null) return shader;
+                shader = Resources.Load<Shader>("BattleSim/shaders/LowPoly");
+                if (shader == null || !shader.isSupported)
+                    foreach (var name in new[] { "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Lit", "Standard" })
+                    {
+                        var other = Shader.Find(name);
+                        if (other != null) { Debug.LogWarning("BattleSim/LowPoly is not supported here, using " + name); shader = other; break; }
+                    }
+                return shader;
+            }
+        }
+
+        /// <summary>One plain colour, for the field and for small things.</summary>
         public static Material Get(Color c)
         {
-            if (cache.TryGetValue(c, out var m)) return m;
-            if (shader == null)
-                foreach (var name in new[] { "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Lit", "Standard" })
-                    if ((shader = Shader.Find(name)) != null) break;
-            m = new Material(shader) { color = c };
+            if (plain.TryGetValue(c, out var m) && m != null) return m;
+            m = new Material(LowPoly) { enableInstancing = true };
+            if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", .1f);
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", .1f);
-            cache[c] = m;
-            return m;
+            return plain[c] = m;
+        }
+
+        /// <summary>A fighter's: his mesh has its own colours. how: how thick the coat lies, flash: a blow just taken, seen: 1 solid, less is see-through (all in steps, so a crowd shares a few materials).</summary>
+        public static Material Body(Coat coat = Coat.None, float how = 1, float flash = 0, float seen = 1)
+        {
+            int h = coat == Coat.None ? 0 : Mathf.Clamp(Mathf.CeilToInt(how * 5), 0, 5), k = Mathf.Clamp(Mathf.CeilToInt(flash * 5), 0, 5), s = Mathf.Clamp(Mathf.CeilToInt(seen * 5), 1, 5), key = (int)coat * 216 + h * 36 + k * 6 + s;
+            if (bodies.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(LowPoly);
+            Color c = coat == Coat.Stone ? BattleView.Hex(0xb4b6bd) : coat == Coat.Ice ? BattleView.Hex(0xbfe6ff) : coat == Coat.Ash ? BattleView.Hex(0x8a8580) : coat == Coat.Fire ? BattleView.Hex(0xff8a2a) : coat == Coat.Gold ? BattleView.Hex(0xffe2a0) : BattleView.Hex(0xfbf7ee);
+            c.a = coat == Coat.None ? 0 : h / 5f * (coat == Coat.Ash ? .55f : coat == Coat.Fire ? .45f : coat == Coat.Paper ? 1 : .88f);
+            if (m.HasProperty(CoatId)) { m.SetColor(CoatId, c); m.SetFloat(FlashId, k / 5f); m.SetFloat(FadeId, s / 5f); if (s < 5) m.EnableKeyword("_FADE_ON"); }
+            return bodies[key] = m;
+        }
+
+        /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
+        public static void Light(Color sky, Color ground, Color sun)
+        {
+            Shader.SetGlobalVector(SkyId, sky); Shader.SetGlobalVector(GroundId, ground); Shader.SetGlobalVector(SunId, sun); Shader.SetGlobalFloat(OnId, 1);
         }
     }
 }

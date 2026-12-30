@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BattleSim.Core;
+using NUnit.Framework;
+
+namespace BattleSim.Tests
+{
+    /// <summary>The fighters' models and how they move: every file reads, no triangle is inside out, no limb flies off in a fight.</summary>
+    public class ModelTests
+    {
+        static GameData data;
+        static readonly Dictionary<string, ModelData> models = new Dictionary<string, ModelData>();
+
+        [OneTimeSetUp]
+        public void Load()
+        {
+            data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
+            foreach (var id in data.Units.Keys) { var f = TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"); if (File.Exists(f)) models[id] = ModelData.Read(File.ReadAllBytes(f)); }
+        }
+
+        [Test]
+        public void EveryFighterHasAModel()
+        {
+            Assert.That(data.Order.Where(k => !models.ContainsKey(k)), Is.Empty);
+            Assert.That(data.Units.Keys.Where(k => !models.ContainsKey(k)), Is.Empty);
+        }
+
+        [Test]
+        public void TheMeshesAreSound()
+        {
+            foreach (var kv in models)
+            {
+                var m = kv.Value; string k = kv.Key;
+                Assert.That(m.Scale, Is.InRange(.4f, 2.5f), k);
+                for (int i = 0; i < m.Bones.Length; i++) Assert.That(m.Bones[i].Parent, i == 0 ? Is.EqualTo(-1) : Is.InRange(0, i - 1), k + ": a bone comes after its parent");
+                foreach (var q in new[] { m.Fine, m.Plain })
+                {
+                    Assert.That(q.Index.All(i => i < q.Count) && q.Index.Length % 3 == 0, k);
+                    Assert.That(q.Bone0.Concat(q.Bone1).All(b => b < m.Bones.Length), k);
+                    Assert.That(q.Colour.All(c => c < q.Palette.Length), k);
+                    // turned outward: the volume the triangles close in is a positive one, and most agree with the light's normals
+                    double vol = 0; int agree = 0, all = q.Index.Length / 3;
+                    for (int t = 0; t < q.Index.Length; t += 3)
+                    {
+                        double[] V(int j) => new double[] { q.Pos[q.Index[t + j] * 3], q.Pos[q.Index[t + j] * 3 + 1], q.Pos[q.Index[t + j] * 3 + 2] };
+                        double[] a = V(0), b = V(1), c = V(2), u = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, w = { c[0] - a[0], c[1] - a[1], c[2] - a[2] }, n = { u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0] };
+                        vol += (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]) / 6; int o = q.Index[t] * 3;
+                        if (n[0] * q.Normal[o] + n[1] * q.Normal[o + 1] + n[2] * q.Normal[o + 2] >= -1e-6) agree++;
+                    }
+                    Assert.That(vol, Is.GreaterThan(.01), k + ": inside out"); Assert.That(agree / (double)all, Is.GreaterThan(.97), k + ": triangles against their normals");
+                }
+                Assert.That(m.Fine.Index.Length / 3, Is.LessThan(7000), k); Assert.That(m.Plain.Index.Length / 3, Is.LessThan(2600), k);
+            }
+        }
+
+        [Test]
+        public void NobodyFallsApartInAFight()
+        {
+            foreach (var kv in models)
+            {
+                if (!data.Order.Contains(kv.Key)) continue;
+                var b = new Battle(data, 11); b.Add(new Placement(kv.Key, 0, 0, 3)); b.Add(new Placement("brawler", 0, 2, 4)); b.Add(new Placement("shield", 1, 0, -3)); b.Add(new Placement("archer", 1, 2, -7));
+                b.Tick(); var f = b.Fighters.First(u => u.Def.Id == kv.Key); var mo = new FighterMotion(kv.Value, kv.Key, 3); double tall = Reach(kv.Value, mo, true);
+                for (int i = 0; i < 300; i++)
+                {
+                    if (!b.Over) { b.Tick(); b.Tick(); }
+                    mo.Step(f, 1 / 30.0, b.Over && !f.Dead);
+                    if (f.Def.Stats.ContainsKey("segN")) continue; // the paper dragon's drums lie far behind him
+                    double r = Reach(kv.Value, mo, false);
+                    Assert.That(double.IsNaN(r), Is.False, kv.Key); Assert.That(r, Is.LessThan(tall * 1.35 + 1.6), kv.Key + " at " + i);
+                }
+            }
+        }
+
+        /// <summary>How far the farthest bone is from where he stands, in the model's own metres.</summary>
+        static double Reach(ModelData m, FighterMotion mo, bool rest)
+        {
+            var at = new double[m.Bones.Length][]; double far = 0;
+            for (int i = 0; i < at.Length; i++)
+            {
+                var b = m.Bones[i]; var p = mo.Bones[i];
+                var own = rest ? Trs(b.Pos[0], b.Pos[1], b.Pos[2], b.Rot[0], b.Rot[1], b.Rot[2], b.Scl[0], b.Scl[1], b.Scl[2]) : Trs(p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.SX, p.SY, p.SZ);
+                if (b.Pre != null) own = Mul(Of(b.Pre[0], b.Pre[1], b.Pre[2], b.Pre[3], b.Pre[4], b.Pre[5], b.Pre[6], b.Pre[7], b.Pre[8], b.Pre[9]), own);
+                at[i] = b.Parent < 0 ? own : Mul(at[b.Parent], own);
+                far = Math.Max(far, Math.Sqrt(at[i][3] * at[i][3] + at[i][7] * at[i][7] + at[i][11] * at[i][11])); if (double.IsNaN(at[i][3] + at[i][7] + at[i][11])) return double.NaN;
+            }
+            return far;
+        }
+
+        static double[] Trs(double x, double y, double z, double rx, double ry, double rz, double sx, double sy, double sz) { FighterMotion.Turn(rx, ry, rz, out float a, out float b, out float c, out float d); return Of(x, y, z, a, b, c, d, sx, sy, sz); }
+        static double[] Of(double x, double y, double z, double a, double b, double c, double d, double sx, double sy, double sz) => new[]
+        {
+            (1 - 2 * (b * b + c * c)) * sx, 2 * (a * b - c * d) * sy, 2 * (a * c + b * d) * sz, x,
+            2 * (a * b + c * d) * sx, (1 - 2 * (a * a + c * c)) * sy, 2 * (b * c - a * d) * sz, y,
+            2 * (a * c - b * d) * sx, 2 * (b * c + a * d) * sy, (1 - 2 * (a * a + b * b)) * sz, z
+        };
+        static double[] Mul(double[] a, double[] b)
+        {
+            var c = new double[12];
+            for (int r = 0; r < 3; r++) for (int k = 0; k < 4; k++) c[r * 4 + k] = a[r * 4] * b[k] + a[r * 4 + 1] * b[4 + k] + a[r * 4 + 2] * b[8 + k] + (k == 3 ? a[r * 4 + 3] : 0);
+            return c;
+        }
+
+        [Test]
+        public void TurnsAgreeWithTheModelsOwn()
+        {
+            // about x, then y, then z of what is already turned, as three.js reads its Euler angles
+            FighterMotion.Turn(.4, -.7, 1.1, out float x, out float y, out float z, out float w);
+            var m = Of(0, 0, 0, x, y, z, w, 1, 1, 1); double c1 = Math.Cos(.4), s1 = Math.Sin(.4), c2 = Math.Cos(-.7), s2 = Math.Sin(-.7), c3 = Math.Cos(1.1), s3 = Math.Sin(1.1);
+            Assert.That(m[0], Is.EqualTo(c2 * c3).Within(1e-5)); Assert.That(m[1], Is.EqualTo(-c2 * s3).Within(1e-5)); Assert.That(m[2], Is.EqualTo(s2).Within(1e-5));
+            Assert.That(m[4], Is.EqualTo(c1 * s3 + s1 * s2 * c3).Within(1e-5)); Assert.That(m[6], Is.EqualTo(-s1 * c2).Within(1e-5)); Assert.That(m[10], Is.EqualTo(c1 * c2).Within(1e-5));
+        }
+    }
+}

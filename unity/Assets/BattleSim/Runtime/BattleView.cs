@@ -18,7 +18,7 @@ namespace BattleSim
         public uint seed = 1;
         [Range(0.25f, 4f)] public float speed = 1f;
 
-        static Color Blue = Hex(0x3d6fd6); static readonly Color Red = Hex(0xd6463d), Corpse = Hex(0x6b6b6b);
+        static ArmyColours Blue = new ArmyColours(0x3d6fd6, 0x274a9a, 0x8fb0f0); static readonly ArmyColours Red = new ArmyColours(0xd6463d, 0x9a2f28, 0xf09a8f);
         static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
         enum Mode { Menu, Place, Battle, RacePick, Medals, Codex, Shop }
@@ -107,7 +107,7 @@ namespace BattleSim
             sparks = Sparks.Load(PlayerPrefs.GetString(SparksKey, "")) // first open: the stars and medals already won turn into sparks
                 ?? Sparks.First(Enumerable.Range(0, levels.Length).Where(i => !levels[i].IsSandbox).Sum(i => campaign.Stars(i)), medalsGot.Count, Today);
             shop = Shop.Load(PlayerPrefs.GetString(ShopKey, "")); ads = Ads.Load(PlayerPrefs.GetString(AdsKey, "")); iap = Iap.Load(PlayerPrefs.GetString(IapKey, ""));
-            ads.Off = iap.AdsOff; Blue = Hex((int)shop.Wearing.Main);
+            ads.Off = iap.AdsOff; Dress();
             SaveShop();
             BuildWorld();
             LoadLevel(0);
@@ -308,10 +308,10 @@ namespace BattleSim
                 var hex = c.Main.ToString("x6");
                 if (GUI.Button(new Rect(8 + i % per * cw, y + i / per * ch, cw - 6, ch - 6), $"<color=#{hex}>■■</color> <b>{c.Name}</b>\n{st}", button) && !on)
                 {
-                    if (own) { shop.Wear(c.Id); Blue = Hex((int)c.Main); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
+                    if (own) { shop.Wear(c.Id); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
                     else if (sparks.N < c.Price) Toast($"Не хватает {c.Price - sparks.N} {Chronicle.Plural(c.Price - sparks.N, "Искры", "Искр", "Искр")}. Их дают за звёзды, награды и победы");
                     else if (askBuy != c.Id) { askBuy = c.Id; askBuyT = Time.unscaledTime + 3; } // a second tap within 3 s buys
-                    else { askBuy = null; shop.BuyColour(c.Id, sparks); Blue = Hex((int)c.Main); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
+                    else { askBuy = null; shop.BuyColour(c.Id, sparks); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
                 }
             }
             y += rowsC * ch;
@@ -354,7 +354,7 @@ namespace BattleSim
             for (int i = 0; i < 140; i++)
             {
                 fxBits.Add(new Vector4((float)rnd.NextDouble(), -(float)rnd.NextDouble() * .4f, .15f + (float)rnd.NextDouble() * .25f, (float)rnd.NextDouble() * 6.3f));
-                fxCols.Add(i % 4 == 3 ? Blue : Hex((int)cols[rnd.Next(cols.Length)]));
+                fxCols.Add(i % 4 == 3 ? (Color)Blue.Main : Hex((int)cols[rnd.Next(cols.Length)]));
             }
         }
 
@@ -907,17 +907,31 @@ namespace BattleSim
         {
             int version = army.Units.Count;
             foreach (var u in army.Units) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode());
-            if (version == placedFor) return;
+            if (version == placedFor) { foreach (var f in placed) f.Idle(Time.deltaTime); return; }
             placedFor = version;
-            foreach (var f in placed) Destroy(f.gameObject);
-            placed.Clear();
-            var data = GameDataLoader.Data;
-            foreach (var u in army.Units)
+            var data = GameDataLoader.Data; int n = army.Units.Count, at = 0;
+            FighterFigure.Crowd = n;
+            // whoever still stands where he stood keeps his figure
+            for (; at < n; at++)
             {
-                var fig = FighterFigure.Make(data.Unit(u.Type), root, u.Team == 0 ? Blue : Red);
-                fig.Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0);
-                placed.Add(fig);
+                var u = army.Units[at]; bool same = false;
+                while (at < placed.Count && !(same = placed[at].Type == u.Type && placed[at].Army == (u.Team == 0 ? Blue : Red).Key) && placed.Count > n) { Destroy(placed[at].gameObject); placed.RemoveAt(at); }
+                if (!same)
+                {
+                    var fig = FighterFigure.Make(data.Unit(u.Type), root, u.Team == 0 ? Blue : Red);
+                    if (at < placed.Count) { Destroy(placed[at].gameObject); placed[at] = fig; } else placed.Add(fig);
+                }
+                placed[at].Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0);
             }
+            for (; placed.Count > n; placed.RemoveAt(placed.Count - 1)) Destroy(placed[placed.Count - 1].gameObject);
+        }
+
+        /// <summary>The player's army in the colour worn in the shop.</summary>
+        void Dress()
+        {
+            var c = shop.Wearing; var now = new ArmyColours(c.Main, c.Dark, c.Light);
+            if (now.Key != Blue.Key) { foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); placedFor = -1; FighterModels.Forget(Blue); }
+            Blue = now;
         }
 
         // ---- placing by tap or by painting a line (the prototype's paintAt) ----
@@ -974,10 +988,12 @@ namespace BattleSim
 
         void SyncFighters()
         {
+            FighterFigure.Crowd = battle.Fighters.Count; float dt = Time.deltaTime * (battle.Over ? 1 : speed);
+            int won = battle.Over && overFor > .3f ? battle.Alive(0).Count > 0 ? 0 : battle.Alive(1).Count > 0 ? 1 : -1 : -1;
             foreach (var f in battle.Fighters)
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
-                fig.Sync(f, Time.deltaTime, Corpse);
+                fig.Sync(f, dt, won == f.Team);
             }
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {
@@ -1403,9 +1419,28 @@ namespace BattleSim
         void SetLook(string id)
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
+            Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), look.SkyTop, .25f), Color.Lerp(new Color(.58f, .55f, .53f), look.Grass, .3f), new Color(.95f, .91f, .85f));
             if (seaR != null) seaR.sharedMaterial = Materials.Get(Color.Lerp(look.Water, Color.black, .12f));
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Color.Lerp(look.SkyTop, look.SkyBot, .35f);
         }
+
+        float shadowsWere = -1;
+        /// <summary>Shadows drawn as far as the camera stands from the field (the templates' own distance is shorter).</summary>
+        void FarShadows(float far)
+        {
+#if BATTLESIM_URP
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
+            {
+                if (shadowsWere < 0) shadowsWere = urp.shadowDistance;
+                urp.shadowDistance = far;
+                return;
+            }
+#endif
+            if (shadowsWere < 0) shadowsWere = QualitySettings.shadowDistance;
+            QualitySettings.shadowDistance = far;
+        }
+
+        void OnDestroy() { if (shadowsWere >= 0) FarShadows(shadowsWere); } // the project's own setting comes back when play stops
 
         void SetField(Field f)
         {
@@ -1723,14 +1758,13 @@ namespace BattleSim
             zoneMark.position = new Vector3((float)(z.X0 + z.X1) / 2, .01f, (float)(z.Z0 + z.Z1) / 2);
             zoneMark.GetComponent<Renderer>().sharedMaterial = Materials.Get(Hex(0x9bd67e));
 
-            if (FindAnyObjectByType<Light>() == null)
-            {
-                var sun = new GameObject("Sun").AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.intensity = 1.2f;
-                sun.shadows = LightShadows.Soft;
-                sun.transform.rotation = Quaternion.Euler(50, -30, 0);
-            }
+            // the sun stands behind the player's shoulder: every face turned to the camera is lit, shadows fall away from it
+            Light sun = null;
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
+            if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
+            sun.intensity = 1; sun.color = Color.white; sun.shadows = LightShadows.Soft; sun.shadowStrength = 1;
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(-.45f, -.8f, -.42f));
+            FarShadows(130);
 
             var cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
