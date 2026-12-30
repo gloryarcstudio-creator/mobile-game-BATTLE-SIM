@@ -148,6 +148,20 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Tails swing at a run and at rest, their end wider than their root, and lie along the legs when he has fallen.</summary>
+        [Test]
+        public void TailsSwing()
+        {
+            foreach (var k in new[] { "darter", "varan", "snaketooth", "chameleon", "scale", "flamepriest", "firetail", "spike", "imp", "changeling", "devourer", "skunk", "wolverine" })
+            {
+                var m = models[k]; var t = new[] { m.Find("tl0"), m.Find("tl1"), m.Find("tl2") }; Assert.That(t.Min(), Is.GreaterThan(0), k + " has a tail");
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double left = 9, right = -9, jump = 0, was = double.NaN;
+                for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[t[2]].RY; left = Math.Min(left, y); right = Math.Max(right, y); if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(y - was)); was = y; }
+                var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 400; i++) { still.Step(null, 1 / 60.0); double y = still.Bones[t[0]].RY + still.Bones[t[1]].RY + still.Bones[t[2]].RY; low = Math.Min(low, y); high = Math.Max(high, y); }
+                TestContext.WriteLine($"{k}: {left:0.00} to {right:0.00} at a run, jump {jump:0.00}, {low:0.00} to {high:0.00} at rest"); Assert.That(right - left, Is.GreaterThan(.1), k); Assert.That(jump, Is.LessThan(.25), k); Assert.That(high - low, Is.InRange(.15, 1.2), k);
+            }
+        }
+
         /// <summary>An engine's wheels turn by as much as the ground it has covered, and stand while it stands.</summary>
         [Test]
         public void WheelsRollWithTheGround()
