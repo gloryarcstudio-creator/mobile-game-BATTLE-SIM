@@ -112,6 +112,7 @@ window.ModelKit = (() => {
     const mx = Math.max(sx, sy, sz), mn = Math.min(sx, sy, sz);
     if(kind === 'box'){ if(mx < .05) return plainBox(sx, sy, sz);
       if(o.beast && mn > .16) return pillow(sx, sy, sz);
+      if(o.soft && mn > .045 && mx > .14 && mx < mn*9) return pillow(sx, sy, sz, 3);
       const L = sx === mx ? 0 : sy === mx ? 1 : 2, D = [sx, sy, sz], u = D[(L + 1) % 3], v = D[(L + 2) % 3], lo = Math.min(u, v), hi = Math.max(u, v);
       if(o.beast && !facet && !o.blade && lo > .07 && lo > hi*.6) return pillow(sx, sy, sz, 2.9); // a leg, a snout
       if(!facet && mx > .34 && mx > hi*5 && hi < .13 && lo > hi*.7) return axis(turned([[-mx/2, .8], [-mx/2 + .02, 1.08], [mx/2 - .02, 1.08], [mx/2, .8]], 8, u*.54, v*.54), L); // a shaft is round
@@ -156,6 +157,7 @@ window.ModelKit = (() => {
       if(a > 0 && human){ W[a] = {low:add('elbow' + sd, null, a, V(0, -.27, 0)), y:-.27}; W[a].hand = add('wrist' + sd, null, W[a].low, V(0, -.28, 0)); } }
     if(GAITS[type]) for(let i = 0; i < 4; i++){ // four-legged ones: a knee in each foreleg, a hock in each hind one
       const l = by('leg' + i), H = V().setFromMatrixPosition(bones[l].node.matrixWorld).y, q = GAITS[type][i < 2 ? 'fore' : 'hind'], j = q.find(r => r[5] === 'joint'); W[l] = {H, y:j[0]*H - H, soft:.2*H}; W[l].low = add('shin' + i, null, l, V(0, W[l].y, j[3]*H)); }
+    if(type === 'kraken') for(let i = 0; i < 8; i++) add('tip' + i, null, i < 4 ? by('leg' + i) : by('body'), V()); // where each arm begins to curl (set in arms)
     const inv = new Map(); for(const [n, i] of of) inv.set(i, new THREE.Matrix4().copy(n.matrixWorld).invert());
     lists[0].forEach((m, k) => {
       const kind = kindOf.get(m.geometry), tag = m.userData.tag; let o = m.parent; while(!of.has(o)) o = o.parent; let bone = of.get(o);
@@ -164,7 +166,7 @@ window.ModelKit = (() => {
       const R = new THREE.Matrix4().makeBasis(X.divideScalar(sx || 1), Y.divideScalar(sy || 1), Z.divideScalar(sz || 1)).setPosition(V().setFromMatrixPosition(M));
       const c0 = m.material.color.getHex(), c1 = lists[1][k].material.color.getHex(); let inHead = false;
       { let q = m; while(q){ if(q === head){ inHead = true; break; } q = q.parent; } }
-      parts.push({kind, geo:m.geometry, sx, sy, sz, R, bone, c0, c1, tag, inHead, own:o, first:m.parent === o && o.children.filter(z => z.isMesh).indexOf(m)});
+      parts.push({kind, geo:m.geometry, sx, sy, sz, R, bone, c0, c1, tag, inHead, own:o, par:m.parent, first:m.parent === o && o.children.filter(z => z.isMesh).indexOf(m)});
     });
     /* what a hand holds turns with the wrist, all of it together */
     if(human && type !== 'harpy' && type !== 'owl') for(const sd of ['L', 'R']){ const a = by('arm' + sd), mine = parts.filter(p => p.bone === a && p.first !== 0 && p.first !== 1), at = p => { const c = V().setFromMatrixPosition(p.R); return {y:c.y, r:Math.hypot(c.x, c.z), z:Math.max(p.sx, p.sy, p.sz)}; }, long = mine.some(p => at(p).z > .5 && at(p).y > -1.2);
@@ -186,18 +188,21 @@ window.ModelKit = (() => {
         if(L && o.bend === 'hand') b0 = b1 = L.hand; else if(L && o.bend === 'low') b0 = b1 = L.low; else if(L && o.bend !== 'top'){ const u = Math.max(0, Math.min(1, (v.y - L.y)/(L.soft || .09) + .5)); b1 = L.low; w = u; if(w === 0){ b0 = L.low; w = 1; } }
         if(o.head) b0 = b1 = headB;
         if(o.eye && eyesB >= 0) b0 = b1 = eyesB;
+        if(o.skin) [b0, b1, w] = o.skin(k/3);
         m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.b0.push(b0); m.b1.push(b1); m.w.push(w); m.c.push(o.vcol ? o.vcol(k/3, s) : c0); m.t.push(t); m.k.push(kd); }
       for(const i of s.i) m.i.push(i + f); };
     const ctx = {eyesAt, covered, type, rig, race, facet, parts, emit, W, bones, by, head:headW && {c:V(headW.p.x, headW.neck, headW.p.z)}, headW, headB, human};
     if(CLOTHED.has(type)) drape(ctx);
     if(GAITS[type]) fourLegs(ctx);
+    if(PLUMED[type]) plumes(ctx); if(LEATHER[type]) leather(ctx); if(CRAWLERS[type]) crawl(ctx); if(type === 'kraken') arms(ctx);
+    if(head) beard(ctx);
     for(const p of parts){ if(Math.max(p.sx, p.sy, p.sz) < .012 || p.skip) continue;
       const o = {head:p.inHead ? ctx.head : null, eye:p.eye}; let s = null;
       if(p.eye) p.inHead ? eyesAt(headB, (p.eye.y - headW.neck)*HEAD, (p.eye.z - headW.p.z)*HEAD) : eyesAt(p.bone, p.eye.y, p.eye.z);
       if(human && p.tag !== 'head') s = shaped(p, ctx, o); else if(p.tag === 'head') s = face(p, ctx, o);
       if(s === false) continue;
       if(!s && p.eye && !human && p.kind === 'box') s = ball(p.sx*.58, p.sy*.58, p.sz*.58, p.sx > .1 ? 2 : 1); // a beast's eyes are round
-      if(!s){ s = refine(p.kind, p.geo, p.sx, p.sy, p.sz, facet, {beast:!human && /beast|rider/.test(rig) && race !== 'paper' && race !== 'jelly', hat:p.inHead && human && p.hat, blade:METALS.has(p.c0) || p.c0 === 0xe8ecf2 ? bladeEnd(p, parts) : 0}); if(W[p.bone] && !p.inHead){ const c = V().setFromMatrixPosition(p.R); o.bend = p.held ? 'hand' : o.bend || (c.y < W[p.bone].y - .02 || (p.R.elements && Math.abs(c.z) > .3) ? 'low' : 'top'); } }
+      if(!s){ s = refine(p.kind, p.geo, p.sx, p.sy, p.sz, facet, {beast:!human && /beast|rider/.test(rig) && race !== 'paper' && race !== 'jelly', soft:/^(griffin|dragon|drakeling)$/.test(type), hat:p.inHead && human && p.hat, blade:METALS.has(p.c0) || p.c0 === 0xe8ecf2 ? bladeEnd(p, parts) : 0}); if(W[p.bone] && !p.inHead){ const c = V().setFromMatrixPosition(p.R); o.bend = p.held ? 'hand' : o.bend || (c.y < W[p.bone].y - .02 || (p.R.elements && Math.abs(c.z) > .3) ? 'low' : 'top'); } }
       emit(s, p.R, p.bone, p.c0, p.c1, o); }
     if(human) extras(ctx);
     /* into the space of the whole model, standing in its rest pose */
@@ -247,6 +252,86 @@ window.ModelKit = (() => {
       const e = rows.length - 1, top = push(s, [lean*(rows[e][0] - .5)*L.H, (rows[e][0] + .05)*L.H - L.H, rows[e][3]*L.H], [0, 0, 0]); for(let j = 0; j < seg; j++) bands[0].push(top, e*seg + j, e*seg + (j + 1) % seg);
       s.i = bands.flat(); smooth(s);
       bands.forEach((ix, c) => { if(!ix.length) return; const m = new Map(), o = S(); for(const i of ix){ if(!m.has(i)) m.set(i, push(o, s.p.slice(i*3, i*3 + 3), s.n.slice(i*3, i*3 + 3))); o.i.push(m.get(i)); } const q = paint[c]; x.emit(o, new THREE.Matrix4(), b, q.c0, q.c1, {}); }); }
+  }
+
+  /* ---- things swept along a line ---- */
+  function outward(s, face){ // turns the triangles so that they face out of a closed shape, or towards face
+    const a = V(), b = V(), c = V(), m = V(); let v = 0, n = s.p.length/3; for(let k = 0; k < s.p.length; k += 3) m.x += s.p[k]/n, m.y += s.p[k + 1]/n, m.z += s.p[k + 2]/n;
+    for(let k = 0; k < s.i.length; k += 3){ a.fromArray(s.p, s.i[k]*3).sub(m); b.fromArray(s.p, s.i[k + 1]*3).sub(m); c.fromArray(s.p, s.i[k + 2]*3).sub(m); v += face ? b.sub(a).cross(c.sub(a)).dot(face) : a.dot(b.cross(c)); }
+    if(v < 0) for(let k = 0; k < s.i.length; k += 3){ const t = s.i[k + 1]; s.i[k + 1] = s.i[k + 2]; s.i[k + 2] = t; } return v < 0; }
+  function banded(rows, seg, colours, put, closed = true, face){ // rows: [colour, ...]; put(row, j) -> a corner; one mesh for each colour, their edges sharp, the light smooth
+    const s = S(), w = closed ? seg : seg + 1, bands = new Map(), from = []; rows.forEach((q, k) => { for(let j = 0; j < w; j++){ push(s, put(q, j, k), [0, 0, 0]); from.push(k); } });
+    for(let k = 0; k + 1 < rows.length; k++){ const c = rows[k][0]; if(c !== rows[k + 1][0]) continue; if(!bands.has(c)) bands.set(c, []); const ix = bands.get(c); for(let j = 0; j < seg; j++){ const q = closed ? (j + 1) % seg : j + 1, a = k*w, b = a + w; ix.push(a + j, a + q, b + q, a + j, b + q, b + j); } }
+    s.i = [...bands.values()].flat(); if(outward(s, face)) for(const ix of bands.values()) for(let k = 0; k < ix.length; k += 3){ const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } smooth(s); return [...bands].map(([c, ix]) => { const m = new Map(), o = S(), at = []; for(const i of ix){ if(!m.has(i)){ m.set(i, push(o, s.p.slice(i*3, i*3 + 3), s.n.slice(i*3, i*3 + 3))); at.push(from[i]); } o.i.push(m.get(i)); } return {s:o, c:colours[c], at}; }); }
+  function tube(line, seg, colours){ // line: [x, y, z, radius, colour]; round, closed at both ends
+    if(LOD){ seg = Math.max(4, Math.round(seg*.6)); line = line.filter((q, k) => k % 2 === 0 || k === line.length - 1 || line[k + 1][4] !== q[4] || line[k - 1][4] !== q[4]); }
+    const P = line.map(q => V(q[0], q[1], q[2])), off = (k, d) => { let j = k + d; while(P[j] && P[j].distanceToSquared(P[k]) < 1e-10) j += d; return P[j] || P[k]; }, dir = P.map((q, k) => V().copy(off(k, 1)).sub(off(k, -1)).normalize()); let u = Math.abs(dir[0].y) < .9 ? V(0, 1, 0) : V(1, 0, 0); const fr = dir.map(d => { u = u.clone().sub(d.clone().multiplyScalar(u.dot(d))).normalize(); return [u, V().copy(d).cross(u)]; });
+    const cap = (k, sg) => { const q = line[k]; return {k, r:.01, o:sg*q[3]*.45, c:q[4] || 0}; }, rows = [cap(0, -1), ...line.map((q, k) => ({k, r:q[3], o:0, c:q[4] || 0})), cap(line.length - 1, 1)].map(q => [q.c, q]);
+    return banded(rows, seg, colours, ([, q], j) => { const a = -j/seg*Math.PI*2, [x, y] = fr[q.k], v = P[q.k].clone().addScaledVector(dir[q.k], q.o).addScaledVector(x, Math.cos(a)*q.r).addScaledVector(y, Math.sin(a)*q.r); return [v.x, v.y, v.z]; }).map(b => (b.at = b.at.map(k => rows[k][1].k), b)); }
+  const I4 = () => new THREE.Matrix4(), spline = (pts, n) => { const c = new THREE.CatmullRomCurve3(pts.map(q => V(...q))); return Array.from({length:n + 1}, (_, k) => c.getPoint(k/n)); };
+  const ends = p => { const D = [p.sx, p.sy, p.sz], L = D.indexOf(Math.max(...D)); return [1, -1].map(k => { const v = [0, 0, 0]; v[L] = k*D[L]/2; return V(...v).applyMatrix4(p.R); }); };
+
+  /* ---- wings: the prototype's feathers were boards; these are feathers, with short ones laid over their roots and a rounded arm in front ---- */
+  const PLUMED = {griffin:['wingL', 'wingR'], storm:['hook', 'maul'], gustlash:['hook', 'maul'], cloudmaid:['hook', 'maul'], zarnica:['hook', 'maul'], harpy:['armL', 'armR'], owl:['armL', 'armR'], cicada:['wingL', 'wingR', 1], mosquito:['wingL', 'wingR', 1], wasp:['wingL', 'wingR', 1]};
+  function plumes(x){
+    const [a, b, glassy] = PLUMED[x.type];
+    for(const side of [a, b]){ const bone = x.by(side), mine = x.parts.filter(p => p.bone === bone && p.kind === 'box' && Math.min(p.sx, p.sy, p.sz) < .13), long = mine.filter(p => { const d = [p.sx, p.sy, p.sz].sort((m, n) => n - m); return d[0] > .3 && d[1] > .12 && d[2] < .09 && d[0] > d[1]*1.4; }); if(!long.length) throw new Error('no feathers on ' + x.type);
+      const wide = Math.max(...long.map(p => Math.max(p.sx, p.sy, p.sz)));
+      long.forEach((p, n) => { const D = [p.sx, p.sy, p.sz], L = D.indexOf(Math.max(...D)), T = D.indexOf(Math.min(...D)), W = 3 - L - T, [e0, e1] = ends(p), far = side.startsWith('arm') ? q => Math.hypot(q.x, q.z) : q => q.length(), [root, tip] = far(e0) < far(e1) ? [e0, e1] : [e1, e0], len = D[L], w = D[W]*(glassy ? .62 : .6), t = Math.max(.008, D[T]*(glassy ? .5 : .42));
+        const ax = tip.clone().sub(root).normalize(), up = V().setFromMatrixColumn(p.R, T), across = V().copy(ax).cross(up).normalize(); up.copy(across).cross(ax); const M = I4().makeBasis(ax, up, across).setPosition(root);
+        const marks = []; if(!glassy) for(const q of mine) if(q !== p && !long.includes(q)){ const c = V().setFromMatrixPosition(q.R).sub(root), l = c.dot(ax); if(Math.abs(c.dot(up)) < .02 && Math.abs(c.dot(across)) < .02 && l > 0 && l < len*1.08){ const h = Math.max(...[0, 1, 2].map(k => Math.abs(V().setFromMatrixColumn(q.R, k).dot(ax))*[q.sx, q.sy, q.sz][k]))/2; marks.push([Math.max(.02, (l - h)/len), l + h > len*.96 ? 2 : (l + h)/len, q]); q.skip = true; } }
+        p.skip = true; const one = (len, w, t, c0, c1, marks, lift, few) => { const cs = [{c0, c1}, ...marks.map(m => ({c0:m[2].c0, c1:m[2].c1}))], at = q => { const i = marks.findIndex(m => q > m[0] && q < m[1]); return i + 1; };
+          const cuts = marks.flatMap(m => m.slice(0, 2)).filter(q => q < 1), us = [...new Set([...(LOD ? [0, .35, .7, .9, 1] : few ? [0, .2, .5, .78, .93, 1] : [0, .08, .2, .36, .52, .68, .8, .9, .96, 1]), ...cuts])].sort((m, n) => m - n), rows = []; us.forEach(u => { const before = at(u - 1e-4), after = at(u + 1e-4); if(u > 0) rows.push([before, u]); if(u < 1 && (u === 0 || after !== before)) rows.push([after, u]); });
+          const f = glassy ? u => u < .62 ? .25 + .75*Math.sin(u/.62*Math.PI/2) : Math.sqrt(Math.max(.0004, 1 - Math.pow((u - .62)/.385, 2))) : u => u < .72 ? .6 + .4*Math.sin(u/.72*Math.PI/2) : Math.sqrt(Math.max(.0004, 1 - Math.pow((u - .72)/.285, 2.4)));
+          for(const sg of [1, -1]) for(const q of banded(rows, LOD ? 2 : 4, cs, ([, u], j) => { const v = (j/(LOD ? 2 : 4)*2 - 1)*sg, h = f(u); return [u*len, sg*(t*(1 - v*v)*(1 - u*.6) + .002) + lift - (glassy ? 0 : .07*len*u*u), v*w*h + (glassy ? 0 : .1*w*Math.sin(u*2.4))]; }, false, V(0, sg, 0))) x.emit(q.s, M, bone, q.c.c0, q.c.c1, {k:glassy ? 0 : undefined}); };
+        one(len*(glassy ? 1.04 : 1.06), w, t, p.c0, p.c1, marks, 0); if(!glassy && !LOD){ const c = mix(p.c0, marks.length ? marks[0][2].c0 : 0xffffff, n % 2 ? .3 : .16); one(len*.5, w*1.02, t*2.6, c, c, [], 0, 1); }
+        if(!glassy && len === wide && !side.startsWith('arm')){ const g = w*.42, line = [0, .12, .3, .46, .58].map((u, k) => { const v = V(u*len, .01 + g*.2*Math.sin(u*3), -w*.55*Math.sin(Math.min(1, u*3)*1.57)).applyMatrix4(M); return [v.x, v.y, v.z, g*[.8, 1, .92, .66, .3][k]]; }); const c = mix(p.c0, 0x000000, .1); for(const q of tube(line, 7, [{c0:c, c1:c}])) x.emit(q.s, I4(), bone, q.c.c0, q.c.c1, {}); } }); }
+  }
+  /* wings of skin: one sheet drawn between the fingers, its edge cut in bows */
+  const LEATHER = {dragon:['wingL', 'wingR'], drakeling:['wingL', 'wingR'], imp:['hook', 'maul']};
+  function leather(x){
+    for(const side of LEATHER[x.type]){ const bone = x.by(side), mine = x.parts.filter(p => p.bone === bone), sg = side === 'wingL' || side === 'hook' ? -1 : 1; let fingers, skin = mine.find(p => p.kind === 'cone' && p.sz < .3 && Math.min(p.sx, p.sz) < .03);
+      if(x.type === 'imp'){ const arm = mine.find(p => p.kind === 'box'), [e0, e1] = ends(arm), tip = e0.length() > e1.length() ? e0 : e1, o = V(); fingers = [[o, tip], [tip, V(tip.x*1.25, tip.y - .42, tip.z - .02)], [tip, V(tip.x*.72, tip.y - .66, tip.z - .02)], [o, V(tip.x*.12, -.3, 0)]].map(q => ({root:q[0], tip:q[1], c:arm})); }
+      else fingers = mine.filter(p => p.kind === 'box').map(p => { const [e0, e1] = ends(p); return {root:V(), tip:e0.length() > e1.length() ? e0 : e1, c:p}; });
+      for(const p of mine) p.skip = true; const big = fingers[0].tip.length(), M = LOD ? 2 : 4, K = LOD ? 2 : 5, sheet = [];
+      for(let n = 0; n + 1 < fingers.length; n++){ const A = fingers[n], B = fingers[n + 1], bat = x.type === 'imp'; if(bat && n === 0) continue;
+        const pt = (u, v) => { const a = A.root.clone().lerp(A.tip, v), b = B.root.clone().lerp(B.tip, v), q = a.lerp(b, u), bow = Math.sin(Math.PI*u)*v*v*.2; const mid = A.root.clone().lerp(B.root, u); q.lerp(mid, bow); if(!bat) q.y -= Math.sin(Math.PI*u)*v*(1 - v*.5)*.07*big; return q; };
+        for(const face of [1, -1]){ const s = S(); for(let i = 0; i <= K; i++) for(let j = 0; j <= M; j++){ const q = pt(i/K, j/M); push(s, [q.x, q.y + (bat ? 0 : face*.004), q.z + (bat ? -face*.004 : 0)], [0, 0, 0]); } for(let i = 0; i < K; i++) for(let j = 0; j < M; j++){ const a = i*(M + 1) + j, b = a + M + 1, t = [a, b, b + 1, a, b + 1, a + 1]; s.i.push(...(face*sg*(bat ? -1 : 1) > 0 ? t : [t[0], t[2], t[1], t[3], t[5], t[4]])); }
+          outward(s, bat ? V(0, 0, -face) : V(0, face, 0)); smooth(s); x.emit(s, I4(), bone, face > 0 ? skin.c0 : mul(skin.c0, .82), face > 0 ? skin.c1 : mul(skin.c1, .82), {}); } }
+      fingers.forEach((f, n) => { const g = big*(n ? .014 : .026), a = f.root, b = f.tip, len = a.distanceTo(b); if(len < .05) return; const line = [0, .3, .6, .85, 1, 1.07].map((u, k) => { const v = a.clone().lerp(b, u); v.y += Math.sin(Math.min(1, u)*Math.PI)*len*.03 - (k === 5 ? len*.03 : 0); return [v.x, v.y, v.z, g*[1.25, 1.05, .95, .8, .62, .12][k]]; }); for(const q of tube(line, n ? 5 : 7, [f.c])) x.emit(q.s, I4(), bone, q.c.c0, q.c.c1, {}); }); }
+  }
+  /* insects' legs: up from the body to a high knee and down to the ground, thinner all the way */
+  const CRAWLERS = {ant:1, queen:1, beetle:1.25, cicada:1.2, sprayer:1.2, wasp:1, mosquito:1};
+  function crawl(x){
+    const thin = p => p.kind === 'box' && Math.max(p.sx, p.sy, p.sz) > .15 && [p.sx, p.sy, p.sz].sort((a, b) => a - b)[1] < .1, groups = new Map(); for(const p of x.parts){ const n = x.bones[p.bone].name, middle = n === 'body' && p.par !== x.bones[p.bone].node; if(!(n.startsWith('leg') || (/wing/.test(n) && !PLUMED[x.type]) || middle) || !thin(p)) continue; if(!groups.has(p.par)) groups.set(p.par, []); groups.get(p.par).push(p); }
+    for(const g of groups.values()){ const thigh = g[0], shin = g[1], bone = thigh.bone, r = [thigh.sx, thigh.sy, thigh.sz].sort((a, b) => a - b)[1]*.5*CRAWLERS[x.type]; let [a, b] = ends(thigh); if(!shin){ if(a.y < b.y) [a, b] = [b, a]; const out = b.clone().sub(a), knee = a.clone().addScaledVector(out, .42); knee.x += Math.sign(out.x || a.x)*out.length()*.2; knee.y += out.length()*.1; draw([a, knee, b], r*1.5, thigh, bone); continue; }
+      const [c, d] = ends(shin), foot = c.y < d.y ? c : d, top = c.y < d.y ? d : c; if(a.distanceTo(top) < b.distanceTo(top)) [a, b] = [b, a]; const out = V(b.x - a.x, 0, b.z - a.z), w = out.length(), hip = a, h = b.y - foot.y; const knee = b.clone().addScaledVector(out, .3); knee.y += h*.28; hip.addScaledVector(out, -.4); const toe = foot.clone().addScaledVector(out, .75); draw([hip, knee, toe], r*1.35, thigh, bone, shin);
+      for(const p of g) p.skip = true; const near = x.parts.filter(p => p.bone === bone && !p.skip && V().setFromMatrixPosition(p.R).distanceTo(foot) < .16); for(const p of near) p.skip = true; }
+    function draw([a, k, t], r, p, bone, shin){ p.skip = true; const q = shin || p, up = V().copy(k).sub(a), line = [[a, 1], [a.clone().addScaledVector(up, .35).add(V(0, r*.7, 0)), 1.35], [a.clone().addScaledVector(up, .75).add(V(0, r*.6, 0)), 1.05], [k, 1.15], [k.clone().lerp(t, .12), .9], [k.clone().lerp(t, .5).add(V(-(t.x - k.x)*.06, 0, 0)), .68], [k.clone().lerp(t, .86), .5], [k.clone().lerp(t, .93), .62], [V(t.x + Math.sign(t.x - k.x || 1)*r*1.6, t.y + r*.3, t.z + r*.4), .3]].map(([v, f], n) => [v.x, v.y, v.z, r*f, n > 3 ? 1 : 0]);
+      line.splice(4, 0, [...line[3].slice(0, 4), 1]); for(const c of tube(line, 6, [p, q])) x.emit(c.s, I4(), bone, c.c.c0, c.c.c1, {}); }
+  }
+  /* the kraken's arms: thick at the body, down to the ground and curling up at the end, with suckers; the far half hangs on a bone of its own */
+  function arms(x){
+    const groups = new Map(); for(const p of x.parts){ const n = x.bones[p.bone].name; if(n === 'headP' || (n === 'body' && p.par === x.bones[p.bone].node)) continue; if(!groups.has(p.par)) groups.set(p.par, []); groups.get(p.par).push(p); }
+    let spare = 4; for(const g of groups.values()){ const n = x.bones[g[0].bone].name, i = n.startsWith('leg') ? +n[3] : spare++, tip = x.by('tip' + i), bone = g[0].bone, stem = g.find(p => p.kind === 'cyl'), end = g.find(p => p.kind === 'cone'), balls = g.filter(p => p.kind === 'ico'); if(!stem || !end) throw new Error('an odd arm'); for(const p of g) p.skip = true;
+      const M = g[0].R.clone().multiply(new THREE.Matrix4().makeRotationX(-2.2)).setPosition(0, 0, 0), o = V().setFromMatrixPosition(stem.R).sub(V(0, -.25, .34).applyMatrix4(M)), back = i > 3, wave = [.1, -.08, .05, -.1, .12, -.12, .1, -.1][i], low = back ? -.55 : -.62;
+      const line = spline([[0, .12, -.1], [0, .02, .3], [wave*.6, low*.62, .66], [wave*1.6, low, 1.05], [wave, low + .06, 1.36], [-wave, low + .3, 1.5], [-wave*1.6, low + .46, 1.36], [-wave*1.2, low + .4, 1.24]], LOD ? 8 : 15), N = line.length - 1, cut = Math.round(N*.45), rad = k => .2*Math.pow(1 - k/N, .8) + .028;
+      const put = q => q.clone().applyMatrix4(M).add(o), pts = line.map(put), L = pts.map((q, k) => [q.x, q.y, q.z, rad(k), k >= Math.round(N*.62) ? 1 : 0]); L.splice(Math.round(N*.62), 0, [...L[Math.round(N*.62)].slice(0, 4), 0]); x.bones[tip].at.copy(pts[cut]);
+      const share = z => Math.max(0, Math.min(1, (z - cut)/3 + .5)), keep = LOD ? L.filter((q, k) => k % 2 === 0 || k === L.length - 1 || L[k + 1][4] !== q[4] || L[k - 1][4] !== q[4]) : L, cutAt = Math.round(N*.62);
+      for(const c of tube(L, 9, [stem, end])) x.emit(c.s, I4(), bone, c.c.c0, c.c.c1, {skin:k => { const q = L.indexOf(keep[c.at[k]]), t = share(q > cutAt ? q - 1 : q); return t >= 1 ? [tip, tip, 1] : t <= 0 ? [bone, bone, 1] : [tip, bone, t]; }});
+      if(!LOD) for(let k = 4; k < N - 1; k += 2){ const d = pts[k + 1].clone().sub(pts[k - 1]).normalize(), side = V(1, 0, 0).applyMatrix4(M), under = d.clone().cross(side).normalize(), r = rad(k); for(const sd of [-.55, .55]){ const v = pts[k].clone().addScaledVector(under, r*.72*(k > N*.6 ? 1 : 1)).addScaledVector(side, r*sd), t = share(k); x.emit(moved(ball(r*.34, r*.34, r*.34, 0), v.x, v.y, v.z), I4(), bone, balls[0].c0, balls[0].c1, {skin:() => t >= .5 ? [tip, tip, 1] : [bone, bone, 1]}); } } }
+  }
+  /* beards: the prototype's were a board and a spike; this one grows round the jaw in locks, down to a point or to two plaits */
+  function beard(x){
+    const hd = x.parts.find(p => p.tag === 'head'); if(!hd || !x.human) return; const c = V().setFromMatrixPosition(hd.R), rel = p => { const v = V().setFromMatrixPosition(p.R).sub(c); return [v.x/hd.sx, v.y/hd.sy, v.z/hd.sz]; };
+    const big = x.parts.find(p => { if(p.inHead !== true || p.kind !== 'box') return false; const [a, b, d] = rel(p), w = p.sx/hd.sx, h = p.sy/hd.sy; return Math.abs(a) < .01 && b < -.45 && b > -1.05 && d > .5 && w > 1.1 && w < 1.45 && h > .7 && h < 1.3; }); if(!big) return;
+    const same = x.parts.filter(p => p !== big && p.inHead === true && p.c0 === big.c0 && rel(p)[1] < .05), tails = same.filter(p => rel(p)[1] < rel(big)[1] - .3), two = tails.filter(p => Math.abs(rel(p)[0]) > .1), one = tails.find(p => p.kind === 'cone' && Math.abs(rel(p)[0]) < .1), tashes = same.filter(p => !tails.includes(p) && p.kind === 'box' && p.sy/hd.sy < .25);
+    big.skip = true; const low = one ? rel(one)[1] - one.sy/hd.sy*.5 : rel(big)[1] - big.sy/hd.sy*.5 - (tails.length ? .08 : .35), put = (s, col = big, hang) => { for(let k = 0; k < s.p.length; k += 3){ s.p[k] = c.x + s.p[k]*hd.sx; s.p[k + 1] = c.y + s.p[k + 1]*hd.sy; s.p[k + 2] = c.z + s.p[k + 2]*hd.sz; } smooth(s); x.emit(s, I4(), hd.bone, col.c0, col.c1, {head:x.head}); };
+    if(one) one.skip = true; const seg = LOD ? 8 : 22, rows = LOD ? [0, .3, .7, 1] : [0, .1, .24, .4, .56, .72, .86, .95, 1], s = S(), top = -.1, blunt = tails.length && !one ? .55 : .1;
+    for(const u of rows){ const y = top + (low - top)*u, jaw = Math.max(0, 1 - Math.pow(Math.max(0, -y - .1)/1.25, 2)), t = Math.max(0, Math.min(1, (-y - .55)/(-low - .55))), w = (1.05*(1 - Math.pow(t, 1.7)*(1 - blunt)))*(u === 0 ? .96 : 1), d = (.62 - .3*t)*(u === 1 ? .5 : 1), dz = .42 + .2*t; for(let j = 0; j < seg; j++){ const a = j/seg*Math.PI*2, sx = Math.sin(a), cz = Math.cos(a), lock = LOD ? 1 : 1 + (j % 2 ? -.045 : .045)*(.4 + u), up = u < .3 ? (1 - u/.3)*.42*Math.pow(Math.abs(sx), 3) : 0; push(s, [sx*w*(u === 1 ? .6 : 1)*lock, y + up + (LOD || u < .6 ? 0 : (j % 2 ? .05 : -.05)*u), dz + cz*d*lock], [0, 0, 0]); } }
+    for(let k = 0; k + 1 < rows.length; k++) for(let j = 0; j < seg; j++){ const q = (j + 1) % seg, a = k*seg, b = a + seg; s.i.push(a + j, b + q, a + q, a + j, b + j, b + q); } const f = (rows.length - 1)*seg, m = push(s, [0, low - .06, .62], [0, 0, 0]), n = push(s, [0, top, .42], [0, 0, 0]); for(let j = 0; j < seg; j++){ const q = (j + 1) % seg; s.i.push(m, f + q, f + j, n, j, q); } outward(s); put(s);
+    for(const p of two){ p.skip = true; const [a, b] = rel(p), h = p.sy/hd.sy, y0 = b + h*.5 + .1, y1 = b - h*.5, N = LOD ? 2 : 5; for(let k = 0; k < N; k++){ const u = k/(N - 1), r = .19*(1 - .5*u); put(moved(ball(r*1.05, (y0 - y1)/N*.68, r, 1), a + (k % 2 ? .035 : -.035), y0 + (y1 - y0)*u, .9 + .05*Math.sin(u*3))); } }
+    for(const p of tashes){ p.skip = true; } if(!LOD || tashes.length) for(const sg of [-1, 1]){ const t = moved(ball(.34, .13, .17, LOD ? 0 : 2, q => [q[0], q[1] - Math.pow(Math.max(0, q[0]*sg + .1), 2)*.55, q[2] - Math.pow(Math.max(0, q[0]*sg + .1), 2)*.6]), .26*sg, -.24, 1.02, 0, 0, -.12*sg); put(t, {c0:mul(big.c0, 1.12), c1:mul(big.c1, 1.12)}); }
   }
 
   function bladeEnd(p, parts){ // where a blade's point goes: away from the grip, unless another piece carries on from there

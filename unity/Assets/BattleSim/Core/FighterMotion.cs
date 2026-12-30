@@ -34,7 +34,7 @@ namespace BattleSim.Core
         readonly Random rnd;
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow;
-        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6];
+        readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8];
         readonly Pose eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
@@ -54,7 +54,7 @@ namespace BattleSim.Core
             root = P("root"); body = P("body"); head = P("headB"); eyes = P("eyes"); blinkIn = 1 + rnd.NextDouble() * 4; legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
-            for (int i = 0; i < 6; i++) seg[i] = P("seg" + i);
+            for (int i = 0; i < 6; i++) seg[i] = P("seg" + i); for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
             headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
@@ -467,7 +467,7 @@ namespace BattleSim.Core
         void Beast(Fighter f, double dt)
         {
             double u = 1 - atk, z = atk > 0 ? Pulse(u) : 0, s = Sin(phase), g = phase, sp = special > 0 ? Sin(special * Math.PI) : 0, a, fl; bool fight = f != null, moving = m > .5;
-            void Six(double q, double wide) { double w = m * Sin(phase * q) * wide; for (int i = 0; i < 4; i++) leg[i].RY += (float)w; body.Y += (float)(m * Math.Abs(Sin(phase * q)) * .025 + (1 - m) * Sin(idle * 1.6) * .01); a = w; }
+            void Six(double q, double wide) { double w = m * Sin(phase * q) * wide; double up = m * wide * .75, c = Math.Cos(phase * q); for (int i = 0; i < 4; i++) { leg[i].RY += (float)w; if (i % 2 == 0) leg[i].RZ -= (float)(up * Math.Max(0, c)); else leg[i].RZ += (float)(up * Math.Max(0, -c)); } body.Y += (float)(m * Math.Abs(Sin(phase * q)) * .025 + (1 - m) * Sin(idle * 1.6) * .01); a = w; }
             void Four(double wide, double lag) { for (int i = 0; i < 4; i++) leg[i].RX = (float)(m * Sin(phase + (i % 2 == 1 ? 0 : Math.PI) + (i > 1 ? lag : 0)) * wide); }
             body.RX += (float)(-.1 * Hit); a = 0; tail.RX += (float)(m * (.3 + Sin(g * 2) * .12) + z * .4); tail.RZ += (float)((1 - m) * Sin(idle * 2.1) * .28 + m * Sin(g) * .12);
             switch (k)
@@ -496,13 +496,15 @@ namespace BattleSim.Core
                 {
                     bool mo = f != null && f.Molted; Six(1.5, .4); headP.RX = (float)(z * .4 + Sin(idle * 1.1) * .05); seg[0].Off = mo; wingL.Off = wingR.Off = !mo; if (mo) { fl = Sin(buzz += dt * (moving ? 45 : 5)) * (moving ? .3 : .04); wingL.RZ = (float)-fl; wingR.RZ = (float)fl; } return;
                 }
-                case "ant": case "queen": Six(k == "ant" ? 1.6 : 1.1, .42); wingL.RY = wingR.RY = (float)-a; headP.RX = (float)(k == "ant" ? z * .4 : Sin(idle * 1.1) * .05); if (k == "ant") body.Z += (float)(.12 * z); else body.SZ *= (float)(1 + .14 * Math.Max(z, sp)); return;
-                case "beetle": Six(1.5, .38); wingL.RY = wingR.RY = (float)-a; headP.RX = (float)(-z * .75 + .18 * wind + Sin(idle * .9) * .04); body.RX -= (float)(z * .12); body.Z += (float)(.12 * z); return;
+                case "ant": case "queen": Six(k == "ant" ? 1.6 : 1.1, .42); wingL.RY = wingR.RY = (float)-a; wingL.RZ -= (float)(m * .3 * Math.Max(0, -Math.Cos(phase * (k == "queen" ? 1.1 : k == "ant" ? 1.6 : 1.5)))); wingR.RZ += (float)(m * .3 * Math.Max(0, Math.Cos(phase * (k == "queen" ? 1.1 : k == "ant" ? 1.6 : 1.5)))); headP.RX = (float)(k == "ant" ? z * .4 : Sin(idle * 1.1) * .05); if (k == "ant") body.Z += (float)(.12 * z); else body.SZ *= (float)(1 + .14 * Math.Max(z, sp)); return;
+                case "beetle": Six(1.5, .38); wingL.RY = wingR.RY = (float)-a; wingL.RZ -= (float)(m * .3 * Math.Max(0, -Math.Cos(phase * (k == "queen" ? 1.1 : k == "ant" ? 1.6 : 1.5)))); wingR.RZ += (float)(m * .3 * Math.Max(0, Math.Cos(phase * (k == "queen" ? 1.1 : k == "ant" ? 1.6 : 1.5)))); headP.RX = (float)(-z * .75 + .18 * wind + Sin(idle * .9) * .04); body.RX -= (float)(z * .12); body.Z += (float)(.12 * z); return;
                 case "drakeling": case "dragon":
                     fl = Sin(wing += dt * (fight ? (k == "dragon" ? 4.5 : 9) : 2)) * (fight ? .5 : .15); wingL.RZ = (float)(-.25 - fl * (1 - z) + z * .15); wingR.RZ = (float)(.25 + fl * (1 - z) - z * .15); leg[0].RX = leg[1].RX = -.4f; leg[2].RX = leg[3].RX = .8f; headP.RX = (float)(z * .6 - .3 * wind + Sin(idle) * .06); body.Y += (float)(-fl * .12); body.RX += (float)(.12 * m - z * .18); return;
                 case "griffin":
                     fl = Sin(wing += dt * (fight ? 6 : 2)) * (fight ? .45 : .15); wingL.RZ = (float)(-.35 - fl + sp * .7); wingR.RZ = (float)(.35 + fl - sp * .7); leg[0].RX = leg[1].RX = (float)(.55 - sp * 1.1); leg[2].RX = leg[3].RX = -.5f; headP.RX = (float)(z * .6 - .2 * wind + Sin(idle) * .06); body.Y += (float)(-fl * .12); body.RX += (float)(.1 * m); return;
-                case "kraken": for (int i = 0; i < 4; i++) leg[i].RX = (float)(m * Sin(phase * .9 + i * Math.PI / 2) * .35 + (1 - m) * Sin(idle * 1.1 + i) * .1 - (i < 2 ? .9 * Math.Max(z, sp) : 0)); headP.RX = (float)(z * .35 + Sin(idle) * .05); body.Y += (float)(Sin(idle * 1.3) * .05); body.SY *= (float)(1 + Sin(idle * 1.3) * .02); return;
+                case "kraken":
+                    for (int i = 0; i < 4; i++) { leg[i].RX = (float)(-m * Math.Max(0, Sin(phase * .9 + i * Math.PI / 2)) * .32 - (1 - m) * (.5 + .5 * Sin(idle * 1.1 + i)) * .08 - (i < 2 ? .9 * Math.Max(z, sp) + .25 * wind : 0)); leg[i].RZ += (float)(m * Math.Cos(phase * .9 + i * Math.PI / 2) * .12); }
+                    for (int i = 0; i < 8; i++) { double w = Sin(idle * 1.5 + i * 1.9), n = Sin(phase * .9 + i * Math.PI / 2 - 1); tip[i].RX += (float)(-.1 * Math.Abs(w) - .12 * w - m * .3 * Math.Max(0, n) + (i < 2 ? .7 * z - .5 * wind : 0)); tip[i].RY += (float)(Sin(idle * 1.15 + i * 2.3) * .3 + m * Math.Cos(phase * .9 + i) * .15); } headP.RX = (float)(z * .35 + Sin(idle) * .05); body.Y += (float)(Sin(idle * 1.3) * .05); body.SY *= (float)(1 + Sin(idle * 1.3) * .02); return;
                 case "basilisk": Legs(dt); body.RY += (float)(m * Sin(phase) * -.09 + z * (blow % 2 == 0 ? .14 : -.14)); body.Z += (float)(.2 * z - .08 * wind); headP.RX = (float)(z * .5 - sp * .6 - .2 * wind + Sin(idle) * .05); headP.RY = (float)(m * Sin(phase) * .16 + look * (1 - guard)); return;
                 case "sandworm":
                     for (int i = 0; i < 4; i++) { leg[i].RY = (float)(Sin(idle * 1.4 + phase - i * .9) * .14); leg[i].RX = (float)((-z * .12 + wind * .05) * i); }
