@@ -61,12 +61,12 @@ float3 BsTurf(float3 a, float2 p, float eye)
 // the shadows of clouds that drift over the field: how much of the sun is left
 float BsClouds(float2 p, float t) { float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }
 
-// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf (laid by BsTurf); n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
+// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf (laid by BsTurf), 5 jelly, 6 ice and crystal: light goes through both; n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
 float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float flash)
 {
     if (abs(kind - 3.0) < 0.5) return a;
     if (dot(n, v) < -0.2) n = -n; // the inside of a robe
-    float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a);
+    float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a), clear = step(4.5, kind) * (1.0 - coat.a);
     a = lerp(a * (1.0 - 0.16 * metal), BsProp(coat.rgb) * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn), groundC = lerp(float3(0.30, 0.26, 0.24), BsLinear(_BsGround.rgb), _BsLookOn), sunC = lerp(float3(1.11, 1.02, 0.86), BsLinear(_BsSun.rgb) * 1.25, _BsLookOn);
     float up = n.y * 0.5 + 0.5, lam = smoothstep(-0.35, 0.95, dot(n, l)) * lerp(0.35, 1.0, sh);
@@ -76,6 +76,10 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     float hl = saturate(dot(n, normalize(l + v)));
     c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh + a * 0.25 * up * up) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
     c = lerp(c, a * 1.5, glow * 0.85);
+    float edge = 1.0 - saturate(abs(dot(n, v))), far = saturate(0.5 - 0.5 * dot(n, l)); // clear: deep in the middle, light at the thin edges and on the side away from the sun, where it comes out again; a wet glint
+    float cut = step(5.5, kind), spark = 0.5 + 0.5 * sin(dot(n, v) * 13.0 + dot(n, float3(7.0, 11.0, 5.0))); // each face of a crystal shines in its own way and changes as he turns
+    float3 thin = a + (1.0 - a) * (0.2 + 0.15 * cut), through = c * (0.74 + 0.3 * edge) + thin * (edge * edge * 0.8 + far * far * 0.75 * (0.4 + 0.6 * sh)) + smoothstep(0.988, 0.996, hl) * float3(1.0, 0.98, 0.92) * 0.7 * sh * (1.0 - cut);
+    c = lerp(c, through * (1.0 + cut * (spark - 0.6) * 0.42) + cut * thin * spark * spark * 0.22, clear);
     return c * (1 + flash * 0.55) + float3(0.2, 0.18, 0.13) * flash; // brighter, but of his own colour
 }
 

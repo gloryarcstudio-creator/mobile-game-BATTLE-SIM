@@ -86,7 +86,7 @@ Shader "BattleSim/LowPoly"
             #else
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
-                if (i.world.w > 3.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, GetCameraPositionWS()));
+                if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, GetCameraPositionWS()));
                 float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash);
                 if (abs(i.world.w - 3.0) < 0.5) return half4(BsSky(c), 1);
             #endif
@@ -212,7 +212,7 @@ Shader "BattleSim/LowPoly"
                 float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool)), i.world.xyz, v, l, _Time.y, _Pool, i.colour.a);
             #else
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
-                if (i.world.w > 3.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
+                if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
                 float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash);
                 if (abs(i.world.w - 3.0) < 0.5) return fixed4(BsSky(c), 1);
             #endif

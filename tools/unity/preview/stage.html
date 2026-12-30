@@ -18,13 +18,14 @@ float noise(vec2 p){vec2 i=floor(p),u=p-i;u=u*u*(3.-2.*u);return mix(mix(hash(i)
 vec3 turf(vec3 a,vec2 p,float eye){float near=1.-clamp((eye-22.)/50.,0.,1.),wide=noise(p*.85+3.7);p+=vec2(sin(p.y*1.9+wide*5.),sin(p.x*1.6-wide*4.))*.1;float fine=noise(vec2(p.x*.8+p.y*.6,(p.y*.8-p.x*.6)*.42)*6.3),low=noise(vec2((p.x*.45-p.y*.89)*.45,p.x*.89+p.y*.45)*5.7+9.);a*=1.+(wide-.5)*.18+(smoothstep(.5,.85,fine)*.12-smoothstep(.5,.85,low)*.1)*near;return mix(a,a*vec3(1.12,1.02,.7),smoothstep(.62,.85,wide)*.5*clamp((a.g-max(a.r,a.b))*6.,0.,1.));}
 float clouds(vec2 p){vec2 q=p*.05+vec2(t*.022,t*.009);return 1.-.5*smoothstep(.5,.72,noise(q)*.7+noise(q*2.3+5.)*.3);}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
-void main(){vec3 n=normalize(vn),v=normalize(cameraPosition-vw);if(dot(n,v)<-.2)n=-n;vec3 a=lin(vc)*lin(tint);float ao=vd.x,k=vd.y,sh=getShadowMask()*clouds(vw.xz);if(k>3.5)a=turf(a,vw.xz,distance(cameraPosition,vw));
+void main(){vec3 n=normalize(vn),v=normalize(cameraPosition-vw);if(dot(n,v)<-.2)n=-n;vec3 a=lin(vc)*lin(tint);float ao=vd.x,k=vd.y,sh=getShadowMask()*clouds(vw.xz);if(abs(k-4.)<.5)a=turf(a,vw.xz,distance(cameraPosition,vw));
  float nl=dot(n,L),lam=smoothstep(-.35,.95,nl)*mix(.35,1.,sh);float up=n.y*.5+.5;
  vec3 sky=mix(gndC,skyC,up);
  vec3 c=a*(sky*mix(.35,1.,ao)+sunC*lam*mix(.6,1.,ao));
  float rim=pow(1.-max(dot(n,v),0.),3.)*(.35+.65*up);c+=rim*.22*mix(a,vec3(.75,.88,1.),.55)*ao;
  float met=step(.5,k)*step(k,1.5),glow=step(1.5,k)*step(k,2.5);vec3 h=normalize(L+v);
  c+=met*(pow(max(dot(n,h),0.),38.)*vec3(1.,.96,.86)*.9*sh+a*.25*up*up)+(1.-met)*pow(max(dot(n,h),0.),14.)*.06;c=mix(c,a*1.5,glow*.85);
+ float clr=step(4.5,k),edge=1.-clamp(abs(dot(n,v)),0.,1.),off=clamp(.5-.5*nl,0.,1.);float cut=step(5.5,k),spark=.5+.5*sin(dot(n,v)*13.+dot(n,vec3(7.,11.,5.)));vec3 thin=a+(1.-a)*(.2+.15*cut),thr=c*(.74+.3*edge)+thin*(edge*edge*.8+off*off*.75*(.4+.6*sh))+smoothstep(.988,.996,dot(n,h))*vec3(1.,.98,.92)*.7*sh*(1.-cut);c=mix(c,thr*(1.+cut*(spark-.6)*.42)+cut*thin*spark*spark*.22,clr);
  c=c*(1.+hit*.55)+vec3(.2,.18,.13)*hit;
  c=mix(c,haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));if(abs(k-3.)<.5)c=a;
  gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),1.);}`;

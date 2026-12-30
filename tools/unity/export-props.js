@@ -7,7 +7,9 @@ const [,, proto, outDir, only] = process.argv;
 function make(id){ // runs in the page
   const {THEMES, part, pivot, ruinParts, GEO, look} = window.__mdl, T = look(id), true_ = Math.random; let h = 7; for(const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   const dice = n => { let a = (h + n*7919) >>> 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; };
-  const rand = (a, b) => a + Math.random()*(b - a), leaf = () => T.leaves[Math.random()*T.leaves.length | 0], out = [], put = (name, build, o) => { const g = new THREE.Group(); build(g); const m = ModelKit.prop(g, Object.assign({look:T}, o)); if(m.tris) out.push([name, m]); };
+  const rand = (a, b) => a + Math.random()*(b - a), leaf = () => T.leaves[Math.random()*T.leaves.length | 0], out = [], put = (name, build, o) => { const g = new THREE.Group(); build(g); const m = ModelKit.prop(g, Object.assign({look:T}, o)); if(!m.tris) return;
+    if((id === 'jelly' || id === 'crystal') && !name.startsWith('patch')) m.mesh.k.forEach((k, i) => { const c = m.mesh.c[i], r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255; if(!k && (id === 'jelly' ? Math.max(r, g, b) - Math.min(r, g, b) > 70 : b > g + 45 && b > r + 10)) m.mesh.k[i] = id === 'jelly' ? 5 : 6; }); // jelly hills and crystal spires let light through
+    out.push([name, m]); };
   const plainTree = (t, k) => { const s = 1; // a leafy tree: a trunk with a fork, a crown of three to five big clumps
     if(k % 3 === 2){ // a poplar-like slender one
       part(t, GEO.cyl, T.trunk, .2*s, 1.7*s, .2*s, 0, .85*s, 0); const w = rand(.85, 1); [[1.75, .95], [2.65, .86], [3.45, .62]].forEach(([y, r]) => part(t, GEO.ico, leaf(), r*w, r*.92, r*w, rand(-.1, .1), y, rand(-.1, .1)).rotation.y = rand(0, 3)); return; }
