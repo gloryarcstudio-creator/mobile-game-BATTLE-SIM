@@ -134,6 +134,19 @@ namespace BattleSim.Tests
             }
         }
 
+        [Test]
+        public void CloaksStreamAtARunAndHangAtRest()
+        {
+            foreach (var k in new[] { "chief", "banner", "ranger", "storm", "alpha", "titan", "blackknight", "changeling", "duelist" })
+            {
+                var m = models[k]; int c = m.Find("cape"); Assert.That(c, Is.GreaterThan(0), k + " wears a cloak");
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double run = 0;
+                for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); run = Math.Max(run, mo.Bones[c].RX); }
+                var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 300; i++) { still.Step(null, 1 / 60.0); if (i > 120) { low = Math.Min(low, still.Bones[c].RX); high = Math.Max(high, still.Bones[c].RX); } }
+                TestContext.WriteLine($"{k}: {run:0.00} at a run, {low:0.00} to {high:0.00} at rest"); if (k != "banner") Assert.That(run, Is.InRange(.2, 1.3), k); // the banner walks behind the others, alone he stands Assert.That(low, Is.GreaterThan(-.06), k); Assert.That(high, Is.LessThan(.15), k);
+            }
+        }
+
         /// <summary>How far the farthest bone is from where he stands, in the model's own metres.</summary>
         static double Reach(ModelData m, FighterMotion mo, bool rest)
         {

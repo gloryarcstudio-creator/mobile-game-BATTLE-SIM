@@ -35,11 +35,12 @@ namespace BattleSim.Core
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow;
         readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], tip = new Pose[8];
-        readonly Pose eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
+        readonly Pose cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
         double? lx, lz;
+        double blown, blownV, swayed, swayedV; // how far a cloak has been carried back and aside, and how fast it goes on
         int blow;
         bool dead, wolf;
         double fallBack = 1, fallRoll, fallTwist, fallV, fall;
@@ -55,7 +56,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) seg[i] = P("seg" + i); for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance");
+            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -102,12 +103,13 @@ namespace BattleSim.Core
         {
             dt = Clamp(dt, 0, .1);
             Rest();
-            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Look(null, dt, false); return; }
             Follow(f, dt);
-            if (dead) { Fall(f, dt); Look(f, dt, false); return; }
+            if (dead) { Fall(f, dt); Drape(dt, 0, 0); Look(f, dt, false); return; }
             Stand(f, dt);
             if (won) Cheer(dt);
             State(f, dt);
+            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -body.RY * .5 - body.RZ);
             Look(f, dt, won);
         }
 
@@ -136,6 +138,15 @@ namespace BattleSim.Core
             Open = (float)To(Open, to, dt, rate);
             bool still = f != null && (dead || f.IceT > 0 || f.StoneT > 0); double lid = still ? 1 : 1 - .92 * Sin(blink * Math.PI), y = Math.Max(.08, Math.Min(Open, Open * lid));
             eyes.SY *= (float)y; double wide = 1 + .12 * (1 - Clamp(y)) + .3 * Math.Max(0, Open - 1); eyes.SX *= (float)wide;
+        }
+
+        /// <summary>A cloak hangs on a spring: it streams back at a run, swings on when he stops or turns, and stirs in the wind.</summary>
+        void Drape(double dt, double back, double side)
+        {
+            if (cape == none) return;
+            back = Math.Min(.8, back + Sin(idle * 1.4) * .025 + m * Sin(idle * 9.5) * .05); side += Sin(idle * .9 + 1) * .03 + m * Sin(phase) * .07;
+            for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); blownV += ((back - blown) * 70 - blownV * 8) * h; blown += blownV * h; swayedV += ((side - swayed) * 60 - swayedV * 7) * h; swayed += swayedV * h; }
+            cape.RX += (float)Clamp(blown, -.04, 1.3); cape.RZ += (float)Clamp(swayed, -.5, .5); cape.SY *= (float)(1 + .05 * Clamp(blown));
         }
 
         static double BlowTime(Fighter f) => Math.Min(.45, Math.Max(.26, f.Def.Cooldown * .55));
@@ -207,6 +218,8 @@ namespace BattleSim.Core
             // a fighting stance: one foot forward, a little crouched
             double st = guard * (1 - m);
             legL.RX -= (float)(.30 * st); kneeL.RX += (float)(.34 * st); legR.RX += (float)(.20 * st); kneeR.RX += (float)(.26 * st); body.Y -= (float)(.03 * st); body.RX += (float)(.05 * st);
+            // waiting, he shifts his weight from foot to foot; the feet stay where they are
+            { double w = (1 - m) * (1 - .7 * guard) * Math.Max(-1, Math.Min(1, Sin(idle * .55) * 1.8)); body.X += (float)(.035 * w); body.RZ -= (float)(.035 * w); legL.RZ += (float)(.035 * w); legR.RZ += (float)(.035 * w); (w > 0 ? kneeL : kneeR).RX += (float)(.16 * Math.Abs(w)); (w > 0 ? legL : legR).RX -= (float)(.08 * Math.Abs(w)); body.RY += (float)(.05 * w); }
             // arms at ease: they swing against the legs, bent at a run
             double bend = .28 + .6 * m + .15 * st;
             Arm(armL, elbL, -.12 - .3 * m - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m + sw * .8, bend);
@@ -217,7 +230,7 @@ namespace BattleSim.Core
             if (bow != none) bow.RX = -(armL.RX + elbL.RX) - body.RX; // a bow stands upright
             if (Hit > 0) // a flinch away from the blow
             {
-                double h = Sin(Clamp(Hit) * Math.PI / 2) * .9; body.RX += (float)(hitZ * .30 * h); body.RZ -= (float)(hitX * .26 * h); head.RX += (float)(hitZ * .3 * h); armL.RZ -= (float)(.25 * h); if (atk <= 0) armR.RZ += (float)(.2 * h); kneeL.RX += (float)(.2 * h); kneeR.RX += (float)(.2 * h); body.Y -= (float)(.03 * h);
+                double h = Sin(Clamp(Hit) * Math.PI / 2) * .9; body.RX += (float)(hitZ * .30 * h); body.RZ -= (float)(hitX * .26 * h); body.RY += (float)((hitX + .25 * (blow % 2 == 0 ? 1 : -1)) * .3 * h); { var foot = hitX > 0 ? legR : legL; var bent = hitX > 0 ? kneeR : kneeL; foot.RX -= (float)(hitZ * .42 * h); bent.RX += (float)(.3 * h); } head.RX += (float)(hitZ * .3 * h); armL.RZ -= (float)(.25 * h); if (atk <= 0) armR.RZ += (float)(.2 * h); kneeL.RX += (float)(.2 * h); kneeR.RX += (float)(.2 * h); body.Y -= (float)(.03 * h);
             }
         }
 
