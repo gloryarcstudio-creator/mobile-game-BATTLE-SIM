@@ -124,7 +124,8 @@ namespace BattleSim.Core
             {
                 case "spear": case "angler": case "spire": case "bamboo": case "triton": case "wasp": case "mosquito": case "rider": return Cut.Thrust;
                 case "werewolf": case "griffin": case "harpy": return Cut.Claws;
-                                case "stag": case "kraken": return Cut.Across;
+                case "kraken": return Cut.Across;
+                case "stag": return f.Blows % 2 == 0 ? Cut.Up : Cut.Across; // tossed up, or swept aside: as FighterMotion.Beast moves
                 case "ghost": case "iron": case "bouncer": case "icegolem": case "walker": case "ant": case "beetle": case "cicada": case "sandworm": case "basilisk": case "hound": case "devourer": case "slime": case "slimelet": case "jking": case "droplet": case "mimic": case "studen": case "pdragon": case "boa": case "turtle": case "toffee": case "tort": return Cut.None;
                 default:
                     switch (Swings.Of(f.Def.Id, f.Blows)) { case Swing.Across: return Cut.Across; case Swing.Back: return Cut.Back; case Swing.Up: return Cut.Up; case Swing.Stab: return Cut.Thrust; case Swing.Rake: return Cut.Claws; case Swing.Twirl: return Cut.Round; case Swing.Punch: return Cut.None; default: return Cut.Down; }

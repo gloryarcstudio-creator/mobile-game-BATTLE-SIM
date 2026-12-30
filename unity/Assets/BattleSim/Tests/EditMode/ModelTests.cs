@@ -148,7 +148,7 @@ namespace BattleSim.Tests
         [Test]
         public void TheBowstringGoesWithTheHand()
         {
-            foreach (var id in new[] { "archer", "ranger", "hawkeye", "were" })
+            foreach (var id in new[] { "archer", "ranger", "hawkeye", "were", "steppe" })
             {
                 var m = models[id]; int cord = m.Find("string"), nock = m.Find("nock"); Assert.That(Math.Min(cord, nock), Is.GreaterThan(0), id); double rest = m.Bones[cord].Pos[2];
                 var b = new Battle(data, 4); b.Add(new Placement(id, 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); double most = 0, last = 0; int shots = 0, bare = 0, was = f.Blows;
@@ -159,6 +159,27 @@ namespace BattleSim.Tests
                 }
                 TestContext.WriteLine($"{id}: drawn {most:0.00}, {shots} shots with the string drawn, {bare} arrows gone"); Assert.That(most, Is.InRange(.25, .6), id); Assert.That(shots, Is.GreaterThan(1), id); Assert.That(bare, Is.GreaterThanOrEqualTo(shots), id);
             }
+        }
+
+        [Test]
+        public void BeastsStrikeInMoreWaysThanOne()
+        {
+            var bad = new List<string>();
+            foreach (var id in new[] { "stag", "hound", "beast", "beetle", "wasp", "cicada", "griffin", "kraken", "sandworm", "basilisk", "slime" })
+            {
+                var m = models[id]; var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 2)); b.Add(new Placement("treant", 1, 0, -2)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2);
+                var ways = new Dictionary<int, double[]>(); double most = 0; float[] was = null; int head = Math.Max(m.Find("headP"), m.Find("body"));
+                for (int i = 0; i < 60 * 14 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); var h = mo.Bones[head]; var now = new float[4]; FighterMotion.Turn(h.RX, h.RY, h.RZ, out now[0], out now[1], out now[2], out now[3]);
+                    if (was != null && f.Y < .05 && f.IceT <= 0) { double d = 0; for (int a = 0; a < 4; a++) d += now[a] * was[a]; most = Math.Max(most, 2 * Math.Acos(Math.Min(1, Math.Abs(d)))); } was = now;
+                    if (mo.Swung > .1 && mo.Swung < .3) { int way = f.Blows % 6; if (!ways.TryGetValue(way, out var w)) ways[way] = w = new double[7]; int k = 0; foreach (var n in new[] { "headP", "body", "leg0", "leg1" }) { int at = m.Find(n); if (at < 0) continue; var p = mo.Bones[at]; if (k < 6) { w[k++] += p.RX; w[k++] += p.RY + p.Y - m.Bones[at].Pos[1]; } } w[6]++; }
+                }
+                foreach (var w in ways.Values) for (int k = 0; k < 6; k++) w[k] /= w[6];
+                double apart = 0; foreach (var x in ways.Values) foreach (var y in ways.Values) { double d = 0; for (int k = 0; k < 6; k++) d += Math.Abs(x[k] - y[k]); apart = Math.Max(apart, d); }
+                TestContext.WriteLine($"{id}: {ways.Count} kinds, {apart:0.00} apart, turns {most:0.00}"); if (ways.Count < 2 || apart < .15 || most > .85) bad.Add($"{id}: {ways.Count} kinds, {apart:0.00} apart, turns {most:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
         }
 
         [Test]
