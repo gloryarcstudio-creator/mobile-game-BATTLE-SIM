@@ -19,7 +19,7 @@ namespace BattleSim.Core
         // people's own colours: from fair to dark
         static readonly int[] Fair = { 0xf4c9a3, 0xf1c39b, 0xe9b58a, 0xd9a077 }, Folk = { 0xf4c9a3, 0xf1c39b, 0xf1c39b, 0xe3ad80, 0xc98f63, 0x9c6945, 0x74492f }, Sunny = { 0xe0b878, 0xc98b5a, 0xa8703f, 0x85552f },
             Locks = { 0x2b1c14, 0x4a2f1e, 0x6b4226, 0x8a5a3b, 0xb8642c, 0xd9a441, 0x9c948a }, Pale = { 0xf6e2a8, 0xeedb9a, 0xdfe4ee, 0xc9743a, 0x6a4a34 }, Beards = { 0xc8602a, 0x7a4a28, 0x3a2820, 0xd9a441, 0xd8d2c6, 0x9a8f86 },
-            Coats = { 0x7a4a2a, 0x3a2a22, 0xa8743e, 0x8d8780, 0xc9a878, 0x5a3420 };
+            Coats = { 0x7a4a2a, 0x46342a, 0xa8743e, 0x8d8780, 0xc9a878, 0x5a3420 };
         /// <summary>Engines and those whose colour is their sign.</summary>
         static readonly HashSet<string> Same = new HashSet<string> { "catapult", "ballista", "jking", "slime", "slimelet", "droplet", "mimic", "studen", "pdragon", "tort" };
 

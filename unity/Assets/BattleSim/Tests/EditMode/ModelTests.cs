@@ -278,7 +278,7 @@ namespace BattleSim.Tests
         [Test]
         public void TailsSwing()
         {
-            foreach (var k in new[] { "darter", "varan", "snaketooth", "chameleon", "scale", "flamepriest", "firetail", "spike", "imp", "changeling", "devourer", "skunk", "wolverine", "basilisk", "griffin", "dragon" })
+            foreach (var k in new[] { "darter", "varan", "snaketooth", "chameleon", "scale", "flamepriest", "firetail", "spike", "imp", "changeling", "devourer", "skunk", "wolverine", "basilisk", "griffin", "dragon", "hound" })
             {
                 var m = models[k]; var t = new[] { m.Find("tl0"), m.Find("tl1"), m.Find("tl2") }; Assert.That(t.Min(), Is.GreaterThan(0), k + " has a tail");
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double left = 9, right = -9, jump = 0, was = double.NaN;
@@ -286,6 +286,18 @@ namespace BattleSim.Tests
                 var still = new FighterMotion(m, k, 3); double low = 9, high = -9; for (int i = 0; i < 400; i++) { still.Step(null, 1 / 60.0); double y = still.Bones[t[0]].RY + still.Bones[t[1]].RY + still.Bones[t[2]].RY; low = Math.Min(low, y); high = Math.Max(high, y); }
                 TestContext.WriteLine($"{k}: {left:0.00} to {right:0.00} at a run, jump {jump:0.00}, {low:0.00} to {high:0.00} at rest"); Assert.That(right - left, Is.GreaterThan(.1), k); Assert.That(jump, Is.LessThan(.25), k); Assert.That(high - low, Is.InRange(.15, 2.4), k); // more when he tries a blow to pass the time
             }
+        }
+
+        /// <summary>A hound wags and pants while he waits, lays his ears back at a run and bites with his jaw.</summary>
+        [Test]
+        public void HoundsWagAndPant()
+        {
+            var m = models["hound"]; int jaw = m.Find("jaw"), ear = m.Find("earL"), tail = m.Find("tl0"); Assert.That(new[] { jaw, ear, tail }.Min(), Is.GreaterThan(0));
+            var calm = new FighterMotion(m, "hound", 3); double side = 0, pant = 0, was = 0; int swings = 0; for (int i = 0; i < 900; i++) { calm.Step(null, 1 / 60.0); double y = calm.Bones[tail].RY; side = Math.Max(side, Math.Abs(y)); if (y * was < 0) swings++; if (y != 0) was = y; pant = Math.Max(pant, calm.Bones[jaw].RX); }
+            Assert.That(side, Is.InRange(.25, 1), "wags"); Assert.That(swings, Is.GreaterThan(12)); Assert.That(pant, Is.InRange(.1, .5), "pants");
+            var b = new Battle(data, 5); b.Add(new Placement("hound", 0, 0, 12)); b.Add(new Placement("shield", 1, 0, -12)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, "hound", 3); double back = 0, bite = 0, jump = 0, e0 = double.NaN;
+            for (int i = 0; i < 600 && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double e = mo.Bones[ear].RX; if (!double.IsNaN(e0)) jump = Math.Max(jump, Math.Abs(e - e0)); e0 = e; back = Math.Min(back, e); bite = Math.Max(bite, mo.Bones[jaw].RX); }
+            TestContext.WriteLine($"tail {side:0.00}, {swings} swings, pant {pant:0.00}, ears {back:0.00}, jump {jump:0.00}, bite {bite:0.00}"); Assert.That(back, Is.LessThan(-.5)); Assert.That(bite, Is.GreaterThan(.45)); Assert.That(jump, Is.LessThan(.4));
         }
 
         /// <summary>The dragon folk's small wings beat together at a run and only breathe at rest.</summary>

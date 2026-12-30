@@ -165,11 +165,13 @@ namespace BattleSim.Core
         double wagT, wagV, wagS, wagSV, droop; // how far the tail has swung aside and how fast; droop: the turn that lays it along the legs
 
         /// <summary>A tail: it wags as he stands, swings against his steps, rises at a run and lags behind when he turns or strikes; its end comes last.</summary>
+        double glee;
         void Wag(Fighter f, double dt)
         {
             if (tl[0] == none) return;
             bool still = f != null && (f.IceT > 0 || f.StoneT > 0 || f.SleepT > 0); double e = dead ? Ease(Fallen) : 0;
             if (!still && !dead) wagT += dt * (1.9 + 1.2 * m);
+            if (k == "hound") { glee = To(glee, dead || still ? 0 : joyful ? 1 : f == null ? Clamp(Sin(wagT * .42) * 1.6) : m > .3 || atk > 0 ? .12 : .5, dt, 4); for (int i = 0; i < 3; i++) { tl[i].RY += (float)((.38 - .06 * i) * glee * Sin(wagT * 6.5 - i * .7)); if (i == 0) body.RY += (float)(.035 * glee * Sin(wagT * 6.5 + 1)); } if (f != null && f.FearT > 0) tl[0].RX -= 1.5f; } // a dog's tail says what he feels
             double want = dead ? 0 : still ? wagS : -(body.RY - spun) * .9 + (atk > 0 ? Sin(atk * Math.PI) * (blow % 2 == 0 ? .5 : -.5) : 0);
             for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); wagSV += ((want - wagS) * 55 - wagSV * 7) * h; wagS += wagSV * h; }
             double slow = (1 - m) * (1 - e), step = m * (1 - e), lift = m * Math.Min(.3, .06 + v * .05) + .35 * air + .12 * guard * (1 - m) - .1 * Hit; lift *= 1 - e;

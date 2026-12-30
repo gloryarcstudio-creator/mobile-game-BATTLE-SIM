@@ -64,10 +64,12 @@ namespace BattleSim.Core
         float[] kept;
 
         void Keep() { kept = kept ?? new float[Bones.Length * 9]; for (int i = 0, n = 0; i < Bones.Length; i++) { var p = Bones[i]; kept[n++] = p.X; kept[n++] = p.Y; kept[n++] = p.Z; kept[n++] = p.RX; kept[n++] = p.RY; kept[n++] = p.RZ; kept[n++] = p.SX; kept[n++] = p.SY; kept[n++] = p.SZ; } }
+        /// <summary>Bones with a motion of their own that never breaks off (faces, ears, tails, cloaks): it is laid on after the blend, so blending them too would count it twice.</summary>
+        static bool SelfMoved(string bone) => bone == "eyes" || bone == "mouth" || bone == "jaw" || bone == "smile" || bone == "beard" || bone == "cape" || bone == "earL" || bone == "earR" || bone == "nose1" || bone == "nose2" || bone == "vaneL" || bone == "vaneR" || bone.StartsWith("tl");
         void Mix(double share)
         {
             float a = (float)share, b = 1 - a;
-            for (int i = 0, n = 0; i < Bones.Length; i++) { var p = Bones[i]; p.X = p.X * a + kept[n++] * b; p.Y = p.Y * a + kept[n++] * b; p.Z = p.Z * a + kept[n++] * b; p.RX = p.RX * a + kept[n++] * b; p.RY = p.RY * a + kept[n++] * b; p.RZ = p.RZ * a + kept[n++] * b; p.SX = p.SX * a + kept[n++] * b; p.SY = p.SY * a + kept[n++] * b; p.SZ = p.SZ * a + kept[n++] * b; }
+            for (int i = 0, n = 0; i < Bones.Length; i++) { if (SelfMoved(Model.Bones[i].Name)) { n += 9; continue; } var p = Bones[i]; p.X = p.X * a + kept[n++] * b; p.Y = p.Y * a + kept[n++] * b; p.Z = p.Z * a + kept[n++] * b; p.RX = p.RX * a + kept[n++] * b; p.RY = p.RY * a + kept[n++] * b; p.RZ = p.RZ * a + kept[n++] * b; p.SX = p.SX * a + kept[n++] * b; p.SY = p.SY * a + kept[n++] * b; p.SZ = p.SZ * a + kept[n++] * b; }
         }
 
         void Knees(double q) { body.Y -= (float)(.085 * q); legL.RX -= (float)(.42 * q); legR.RX -= (float)(.42 * q); kneeL.RX += (float)(.84 * q); kneeR.RX += (float)(.84 * q); }
@@ -185,7 +187,7 @@ namespace BattleSim.Core
                 double u = t % 2.7, r = u < 1.5 ? Math.Pow(Sin(u / 1.5 * Math.PI), .8) : 0; for (int i = 0; i < 4; i++) { double paw = Sin(t * 10 + i * Math.PI) * .3; leg[i].RX += (float)(i < 2 ? -r * (.75 + paw) : r * .5); shin[i].RX += (float)(i < 2 ? r * (1.35 + paw) : 0); }
                 body.Y += (float)(r * .32 * (k == "stag" ? .8 : 1)); body.RX -= (float)(.52 * r); headP.RX -= (float)(.35 * r + .1 * Sin(t * 6) * (1 - r)); tail.RX += (float)(.4 * r); rider.RX += (float)(.42 * r); rider.RZ += (float)(Sin(t * 5) * .06); if (k != "steppe") lance.RX = (float)(-1.0 - .35 * r); else lance.RX -= (float)(.25 * r); return;
             }
-            if (k == "hound") { double u = t % 2.4, h = Ease(u / .3) * (1 - Ease((u - 1.6) / .3)), wg = Sin(t * 22); headP.RX = (float)(-.75 * h + .03 * h * wg); tail.RZ = (float)(wg * .6); tail.RX -= .3f; body.RY += (float)(wg * .05 * (1 - h)); root.Y += (float)(.1 * Math.Abs(Sin(t * 8)) * (1 - h)); return; }
+            if (k == "hound") { double u = t % 2.4, h = Ease(u / .3) * (1 - Ease((u - 1.6) / .3)), wg = Sin(t * 22); headP.RX = (float)(-.75 * h + .03 * h * wg);  root.Y += (float)(.1 * Math.Abs(Sin(t * 8)) * (1 - h)); return; }
             if (gait != null)
             {   // a great beast tosses its head and stamps
                 double u = t % 2.2, r = u < .9 ? Sin(u / .9 * Math.PI) : 0, st = u >= .9 && u < 1.15 ? Sin((u - .9) / .25 * Math.PI) : 0; for (int i = 0; i < 2; i++) { leg[i].RX -= (float)(.85 * r); shin[i].RX += (float)(1.0 * r); } body.RX -= (float)(.2 * r - .05 * st); body.Y += (float)(.17 * r - .05 * st); headP.RX -= (float)(.5 * r - .2 * st); headP.RZ += (float)(.12 * Sin(t * 4)); tail.RZ += (float)(.4 * Sin(t * 5)); wingL.RX -= (float)(.6 * r); return;
