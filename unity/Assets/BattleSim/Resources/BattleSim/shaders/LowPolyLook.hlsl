@@ -49,7 +49,7 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     float hl = saturate(dot(n, normalize(l + v)));
     c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh + a * 0.25 * up * up) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
     c = lerp(c, a * 1.5, glow * 0.85);
-    return lerp(c, float3(1.3, 1.2, 1.1), flash * 0.55);
+    return lerp(c, float3(1.3, 1.2, 1.1), flash * 0.38);
 }
 
 float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHaze.rgb), saturate((distance(world, eye) - _BsSpan.x) * _BsSpan.y)); }
@@ -68,7 +68,7 @@ float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float poo
     float shallow = 1.0 - smoothstep(0.0, 11.0, d);
     float3 c = deep * lerp(0.62, 0.9, smoothstep(-1.0, 1.0, a * 0.6 + b * 0.4)) * (0.55 + 0.5 * saturate(dot(n, l)));
     c = lerp(c, deep * 0.7 + float3(0.10, 0.24, 0.20), max(shallow * 0.75, pool * 0.2));
-    c += smoothstep(0.62, 0.80, sin(p.x * 0.55 + b * 1.1 + t * 0.25) * sin(p.y * 0.62 + a * 1.3 - t * 0.2)) * 0.10 * (skyC + 0.2) * (1.0 - shallow * 0.5);
+    c += smoothstep(0.62, 0.80, sin(p.x * 0.55 + b * 1.1 + t * 0.25) * sin(p.y * 0.62 + a * 1.3 - t * 0.2)) * 0.065 * (skyC + 0.2) * (1.0 - shallow * 0.5);
     float w = d + a * 0.35 + b * 0.2, ring = frac((w - t * 0.55) / 3.4);
     float foam = max(1.0 - smoothstep(0.35, 0.6, w), smoothstep(0.0, 0.05, ring) * (1.0 - smoothstep(0.10, 0.16, ring)) * (1.0 - smoothstep(2.0, 8.5, d)) * step(-0.35, b + a * 0.4) * 0.7);
     c = lerp(c, skyC * 1.05, pow(1.0 - saturate(dot(n, v)), 4.0) * 0.65);

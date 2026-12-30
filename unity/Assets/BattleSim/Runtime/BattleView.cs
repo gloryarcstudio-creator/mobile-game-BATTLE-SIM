@@ -1418,11 +1418,13 @@ namespace BattleSim
         Look look;
         readonly SceneryView scenery = new SceneryView();
         readonly CameraRig rig = new CameraRig();
+        readonly EffectsView fxs = new EffectsView();
 
         void SetLook(string id)
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
             Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f), new Color(.95f, .91f, .85f));
+            fxs.Effects.Dust = Effects.DustOf(look);
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
 
@@ -1448,7 +1450,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear();
+            scenery.Clear(); fxs.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f)
@@ -1735,6 +1737,7 @@ namespace BattleSim
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
             if (mode == Mode.Battle && battle != null) rig.Fight(cam, battle, battle.Over && overFor > .5f, dt); else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Circle(cam, dt);
             scenery.Tick(cam.transform.position);
+            if (mode == Mode.Battle && battle != null) { fxs.Step(battle, dt * (battle.Over ? 1 : speed), cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }
         /// <summary>Where the cards begin while placing, from the top of the screen (0 to 1).</summary>

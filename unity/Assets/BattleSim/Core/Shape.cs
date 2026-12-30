@@ -17,6 +17,8 @@ namespace BattleSim.Core
         public int Count => Kind.Count;
         public int Triangles => Index.Count / 3;
 
+        public void Clear() { Pos.Clear(); Normal.Clear(); Colour.Clear(); Kind.Clear(); Index.Clear(); }
+
         static byte B(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
 
         public int Vertex(double x, double y, double z, double nx, double ny, double nz, int rgb, double shade = 1, int kind = 0)

@@ -177,12 +177,12 @@ namespace BattleSim.Core
         }
 
         static readonly double[][] ico = Ico();
-        static double[][] Ico()
+        internal static double[][] Ico()
         {
             double p = (1 + Math.Sqrt(5)) / 2; var v = new[] { new[] { -1, p, 0 }, new[] { 1, p, 0 }, new[] { -1, -p, 0 }, new[] { 1, -p, 0 }, new[] { 0, -1, p }, new[] { 0, 1, p }, new[] { 0, -1, -p }, new[] { 0, 1, -p }, new[] { p, 0, -1 }, new[] { p, 0, 1 }, new[] { -p, 0, -1 }, new[] { -p, 0, 1 } };
             foreach (var q in v) { double l = Math.Sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]); q[0] /= l; q[1] /= l; q[2] /= l; } return v;
         }
-        static readonly int[] icoFaces = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
+        internal static readonly int[] IcoFaces = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
 
         /// <summary>A stone of flat facets with worn corners, sunk a little; a big one may wear grass on its crown.</summary>
         void Rock(Shape s, double x, double y, double z, double w, double h, double d, int rgb, bool green = false, bool small = false)
@@ -193,12 +193,12 @@ namespace BattleSim.Core
                 double l = Math.Sqrt(a * a + b * b + e * e); a /= l; b /= l; e /= l; double k = .82 + .36 * Hash((int)Math.Round(a * 50) + seed, (int)Math.Round(b * 50) * 57 + (int)Math.Round(e * 50)); if (b > .45) b = .45 + (b - .45) * .45; // a flat crown
                 double X = a * k * w, Y = b * k * h, Z = e * k * d; return new[] { x + X * c + Z * n, y + Math.Max(Y, -.25 * h), z - X * n + Z * c };
             }
-            for (int i = 0; i < icoFaces.Length; i += 3)
+            for (int i = 0; i < IcoFaces.Length; i += 3)
             {
-                double[] A = ico[icoFaces[i]], B = ico[icoFaces[i + 1]], C = ico[icoFaces[i + 2]]; if (A[1] + B[1] + C[1] < -1.4) continue;
+                double[] A = ico[IcoFaces[i]], B = ico[IcoFaces[i + 1]], C = ico[IcoFaces[i + 2]]; if (A[1] + B[1] + C[1] < -1.4) continue;
                 void F(double[] p, double[] q, double[] r)
                 {
-                    double up = (p[1] + q[1] + r[1]) / 3; int col = Look.Times(rgb, .9 + .2 * Hash(i + seed, (int)Math.Round(up * 90))); if (green && up > .62) col = Look.Mix(col, look.Grass, .8);
+                    double up = (p[1] + q[1] + r[1]) / 3; int col = Look.Times(rgb, .9 + .2 * Hash(i + seed, (int)Math.Round(up * 90))); if (green && up > .4) col = Look.Mix(col, look.Grass, .8);
                     double S(double[] v) => v[1] < -.2 ? .55 : v[1] < .2 ? .85 : 1; s.Facet(P(p[0], p[1], p[2]), P(q[0], q[1], q[2]), P(r[0], r[1], r[2]), col, S(p), S(q), S(r), x, y, z);
                 }
                 if (small) { F(A, B, C); continue; }
