@@ -94,6 +94,39 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void EveryoneHasBlowsOfHisOwn()
+        {
+            var kinds = new HashSet<Swing>(); var orders = new HashSet<string>(); int melee = 0;
+            foreach (var id in data.Order)
+            {
+                if (data.Unit(id).Kind != "melee" || models[id].Find("legL") < 0) continue; melee++;
+                var row = Enumerable.Range(0, 12).Select(i => Swings.Of(id, i)).ToArray(); foreach (var s in row) kinds.Add(s); orders.Add(string.Join(" ", row));
+            }
+            Assert.That(kinds.Count, Is.EqualTo(Enum.GetValues(typeof(Swing)).Length), "no blow is left unused"); Assert.That(orders.Count, Is.GreaterThan(35), "of " + melee);
+        }
+
+        [Test]
+        public void BlowsAndSpellsAreSmooth()
+        {
+            var bad = new List<string>();
+            foreach (var id in data.Order)
+            {
+                var m = models[id]; int body = m.Find("body"), head = m.Find("headB"); if (m.Find("legL") < 0 || body < 0 || head < 0) continue;
+                var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 2)); b.Add(new Placement("shield", 0, 1.5, 2)); b.Add(new Placement("treant", 1, 0, -2)); b.Tick();
+                var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); double most = 0, high = 0; float[] was = null;
+                for (int i = 0; i < 60 * 9 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); float[] now = new float[8]; for (int k = 0; k < 2; k++) { var p = mo.Bones[k == 0 ? body : head]; FighterMotion.Turn(p.RX, p.RY, p.RZ, out now[k * 4], out now[k * 4 + 1], out now[k * 4 + 2], out now[k * 4 + 3]); }
+                    bool calm = f.Y < .05 && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.SpinT <= 0 && f.DodgeT <= 0 && !f.Shifted; high = Math.Max(high, calm ? mo.Bones[body].Y - m.Bones[body].Pos[1] : 0);
+                    if (was != null && calm) for (int k = 0; k < 2; k++) { double d = 0; for (int a = 0; a < 4; a++) d += now[k * 4 + a] * was[k * 4 + a]; most = Math.Max(most, 2 * Math.Acos(Math.Min(1, Math.Abs(d)))); }
+                    was = now;
+                }
+                if (most > .85 || high > .75) bad.Add($"{id}: turns {most:0.00}, rises {high:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
+        [Test]
         public void NobodyFallsApartInAFight()
         {
             foreach (var kv in models)

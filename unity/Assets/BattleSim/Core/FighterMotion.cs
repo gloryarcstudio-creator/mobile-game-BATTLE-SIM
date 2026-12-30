@@ -45,7 +45,7 @@ namespace BattleSim.Core
         int blow; double lastShare;
         bool dead, wolf; double kneltAt, gone = 1;
         double fallBack = 1, fallRoll, fallTwist, fallV, fall;
-        double aR = double.NaN, zR;
+        double aR = double.NaN;
 
         public FighterMotion(ModelData model, string type, int seed = 0)
         {
@@ -118,7 +118,7 @@ namespace BattleSim.Core
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             State(f, dt);
-            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -body.RY * .5 - body.RZ); Wag(f, dt); Vanes(f, dt);
+            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt);
             Look(f, dt, won);
         }
 
@@ -166,7 +166,7 @@ namespace BattleSim.Core
             if (tl[0] == none) return;
             bool still = f != null && (f.IceT > 0 || f.StoneT > 0 || f.SleepT > 0); double e = dead ? Ease(Fallen) : 0;
             if (!still && !dead) wagT += dt * (1.9 + 1.2 * m);
-            double want = dead ? 0 : still ? wagS : -body.RY * .9 + (atk > 0 ? Sin(atk * Math.PI) * (blow % 2 == 0 ? .5 : -.5) : 0);
+            double want = dead ? 0 : still ? wagS : -(body.RY - spun) * .9 + (atk > 0 ? Sin(atk * Math.PI) * (blow % 2 == 0 ? .5 : -.5) : 0);
             for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); wagSV += ((want - wagS) * 55 - wagSV * 7) * h; wagS += wagSV * h; }
             double slow = (1 - m) * (1 - e), step = m * (1 - e), lift = m * Math.Min(.3, .06 + v * .05) + .35 * air + .12 * guard * (1 - m) - .1 * Hit; lift *= 1 - e;
             for (int i = 0; i < 3; i++)
@@ -206,7 +206,7 @@ namespace BattleSim.Core
             if (f.Attacking > lastAtk + 1e-6)
             {
                 if (early && f.Attacking <= .35) { atkLen = f.Attacking; atk = Math.Max(0, atk - dt / atkD); } // the swing he has begun lands now
-                else { blow = f.Blows; atk = 1; atkLen = f.Attacking; atkD = BlowTime(f); zR = 0; }
+                else { blow = f.Blows; atk = 1; atkLen = f.Attacking; atkD = BlowTime(f); }
                 early = false; if (atkLen > .35) { special = 1; castLen = Math.Max(.5, atkLen); atk = 0; }
             }
             else { atk = Math.Max(0, atk - dt / atkD); if (atk <= 0) { early = false; blow = f.Blows; } }
@@ -225,7 +225,7 @@ namespace BattleSim.Core
             aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null ? 1 : 0, dt, 6);
             if (!ready && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps
             wind = To(wind, ready && atk <= 0 && f.Cd < .3 && f.Cd >= 0 ? 1 : 0, dt, wind > .5 && atk > 0 ? 30 : 13);
-            if (atk <= 0 && special <= 0 && ready && wind > .55 && f.Cd > 0 && f.Cd < BlowTime(f) * .2 && (f.Def.Kind == "melee" || f.Def.Kind == "charge") && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.FrogT <= 0) { early = true; blow = f.Blows + 1; atk = 1; atkLen = .3; atkD = BlowTime(f); zR = 0; } // he lets fly a little before the harm is dealt, so that the blade is there when it is
+            if (atk <= 0 && special <= 0 && ready && wind > .55 && f.Cd > 0 && f.Cd < BlowTime(f) * .2 && (f.Def.Kind == "melee" || f.Def.Kind == "charge") && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.FrogT <= 0) { early = true; blow = f.Blows + 1; atk = 1; atkLen = .3; atkD = BlowTime(f); } // he lets fly a little before the harm is dealt, so that the blade is there when it is
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
             if (f.Dead && !dead)
             {
@@ -250,7 +250,7 @@ namespace BattleSim.Core
 
         void Human(Fighter f, double dt)
         {
-            bool fight = f != null;
+            bool fight = f != null; spun = 0;
             double go = way.Tick ? Ticked(phase, Math.PI / 4) : phase, s = Sin(go), c = Math.Cos(go), run = Clamp(.36 + v * .13, .4, .85), A = run * m * way.Reach, br = Sin(idle * 1.9), sw = s * run * m, u = 1 - atk, z = atk > 0 ? Pulse(u) : 0;
             // the legs: thighs swing, the knee folds as the foot comes forward
             legL.RX = (float)(s * A - .06 * m); legR.RX = (float)(-s * A - .06 * m);
@@ -279,46 +279,17 @@ namespace BattleSim.Core
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
             Weapons(f, dt, s, sw, u, z, br, fight);
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
+            body.Y += (float)(held.Hop * (1 - Hit * .5));
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
+            body.RY += (float)spun; // a whirl takes the head along
             if (bow != none) bow.RX = -(armL.RX + elbL.RX) - body.RX; // a bow stands upright
-        }
-
-        /// <summary>A blow with what is in the right hand: raised as it comes due, struck down or across in turn, back to guard.</summary>
-        void Strike(double dt, double sw, double rest = -.42, double heavy = 1, bool both = false, int kind = -1)
-        {
-            int way = kind >= 0 ? kind : blow % 2; double u = 1 - atk, want, side = .06, twist = 0, step = 0, bend = .55;
-            if (atk > 0)
-            {
-                double hit = Ease(u / .2), back = Ease((u - .38) / .62);
-                if (way == 0) { want = -2.6 * heavy + (2.75 * heavy + .15) * hit; want += (rest - want) * back; bend = .9 * (1 - hit) + .08 + .5 * back; twist = -.42 * hit * (1 - back); }
-                else { want = -1.5 + (rest + 1.5) * back; side = 1.25 - 1.95 * hit; side += (.06 - side) * back; bend = .5 * (1 - hit) + .1 + .4 * back; twist = (.6 - 1.15 * hit) * (1 - back); }
-                step = hit * (1 - back);
-            }
-            else if (way == 1) { want = rest + (-2.55 * heavy - rest) * wind; bend = .55 + .35 * wind; twist = .3 * wind; } // the next blow falls from above
-            else { want = rest + (-1.5 - rest) * wind; side = .06 + 1.15 * wind; twist = .5 * wind; } // the next goes across
-            if (atk <= 0) want += sw * .55;
-            aR = double.IsNaN(aR) ? want : To(aR, want, dt, atk > 0 ? 38 : 16); zR = To(zR == 0 ? side : zR, side, dt, atk > 0 ? 38 : 16);
-            Arm(armR, elbR, aR, bend); armR.RZ = (float)zR;
-            if (both) { Arm(armL, elbL, aR + .1, bend); armL.RZ = (float)(-.15 - Math.Min(0, zR) * .4); }
-            wriR.RX = (float)(atk > 0 ? -.45 * (1 - Ease(u / .16)) + .3 * step : -.45 * wind * (way == 1 ? 1 : .5)); // the wrist cocks back and snaps into the blow
-            body.RY += (float)twist; body.RX += (float)(.16 * step - .1 * wind); body.Z += (float)(.12 * step); legL.RX -= (float)(.28 * step); kneeL.RX += (float)(.25 * step); legR.RX += (float)(.22 * step);
         }
 
         /// <summary>A shaft pointed at total: the elbow is drawn back before the blow and straightens into it, the body follows.</summary>
         void Thrust(double total, double z)
         {
             double w = wind * (1 - z); Arm(armR, elbR, total - .12 * z, .75 + .8 * w - .75 * z); armR.RZ = 0; armR.Z += (float)(.1 * z - .1 * w); armR.Y += (float)(.03 * z); body.RX += (float)(.14 * z - .06 * w); body.Z += (float)(.24 * z - .05 * w);
-        }
-
-        /// <summary>A spell is gathered before it flies: the hand is most of the way up when the shot leaves it.</summary>
-        double Raised(double z, double u) => atk <= 0 ? wind * .7 : u < .22 ? Math.Max(z, .7 + .3 * u / .22) : z;
-
-        /// <summary>A staff, a wand or a free hand thrust up and out: at rest it points at rest, on a spell at rest - up.</summary>
-        void Cast(double p, double rest, double up, double left = 0, double sway = 0)
-        {
-            Arm(armR, elbR, rest - up * p + sway, .45 * (1 - p)); if (left > 0) { Arm(armL, elbL, armL.RX + elbL.RX - left * p, .5 * (1 - p)); armL.RZ -= (float)(.35 * p); }
-            body.RX -= (float)(.1 * p); body.Y += (float)(.03 * p); Point(.5, p); // the staff's head tips toward the foe
         }
 
         void Weapons(Fighter f, double dt, double s, double sw, double u, double z, double br, bool fight)
@@ -348,9 +319,9 @@ namespace BattleSim.Core
                 case "shield":
                 {
                     double g = f != null && f.Unbrace > 0 ? -.15 + Sin(idle * 9) * .12 : -1.1; dip = double.IsNaN(aR) ? g : To(dip, g, dt, f != null && f.Unbrace > 0 ? 18 : 6); armL.RX = (float)dip; elbL.RX = 0; armL.RZ = f != null && f.Unbrace > 0 ? .35f : .05f;
-                    Strike(dt, sw, -.42, .9, false, 0); break;
+                    Strike(dt, sw, -.42, .9); break;
                 }
-                case "warden": { double b = f != null && atk > 0 && atkLen < .28 ? z : 0; Arm(armL, elbL, -1.35 - .25 * b, 0); body.Z -= (float)(.06 * b); if (b <= 0) Strike(dt, sw, -.4, .9, false, 0); break; }
+                case "warden": { double b = f != null && atk > 0 && atkLen < .28 ? z : 0; Arm(armL, elbL, -1.35 - .25 * b, 0); body.Z -= (float)(.06 * b); if (b <= 0) Strike(dt, sw, -.4, .9); break; }
                 case "spear": case "angler": case "spire": case "bamboo":
                     { if (f?.Target != null) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; z *= Clamp(.6 - 1.2 * (f.Def.Range - Math.Sqrt(tx * tx + tz * tz) + f.R + f.Target.R), .1, .6); } } // a foe who is close gets a short thrust, not the shaft through him
                     armL.RX = (float)(-.9 - sw * .15); elbL.RX = 0; armL.RZ = 0; Thrust(-1.0 + sw * .08, z); body.RY += (float)(-.12 * z + .1 * wind); legL.RX -= (float)(.25 * z); kneeL.RX += (float)(.25 * z); legR.RX += (float)(.2 * z); break;
@@ -365,7 +336,7 @@ namespace BattleSim.Core
                     hook.RY = (float)(m * Sin(idle * 7) * .18 + (1 - m) * Sin(idle * 2.6) * .3 - .15 * m); break; // hands stay on the pole; the cloth streams
                 case "drummer": { double b = atk > 0 ? Sin(u * Math.PI * 2) : Sin(idle * 5) * .15; Arm(armL, elbL, -.9 - b * .75, .2); Arm(armR, elbR, -.9 + b * .75, .2); body.RX += (float)(.05 * Math.Abs(b)); head.RX += (float)(.12 * Math.Abs(b)); break; }
                 case "healer": case "necro": case "icewitch": case "weaver": case "shaman": case "enchant": case "flamepriest": case "sunpriest": case "clock": case "comet": case "tuner": case "gardener": case "shrinker": case "dawn": case "tidepriest": case "stargazer": case "gatekeeper":
-                    Cast(Math.Max(Raised(z, u), sp), k == "shaman" ? -.5 : -.32, k == "healer" || k == "necro" || k == "dawn" ? 2.1 : 1.5, .9, sw * .2); break;
+if (f != null && f.Def.Kind == "melee" && special <= 0) Strike(dt, sw * .4, -.32); else Chant(dt, sw * .2, k == "shaman" ? -.5 : -.32); break;
                 case "siren": Arm(armL, elbL, -.3 - sw * .25 - 1.5 * Math.Max(z, sp), .3); Arm(armR, elbR, -.3 + sw * .25 - 1.5 * Math.Max(z, sp), .3); armL.RZ = (float)(-.9 * Math.Max(z, sp) - .08); armR.RZ = (float)(.9 * Math.Max(z, sp) + .08); body.RZ = (float)(Sin(idle * 2.2) * .07); break;
                 case "spitter": body.RX += (float)(.4 * z - .18 * wind); Arm(armL, elbL, -sw * .6 + .9 * z, .3); Arm(armR, elbR, -.2 + sw * .5 + .9 * z, .3); head.RX -= (float)(.2 * wind); break;
                 case "axer": Arm(armR, elbR, atk > 0 ? -2.8 + 2.7 * Ease(u / .35) : -.45 + sw * .5 - 2.2 * wind, .6 * (1 - z)); hook.Off = !(loaded || atk > .75); body.RY += (float)(.3 * wind - .3 * z); body.RX += (float)(.12 * z); break;
@@ -386,12 +357,12 @@ namespace BattleSim.Core
                 case "hurler": hook.Off = !loaded; Arm(armR, elbR, atk > 0 ? -2.4 + 2.2 * Ease(u / .4) : .35 + sw * .15 - 2.4 * wind, .2); Arm(armL, elbL, -.4 - sw * .25, .3); body.RX += (float)(.3 * z - .15 * wind); break;
                 case "iron": Arm(armL, elbL, -.5 - sw * .2 - 1.2 * z, .5 * (1 - z)); Arm(armR, elbR, -.5 + sw * .2 - 1.6 * z, .5 * (1 - z)); armL.RZ = (float)(-1.1 * sp - .05); armR.RZ = (float)(1.1 * sp + .05); break;
                 case "walker": Arm(armR, elbR, -1.25 + .6 * z - .4 * wind, 0); Arm(armL, elbL, -.7 - sw * .12, .2); hook.RX -= (float)(buzz += dt * (f != null ? 20 : 4)); body.RZ = (float)(m * Sin(phase) * .08); break;
-                case "troll": case "avenger": case "colossus": Strike(dt, sw * .4, -.7, 1.05, k == "avenger", 0); body.RX += k == "troll" ? .16f : .08f; body.RZ *= 1.4f; break; // a heavy lumber; the club falls from high
+                case "troll": case "avenger": case "colossus": Strike(dt, sw * .4, -.7, 1.05); body.RX += k == "troll" ? .16f : .08f; body.RZ *= 1.4f; break; // a heavy lumber; the club falls from high
                 case "bouncer":
                     if (sp > 0) { Arm(armL, elbL, -.5 - 2.2 * sp, .1); Arm(armR, elbR, -.5 - 2.2 * sp, .1); body.RX -= (float)(.2 * sp); }
                     else { bool alt = blow % 2 == 0; Arm(armR, elbR, -.9 - (alt ? .6 * z : 0), 1.1 * (alt ? 1 - z : 1)); Arm(armL, elbL, -.9 - (alt ? 0 : .6 * z), 1.1 * (alt ? 1 : 1 - z)); body.RY += (float)((alt ? -.5 : .5) * z); }
                     break;
-                case "skater": body.RX = (float)(.12 + .25 * m); legL.RX = legR.RX = (float)(.15 * m); legL.RZ = (float)(-.06 - Math.Max(0, sw) * .6); legR.RZ = (float)(.06 + Math.Max(0, -sw) * .6); kneeL.RX = (float)(.3 * m); kneeR.RX = (float)(.3 * m); Strike(dt, sw, -.3, .7, false, 1); Arm(armL, elbL, -.2 - sw * .8, .4); break;
+                case "skater": body.RX = (float)(.12 + .25 * m); legL.RX = legR.RX = (float)(.15 * m); legL.RZ = (float)(-.06 - Math.Max(0, sw) * .6); legR.RZ = (float)(.06 + Math.Max(0, -sw) * .6); kneeL.RX = (float)(.3 * m); kneeR.RX = (float)(.3 * m); Footed(body.RX * (1 - .6 * m), 0); Strike(dt, sw, -.3); Arm(armL, elbL, -.2 - sw * .8, .4); break;
                 case "gustlash": case "zarnica": case "cloudmaid": case "storm":
                 {
                     double fl = f != null ? Sin(wing += dt * (k == "gustlash" ? 15 : k == "storm" ? 11 : 9)) * .4 : Sin(wing += dt * 2) * .12, p = Math.Max(z, sp);
@@ -402,10 +373,10 @@ namespace BattleSim.Core
                     double fl = f != null ? Sin(wing += dt * (k == "owl" ? 9 : 12) * (moving ? 1.3 : 1)) * .5 : Sin(wing += dt * 2) * .15, p = Math.Max(z, sp);
                     armL.RX = armR.RX = (float)(-.15 + (k == "owl" ? .55 : -.9) * p); elbL.RX = elbR.RX = 0; armL.RZ = (float)(-1.25 - fl * (1 - p) - .3 * p); armR.RZ = (float)(1.25 + fl * (1 - p) + .3 * p); Dangle(); break;
                 }
-                case "pixie": { double w = Sin(wing += dt * 26) * .45; hook.RY = (float)(-.35 - w); maul.RY = (float)(.35 + w); Cast(Raised(z, u), -.35, 1.2, 0, sw * .3); break; }
+                case "pixie": { double w = Sin(wing += dt * 26) * .45; hook.RY = (float)(-.35 - w); maul.RY = (float)(.35 + w); Strike(dt, sw * .5, -.35); break; }
                 case "imp": { double w = Sin(wing += dt * (moving ? 16 : 6)) * (moving ? .45 : .2); hook.RY = (float)(-.5 - w); maul.RY = (float)(.5 + w); Strike(dt, sw); break; }
                 case "dancer":
-                    Strike(dt, sw); Arm(armL, elbL, atk > 0 ? -2.4 * z + .3 : -.4 - sw * .5, .5 * (1 - z)); armL.RZ = (float)(-.1 - .6 * z); if (atk > 0) body.RY += (float)(Ease(u) * Math.PI * 2);
+                    Strike(dt, sw); Arm(armL, elbL, atk > 0 ? -2.4 * z + .3 : -.4 - sw * .5, .5 * (1 - z)); armL.RZ = (float)(-.1 - .6 * z); if (atk > 0) spun += Ease(u) * Math.PI * 2;
                     if (f != null && f.DodgeT > 0) { double d = Sin(f.DodgeT / .3 * Math.PI); body.RZ += (float)(.55 * d); body.X += (float)(.35 * d); } break;
                 case "whirl":
                     if (f != null && f.SpinT > 0) { body.RY = (float)((turnA += dt * 15) % (Math.PI * 2)); Arm(armL, elbL, -.15, 0); Arm(armR, elbR, -.15, 0); armR.RZ = 1.4f; armL.RZ = -1.4f; } else { turnA = 0; Arm(armR, elbR, -.4 + sw * .4, .3); Arm(armL, elbL, -.4 - sw * .4, .3); armR.RZ = .15f; armL.RZ = -.15f; } break;
@@ -418,7 +389,7 @@ namespace BattleSim.Core
                 case "alpha":
                     Strike(dt, sw, -.5, 1); if (f != null && f.HowlA > 0) { double h = Ease((.8 - f.HowlA) / .25) * Clamp(f.HowlA / .2); body.RX = (float)(-.38 * h); head.RX = (float)(-.7 * h); Arm(armL, elbL, -.6 * h, .2); Arm(armR, elbR, -.6 * h, .2); armL.RZ = (float)(-1.3 * h); armR.RZ = (float)(1.3 * h); } break;
                 case "houndsman":
-                    Strike(dt, sw, -.4, .9, false, 0); { double e = f != null && f.Slipped && turnA < 1 ? Math.Min(1, Sin((turnA = Math.Min(1, turnA + dt / 1.2)) * Math.PI) * 1.8) : 0; hook.Off = e <= .3; maul.Off = !hook.Off; if (e > 0) { Arm(armL, elbL, -2.6 * e, 0); armL.RZ = (float)(.6 * e); head.RX -= (float)(.2 * e); } } break;
+                    Strike(dt, sw, -.4, .9); { double e = f != null && f.Slipped && turnA < 1 ? Math.Min(1, Sin((turnA = Math.Min(1, turnA + dt / 1.2)) * Math.PI) * 1.8) : 0; hook.Off = e <= .3; maul.Off = !hook.Off; if (e > 0) { Arm(armL, elbL, -2.6 * e, 0); armL.RZ = (float)(.6 * e); head.RX -= (float)(.2 * e); } } break;
                 default:
                     Strike(dt, sw, -.42, k == "brute" || k == "heaver" || k == "titan" || k == "icegolem" ? 1.05 : 1);
                     if (sp > 0) { Arm(armL, elbL, -2.3 * sp, .3 * (1 - sp)); Arm(armR, elbR, -2.3 * sp, .3 * (1 - sp)); body.RX -= (float)(.12 * sp); } // a skill: both arms up
@@ -442,14 +413,14 @@ namespace BattleSim.Core
                 case "turtle": if (f != null && f.InShT > 0) { legL.Off = legR.Off = armL.Off = armR.Off = true; body.Size(1.15, .55, 1.15); hook.Size(1.35, 2.1, 1.6); hook.Z = -.04f; } break;
                 case "varan": { double w = guard; hook.Size(1, .35 + .65 * w, .8 + .2 * w); break; }
                 case "reaper": { int n = f?.Souls ?? 0; hook.Off = n <= 0; maul.Off = n <= 2; hook.RY = maul.RY = (float)(idle * 2.4 % 6.2832); hook.Y = maul.Y = (float)(1.15 + Sin(idle * .9) * .06); break; }
-                case "changeling": if (special > 0) body.RY += (float)(Ease(1 - special) * 4 * Math.PI); break;
+                case "changeling": if (special > 0) spun += Ease(1 - special) * 4 * Math.PI; break;
                 case "secondhand": hook.RY = (float)(-Math.Floor(idle * 2) * Math.PI / 15); break;
                 case "chimer": { double b = f?.BellA ?? 0; hook.RX = (float)(Sin((1 - b) * 30) * b * .55); break; }
                 case "windup": hook.RZ += (float)(wing += dt * (f == null ? .6 : f.RwT > 0 ? 16 : 1 + 3 * f.Spr)); break;
                 case "pendulum": hook.RZ = (float)(Sin(idle * 3.2) * (.22 + Math.Min(.55, (f?.PndS ?? 0) / 80))); break;
                 case "alarm": hook.RY = (float)(-idle * 2 % 6.2832); break;
                 case "luna": if (f != null) hook.RY = (float)(f.OrbA - f.Face); break;
-                case "spike": case "firetail": if (f != null && f.TailA > 0) body.RY += (float)((1 - f.TailA / .4) * Math.PI * 2); break;
+                case "spike": case "firetail": if (f != null && f.TailA > 0) spun += (1 - f.TailA / .4) * Math.PI * 2; break;
                 case "brute": if (f != null && f.Raged) body.RZ += (float)(Sin(idle * 22) * .07); break;
                 case "wolverine": if (f != null && f.CnN > 0) body.RZ += (float)(Sin(idle * 26) * .025 * f.CnN); break;
                 case "sharper": if (special > 0) body.RZ += (float)(Sin(special * 14) * .18); break;

@@ -11,34 +11,35 @@ namespace BattleSim.Core
             public double Pace = 1, Reach = 1, Knee = 1, Bob = 1; // steps for a metre, how far the legs swing, how high the knees, how much he bounces
             public double Rock, Hunch, Crouch, Spread, Hang; // from side to side at a walk; bent forward; knees bent; elbows out; hands held forward
             public double Sway, SwayRate = 1, Wobble, Nod, Loll; // moving where he stands; a soft body; the head with the steps; the head hanging aside
+            public double Heft = 1, Loose, Skip; // how much of himself he puts into a blow; how far it carries him after it; how high he jumps for it
             public bool Tick, Limp, Quick; // by jerks; dragging a foot; looking about sharply
         }
 
         static readonly Dictionary<string, Manner> Manners = new Dictionary<string, Manner>
         {
-            ["orc"] = new Manner { Pace = .95, Reach = 1.05, Rock = .05, Hunch = .15, Crouch = .3, Spread = .2, Hang = .15 },
+            ["orc"] = new Manner { Pace = .95, Reach = 1.05, Rock = .05, Hunch = .15, Crouch = .3, Spread = .2, Hang = .15, Heft = 1.25 },
             ["demon"] = new Manner { Hunch = .1, Crouch = .3, Spread = .16, Sway = .02, SwayRate = 1.7, Nod = .04 },
-            ["elf"] = new Manner { Reach = 1.08, Knee = .9, Bob = 1.15, Hunch = -.05 },
-            ["undead"] = new Manner { Pace = .9, Reach = .85, Knee = .6, Hunch = .16, Hang = .45, Loll = .2, Sway = .03, SwayRate = .8, Limp = true },
-            ["dwarf"] = new Manner { Pace = 1.2, Reach = .8, Rock = .085, Spread = .14 },
+            ["elf"] = new Manner { Reach = 1.08, Knee = .9, Bob = 1.15, Hunch = -.05, Heft = .85 },
+            ["undead"] = new Manner { Pace = .9, Reach = .85, Knee = .6, Hunch = .16, Hang = .45, Loll = .2, Sway = .03, SwayRate = .8, Limp = true, Loose = 1 },
+            ["dwarf"] = new Manner { Pace = 1.2, Reach = .8, Rock = .085, Spread = .14, Heft = 1.2 },
             ["lizard"] = new Manner { Pace = 1.05, Reach = 1.1, Hunch = .16, Crouch = .5, Spread = .1, Hang = .2, Quick = true },
             ["sea"] = new Manner { Sway = .035, SwayRate = 1.6, Rock = .04 },
             ["sky"] = new Manner { Bob = 1.3, Reach = 1.05, Hunch = -.03, Quick = true },
-            ["goblin"] = new Manner { Pace = 1.3, Reach = .85, Knee = 1.15, Bob = 1.25, Hunch = .22, Crouch = .5, Spread = .16, Nod = .07, Quick = true },
+            ["goblin"] = new Manner { Pace = 1.3, Reach = .85, Knee = 1.15, Bob = 1.25, Hunch = .22, Crouch = .5, Spread = .16, Nod = .07, Quick = true, Skip = .1 },
             ["insect"] = new Manner { Pace = 1.2, Reach = .9, Hunch = .1, Crouch = .3, Quick = true },
-            ["shroom"] = new Manner { Pace = 1.15, Reach = .8, Rock = .09, Wobble = .035, Sway = .02 },
+            ["shroom"] = new Manner { Pace = 1.15, Reach = .8, Rock = .09, Wobble = .035, Sway = .02, Loose = .4 },
             ["ice"] = new Manner { Knee = .7, Reach = .95, Bob = .8, Hunch = -.02 },
             ["sand"] = new Manner { Pace = .9, Reach = 1.12, Bob = .7, Hunch = .07, Sway = .02 },
-            ["wild"] = new Manner { Reach = 1.1, Hunch = .22, Crouch = .45, Spread = .18, Hang = .3, Sway = .015, SwayRate = 1.8 },
+            ["wild"] = new Manner { Reach = 1.1, Hunch = .22, Crouch = .45, Spread = .18, Hang = .3, Sway = .015, SwayRate = 1.8, Heft = 1.15 },
             ["drake"] = new Manner { Pace = .95, Hunch = -.06, Rock = .06, Spread = .2 },
             ["star"] = new Manner { Pace = .9, Knee = .7, Bob = .5, Hunch = -.05, Sway = .02, SwayRate = .7 },
-            ["gear"] = new Manner { Knee = .75, Hunch = -.02, Tick = true },
-            ["flora"] = new Manner { Sway = .05, SwayRate = .9, Rock = .05, Bob = 1.1 },
+            ["gear"] = new Manner { Knee = .75, Hunch = -.02, Tick = true, Heft = .8 },
+            ["flora"] = new Manner { Sway = .05, SwayRate = .9, Rock = .05, Bob = 1.1, Loose = .4 },
             ["gem"] = new Manner { Pace = .92, Reach = .95, Knee = .65, Rock = .045, Hunch = -.03 },
-            ["fae"] = new Manner { Pace = 1.15, Reach = .8, Bob = 1.7, Hunch = .04, Sway = .025, SwayRate = 1.5 },
-            ["jelly"] = new Manner { Wobble = .07, Bob = 1.3, Sway = .02 },
-            ["paper"] = new Manner { Bob = 1.35, Reach = .9, Sway = .035, SwayRate = 2.1, Rock = .03 },
-            ["candy"] = new Manner { Wobble = .045, Bob = 1.8, Knee = 1.25, Pace = .95 }
+            ["fae"] = new Manner { Pace = 1.15, Reach = .8, Bob = 1.7, Hunch = .04, Sway = .025, SwayRate = 1.5, Skip = .1 },
+            ["jelly"] = new Manner { Wobble = .07, Bob = 1.3, Sway = .02, Loose = .5 },
+            ["paper"] = new Manner { Bob = 1.35, Reach = .9, Sway = .035, SwayRate = 2.1, Rock = .03, Heft = .85, Skip = .06 },
+            ["candy"] = new Manner { Wobble = .045, Bob = 1.8, Knee = 1.25, Pace = .95, Skip = .14, Loose = .4 }
         };
         static readonly HashSet<string> Apart = new HashSet<string> { "siren", "ghost", "genie", "skater", "boa", "turtle", "walker", "whirl", "gustlash", "zarnica", "cloudmaid", "storm" }; // they float, glide or creep in their own way
         static readonly HashSet<string> Afloat = new HashSet<string> { "siren", "ghost", "genie", "boa" }; // no feet to stand on

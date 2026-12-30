@@ -116,18 +116,18 @@ namespace BattleSim.Core
             }
         }
 
-        enum Cut { None, Down, Across, Thrust, Claws }
-        /// <summary>What his blow draws in the air; Down and Across go in turn with FighterMotion.Strike.</summary>
+        enum Cut { None, Down, Across, Back, Up, Round, Thrust, Claws }
+        /// <summary>What his blow draws in the air; for those who strike in the common way it is the blow of the figure (see Swings).</summary>
         static Cut CutOf(Fighter f)
         {
             switch (f.Def.Id)
             {
                 case "spear": case "angler": case "spire": case "bamboo": case "triton": case "wasp": case "mosquito": case "rider": return Cut.Thrust;
-                case "werewolf": case "bear": case "wolverine": case "griffin": case "harpy": return Cut.Claws;
-                case "shield": case "warden": case "troll": case "avenger": case "colossus": case "houndsman": return Cut.Down;
-                case "skater": case "stag": case "kraken": return Cut.Across;
+                case "werewolf": case "griffin": case "harpy": return Cut.Claws;
+                                case "stag": case "kraken": return Cut.Across;
                 case "ghost": case "iron": case "bouncer": case "icegolem": case "walker": case "ant": case "beetle": case "cicada": case "sandworm": case "basilisk": case "hound": case "devourer": case "slime": case "slimelet": case "jking": case "droplet": case "mimic": case "studen": case "pdragon": case "boa": case "turtle": case "toffee": case "tort": return Cut.None;
-                default: return f.Blows % 2 == 0 ? Cut.Down : Cut.Across;
+                default:
+                    switch (Swings.Of(f.Def.Id, f.Blows)) { case Swing.Across: return Cut.Across; case Swing.Back: return Cut.Back; case Swing.Up: return Cut.Up; case Swing.Stab: return Cut.Thrust; case Swing.Rake: return Cut.Claws; case Swing.Twirl: return Cut.Round; case Swing.Punch: return Cut.None; default: return Cut.Down; }
             }
         }
 
@@ -144,8 +144,8 @@ namespace BattleSim.Core
                 {
                     var cut = CutOf(f); if (cut == Cut.None) break; double reach = (wide + Math.Max(.7, f.Def.Range * .6)) * 1.1, w = .16 + .07 * big, sy = f.Y + head * .68;
                     if (cut == Cut.Thrust) Put(Form.Thrust, f.X + sin * (wide + reach * .5), f.Y + head * (f.Def.Has("fly") ? .7 : .52), f.Z + cos * (wide + reach * .5), 0, 0, 0, .16, reach * .7, .05 + .02 * big, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face);
-                    else if (cut == Cut.Claws) for (int i = -1; i <= 1; i++) Put(Form.Slash, f.X, sy + i * .15 * big, f.Z, 0, 0, 0, .22, reach, w * .5, 0xffffff, 0xffe2c0, kind: 2, turn: f.Face, arc: f.Blows % 2 == 0 ? 2 : -2);
-                    else Put(Form.Slash, f.X, sy, f.Z, 0, 0, 0, .22, reach, w, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face, arc: cut == Cut.Down ? 1 : 2);
+                    else if (cut == Cut.Claws) for (int i = -1; i <= 1; i++) Put(Form.Slash, f.X, sy + i * .15 * big, f.Z, 0, 0, 0, .22, reach, w * .5, 0xffffff, 0xffe2c0, kind: 2, turn: f.Face, arc: (Swings.Of(f.Def.Id, f.Blows) == Swing.Rake ? Swings.Left(f.Def.Id, f.Blows) : f.Blows % 2 == 1) ? -2 : 2);
+                    else Put(Form.Slash, f.X, sy, f.Z, 0, 0, 0, .22, reach, w, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face, arc: cut == Cut.Down ? 1 : cut == Cut.Up ? -1 : cut == Cut.Round ? 3 : cut == Cut.Back ? -2 : 2);
                     if (cut == Cut.Down && f.Mass >= 3.5 && land) { double px = f.X + sin * (wide + .9), pz = f.Z + cos * (wide + .9); Leave(Trace.Cracks, px, pz, .8 + .1 * big, 3.5, R(0, 6.283)); Clods(px, pz, 4, 1.1, .11, Look.Mix(Dust, 0x5a4028, .6)); Puff(px, .05, pz, 4, 1.8, .16, Dust); jolt = Math.Max(jolt, .25); } // a tree trunk or a pillar comes down
                     break;
                 }
@@ -290,7 +290,7 @@ namespace BattleSim.Core
         /// <summary>The sweep of a blade: a thin crescent before him, thick at its head and keen at its tail. arc: 1 down from above, 2 and -2 across.</summary>
         static void Slash(Shape s, Bit q, double k, int col)
         {
-            const int n = 12; bool down = q.Arc == 1; double lead = Math.Min(1, .74 + k * 1.1), rest = Math.Max(0, k * 1.35 - .1), from = down ? 1.4 : 1.2, to = down ? -.8 : -1.05, r = q.S0, fx = Math.Sin(q.Turn), fz = Math.Cos(q.Turn), side = q.Arc < 0 ? -1 : 1; int at = s.Count; if (lead - rest < .02) return;
+            const int n = 12; bool down = Math.Abs(q.Arc) == 1, round = q.Arc == 3; double lead = Math.Min(1, .74 + k * 1.1), rest = Math.Max(0, k * 1.35 - .1), from = down ? q.Arc > 0 ? 1.4 : -1.1 : round ? 2.6 : 1.2, to = down ? q.Arc > 0 ? -.8 : 1.3 : round ? -3 : -1.05, r = q.S0, fx = Math.Sin(q.Turn), fz = Math.Cos(q.Turn), side = q.Arc < 0 ? -1 : 1; int at = s.Count; if (lead - rest < .02) return;
             for (int i = 0; i <= n; i++)
             {
                 double t = i / (double)n, a = from + (to - from) * (rest + (lead - rest) * t), w = q.S1 * Math.Sin(Math.Min(1, t * 1.12) * Math.PI * .5) * (t > .86 ? Math.Sqrt(Math.Max(0, 1 - (t - .86) * (t - .86) / .0196)) : 1), c = Math.Cos(a), e = Math.Sin(a); // round at the head
