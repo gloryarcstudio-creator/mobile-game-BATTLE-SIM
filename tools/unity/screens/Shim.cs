@@ -29,7 +29,7 @@ namespace UnityEngine
         public static float PerlinNoise(float x, float y) => .5f + .5f * Sin(x * 1.7f + 3 * Sin(y * 1.3f));
     }
     public struct Vector2
-    {
+    { public static Vector2 Lerp(Vector2 a, Vector2 b, float t) { t = Mathf.Clamp01(t); return new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
         public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 zero => default; public static Vector2 one => new Vector2(1, 1); public float magnitude => Mathf.Sqrt(x * x + y * y); public float sqrMagnitude => x * x + y * y; public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y); public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y); public static Vector2 operator *(Vector2 a, float k) => new Vector2(a.x * k, a.y * k); public static Vector2 operator /(Vector2 a, float k) => new Vector2(a.x / k, a.y / k); public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y); public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0);
     }
@@ -61,6 +61,7 @@ namespace UnityEngine
     public struct Color32 { public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } public static implicit operator Color(Color32 c) => new Color(c.r / 255f, c.g / 255f, c.b / 255f, c.a / 255f); public static implicit operator Color32(Color c) => new Color32((byte)(Mathf.Clamp01(c.r) * 255), (byte)(Mathf.Clamp01(c.g) * 255), (byte)(Mathf.Clamp01(c.b) * 255), (byte)(Mathf.Clamp01(c.a) * 255)); }
     public struct Rect
     {
+        public static Rect MinMaxRect(float x, float y, float x1, float y1) => new Rect(x, y, x1 - x, y1 - y);
         public float x, y, width, height; public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; } public float xMax { get => x + width; set => width = value - x; } public float yMax { get => y + height; set => height = value - y; } public float xMin { get => x; set { width += x - value; x = value; } } public float yMin { get => y; set { height += y - value; y = value; } } public Vector2 center => new Vector2(x + width / 2, y + height / 2); public Vector2 position => new Vector2(x, y); public Vector2 size => new Vector2(width, height);
         public bool Contains(Vector2 p) => p.x >= x && p.x < xMax && p.y >= y && p.y < yMax; public bool Overlaps(Rect o) => o.xMax > x && o.x < xMax && o.yMax > y && o.y < yMax;
     }
@@ -176,6 +177,7 @@ namespace UnityEngine
             if (!enabled) return false; if (e.type == EventType.MouseDown && on) { GUIUtility.hotControl = id; e.Use(); } else if (e.type == EventType.MouseDrag && GUIUtility.hotControl == id) e.Use(); else if (e.type == EventType.MouseUp && GUIUtility.hotControl == id) { GUIUtility.hotControl = 0; e.Use(); return on; } return false;
         }
         public static bool Button(Rect r, string t) => Button(r, t, skin.button);
+        public static void DrawTextureWithTexCoords(Rect r, Texture t, Rect part) { int n = Drawn.Count; DrawTexture(r, t); if (Drawn.Count > n) Drawn[n]["flip"] = new[] { part.width < 0 ? -1f : 1, part.height < 0 ? -1f : 1 }; } // turned over, never cut
         public static void DrawTexture(Rect r, Texture t) { if (Event.current.type == EventType.Repaint && t != null) Drawn.Add(new Dictionary<string, object> { ["r"] = new[] { r.x + at.x, r.y + at.y, r.width, r.height }, ["clip"] = new[] { clip.x, clip.y, clip.width, clip.height }, ["tex"] = t, ["tint"] = C(Color.white), ["a"] = 1 }); } public static void DrawTexture(Rect r, Texture t, ScaleMode m, bool blend = true) => DrawTexture(r, t);
         static void In(Rect r, Vector2 scroll) { within.Push((at, clip)); var a = new Rect(r.x + at.x, r.y + at.y, r.width, r.height); float x0 = Math.Max(a.x, clip.x), y0 = Math.Max(a.y, clip.y); clip = new Rect(x0, y0, Math.Max(0, Math.Min(a.xMax, clip.xMax) - x0), Math.Max(0, Math.Min(a.yMax, clip.yMax) - y0)); at = new Vector2(a.x - scroll.x, a.y - scroll.y); Event.current.mousePosition = real - at; }
         static void Out() { (at, clip) = within.Pop(); Event.current.mousePosition = real - at; } public static void BeginGroup(Rect r) => In(r, Vector2.zero); public static void EndGroup() => Out(); public static Vector2 BeginScrollView(Rect r, Vector2 s, Rect view) { In(r, s); return s; } public static void EndScrollView() => Out(); public static void EndScrollView(bool wheel) => Out();

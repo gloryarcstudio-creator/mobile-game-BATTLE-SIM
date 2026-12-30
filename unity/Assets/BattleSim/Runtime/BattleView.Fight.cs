@@ -39,7 +39,7 @@ namespace BattleSim
             }
             Buzz.Feel(battle.Cues); sounds.Play(battle.Cues); if (battle.Shouts != null) herald.Hear(battle.Shouts); if (!pace.Paused) herald.Step(raw);
             if (follow != null && (follow.Dead || follow.Removed) && (followLeft -= raw) <= 0) follow = null;
-            if (!pace.Paused && !replaying && battle.Time > 2.5 && !hinted) { hinted = true; if (PlayerPrefs.GetString(HintKey, "") == "") { Keep(HintKey, true); Toast("Коснись бойца, и камера пойдёт за ним", 3.2f); } }
+            if (!pace.Paused && !replaying && battle.Time > 2.5 && !hinted && !coach.On) { hinted = true; if (PlayerPrefs.GetString(HintKey, "") == "") { Keep(HintKey, true); Toast("Коснись бойца, и камера пойдёт за ним", 3.2f); } }
             SyncFighters();
         }
         bool hinted;
@@ -92,7 +92,7 @@ namespace BattleSim
             if (pace.Decided) { if (Ui.Tap(new Rect(0, 0, Ui.W, Ui.H))) pace.Finish(); return; } // a touch, and the result is there
             if (replaying) { if (Ui.Button(new Rect(s.x + 10, y, 46, 46), "", Ui.Kind.Dark, 15, "fastest", 26)) { Skip(); return; } }
             else if (!rushOn && Ui.Button(new Rect(s.x + 10, y, 46, 46), "", Ui.Kind.Dark, 15, "white", 26)) { ToPlacement(); return; } // a rush wave is fought to the end
-            double v = pace.Speed; if (Ui.Button(new Rect(s.xMax - 56, y, 46, 46), v < 1 ? "" : "×" + (int)v, v < 1 ? Ui.Kind.Blue : v > 1 ? Ui.Kind.Gold : Ui.Kind.Dark, 17, v < 1 ? "snail" : null, 29)) pace.Next();
+            double v = pace.Speed; speedAt = new Rect(s.xMax - 56, y, 46, 46); if (Ui.Button(speedAt, v < 1 ? "" : "×" + (int)v, v < 1 ? Ui.Kind.Blue : v > 1 ? Ui.Kind.Gold : Ui.Kind.Dark, 17, v < 1 ? "snail" : null, 29)) { pace.Next(); coach.SpeedPressed(); }
             if (Ui.Button(new Rect(s.xMax - 56, y + 52, 46, 46), "", Ui.Kind.Dark, 15, pace.Paused ? "slow" : "pause", 26)) pace.Paused = !pace.Paused;
             bool low = false; if (pace.Paused)
             {

@@ -117,6 +117,7 @@ node tools/unity/prototype-parity.js <путь к index.html прототипа>
 59. **u59** (готово): звук и музыка из чисел, без звуковых файлов (`Core/Synth.cs`, `Runtime/SoundView.cs`, `Resources/BattleSim/sounds.json` из `tools/unity/export-sounds.js`), заметки боя о звуках (`Battle.Cues`), окно «Настройки» (`Runtime/BattleView.Options.cs`).
 60. **u60** (готово): живое меню с двумя отрядами на земле следующего уровня (`Core/Diorama.cs`), надписи в бою (`Battle.Shouts`, `Core/Herald.cs`), погода и чайки (`Core/Weather.cs`), вибрация (`Runtime/Buzz.cs`, `Plugins/iOS`), переключатели погоды, надписей, теней и вибрации
 61. **u61** (готово): скорости боя, пауза, замедленный финал и камера за бойцом (`Core/Pace.cs`, `Runtime/BattleView.Fight.cs`), повтор боя, салют в мире (`Core/Confetti.cs`), предел боя 150 секунд; ядро проверяется отдельной сборкой (`tools/unity/core`)
-62. Дальше: первый запуск в Unity Editor (сцена, URP, что не собирается), украшения обликов полей.
-63. Подключение рекламной сети и Unity IAP вместо заглушек (`IAds`, `IStore`).
-64. Сборки для Android и iOS, проверка на телефонах.
+62. **u62** (готово): обучение на первом уровне (`Core/Coach.cs`, `Runtime/BattleView.Coach.cs`)
+63. Дальше: первый запуск в Unity Editor (сцена, URP, что не собирается), украшения обликов полей.
+64. Подключение рекламной сети и Unity IAP вместо заглушек (`IAds`, `IStore`).
+65. Сборки для Android и iOS, проверка на телефонах.

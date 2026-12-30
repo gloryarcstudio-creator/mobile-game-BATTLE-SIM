@@ -184,7 +184,7 @@ namespace BattleSim
             ClearBattle();
             placedFor = -1;
             zoneMark.gameObject.SetActive(true);
-            ShowZone();
+            ShowZone(); BeginLesson();
         }
 
         void ShowZone()
@@ -213,7 +213,7 @@ namespace BattleSim
 
         void Update()
         {
-            if (toastFor > 0) toastFor -= Time.deltaTime;
+            if (toastFor > 0) toastFor -= Time.deltaTime; StepLesson(Mathf.Min(Time.deltaTime, .1f));
             if (Ui.Pressed) { Ui.Pressed = false; sounds.Play("pop"); }
             if (chimeAt > 0 && Time.unscaledTime >= chimeAt) { chimeAt = 0; sounds.Play("chime"); }
             sounds.Step(Time.unscaledDeltaTime);

@@ -38,7 +38,7 @@ namespace BattleSim.Core
         /// <summary>A plate with a dark edge, a lip along its foot and light running down its face. All lengths in pixels.</summary>
         public sealed class Plate
         {
-            public double Round = 14, Edge = 2, Lip = 4, Ring; public int Top = 0xffffff, Bottom = 0xe8eef8, Foot = 0xb9c6de, EdgeRgb = Navy, RingRgb = 0xffc93c; public double Shine = .35, Clear = 1; public bool Down;
+            public double Round = 14, Edge = 2, Lip = 4, Ring; public int Top = 0xffffff, Bottom = 0xe8eef8, Foot = 0xb9c6de, EdgeRgb = Navy, RingRgb = 0xffc93c; public double Shine = .35, Clear = 1; public bool Down, Hollow; // hollow: the edge alone
             /// <summary>How many pixels at each side keep their shape when it is stretched.</summary>
             public int Side => (int)Math.Ceiling(Ring + Edge + Round) + 1; public int Above => Side; public int Below => Side + (int)Math.Ceiling(Lip);
         }
@@ -51,7 +51,7 @@ namespace BattleSim.Core
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
                 {
                     double X = x + .5, Y = y + .5 - sink; if (p.Ring > 0) o.Over(x, y, p.RingRgb, In(Box(X, Y, w, h - sink, p.Round + e)) * p.Clear); if (p.Edge > 0) o.Over(x, y, p.EdgeRgb, In(Box(X - p.Ring, Y - p.Ring, w - 2 * p.Ring, h - sink - 2 * p.Ring, p.Round + p.Edge)) * p.Clear);
-                    double body = In(Box(X - e, Y - e, bw, bh, p.Round)); if (body <= 0) continue; o.Over(x, y, p.Foot, body * p.Clear); double fh = bh - lip, face = In(Box(X - e, Y - e, bw, fh, p.Round)), t = Math.Max(0, Math.Min(1, (Y - e) / fh));
+                    double body = In(Box(X - e, Y - e, bw, bh, p.Round)); if (body <= 0) continue; if (p.Hollow) { int at = ((h - 1 - y) * w + x) * 4 + 3; o.Px[at] = (byte)Math.Round(o.Px[at] * (1 - body)); continue; } o.Over(x, y, p.Foot, body * p.Clear); double fh = bh - lip, face = In(Box(X - e, Y - e, bw, fh, p.Round)), t = Math.Max(0, Math.Min(1, (Y - e) / fh));
                     int rgb = Look.Mix(p.Top, p.Bottom, t); o.Over(x, y, rgb, face * p.Clear); double rim = Math.Max(1, p.Round * .11); // the light that catches the upper edge
                     if (p.Shine > 0) { double inner = Box(X - e - rim, Y - e - rim * 1.6, bw - 2 * rim, fh - rim * 1.6, Math.Max(1, p.Round - rim)); o.Over(x, y, 0xffffff, face * (1 - In(inner)) * p.Shine * p.Clear * Math.Max(0, 1 - t * 1.6)); }
                 }
@@ -78,7 +78,7 @@ namespace BattleSim.Core
         }
         static double[] Star(double cx, double cy, double r, double inner, int n = 5, double turn = 0) { var p = new double[n * 4]; for (int i = 0; i < n * 2; i++) { double a = turn + i * Math.PI / n, q = i % 2 == 0 ? r : r * inner; p[i * 2] = cx + Math.Sin(a) * q; p[i * 2 + 1] = cy - Math.Cos(a) * q; } return p; }
 
-        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "fastest", "snail", "pause", "camera", "eye", "sun", "flame", "crown", "swap", "map", "film", "gear", "sound", "note", "buzz", "leaf", "speech", "shade", "check", "heart", "next", "list", "again", "hand" };
+        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "fastest", "snail", "pause", "camera", "eye", "sun", "flame", "crown", "swap", "map", "film", "gear", "sound", "note", "buzz", "leaf", "speech", "shade", "check", "heart", "next", "list", "again", "hand", "finger", "ring", "dot", "pip" };
 
         /// <summary>One of Icons, so many pixels wide and high.</summary>
         public static Picture Icon(string name, int size)
@@ -129,6 +129,11 @@ namespace BattleSim.Core
                 case "check": m.Line(green, e, 3.2, 5.4, 12.6, 10, 17.4, 18.8, 6.8); break;
                 case "heart": m.Shape(red, e, 1.4, 12, 19.4, 4.8, 12, 4.4, 8.2, 7, 5.8, 10, 6.2, 12, 8.6, 14, 6.2, 17, 5.8, 19.6, 8.2, 19.2, 12); break;
                 case "list": foreach (double y in new[] { 6.4, 12, 17.6 }) { m.Disc(white, 0, 5.4, y, 1.7); m.Line(white, 0, 2.6, 10, y, 19.4, y); } break;
+                case "finger": // it points up; the fingertip stands at (7, 1.6)
+                    m.Tile(blue, e, 6.2, 17.6, 11.6, 4.6, 1.2); m.Shape(0xfffaf0, e, .8, 7, 17.4, 6.2, 14.6, 3.9, 12.4, 4.6, 11.4, 6.2, 11.8, 6.2, 3, 7.9, 3, 7.9, 9.4, 11, 9, 14, 9.6, 16.6, 10.6, 16.6, 15.6, 15.8, 17.6); m.Line(0xcdb9a0, 0, .8, 10.9, 9.6, 10.9, 11.6); m.Line(0xcdb9a0, 0, .8, 13.8, 10.2, 13.8, 12.2); break;
+                case "pip": m.Disc(0xb9c4dc, 0, 12, 12, 9); break;
+                case "ring": m.Loop(white, .9, 12, 12, 9.6, 1.6); break;
+                case "dot": m.Disc(white, 0, 12, 12, 10); break;
                 case "hand": m.Tile(steel, e, 8, 3.4, 3.2, 12, 1.6); m.Tile(steel, e, 11, 8.6, 3, 7, 1.5); m.Tile(steel, e, 13.8, 9.4, 3, 7, 1.5); m.Tile(steel, e, 8, 11.4, 9.6, 8.8, 3); m.Tile(steel, 0, 8.4, 9, 8.8, 9, 1); break;
                 default: throw new ArgumentException("no such icon: " + name);
             }

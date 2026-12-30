@@ -17,8 +17,8 @@ namespace BattleSim
         void OnGUI()
         {
             Ui.Begin(); if (standIn != null) { StandInGUI(); return; }
-            switch (mode) { case Mode.Menu: MenuGUI(); break; case Mode.Shop: ShopGUI(); break; case Mode.Codex: CodexGUI(); break; case Mode.Medals: MedalsGUI(); break; case Mode.RacePick: RacePickGUI(); break; case Mode.Options: OptionsGUI(); break; case Mode.Place: PlaceGUI(); break; default: BattleGUI(); break; }
-            FxGUI(); ToastGUI();
+            switch (mode) { case Mode.Menu: MenuGUI(); break; case Mode.Shop: ShopGUI(); break; case Mode.Codex: CodexGUI(); break; case Mode.Medals: MedalsGUI(); break; case Mode.RacePick: RacePickGUI(); break; case Mode.Options: OptionsGUI(); break; case Mode.Place: LessonFirst(); PlaceGUI(); break; default: BattleGUI(); break; }
+            LessonGUI(); FxGUI(); ToastGUI();
         }
 
         void ToastGUI()
@@ -115,27 +115,27 @@ namespace BattleSim
             bool Tool(string icon, bool on) { int i = tools++; return Ui.Button(wide ? new Rect(tx + i % 2 * 48, y + i / 2 * 45, 45, 42) : new Rect(tx + i * 52, y, 46, 50), "", on ? Ui.Kind.CardOn : Ui.Kind.Card, 15, icon, wide ? 24 : 27); }
             if (Tool("erase", erase)) { erase = !erase; Toast(erase ? "Ластик: проведи по бойцам, чтобы убрать их" : "Снова расставляем"); } if (Tool("flag", !erase && holds[editTeam].Contains(selected))) { erase = false; if (!holds[editTeam].Remove(selected)) holds[editTeam].Add(selected); Toast($"{data.Unit(selected).Name}: {(holds[editTeam].Contains(selected) ? "стоять на месте, пока враг не подойдёт" : "сразу в атаку")}"); } // the order for every fighter of the chosen card
             if (Tool("undo", false)) Undo(); if (Tool("bin", false)) { army.Units.RemoveAll(u => u.Team == editTeam); undo.Clear(); }
-            if (Ui.Button(new Rect(right - go, wide ? y + 12 : y - 2, go, wide ? 62 : 54), "В бой!", Ui.Kind.Green, 21, "swords", 28)) { StartBattle(); return; }
+            goAt = new Rect(right - go, wide ? y + 12 : y - 2, go, wide ? 62 : 54); if (Ui.Button(goAt, "В бой!", Ui.Kind.Green, 21, "swords", 28)) { StartBattle(); return; }
             float cy = wide ? y : y - ch - 12, step = cw + 6, reach = wide ? tx - 8 : Ui.W; var deck = Deck();
             cardList.Begin(new Rect(0, cy - 8, reach, ch + 14), left + deck.Count * step + 6 + (wide ? 0 : Ui.W - right), true);
-            for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; } } cardList.End(); float high = cy - 8;
+            for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (deck[i] == FirstCard) cardAt = new Rect(cx, cy, cw, ch); if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; coach.Card(selected == FirstCard); } } cardList.End(); float high = cy - 8;
             if (level.IsSandbox) // the peoples, to leaf through the cards faster
             {
                 high -= 46; var races = data.Races; float at = 0; int now = data.Races.ToList().FindIndex(r => r.Id == data.Unit(deck[Mathf.Clamp((int)((cardList.At + step * .6f) / step), 0, deck.Count - 1)]).Race); raceTabs.Begin(new Rect(0, high, Ui.W, 44), left * 2 + races.Count * 44, true);
                 for (int i = 0; i < races.Count; i++) { float cx = left + i * 44 - raceTabs.At; if (cx < Ui.W && cx > -44) { if (Ui.Button(new Rect(cx, 3, 40, 40), "", i == now ? Ui.Kind.CardOn : Ui.Kind.Card)) { cardList.Go(at * step); Toast(races[i].Name); } Ui.Face(new Rect(cx + 4, 5, 32, 32), FaceOf(races[i].Id), editTeam == 0 ? Blue : Red); } at += data.FightersOf(races[i].Id).Count(); } raceTabs.End();
             }
             var note = Notes(wide ? new Rect(left, under, 300, 0) : new Rect(left, high - 4, right - left, 0), wide); if (!wide) high = note.y - 4;
-            cardsAt = high / Ui.H;
+            cardsAt = high / Ui.H; fieldAt = Rect.MinMaxRect(wide ? note.xMax : 0, under, Ui.W, high);
 
             // a touch on the field between them places fighters (or takes them away); one on an enemy asks about him
             var e = Event.current; var p = Ui.At; bool field = p.y > under && p.y < high && !note.Contains(p);
-            if (!field) { if (e.type == EventType.MouseUp) EndPaint(); return; }
+            if (!field) { if (e.type == EventType.MouseUp) { if (stroke != null) coach.Lift(); EndPaint(); } return; }
             if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseMove) && Ground(e.mousePosition, out var g))
             {
                 if (e.type == EventType.MouseDown && !level.IsSandbox && !army.InZone(0, g.x, g.y)) { var foe = army.Units.Where(u => u.Team == 1 && Sq(u, g) < 2.2).OrderBy(u => Sq(u, g)).Take(1).ToList(); if (foe.Count > 0) { asked = foe[0].Type; folded = false; e.Use(); return; } }
                 ShowGhost(g); if (e.type == EventType.MouseDown) { PaintAt(g, true); e.Use(); } else if (e.type == EventType.MouseDrag && stroke != null) { PaintAt(g, false); e.Use(); }
             }
-            if (e.type == EventType.MouseUp) { EndPaint(); ghost.gameObject.SetActive(false); }
+            if (e.type == EventType.MouseUp) { coach.Lift(); EndPaint(); ghost.gameObject.SetActive(false); }
         }
         static double Sq(Placement u, Vector2 g) => (u.X - g.x) * (u.X - g.x) + (u.Z - .5 - g.y) * (u.Z - .5 - g.y);
         int cheap; string[] cheapOf; int Cheapest() { if (cheapOf != cards) { cheapOf = cards; cheap = cards.Min(k => GameDataLoader.Data.Unit(k).Cost); } return cheap; }

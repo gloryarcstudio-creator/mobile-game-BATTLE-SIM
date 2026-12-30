@@ -12,7 +12,7 @@ namespace BattleSim
         /// <summary>Pixels in a unit, and the part of the screen clear of the notch and the home bar, in units.</summary>
         public static float U = 1; public static Rect Safe; public static float W, H;
         public static readonly Color Navy = BattleView.Hex(Paintbox.Navy), Soft = BattleView.Hex(0x5a6a8c), White = Color.white, Gold = BattleView.Hex(0xffd23f), Pale = BattleView.Hex(0xc9d8f5);
-        public enum Kind { Blue, Green, Gold, Red, Grey, Cyan, Violet, Card, CardOn, Cream, Dark, Level, Hot, Shut, Slot, Pit, Veil }
+        public enum Kind { Blue, Green, Gold, Red, Grey, Cyan, Violet, Card, CardOn, Cream, Dark, Level, Hot, Shut, Slot, Pit, Veil, Frame }
 
         static int wide, tall; static Font rubik, nunito; static readonly Dictionary<(Kind, bool), GUIStyle> plates = new Dictionary<(Kind, bool), GUIStyle>(); static readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>(); static readonly Dictionary<(int, int), GUIStyle> texts = new Dictionary<(int, int), GUIStyle>(); static readonly Dictionary<(string, int, bool), float> widths = new Dictionary<(string, int, bool), float>();
         static readonly List<Texture2D> made = new List<Texture2D>(); static readonly GUIContent words = new GUIContent();
@@ -38,7 +38,7 @@ namespace BattleSim
                 case Kind.Blue: C(0x62adff, 0x2f72e6, 0x1d4aa3); break; case Kind.Green: C(0x6ad873, 0x2f9e44, 0x1f7031); break; case Kind.Gold: C(0xffd860, 0xf5a422, 0xc0760e); break; case Kind.Red: C(0xff8585, 0xdb4343, 0x9c2626); break; case Kind.Grey: C(0xaab5ca, 0x7f8ba5, 0x5a657e); break;
                 case Kind.Cyan: C(0x5fdcee, 0x1fa3c4, 0x14748f); break; case Kind.Violet: C(0xc39bff, 0x8a55dd, 0x5f35a3); break; case Kind.Card: C(0xffffff, 0xe6edf9, 0xaab9d6, 0); break; case Kind.CardOn: C(0xfffdf0, 0xffefb8, 0xe0a92e, 0); p.Ring = 2.5; break; case Kind.Cream: C(0xfffdf7, 0xf6efde, 0xcdbf9c, 0); p.Round = 15; break;
                 case Kind.Dark: C(0x3a5796, 0x263c70, 0x182a52, .22); break; case Kind.Level: C(0x4a7ad6, 0x3058b0, 0x1f3a78, .25); p.Round = 15; break; case Kind.Hot: C(0x5590f2, 0x3363c4, 0x1f3a78, .3); p.Round = 15; p.Ring = 2.5; break; case Kind.Shut: C(0x929db4, 0x737e96, 0x525c72, .2); p.Round = 15; break;
-                case Kind.Slot: C(0x6cc04a, 0x3f9430, 0x2a6a20); p.Round = 11; break; case Kind.Pit: C(0x20345f, 0x2a4274, 0x2a4274, 0); p.Lip = 0; p.Edge = 0; p.Round = 9; p.Clear = .8; break; case Kind.Veil: C(0x0c1630, 0x0c1630, 0x0c1630, 0); p.Lip = p.Edge = 0; p.Round = 1; p.Clear = .62; break;
+                case Kind.Slot: C(0x6cc04a, 0x3f9430, 0x2a6a20); p.Round = 11; break; case Kind.Pit: C(0x20345f, 0x2a4274, 0x2a4274, 0); p.Lip = 0; p.Edge = 0; p.Round = 9; p.Clear = .8; break; case Kind.Veil: C(0x0c1630, 0x0c1630, 0x0c1630, 0); p.Lip = p.Edge = 0; p.Round = 1; p.Clear = .62; break; case Kind.Frame: p.Hollow = true; p.Lip = 0; p.Edge = 3; p.EdgeRgb = 0xffffff; p.Round = 18; break;
             }
             p.Round *= U; p.Edge *= U; p.Lip *= U; p.Ring *= U; return p;
         }
@@ -51,7 +51,7 @@ namespace BattleSim
         }
         public static void Panel(Rect r, Kind k) => GUI.Box(Px(r), "", Plate(k, false));
         /// <summary>A plain strip of colour, such as the health of a fighter.</summary>
-        public static void Bar(Rect r, int rgb) { if (Event.current.type != EventType.Repaint) return; var old = GUI.color; GUI.color = BattleView.Hex(rgb); GUI.DrawTexture(Px(r), Texture2D.whiteTexture); GUI.color = old; }
+        public static void Bar(Rect r, int rgb, float alpha = 1) { if (Event.current.type != EventType.Repaint) return; var old = GUI.color; var c = BattleView.Hex(rgb); c.a = alpha; GUI.color = c; GUI.DrawTexture(Px(r), Texture2D.whiteTexture); GUI.color = old; }
         public static void Shade() => GUI.Box(new Rect(0, 0, wide, tall), "", Plate(Kind.Veil, false));
 
         /// <summary>A plate that can be pressed, with an icon and words on it.</summary>
@@ -73,6 +73,12 @@ namespace BattleSim
         {
             var q = Px(r); if (Event.current.type != EventType.Repaint) return; int size = Mathf.Max(8, Mathf.RoundToInt(q.width)); string key = name + size; if (!icons.TryGetValue(key, out var t) || t == null) { icons[key] = t = Texture(Paintbox.Icon(name, size)); made.Add(t); }
             var old = GUI.color; if (alpha < 1) GUI.color = new Color(1, 1, 1, alpha); GUI.DrawTexture(q, t); GUI.color = old;
+        }
+        /// <summary>An icon painted once, at so many units, and drawn at any size; flipped over sideways or upside down if need be.</summary>
+        public static void Sprite(Rect r, string name, float painted, float alpha, bool flipX = false, bool flipY = false)
+        {
+            if (Event.current.type != EventType.Repaint || alpha <= 0) return; int size = Mathf.Max(8, Mathf.RoundToInt(painted * U)); string key = name + size; if (!icons.TryGetValue(key, out var t) || t == null) { icons[key] = t = Texture(Paintbox.Icon(name, size)); made.Add(t); }
+            var old = GUI.color; GUI.color = new Color(1, 1, 1, alpha); GUI.DrawTextureWithTexCoords(new Rect(r.x * U, r.y * U, r.width * U, r.height * U), t, new Rect(flipX ? 1 : 0, flipY ? 1 : 0, flipX ? -1 : 1, flipY ? -1 : 1)); GUI.color = old;
         }
         /// <summary>Three stars, so many of them won; the middle one may stand higher.</summary>
         public static void Stars(Rect r, int won, float raise = 0) { float s = r.width / 3; for (int i = 0; i < 3; i++) Icon(new Rect(r.x + i * s, r.y - (i == 1 ? raise : 0), s, s), i < won ? "star" : "nostar"); }
