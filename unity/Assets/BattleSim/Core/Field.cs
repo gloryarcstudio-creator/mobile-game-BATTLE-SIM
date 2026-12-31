@@ -366,15 +366,15 @@ namespace BattleSim.Core
         public double Water(double x, double z, double t, out double top)
         {
             top = .05; double deep = 0; void In(double cx, double cz, double r, double d) { double l = Math.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)); if (l < r) deep = Math.Max(deep, d * Math.Min(1, (r - l) / 1.1)); }
-            foreach (var l in Lakes) { In(l.x, l.z, l.r, .24); In(l.x, l.z, l.deep, .46); }
-            foreach (var m in Marsh) In(m.X, m.Z, m.R, .22); foreach (var s in Springs) In(s.X, s.Z, s.R, .22);
+            foreach (var l in Lakes) { In(l.x, l.z, l.r, .34); In(l.x, l.z, l.deep, .56); }
+            foreach (var m in Marsh) In(m.X, m.Z, m.R, .3); foreach (var s in Springs) In(s.X, s.Z, s.R, .3);
             if (deep > 0) return deep;
             foreach (var a in Fords) if (a.Contains(x, z))
             {
                 double off = double.MaxValue; foreach (var c in Circles) off = Math.Min(off, Math.Sqrt((x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z)) - c.R); if (off <= 0) return 0;
-                top = -.12; return .34 * Math.Min(1, off / .9);
+                top = -.12; return .54 * Math.Min(1, off / 1.1);
             }
-            if (Tide && t >= 0 && Math.Abs(z) < TdW) { double lv = TideLv(t); top = -.06 + lv * .24; return lv < .3 ? 0 : .04 + .1 * Math.Min(1, (TdW - Math.Abs(z)) / 1.1) * lv; }
+            if (Tide && t >= 0 && Math.Abs(z) < TdW) { double lv = TideLv(t); top = -.06 + lv * .24; return lv < .3 ? 0 : .04 + .2 * Math.Min(1, (TdW - Math.Abs(z)) / 1.1) * lv; }
             return 0;
         }
 

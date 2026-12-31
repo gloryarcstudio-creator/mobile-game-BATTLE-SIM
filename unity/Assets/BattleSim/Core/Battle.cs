@@ -2706,6 +2706,8 @@ namespace BattleSim.Core
         readonly Battle b;
         /// <summary>How deep the water is where he stands, for the drawing.</summary>
         internal double WaterHere => b.WaterAt(X, Z, out _);
+        /// <summary>How high the water's face lies where he is.</summary>
+        internal double WaterTop { get { b.WaterAt(X, Z, out double top); return top; } }
         /// <summary>He stands in the river of lava.</summary>
         internal bool LavaHere => Battle.Map.InLava(X, Z);
         /// <summary>How deep he sticks in quicksand here, the heavier the deeper; 0 where there is none.</summary>

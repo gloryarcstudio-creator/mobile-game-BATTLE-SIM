@@ -215,6 +215,29 @@ namespace BattleSim.Tests
             finally { Battle.Map = prev; }
         }
 
+        /// <summary>In the ford the water stands above his boots, foam goes round his legs, and the fallen float at the top of it.</summary>
+        [Test]
+        public void WaterClosesRoundHisLegs()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var prev = Battle.Map;
+            try
+            {
+                var ford = Battle.Map = fields["ford"]; var b = new Battle(data, 7); for (int i = 0; i < 5; i++) { b.Add(new Placement("brawler", 0, i * 1.4 - 2.8, 7)); b.Add(new Placement("brawler", 1, i * 1.4 - 2.8, -7)); }
+                var model = ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/brawler.bytes"))); var mo = b.Fighters.ToDictionary(f => f, f => new FighterMotion(model, "brawler", 1)); var fx = new Effects(); double line = 0; int foam = 0, afloat = 0;
+                for (int i = 0; i < 900 && (i < 5 || !b.Over); i++)
+                {
+                    b.Tick(); fx.Step(b, Battle.Step); foreach (var f in b.Fighters)
+                    {
+                        var m = mo[f]; m.Step(f, Battle.Step); double deep = ford.Water(f.X, f.Z, b.Time, out double top); if (deep < .5 || f.Y > .05) continue;
+                        if (!f.Dead) line = System.Math.Max(line, m.Sunk + top); else if (f.DeadT > 1.5) { afloat++; Assert.That(m.Sunk + top, Is.InRange(.02, .4), "he floats"); }
+                    }
+                    if (i % 30 == 0) { fx.Draw(0, 10, 12); foam = System.Math.Max(foam, fx.Mist.Triangles); }
+                }
+                Assert.That(line, Is.InRange(.3, .55), "above his boots, below his belt"); Assert.That(foam, Is.InRange(400, 14000)); Assert.That(afloat, Is.GreaterThan(0));
+            }
+            finally { Battle.Map = prev; }
+        }
+
         /// <summary>Quicksand takes the heavy deeper than the light, and lets a flyer be.</summary>
         [Test]
         public void QuicksandTakesTheHeavyDeeper()

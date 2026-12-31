@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob, Scrap }
+        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob, Scrap, Ripple }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod, Sear; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
@@ -31,7 +31,7 @@ namespace BattleSim.Core
         double jolt, flame, cloud; readonly List<Bit> bits = new List<Bit>(Most); readonly Dictionary<Fighter, Seen> seen = new Dictionary<Fighter, Seen>(); readonly List<Arrow> flying = new List<Arrow>(); readonly Random rnd = new Random(5);
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
 
-        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
+        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); foams.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
 
         /// <summary>What is thrown now is seen only after so many seconds.</summary>
         double wait;
@@ -98,7 +98,7 @@ namespace BattleSim.Core
                 for (int i = 0; i < (drops + 1) / 2 + 1; i++) { double a = R(0, 6.283), v = R(.3, .9) * Math.Sqrt(k); Put(Form.Ball, x, top + .04, z, Math.Cos(a) * v + dx, R(1.3, 2.6) * Math.Sqrt(k), Math.Sin(a) * v + dz, R(.35, .6), R(.06, .11) * Math.Sqrt(k), .03, 0xffe27a, 0xf0501a, 9, 0, 2); }
                 return;
             }
-            Put(Form.Ring, x, top + .025, z, 0, 0, 0, .75 + .25 * k, .3 * k, .56 * k + .2, 0xc8e6ea, 0x84bcc2, arc: -3); if (k > 1.2) Put(Form.Ring, x, top + .02, z, 0, 0, 0, 1.1, .3 * k, .95 * k, 0xc8e6ea, 0x84bcc2, arc: -4);
+            Put(Form.Ripple, x, top + .025, z, 0, 0, 0, 1 + .3 * k, .3 * k, .75 * k + .35, 0xeefbfc, 0xc4e8ec); if (k > 1.2) Put(Form.Ripple, x, top + .02, z, 0, 0, 0, 1.5, .1 * k, 1.1 * k, 0xeefbfc, 0xc4e8ec);
             for (int i = 0; i < drops; i++) { double a = R(0, 6.283), v = R(.3, 1.1) * Math.Sqrt(k); Put(Form.Ball, x, top + .04, z, Math.Cos(a) * v + dx, R(1.1, 2.5) * Math.Sqrt(k), Math.Sin(a) * v + dz, R(.3, .55), R(.05, .09) * Math.Sqrt(k), .02, 0xf6fdff, 0xc4e8f0, 9); }
         }
         /// <summary>Whoever wades the lava: flames lick at his legs, smoke goes up; the dragonkin only stir it.</summary>
@@ -159,7 +159,7 @@ namespace BattleSim.Core
         public void Step(Battle b, double dt)
         {
             if (b.Flares == null) b.Flares = new List<Battle.Flare>(); foreach (var q in b.Flares) Due(q); b.Flares.Clear(); Late(dt); // from now on the battle notes for us what is to be seen
-            foreach (var s in seen.Values) s.Left = true;
+            foreach (var s in seen.Values) s.Left = true; foams.Clear(); foamT += dt;
             foreach (var f in b.Fighters)
             {
                 if (!seen.TryGetValue(f, out var s)) { seen[f] = new Seen { Hp = f.Hp, X = f.X, Y = f.Y, Z = f.Z, Dead = f.Dead, Attacking = f.Attacking, Far = R(0, .8) }; if (f.Comes != Coming.None && b.Time > .1) Arrive(f); continue; }
@@ -172,6 +172,7 @@ namespace BattleSim.Core
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
                 double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05; molten = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.LavaHere; if (molten) { wet = true; top = .045; if (!f.Dead && (s.Sear -= dt) <= 0) { s.Sear = R(.06, .1); Sear(f, wide, dt > 0 && far < 2 ? dx / dt : 0, dt > 0 && far < 2 ? dz / dt : 0); } if (!f.Dead) Shine(f.X, f.Z, wide + .75, 0xffd070, .5); } mired = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.MireHere > 0; if (mired) { wet = true; top = .045; }
+                if (wet && !molten && !mired && !f.Under) Foam(f, top, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0);
                 if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); if (Runny(f)) Gobs(f.X, f.Y + head * .5, f.Z, 0, 0, 10 + (int)(big * 3), 2 + wide, .1 + .05 * big, Goo(f)); else Shed(f, f.X, f.Y + head * .5, f.Z, 0, 0, .4); }
                 s.Dead = f.Dead;
                 if ((s.Beat -= dt) <= 0 && here && !f.Dead && Cheers.TryGetValue(f.Def.Id, out var cheer) && (f.Def.Id == "banner" || f.Attacking > s.Attacking + .05)) { s.Beat = 1.1; if (Cheer(b, f, cheer.near, cheer.far) && f.Def.Id == "banner") s.Beat = 2.1; }
@@ -304,6 +305,7 @@ namespace BattleSim.Core
                     case Form.Thrust: { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, 0)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; }
                     case Form.Gob: Gob(s, q, k); break;
                     case Form.Scrap: Scrap(s, q, k); break;
+                    case Form.Ripple: Ripple(q, size, col, (1 - k) * Math.Sqrt(1 - k) * .6); break;
                     case Form.Ribbon: Ribbons(q, k, col); break;
                     case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
@@ -319,7 +321,7 @@ namespace BattleSim.Core
                 }
             }
             for (int i = 0; i < threads.Count; i++) { int m = threads[i].at + threads[i].n / 2 * 3; double X = places[m] - ex, Y = places[m + 1] - ey, Z = places[m + 2] - ez; puffs.Add(new Haze { Kind = Threads + i, Far = X * X + Y * Y + Z * Z }); }
-            Glares(); Whirls(ex, ey, ez); Mists(); Driven();
+            Glares(); Foams(); Whirls(ex, ey, ez); Mists(); Driven();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
