@@ -21,7 +21,7 @@ namespace BattleSim.Core
             bool still = f != null && (f.IceT > 0 || f.StoneT > 0), trunk = nose1 != none, limp = dead || f != null && f.SleepT > 0;
             if (!still)
             {
-                double wind = f != null && !limp ? Clamp(-headP.RX * 1.6) : 0, want = limp ? -.1 : (trunk ? .16 + .16 * Sin(idle * 1.9) : .05) + (trunk ? .95 : .4) * wind + m * .14 * Sin(phase * 2) - .55 * Hit + (won ? .3 + .25 * Sin(idle * 7) : 0);
+                double wind = f != null && !limp ? Clamp(-headP.RX * 1.6) : 0, want = limp ? -.1 : (trunk ? .16 + .16 * Sin(idle * 1.9) : .05) + (trunk ? .95 : .4) * wind + m * .14 * Sin(phase * 2) - .55 * Hit - (f != null && f.FearT > 0 ? .5 : 0) + (won ? .3 + .25 * Sin(idle * 7) : 0);
                 for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); flareV += ((want - flare) * 120 - flareV * 9) * h; flare += flareV * h; }
                 if ((earIn -= dt) < 0) { earIn = 1.2 + rnd.NextDouble() * 3.5; twitch = limp ? 0 : 1; twitched = rnd.Next(2) * 2 - 1; } twitch = Math.Max(0, twitch - dt * 2.6);
                 curl = To(curl, limp ? 0 : Math.Max(0, -wingL.RX - .2), dt, 11); sway = To(sway, limp ? 0 : -(body.RY - spun) * .5 + m * .12 * Sin(phase), dt, 7);

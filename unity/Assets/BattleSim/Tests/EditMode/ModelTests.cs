@@ -510,6 +510,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Goblins prick up their long ears and droop them in fear; the headhunter's kerchief flies behind him.</summary>
+        [Test]
+        public void GoblinsEarsShowTheirMood()
+        {
+            foreach (var k in new[] { "goblin", "trapper", "walker", "headhunter", "huckster", "sharper" })
+            {
+                var m = models[k]; int l = m.Find("earL"), r = m.Find("earR"); Assert.That(l > 0 && r > 0, Is.True, k); if (k == "headhunter") Assert.That(m.Find("hair0") > 0 && m.Find("hair1") > 0, Is.True, k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("brawler", 1, 0, -12)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0, bold = 0, afraid = 0;
+                for (int i = 0; i < 300 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[r].RY; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                Assert.That(f.Dead, Is.False, k); for (int i = 0; i < 200; i++) { mo.Step(f, Battle.Step); if (i >= 100) bold += mo.Bones[l].RY / 100; }
+                f.FearT = 5; for (int i = 0; i < 200; i++) { mo.Step(f, Battle.Step); if (i >= 100) afraid += mo.Bones[l].RY / 100; }
+                TestContext.WriteLine($"{k}: ears {lo:0.00} to {hi:0.00}, {step:0.000} a frame, bold {bold:0.00}, afraid {afraid:0.00}"); Assert.That(hi - lo, Is.InRange(k == "huckster" ? .03 : .1, 1.4), k + " (the huckster keeps out of the fight)"); Assert.That(step, Is.LessThan(.25), k); Assert.That(bold - afraid, Is.InRange(.15, 1), k);
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
