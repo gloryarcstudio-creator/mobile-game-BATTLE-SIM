@@ -136,6 +136,13 @@ namespace BattleSim.Core
                 for (int j = 0; j < 4; j++) Side(C(j), C(j + 1), tip, 0xc4e6f7, .95, .95, 1.1, s * Math.Cos((j + .5) * 1.571 + .4), 0, Math.Sin((j + .5) * 1.571 + .4));
             }
         }
+        /// <summary>Stones of light in a ring, lit one after another as someone fills it (how: -1 to 1, the sign tells which way round); a flame runs ahead until it is full.</summary>
+        void Lights(double x, double z, double r, double how, int rgb, int parts, double half, bool done)
+        {
+            int side = how > 0 ? 1 : -1; double full = Math.Min(1, Math.Abs(how)) * parts, at = -Math.PI / 2 + side * full * Tau / parts;
+            for (int k = 0; k < full; k++) { double q = Clamp(full - k), glow = .5 + .5 * Math.Sin(now * 3 - k * .5); Arc(Air, x, .06, z, r - half * q, r + half * q, -Math.PI / 2 + side * (k + .12) * Tau / parts, side * .76 * Tau / parts, 2, Look.Mix(rgb, 0xffffff, .12 + .3 * glow * glow), 2); }
+            if (!done || full < parts - .5) Flame(x + Math.Cos(at) * r, .06, z + Math.Sin(at) * r, .3, rgb, Look.Mix(rgb, 0xffffff, .75));
+        }
         static readonly double[][] ico = Scenery.Ico();
         /// <summary>A small rough stone half sunk in the ground.</summary>
         void Pebble(double x, double z, double r, double h, int rgb, int seed)
@@ -437,12 +444,7 @@ namespace BattleSim.Core
                 moves.Add((b, t) =>
                 {
                     var (p, own) = b == null ? (0, -1) : b.AltarState; int lit = own < 0 ? 0xffe08a : own == 0 ? 0x5b93ff : 0xff6a55; Flame(0, 2.25, 0, own < 0 ? .8 : 1.15, own < 0 ? 0xffa83a : lit, own < 0 ? 0xfff6c8 : Look.Mix(lit, 0xffffff, .75)); runes.Tint = lit; hoop.Tint = own < 0 ? 0xfff0c0 : lit;
-                    if (Math.Abs(p) > .02) // stones of light, lit one after another as its side fills the ring; a flame runs ahead
-                    {
-                        const int parts = 40; int side = p > 0 ? 1 : -1, c = p > 0 ? 0x4a86ff : 0xff5a45; double full = Math.Min(1, Math.Abs(p)) * parts, at = -Math.PI / 2 + side * full * Tau / parts; bool done = own >= 0 && full > parts - .5;
-                        for (int k = 0; k < full; k++) { double q = Clamp(full - k), glow = .5 + .5 * Math.Sin(now * 3 - k * .5), r = Field.AltR; Arc(Air, 0, .06, 0, r - .17 * q, r + .17 * q, -Math.PI / 2 + side * (k + .12) * Tau / parts, side * .76 * Tau / parts, 2, Look.Mix(c, 0xffffff, .12 + .3 * glow * glow), 2); }
-                        if (!done) Flame(Math.Cos(at) * Field.AltR, .06, Math.Sin(at) * Field.AltR, .3, c, Look.Mix(c, 0xffffff, .75));
-                    }
+                    if (Math.Abs(p) > .02) Lights(0, 0, Field.AltR, p, p > 0 ? 0x4a86ff : 0xff5a45, 40, .17, own >= 0); // its side fills the ring
                     if (own >= 0 && own != was) { Fx?.Wave(0, .1, 0, 1, Field.AltR, .6, Look.Mix(lit, 0xffffff, .4), lit); Fx?.Spark(0, 2.9, 0, 1.3, 0xffffff, lit); } was = own;
                     if (own >= 0) foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && u.Team == own && !u.Under && u.Inside == null) { double q = Frac(now * .8 + H(u.GetHashCode() & 1023)); Blob(u.X + Math.Sin(q * 9) * .3, u.Y + Fighter.HeadH(u) * (.4 + q * .8), u.Z + Math.Cos(q * 9) * .3, .06 * (1 - q), Look.Mix(lit, 0xffffff, .4), 2); }
                 });
@@ -560,7 +562,7 @@ namespace BattleSim.Core
                     int n = i; var (x, z) = Field.CgP[i]; Patch(x, z, 1.5, Look.Mix(Dim(.8), 0x8a6a4a, .45), .9, .02, .05); Set("cage", x, z); var gate = Put("gate", x, 0, z); var open = Put("gateopen", x, 0, z); var hoop = Hoop(x, z, Field.CgR, .14, 0, Pale); int was = -1;
                     moves.Add((b, t) =>
                     {
-                        int own = b == null ? -1 : b.CageOpen(n); var (tm, how) = b == null ? (-1, 0) : b.CageMeter(n); gate.Shown = own < 0; open.Shown = own >= 0; hoop.Tint = Side(tm); if (how > .02) Arc(Air, x, .055, z, Field.CgR - .36, Field.CgR - .08, -Math.PI / 2, Tau * Clamp(how), 30, Side(tm), 2);
+                        int own = b == null ? -1 : b.CageOpen(n); var (tm, how) = b == null ? (-1, 0) : b.CageMeter(n); gate.Shown = own < 0; open.Shown = own >= 0; hoop.Tint = Side(tm); if (how > .02) Lights(x, z, Field.CgR, -Clamp(how), tm == 0 ? 0x4a86ff : 0xff5a45, 26, .13, own >= 0);
                         if (own >= 0 && was < 0) { Fx?.Puff(x, .2, z + 1.4, 7, 1.6, .18, Fx.Dust); Fx?.Spark(x + .5, 1, z + 1.1, .8, 0xffffff, 0xffd84a); } was = own;
                     });
                 }
@@ -745,19 +747,36 @@ namespace BattleSim.Core
         void Dragon()
         {
             Patch(0, 0, 3.4, Look.Mix(Dim(.6), 0x4a3a2c, .7), 2.6, .02, .06, 0x3a2e26); Set("lair", 0, 0); var hoop = Hoop(0, 0, Field.DrR, .16, 40, 0xff8a4a); var body = Put("drbody", 0, .92, 0, Math.PI / 2, 1.35); var neck = Put("drneck", 0, .85, 1.05, 0, 1, 0xffffff, body); var head = Put("drhead", 0, .02, 1.42, 0, 1, 0xffffff, neck); var eyes = Put("dreyes", 0, 0, 0, 0, 1, 0xffffff, head, false); var jaw = Put("drjaw", 0, -.13, .22, 0, 1, 0xffffff, head);
-            var wing = new[] { 1, -1 }.Select(s => (s, p: Put("drwing", .5 * s, 1, .4, 0, 1, 0xffffff, body))).ToArray(); double span = Math.Acos(Field.DrCone), yaw = Math.PI / 2, nk = .5, hd = -.42, jw = 0, wg = 0; bool burned = false;
-            var warn = Put("cone", Named("cone", () => { var s = new Shape(); for (int k = 0; k < 5; k++) Arc(s, 0, 0, 0, 1.6 + k * 1.1, 2.4 + k * 1.1, -span, span * 2, 14, 0xffffff, 2); return s; }), 0, .06, 0, 0, 1, 0xff7a2a, null, false);
+            var wing = new[] { 1, -1 }.Select(s => (s, p: Put("drwing", .5 * s, 1, .4, 0, 1, 0xffffff, body))).ToArray(); double span = Math.Acos(Field.DrCone), yaw = Math.PI / 2, nk = .5, hd = -.42, jw = 0, wg = 0, wound = 0; bool burned = false;
             moves.Add((b, t) =>
             {
                 var (awake, fx, fz, wind) = b == null ? (false, 1, 0, false) : b.Dragon; double since = b == null ? 99 : t - b.DragonFireAt; bool fire = since >= 0 && since < .55;
                 double wy = Math.PI / 2, wn = .5, wh = -.42, wj = 0, ww = 0; if (awake || fire) { wy = Math.Atan2(fx, fz); wn = -.5; wh = .45; ww = .3; if (wind) { wn = -.8; wh = .35; wj = .25; ww = .8; } if (fire) { wn = -.05; wh = .35; wj = .6; ww = 1; } }
                 double k = Math.Min(1, dt * (fire ? 14 : 5)); yaw += Math.IEEERemainder(wy - yaw, Tau) * Math.Min(1, dt * 4); nk += (wn - nk) * k; hd += (wh - hd) * k; jw += (wj - jw) * k; wg += (ww - wg) * Math.Min(1, dt * 4); double breath = awake ? 0 : .02 * Math.Sin(now * 1.4);
                 body.Yaw = yaw; body.SY = 1.35 * (1 + breath); neck.Tilt = nk + breath; head.Tilt = hd; jaw.Tilt = jw; eyes.Shown = awake; foreach (var (s, p) in wing) { p.SX = s * (.32 + .68 * wg); p.Roll = s * (.2 + .25 * wg + (awake ? .06 * Math.Sin(now * 3) : 0)); p.Yaw = s * .5 * (1 - wg); }
-                hoop.Tint = awake ? Math.Sin(now * 8) > 0 ? 0xff6a2a : 0xff9a4a : 0xe8b48a; warn.Shown = wind; warn.Yaw = Math.Atan2(-fz, fx);
+                hoop.Tint = awake ? Math.Sin(now * 8) > 0 ? 0xff6a2a : 0xff9a4a : 0xe8b48a; wound = wind ? wound + dt : 0;
                 double reach = 1.35 * (1.05 + Math.Cos(nk) * 1.42 + .85), hx = Math.Sin(yaw) * reach, hz = Math.Cos(yaw) * reach, hy = .92 + 1.35 * (.85 - Math.Sin(nk) * 1.42);
                 if (!awake && !fire) { for (int i = 0; i < 3; i++) { double u = Frac(now * .4 + i / 3.0), s = (.1 + u * .17) * Math.Min(1, (1 - u) * 4), x = hx + u * .5 + Math.Sin(u * 6 + i) * .15, y = hy + .6 + u * 1.7; foreach (var (dx, dy, w, r) in new[] { (0, 1, 1.0, 0.0), (0, -1, 1.0, 0.0), (0, 0, 1.3, .8) }) Air.Box(x + dx * s, y + dy * s, hz + u * .2, s * 2 * w, s * .4, .05, 0xffffff, 0, 0, r, 1, 1, 2); } Wisp(hx, hy, hz, 2, .9, .1, 2.4, 0x9a9188, 0xc9c2ba, 11); }
                 else if (wind && dt > 0) for (int i = 0; i < 2; i++) Fx?.Tongue(hx + (H((int)(now * 60), i) - .5) * .4, hy, hz + (H((int)(now * 60), i + 2) - .5) * .4, 0, .8, 0, .3, .1, .04, 0xffc24a, 0xff7a1a);
-                if (fire && dt > 0) for (int i = 0, n = Math.Max(1, (int)(dt * 420)); i < n; i++) { int q = (int)(now * 60) * 7 + i; double a = (H(q) - .5) * 2 * span, v = 7 + 7 * H(q, 1), c = Math.Cos(a), s = Math.Sin(a), dx = fx * c - fz * s, dz = fx * s + fz * c; Fx?.Tongue(hx, hy, hz, dx * v, -hy * 1.8, dz * v, .45 + .2 * H(q, 2), .14, .4 + .2 * H(q, 3), i % 3 == 0 ? 0xfff0a0 : 0xffb030, 0xe8401a, -1.5, 1.2); }
+                (double x, double z) To(double a, double d) => ((fx * Math.Cos(a) - fz * Math.Sin(a)) * d, (fx * Math.Sin(a) + fz * Math.Cos(a)) * d); const double near = 2.3;
+                if (wind) // where he is about to breathe the ground glows, brighter and brighter, and begins to smoulder
+                {
+                    double k1 = Clamp(wound / Field.DrWind), beat = .75 + .25 * Math.Sin(now * (9 + 9 * k1)), mid = Math.Atan2(fz, fx); Fx?.Fan(0, 0, mid, near, Field.DrR, span, 0xff6a1a, (.35 + .45 * k1) * beat); Arc(Air, 0, .06, 0, Field.DrR - .09, Field.DrR, mid - span, span * 2, 18, 0xffa040, 2);
+                    foreach (int e in new[] { -1, 1 }) { var (ex, ez) = To(e * span, 1); Streak(ex * (near + Field.DrR) / 2, .06, ez * (near + Field.DrR) / 2, ex, 0, ez, (Field.DrR - near) / 2, .045, 0xffa040, 2); }
+                    for (int i = 0; i < 18; i++) { double up = Clamp(k1 * 1.5 - .5 * H(i, 60)); if (up < .05) continue; var (x, z) = To((H(i, 61) * 2 - 1) * span * .9, near + (Field.DrR - near) * Math.Sqrt(H(i, 62))); Tongue(x, -.03, z, .08 * up, .36 * up * (.7 + .6 * H(i, 63)), 0xf0481a, 0xffd05a, i * 2.3); }
+                }
+                if (since >= 0 && since < 1.1) for (int i = 0; i < 130; i++) // the jet: every puff goes its own way from the jaws, swells, reddens and is gone
+                {
+                    double born = .5 * (i + H(i, 70)) / 130, u = (since - born) / (.4 + .2 * H(i, 71)); if (u <= 0 || u >= 1) continue; double a = (H(i, 72) * 2 - 1) * span * (.35 + .65 * u), d = near + (Field.DrR + .5 - near) * (1 - (1 - u) * (1 - u)) * (.75 + .3 * H(i, 73)); var (x, z) = To(a, d); var (ox, oz) = To(0, near * .72);
+                    double w = Math.Min(1, u * 3), y = hy * (1 - u) * (1 - u) + .25 + .9 * u * u * H(i, 74) + .3 * (H(i, 75) - .5), r = (.08 + .2 * u) * Math.Min(1, (1 - u) * 2.2) * (.45 + 1.1 * H(i, 76) * H(i, 76)), curl = (H(i, 77) - .5) * 1.5 * u + .3 * Math.Sin(now * 9 + i) * u; x = ox + (x - ox) * w; z = oz + (z - oz) * w; double l = Math.Sqrt(x * x + z * z) + 1e-6, rise = .1 + 2.6 * u * u * H(i, 78), m = Math.Sqrt(1 + rise * rise), ux = (x * Math.Cos(curl) - z * Math.Sin(curl)) / l / m, uz = (x * Math.Sin(curl) + z * Math.Cos(curl)) / l / m;
+                    Effects.Comet(Air, x, y, z, ux, rise / m, uz, r, r * (4.6 - 1.4 * u), r * 1.1 * Math.Sin(now * 13 + i), i, Look.Mix(0xffffe0, 0xffc040, u), Look.Mix(0xffe88a, 0xff9a2a, u), Look.Mix(0xffb030, 0xe8501a, u), Look.Mix(0xff7a1e, 0xa82a14, u), 2); if (i % 2 == 0) Fx?.Wisp(x, y, z, .16 + .62 * u, Look.Mix(0xffe27a, 0xf0561a, u * 1.3), .75 * Math.Min(1, (1 - u) * 1.8)); else if (i % 6 == 1 && u > .4) Fx?.Wisp(x, y + .8, z, .6, 0x5c4c44, .5 * (1 - u));
+                }
+                if (since >= .15 && since < 7) Fx?.Fan(0, 0, Math.Atan2(fz, fx), near - .5, Field.DrR + .3, span * 1.08, 0x2a1f1a, .8 * Clamp((since - .15) * 5) * Clamp((7 - since) / 3), true);
+                if (since >= .15 && since < 2.7) for (int i = 0; i < 15; i++) // and the ground burns for a while where it passed
+                {
+                    double d = near + (Field.DrR - near) * ((i % 5) + .5) / 5, a = span * .72 * (i / 5 - 1), up = Clamp((since - .15) * 5) * Clamp((2.6 - since) / 1.6); var (x, z) = To(a + .08 * (H(i, 80) - .5), d);
+                    if (up > .03) for (int j = 0; j < 3; j++) Tongue(x + (H(i, j + 81) - .5) * 1.1, -.1 * up, z + (H(i, j + 85) - .5) * 1.1, (.1 + .13 * H(i, j + 89)) * up, (.3 + .8 * H(i, j + 93)) * up, 0xf0481a, 0xffe06a, i * 3 + j);
+                }
                 if (fire && !burned) Fx?.Shock(.5); burned = fire;
             });
         }

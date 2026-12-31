@@ -43,10 +43,23 @@ namespace BattleSim.Core
         readonly List<(double x, double z, double r, double thick)> chars = new List<(double, double, double, double)>();
         /// <summary>The ground is burnt black here in this frame: to be said anew for each.</summary>
         public void Char(double x, double z, double r, double thick = .85) { if (chars.Count < 60 && r > .05 && thick > .02) chars.Add((x, z, r, thick)); }
+        readonly List<(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt)> fans = new List<(double, double, double, double, double, double, int, double, bool)>();
+        /// <summary>A sector of the ground glows (or lies burnt) in this frame, soft at its rims: to be said anew for each. a: its middle, span: to either side.</summary>
+        public void Fan(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt = false) { if (fans.Count < 8) fans.Add((x, z, a, r0, r1, span, rgb, thick, burnt)); }
+        void Fans()
+        {
+            foreach (var f in fans)
+            {
+                const int n = 14; double[] way = { 0, .12, .5, .9, 1 }, full = f.burnt ? new[] { 0, .8, 1, .7, 0 } : new[] { 0, .45, .7, 1, .25 }; var s = Mist; int at = s.Count, m = way.Length;
+                for (int i = 0; i <= n; i++) for (int j = 0; j < m; j++) { double u = i / (double)n * 2 - 1, a = f.a + u * f.span, r = f.r0 + (f.r1 - f.r0) * way[j], side = Math.Min(1, (1 - Math.Abs(u)) * 5 + (f.burnt ? 0 : .25)) * (f.burnt ? .75 + .25 * Rough(j, i) : 1); s.Vertex(f.x + Math.Cos(a) * r, Floor + (f.burnt ? .027 : .032), f.z + Math.Sin(a) * r, 0, 1, 0, Look.Mix(f.rgb, f.burnt ? Dust : 0xffd060, f.burnt ? .3 * (1 - full[j]) : .3 * full[j]), f.thick * full[j] * side, 8); }
+                for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int p = at + i * m + j, q = p + m; s.Tri(p, q, p + 1); s.Tri(q, q + 1, p + 1); }
+            }
+            fans.Clear();
+        }
         void Traces(Shape s)
         {
             for (int i = 0; i < chars.Count; i++) { var c = chars[i]; int seed = (int)Math.Abs(c.x * 13 + c.z * 7) % 97; Stain(new Mark { X = c.x, Z = c.z, Turn = seed, Seed = seed }, c.r, Floor + .012 + .0007 * (i % 9), 0x241c18, Look.Mix(Dust, 0x3a2c22, .8), c.thick); }
-            chars.Clear();
+            chars.Clear(); Fans();
             foreach (var m in marks)
             {
                 double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker

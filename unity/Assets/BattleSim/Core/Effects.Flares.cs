@@ -75,10 +75,22 @@ namespace BattleSim.Core
                 case "lance": Put(Form.Star, x - sin * r, y + h * .6, z - cos * r, 0, 0, 0, .2, .8, 1.7, 0xffffff, 0xffd060, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 14, 7, .2, 0xffe08a, 2); if (land) Puff(x, .05, z, 5, 2.6, .2, Dust); jolt = Math.Max(jolt, .3); break;
                 case "cull": Put(Form.Star, x, y + h * .7, z, 0, 0, 0, .2, .6, 1.4, 0xffffff, 0xff5a4a, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 7, 4, .14, 0xff7a5a, 2); break;
                 case "sweep": for (int i = 0; i < 9; i++) { double a = q.Face + Math.PI + (i / 8.0 - .5) * 2.6; Put(Form.Cloud, x + Math.Sin(a) * r * .7, .1, z + Math.Cos(a) * r * .7, Math.Sin(a) * 2.4, R(.3, .9), Math.Cos(a) * 2.4, R(.4, .7), .12, R(.26, .4), Dust, Look.Mix(Dust, 0xffffff, .2), -.3, 3, 0, R(0, 6.283)); } jolt = Math.Max(jolt, .25); break;
-                case "flames":
-                    for (int i = 0; i < 24; i++) { double a = q.Face + R(-.36, .36), v = r * R(1.2, 2.3), o = R(0, .4); Tongue(x + Math.Sin(a) * v * o * .12, y + h * .72, z + Math.Cos(a) * v * o * .12, Math.Sin(a) * v, R(-.8, .2) - Math.Max(0, y + h * .72 - .5) * 2.1, Math.Cos(a) * v, R(.35, .7), R(.08, .13), R(.2, .32), 0xffd84a, 0xe8401a, -1.4, 1.7); }
-                    for (int i = 0; i < 4; i++) { double a = q.Face + R(-.3, .3), v = r * R(1, 1.6); Put(Form.Cloud, x + sin, y + h * .75, z + cos, Math.Sin(a) * v, R(.6, 1.4), Math.Cos(a) * v, R(.8, 1.2), .1, .34, 0x6a605a, 0xa8a09a, -.6, 2, 0, R(0, 6.283)); } break;
+                case "flames": { bool old = h > 4; double on = old ? 1.9 : 1; Jet(x + sin * on, y + h * (old ? .83 : .7), z + cos * on, q.Face, .36, r * (old ? .85 : .9), Math.Min(1.5, .6 + r * .14)); break; } // from the jaws of the big one or of the young
             }
+        }
+
+        /// <summary>Fire blown from jaws for a third of a second: soft burning clouds make its body, tongues dart out of them, smoke comes last. reach: how far, m.</summary>
+        void Jet(double x, double y, double z, double face, double spread, double reach, double big)
+        {
+            double fall = Math.Max(0, y - .5) * 2.1;
+            for (int i = 0; i < 44; i++)
+            {
+                wait = .34 * i / 44; double off = R(-1, 1), a = face + spread * off, v = reach * R(1.5, 2.5) * (1 - .25 * Math.Abs(off)), sin = Math.Sin(a), cos = Math.Cos(a), aside = R(-1, 1), life = R(.32, .6);
+                if (i % 5 < 2) Put(Form.Cloud, x, y, z, sin * v, R(-.5, .5) - fall, cos * v, life, .1 * big, R(.24, .42) * big, 0xffdc6a, 0xe2431a, -1.6, 1.7, 2, R(0, 6.283));
+                else Tongue(x + sin * .2, y, z + cos * .2, sin * v + cos * aside, R(-.8, .8) - fall, cos * v - sin * aside, life, R(.05, .09) * big, R(.08, .2) * big, i % 3 == 0 ? 0xfff0a0 : 0xffb63a, 0xe8401a, -2, 1.7);
+            }
+            for (int i = 0; i < 5; i++) { wait = .2 + .07 * i; double a = face + R(-.3, .3), v = reach * R(1.1, 1.7); Put(Form.Cloud, x + Math.Sin(a), y, z + Math.Cos(a), Math.Sin(a) * v, R(.4, 1.2) - fall * .5, Math.Cos(a) * v, R(.8, 1.2), .1, .34 * big, 0x6a605a, 0xa8a09a, -.6, 2, 0, R(0, 6.283)); }
+            wait = 0;
         }
     }
 }

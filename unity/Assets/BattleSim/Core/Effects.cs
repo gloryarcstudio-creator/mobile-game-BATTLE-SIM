@@ -189,8 +189,7 @@ namespace BattleSim.Core
             {
                 case "stomp": case "smash":
                     Put(Form.Ring, fx, .06, fz, 0, 0, 0, .36, .4, 1.9 * big, Look.Mix(Dust, 0xffffff, .4), Dust); Puff(fx, .05, fz, 8, 2.6 * big, .2 * big, Dust, 1); Chips(fx, .2, fz, sin, cos, 6, 3, .12, Look.Times(Dust, .7), 0); if (land) { Leave(Trace.Cracks, fx, fz, 1.15 * big, 4.5, R(0, 6.283)); Clods(fx, fz, 5, 1.2 * big, .11 * big, Look.Times(Dust, .62)); } jolt = Math.Max(jolt, .45); break;
-                case "breath": // fire from the jaws, a little of it at once and the rest close behind
-                    for (int i = 0; i < 26; i++) { double a = f.Face + R(-.32, .32), v = R(4, 10), q = R(0, .5); Tongue(fx + Math.Sin(a) * v * q * .12, f.Y + head * .62, fz + Math.Cos(a) * v * q * .12, Math.Sin(a) * v, R(-1.6, .4), Math.Cos(a) * v, R(.4, .85), R(.09, .15) * big, R(.22, .36) * big, 0xffd84a, 0xe8401a, -1.4, 1.6); } break;
+                case "breath": break; // the fire itself is noted by the battle (Jet)
                 case "melee": case "charge": case "spin":
                 {
                     var cut = CutOf(f); if (cut == Cut.None) break; double reach = (wide + Math.Max(.7, f.Def.Range * .6)) * 1.1, w = .16 + .07 * big, sy = f.Y + head * .68;
