@@ -219,7 +219,7 @@ window.ModelKit = (() => {
     if(type === 'pendulum') for(const p of parts) if(p.c0 === 0x5e361c && !p.inHead && !p.skip && p.sx > .6) emit(loft([[-.02, p.sx*.5, p.sz*.5, 0, 0, .06], [-.015, p.sx*.515, p.sz*.52, 0, 0, .06], [.035, p.sx*.515, p.sz*.52, 0, 0, .06], [.04, p.sx*.5, p.sz*.5, 0, 0, .06]], 16), p.R, p.bone, ...teamOf2('main'), {});
     if(human && headW) backs(ctx); if(human) extras(ctx);
     /* into the space of the whole model, standing in its rest pose */
-    if(ctx.belly) paunch(ctx, out); kin(ctx, out); livery(ctx, out); rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
+    if(ctx.belly) paunch(ctx, out); kin(ctx, out); livery(ctx, out); if(ctx.type === 'ginger') bake(ctx, out); rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
   }
 
   /* ---- a bow: the string is drawn back by the hand (bone `string`) with an arrow on it (bone `nock`) ---- */
@@ -1613,6 +1613,18 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
     changeling:[[0x2e2238, 2, -9, 9, /cape/], [0x43223f, 2, -9, 9, /cape/]], storm:[[0x55607a, 1, -9, 9, /cape/], [0x3b4355, 1, -9, 9, /cape/]], walker:[[0x9aa3a8, 1]], angler:[[0x9a7448, 2]], ginger:[[0xfffaf0, 3], [0xfff4e6, 3]], bamboo:[[0x6fae3c, 1, .3, 1.12]], turtle:[[0x46351c, 1]], thorn:[[0x6aa05a, 1, .5, 1.72, /body/, 50]], griffin:[[0xf2e6c8, 1, -9, 9, /wing/]],
     dragon:[[0x621a18, 1, -9, 9, /wing/, 26]], drakeling:[[0xc9502e, 1, .55, 1.4]], scale:[[0x8c2720, 1]], spike:[[0x8c2720, 1]], icewitch:[[0xd8ecfa, 3]], weaver:[[0xf3e2b8, 3, .4, 1.0]], sandworm:[[0xecd3a0, 1]]
   };
+  /* gingerbread is cut out of dough: head and trunk are flat, pale in the middle and baked dark round the rim */
+  function bake(x, out){
+    const m = out.mesh, face = x.bones.map(b => /^(headB|eyes|mouth)$/.test(b.name)), thin = x.bones.map(b => b.name === 'body' ? .74 : /^leg|^knee/.test(b.name) ? .9 : 1), H = .2, S = .21, flat = z => H*Math.tanh(z/S) + .06*z, n = m.t.length, dough = [];
+    for(let i = 0; i < n; i++) if(face[m.b0[i]] && m.t[i] === 4) dough.push([m.p[i*3], m.p[i*3 + 1], m.p[i*3 + 2]]);
+    const on = (X, Y, Z) => { let sum = 0, w = 0; for(const d of dough) if(d[2]*Z > 0){ const q = 1/((d[0] - X)**2 + (d[1] - Y)**2 + 1e-4)**2; sum += q*d[2]; w += q; } return sum/w; }; // where the dough lies under the icing
+    for(let i = 0; i < n; i++){
+      let Z = m.p[i*3 + 2], f; if(face[m.b0[i]]){ if(m.t[i] === 4){ const t = Math.tanh(Z/S); f = H/S*(1 - t*t) + .06; Z = flat(Z); } else { const z = on(m.p[i*3], m.p[i*3 + 1], Z), k = Math.min(1, Math.abs(z)/.12); Z = k*(flat(z) + (Z - z)*.85) + (1 - k)*flat(Z); f = 1; } } else { f = thin[m.b0[i]]*m.w[i] + thin[m.b1[i]]*(1 - m.w[i]); Z *= f; }
+      m.p[i*3 + 2] = Z; const a = m.n[i*3], b = m.n[i*3 + 1], c = m.n[i*3 + 2]/f, l = Math.hypot(a, b, c) || 1; m.n[i*3] = a/l; m.n[i*3 + 1] = b/l; m.n[i*3 + 2] = c/l;
+      if(m.t[i] !== 4 || m.k[i]) continue; const rim = 1 - Math.abs(c/l), k = Math.round(Math.min(1, Math.max(0, (rim - .2)/.6))*6)/6; m.c[i] = mix(mix(m.c[i], 0xd9924c, .4*(1 - k)), 0x6e3a18, .62*k);
+    }
+    for(const b of out.bones) if((b.name === 'eyes' || b.name === 'mouth') && b.pos) b.pos[2] = flat(b.pos[2]);
+  }
   function livery(x, out){
     const L = LIVERY[x.type]; if(!L) return; const m = out.mesh, near = (c, b, e) => [16, 8, 0].every(s => Math.abs((c >> s & 255) - (b >> s & 255)) < e);
     for(let i = 0; i < m.t.length; i++) if(!(m.t[i] > 0 && m.t[i] < 4) && !(m.k[i] === 2 || m.k[i] === 3)) for(const [c, t, lo = -9, hi = 9, on, e = 3] of L) if(near(m.c[i], c, e) && (!on || on.test(x.bones[m.b0[i]].name)) && m.p[i*3 + 1] >= lo && m.p[i*3 + 1] <= hi){ m.t[i] = t; m.c[i] = [0, 0x3d6fd6, 0x274a9a, 0x8fb0f0][t]; break; }

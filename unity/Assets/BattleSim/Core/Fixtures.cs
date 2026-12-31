@@ -256,6 +256,17 @@ namespace BattleSim.Core
         }
         /// <summary>How far from the shore the waves still lap, metres.</summary>
         const double Brim = 2.5;
+        /// <summary>Where the bottom of a lake drops away the water ruffles: short crooked ripples, thin at their ends, no two alike.</summary>
+        static Shape Riffle(double r)
+        {
+            const int arcs = 26, n = 7; var s = new Shape();
+            for (int i = 0; i < arcs; i++)
+            {
+                double a = (i + .8 * H(i, 3)) * 2 * Math.PI / arcs, wide = .09 + .2 * H(i, 5), at = r + .42 * (H(i, 7) - .5), w = .018 + .034 * H(i, 9), bow = .1 * (H(i, 11) - .3); int v = s.Count;
+                for (int j = 0; j <= n; j++) { double u = j / (double)n * 2 - 1, q = at + bow * (1 - u * u), t = w * (1 - u * u), g = a + u * wide; s.Vertex(Math.Cos(g) * (q - t), 0, Math.Sin(g) * (q - t), 0, 1, 0, 0xffffff); s.Vertex(Math.Cos(g) * (q + t), 0, Math.Sin(g) * (q + t), 0, 1, 0, 0xffffff); if (j > 0) { int k = v + j * 2; s.Tri(k - 2, k, k - 1); s.Tri(k - 1, k, k + 1); } }
+            }
+            return s;
+        }
         /// <summary>A ring on the ground, whole or in dashes, white until it is tinted.</summary>
         static Shape Hoop(double r, double w, int dashes = 0, double part = .6, int kind = 0)
         {
@@ -362,7 +373,7 @@ namespace BattleSim.Core
             foreach (var l in f.Lakes)
             {
                 Patch(l.x, l.z, l.r + .7, 0xe6d3a0, .9, .02, .02); Water(l.x, l.z, l.r, Look.Mix(look.Water, 0x8fe6e0, .42), .045, l.deep, Look.Times(look.Water, .8)); Shore(l.x, l.z, l.r, f.Whirl ? 5 : 16, f.Whirl ? 0 : 9);
-                if (!f.Whirl) Put("lip", Named("lip", () => Hoop(l.deep, .09)), l.x, .065, l.z, 0, 1, 0xdff6f8, null, false);
+                if (!f.Whirl) { var lip = Put("lip", Named("lip", () => Riffle(l.deep)), l.x, .065, l.z, 0, 1, Look.Mix(Look.Mix(look.Water, 0x8fe6e0, .42), 0xffffff, .5), null, false); moves.Add((b, t) => lip.Yaw = .07 * Math.Sin(now * .35)); }
             }
             if (f.Whirl)
             {
