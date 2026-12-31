@@ -74,7 +74,9 @@ namespace BattleSim.Core
                 case "gust": Puff(x, y + .3, z, 6, 2.4, .16, 0xf4f8fb); Rings(x, y + .3, z, 1.9, 2, 0xffffff, 0xd6e6f0, 0, .4, -3); break;
                 case "lance": Put(Form.Star, x - sin * r, y + h * .6, z - cos * r, 0, 0, 0, .2, .8, 1.7, 0xffffff, 0xffd060, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 14, 7, .2, 0xffe08a, 2); if (land) Puff(x, .05, z, 5, 2.6, .2, Dust); jolt = Math.Max(jolt, .3); break;
                 case "cull": Put(Form.Star, x, y + h * .7, z, 0, 0, 0, .2, .6, 1.4, 0xffffff, 0xff5a4a, kind: 2, turn: R(0, 1)); Chips(x, y + h * .6, z, sin, cos, 7, 4, .14, 0xff7a5a, 2); break;
-                case "sweep": for (int i = 0; i < 9; i++) { double a = q.Face + Math.PI + (i / 8.0 - .5) * 2.6; Put(Form.Cloud, x + Math.Sin(a) * r * .7, .1, z + Math.Cos(a) * r * .7, Math.Sin(a) * 2.4, R(.3, .9), Math.Cos(a) * 2.4, R(.4, .7), .12, R(.26, .4), Dust, Look.Mix(Dust, 0xffffff, .2), -.3, 3, 0, R(0, 6.283)); } jolt = Math.Max(jolt, .25); break;
+                case "sweep": // a tail lashes round: the dust runs after it, not all at once
+                    for (int i = 0; i < 17; i++) { double a = q.Face + Math.PI + (i / 16.0 - .5) * 2.8 + R(-.06, .06), d = r * R(.5, 1), v = R(1.2, 3.2); wait = i * .007; Put(Form.Cloud, x + Math.Sin(a) * d, R(.03, .16), z + Math.Cos(a) * d, Math.Sin(a) * v + Math.Cos(a) * 1.6, R(.2, 1), Math.Cos(a) * v - Math.Sin(a) * 1.6, R(.35, .75), .09, R(.18, .44), Dust, Look.Mix(Dust, 0xffffff, .2), -.3, 3, 0, R(0, 6.283)); }
+                    wait = 0; Clods(x - sin * r * .7, z - cos * r * .7, 5, r * .4, .09, Look.Mix(Dust, 0x5a4028, .6)); jolt = Math.Max(jolt, .25); break;
                 case "flames": { bool old = h > 4; double on = old ? 1.9 : 1; Jet(x + sin * on, y + h * (old ? .83 : .7), z + cos * on, q.Face, .36, r * (old ? .85 : .9), Math.Min(1.5, .6 + r * .14)); break; } // from the jaws of the big one or of the young
             }
         }

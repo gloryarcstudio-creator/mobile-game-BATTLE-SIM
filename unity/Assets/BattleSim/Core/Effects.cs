@@ -304,7 +304,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -350,10 +350,11 @@ namespace BattleSim.Core
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                if (q.Form == null) { Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }
+            fronts.Clear();
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);
         static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces, bool soft = false)
@@ -367,13 +368,28 @@ namespace BattleSim.Core
             for (int i = 0; i < 4; i++) { double c = i == 0 ? 1 : i == 2 ? -1 : 0, e = i == 1 ? 1 : i == 3 ? -1 : 0; s.Vertex(x + (rx * c + ux * e) * w, y + (ry * c + uy * e) * w, z + (rz * c + uz * e) * w, rx * c + ux * e, ry * c + uy * e, rz * c + uz * e, col, 1, kind); }
             for (int i = 0; i < 4; i++) { int j = m + (i + 1) % 4; s.Tri(a, m + i, j); s.Tri(b, j, m + i); }
         }
-        /// <summary>A wave that runs outwards. Light and sound (Kind 2, or Arc given): crescents that turn as they go, -Arc of them (three if not said); with Arc above 0 they tremble, so many lobes to each. Dust (Kind 0): a bank of small clouds that rolls out and melts, the smaller ones first.</summary>
+        readonly List<(Bit q, double k, double r)> fronts = new List<(Bit, double, double)>();
+        static readonly double[] crest = { .3, 0, -.32, -.95, -1.9 }, veil = { 0, 1, .74, .3, 0 };
+        /// <summary>A wave of light or sound: a clear crest with a veil behind it that thins out towards the middle. With Arc above 0 it is a voice: it trembles, so many lobes to it, and sinks to the ground as far as it is heard.</summary>
+        void Front((Bit q, double k, double r) f)
+        {
+            var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
+            double low = voice ? Math.Max(.07, q.Y - (q.Y - .1) * k * k * .9) : q.Y; int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
+            for (int i = 0; i < n; i++)
+            {
+                double a = i * 2 * Math.PI / n, beat = .5 + .5 * Math.Sin(a * m + own + (voice ? k * 5 : -k * 3)), far = voice ? r * (1 + .024 * Math.Sin(a * m * 2 + own + k * 14) + .012 * Math.Sin(a * m * 3 - own - k * 9)) : r, thick = left * (voice ? .62 + .38 * beat : .3 + .7 * beat), c = Math.Cos(a), e = Math.Sin(a);
+                for (int j = 0; j < rows; j++) { double d = Math.Max(0, far + crest[j] * w); s.Vertex(q.X + c * d, low + (voice ? crest[j] * w * .22 : 0), q.Z + e * d, 0, 1, 0, j < 2 ? bright : deep, veil[j] * thick, 8); }
+            }
+            for (int i = 0; i < n; i++) for (int j = 0; j + 1 < rows; j++) { int a = at + i * rows + j, b = at + (i + 1) % n * rows + j; s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
+        }
+        /// <summary>A wave that runs outwards. Light and sound (Kind 2): see Front. Water (Arc given): crescents that turn as they go, -Arc of them. Dust (Kind 0): a bank of small clouds that rolls out and melts, the smaller ones first.</summary>
         void Ring(Shape s, double ex, double ey, double ez, Bit q, double k, double r, double w, int col)
         {
             double own = q.X * 7 + q.Z * 5 + q.S1;
-            if (q.Kind == 2 || q.Arc != 0)
+            if (q.Kind == 2) { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, r)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = q.Y < .2 ? 1e9 : X * X + Y * Y + Z * Z }); return; } // what runs along the ground lies under all the dust
+            if (q.Arc != 0)
             {
-                int m = q.Arc < 0 ? (int)-q.Arc : 3, lobes = (int)Math.Max(0, q.Arc), n = Math.Max(14, lobes * 7); double step = 2 * Math.PI / m, fat = Math.Min(w * 2.1, r * .24), span = step * (1.28 - .5 * k); int edge = q.Kind == 2 ? Look.Mix(Look.Times(q.C1, .95), col, .1) : col;
+                int m = q.Arc < 0 ? (int)-q.Arc : 3, lobes = (int)Math.Max(0, q.Arc), n = Math.Max(14, lobes * 7); double step = 2 * Math.PI / m, fat = Math.Min(w * 2.1, r * .24), span = step * (1.28 - .5 * k); int edge = col;
                 for (int i = 0; i < m; i++) Sketch.Sickle(s, q.X, q.Y, q.Z, r, fat, own + k * 1.1 + i * step, span, n, edge, Look.Mix(q.C0, col, k * .5), q.Kind, Math.Min(.22, fat * .5), lobes > 0 ? Math.Min(.17, r * .07) * (1 - k * .4) : 0, lobes, k * 9);
                 return;
             }

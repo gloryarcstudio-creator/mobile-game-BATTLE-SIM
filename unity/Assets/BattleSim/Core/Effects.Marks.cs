@@ -46,6 +46,33 @@ namespace BattleSim.Core
         readonly List<(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt)> fans = new List<(double, double, double, double, double, double, int, double, bool)>();
         /// <summary>A sector of the ground glows (or lies burnt) in this frame, soft at its rims: to be said anew for each. a: its middle, span: to either side.</summary>
         public void Fan(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt = false) { if (fans.Count < 8) fans.Add((x, z, a, r0, r1, span, rgb, thick, burnt)); }
+        readonly List<(double x, double z, double r, double w, int rgb, double thick, int beats, double turn)> glows = new List<(double, double, double, double, int, double, int, double)>();
+        readonly List<(double x0, double z0, double x1, double z1, double w, int rgb, double thick)> rays = new List<(double, double, double, double, double, int, double)>();
+        /// <summary>A ring of soft light on the ground in this frame, w wide, with a faint veil inside it; beats: so many bright spots run round it. To be said anew for each frame, as Ray.</summary>
+        public void Glow(double x, double z, double r, double w, int rgb, double thick = 1, int beats = 0, double turn = 0) { if (glows.Count < 48 && r > .03 && thick > .02) glows.Add((x, z, r, w, rgb, thick, beats, turn)); }
+        /// <summary>A line of soft light on the ground.</summary>
+        public void Ray(double x0, double z0, double x1, double z1, double w, int rgb, double thick = 1) { if (rays.Count < 160 && thick > .02) rays.Add((x0, z0, x1, z1, w, rgb, thick)); }
+        void Lights()
+        {
+            var s = Mist; double y = Floor + .033;
+            foreach (var g in glows)
+            {
+                int n = Math.Max(18, Math.Min(44, (int)(14 + g.r * 9))), at = s.Count; const int m = 5; double hub = Math.Max(0, g.r - g.w * 5);
+                for (int i = 0; i < n; i++)
+                {
+                    double a = i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), beat = g.beats == 0 ? 1 : .55 + .45 * Math.Sin(a * g.beats - g.turn * g.beats);
+                    for (int j = 0; j < m; j++) { double d = j == 0 ? hub : Math.Max(0, g.r + (j == 1 ? -1.3 : j == 2 ? -.5 : j == 3 ? .4 : 1.1) * g.w), k = j == 0 ? .03 : j == 1 ? .28 : j == 4 ? 0 : beat; s.Vertex(g.x + c * d, y, g.z + e * d, 0, 1, 0, j == 2 || j == 3 ? Look.Mix(g.rgb, 0xffffff, .4 * beat) : g.rgb, k * g.thick, 8); }
+                }
+                for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j, b = at + (i + 1) % n * m + j; s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
+            }
+            foreach (var r in rays)
+            {
+                double dx = r.x1 - r.x0, dz = r.z1 - r.z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < .01) continue; dx /= l; dz /= l; int at = s.Count; double tip = Math.Min(r.w, l * .3);
+                for (int i = 0; i < 4; i++) for (int j = -1; j < 2; j++) { double along = i == 0 ? 0 : i == 1 ? tip : i == 2 ? l - tip : l, k = j != 0 ? 0 : i == 0 || i == 3 ? .35 : 1; s.Vertex(r.x0 + dx * along - dz * j * r.w, y + .002, r.z0 + dz * along + dx * j * r.w, 0, 1, 0, j == 0 ? Look.Mix(r.rgb, 0xffffff, .4) : r.rgb, k * r.thick, 8); }
+                for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) { int a = at + i * 3 + j; s.Tri(a, a + 3, a + 1); s.Tri(a + 3, a + 4, a + 1); }
+            }
+            glows.Clear(); rays.Clear();
+        }
         void Fans()
         {
             foreach (var f in fans)
@@ -59,7 +86,7 @@ namespace BattleSim.Core
         void Traces(Shape s)
         {
             for (int i = 0; i < chars.Count; i++) { var c = chars[i]; int seed = (int)Math.Abs(c.x * 13 + c.z * 7) % 97; Stain(new Mark { X = c.x, Z = c.z, Turn = seed, Seed = seed }, c.r, Floor + .012 + .0007 * (i % 9), 0x241c18, Look.Mix(Dust, 0x3a2c22, .8), c.thick); }
-            chars.Clear(); Fans();
+            chars.Clear(); Fans(); Lights();
             foreach (var m in marks)
             {
                 double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker

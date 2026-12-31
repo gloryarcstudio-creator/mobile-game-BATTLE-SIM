@@ -53,15 +53,15 @@ namespace BattleSim.Tests
             var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
             foreach (var n in new[] { "roar", "howl", "dare", "chime", "moon", "hush", "gate" })
             {
-                var b = new Battle(data, 1); b.Add(new Placement("brawler", 0, 30, 30)); const double R = 4; b.Flares = new List<Battle.Flare> { new Battle.Flare(n, 0, 0, 0, R, 0, 1.6) }; var fx = new Effects(); double far = 0, before = 0; int parts = 36;
+                var b = new Battle(data, 1); b.Add(new Placement("brawler", 0, 30, 30)); const double R = 4; b.Flares = new List<Battle.Flare> { new Battle.Flare(n, 0, 0, 0, R, 0, 1.6) }; var fx = new Effects(); double far = 0, before = 0; double even = 1;
                 for (int i = 0; i < 90; i++)
                 {
-                    fx.Step(b, 1 / 60.0); fx.Draw(3, 8, 12); Assert.That(fx.Shape.Triangles + fx.Mist.Triangles, Is.LessThan(5000), n); var pos = fx.Shape.Pos.Concat(fx.Mist.Pos).ToArray(); int all = pos.Length / 3; double now = 0; var round = new HashSet<int>();
+                    fx.Step(b, 1 / 60.0); fx.Draw(3, 8, 12); Assert.That(fx.Shape.Triangles + fx.Mist.Triangles, Is.LessThan(5000), n); var pos = fx.Shape.Pos.Concat(fx.Mist.Pos).ToArray(); int all = pos.Length / 3; double now = 0; var crest = new double[36];
                     for (int v = 0; v < all; v++) { double x = pos[v * 3], z = pos[v * 3 + 2], d = Math.Sqrt(x * x + z * z); if (d < 9) now = Math.Max(now, d); }
-                    for (int v = 0; v < all; v++) { double x = pos[v * 3], z = pos[v * 3 + 2]; if (Math.Sqrt(x * x + z * z) > now * .985) round.Add((int)((Math.Atan2(z, x) + Math.PI) * 5.7)); }
-                    if (i < 15) { Assert.That(now, Is.GreaterThan(before - .35), n + " runs outwards"); before = now; } far = Math.Max(far, now); if (i >= 14 && i < 29) parts = Math.Min(parts, round.Count);
+                    for (int v = 0; v < fx.Mist.Count; v++) if (fx.Mist.Kind[v] == 8) { double x = fx.Mist.Pos[v * 3], z = fx.Mist.Pos[v * 3 + 2]; int way = Math.Min(35, (int)((Math.Atan2(z, x) + Math.PI) * 18 / Math.PI)); crest[way] = Math.Max(crest[way], fx.Mist.Colour[v * 4 + 3] / 255.0); }
+                    if (i < 15) { Assert.That(now, Is.GreaterThan(before - .35), n + " runs outwards"); before = now; } far = Math.Max(far, now); if (i >= 5 && i < 20) even = Math.Min(even, crest.Min() / crest.Max());
                 }
-                Assert.That(far, Is.InRange(R * .85, R * 1.6 + .6), n); Assert.That(parts, Is.LessThan(35), n + " breaks up, it is no plain circle"); Assert.That(fx.Shape.Count + fx.Mist.Count, Is.EqualTo(0), n + " leaves nothing behind");
+                Assert.That(far, Is.InRange(R * .85, R * 1.6 + .6), n); Assert.That(even, Is.LessThan(.8), n + " is stronger here and weaker there, it is no plain circle"); Assert.That(fx.Shape.Count + fx.Mist.Count, Is.EqualTo(0), n + " leaves nothing behind");
             }
         }
 
@@ -69,7 +69,7 @@ namespace BattleSim.Tests
         [Test]
         public void DustIsSoftAndLaidFarFirst()
         {
-            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 3, new[] { "bomber", "bomber", "hammer", "catapult" }, new[] { "brute", "heaver", "axer", "axer" }); var fx = new Effects(); int puffs = 0, stains = 0;
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 3, new[] { "bomber", "bomber", "hammer", "catapult" }, new[] { "troll", "heaver", "axer", "axer" }); var fx = new Effects(); int puffs = 0, stains = 0; // no one here whose rage or roar runs out as a ring of light
             for (int i = 0; i < 60 * 8 && !(b.Over && b.Time > .1); i++)
             {
                 b.Tick(); fx.Step(b, Battle.Step); fx.Draw(3, 9, 16); var m = fx.Mist; Assert.That(fx.Shape.Kind.All(k => k < 7)); Assert.That(m.Kind.All(k => k >= 7 && k <= 9)); if (m.Count == 0) continue;
@@ -116,10 +116,11 @@ namespace BattleSim.Tests
                 var by = b.Fighters.First(f => f.Def.Id == id); var pal = b.Fighters.First(f => f.Def.Id == "shield"); var fx = new Effects(); double far = 0; bool lit = false;
                 for (int i = 0; i < 170; i++)
                 {
-                    by.X = 0; by.Z = 14; pal.X = 0; pal.Z = 14 - friend; if (asleep) by.SleepT = 5; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); var s = fx.Shape;
+                    by.X = 0; by.Z = 14; pal.X = 0; pal.Z = 14 - friend; if (asleep) by.SleepT = 5; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); foreach (var s in new[] { fx.Shape, fx.Mist })
                     for (int v = 0; v < s.Count; v++)
                     {
-                        if (s.Kind[v] != 2) continue; double x = s.Pos[v * 3], y = s.Pos[v * 3 + 1], z = s.Pos[v * 3 + 2], d = Math.Sqrt((x - by.X) * (x - by.X) + (z - by.Z) * (z - by.Z)), p = Math.Sqrt((x - pal.X) * (x - pal.X) + (z - pal.Z) * (z - pal.Z));
+                        if (s.Kind[v] != 2 && (s.Kind[v] != 8 || s.Colour[v * 4 + 3] < 8)) continue; // light: a glowing thing, or a wave on the ground where it can still be seen
+                        double x = s.Pos[v * 3], y = s.Pos[v * 3 + 1], z = s.Pos[v * 3 + 2], d = Math.Sqrt((x - by.X) * (x - by.X) + (z - by.Z) * (z - by.Z)), p = Math.Sqrt((x - pal.X) * (x - pal.X) + (z - pal.Z) * (z - pal.Z));
                         if (y < .2) far = Math.Max(far, d); if (y > .8 && p < 1) lit = true;
                     }
                 }
