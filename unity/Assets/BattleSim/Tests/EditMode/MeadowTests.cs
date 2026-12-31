@@ -20,7 +20,7 @@ namespace BattleSim.Tests
             var m = new Meadow(); Assert.That(m.Bare); m.Step(b, island, .02); Assert.That(m.Half, Is.InRange(15, 60));
             for (int i = 0; i < 480; i++) { b.Tick(); m.Step(b, island, Battle.Step); }
             var fallen = b.Fighters.First(f => f.Dead); Assert.That(m.At(fallen.X, fallen.Z).trod, Is.GreaterThan(.5), "under one who fell"); Assert.That(m.At(0, 14).trod, Is.EqualTo(0), "where nobody went"); Assert.That(m.At(fallen.X, fallen.Z).burnt, Is.EqualTo(0));
-            Assert.That(m.New); Assert.That(m.Map[3], Is.EqualTo(255)); for (int i = 0; i < Meadow.Side; i++) Assert.That(m.Map[i * 4] + m.Map[i * Meadow.Side * 4], Is.EqualTo(0), "the rim of the map stays clean: the shader repeats it");
+            Assert.That(m.New); Assert.That(m.Here(0, 14), Is.EqualTo(0)); var up = b.Fighters.First(f => !f.Dead); Assert.That(m.Here(up.X, up.Z), Is.GreaterThan(.6), "where he stands, what hides him opens"); for (int i = 0; i < Meadow.Side; i++) Assert.That(m.Map[i * 4] + m.Map[i * Meadow.Side * 4] + m.Map[i * 4 + 3], Is.EqualTo(0), "the rim of the map stays clean: the shader repeats it");
             m.Step(new Battle(data, 4), island, .02); Assert.That(m.Bare, "another battle, fresh grass");
         }
 

@@ -18,7 +18,7 @@ float _BsFeetCount;
 float _BsGale;
 // what the weather leaves on everything: how thick the snow lies on what faces up, how wet it is, 0 to 1 each (Look.Fallen); set by Materials.Fallen
 float4 _BsFallen;
-// what the battle leaves on the ground (Core/Meadow.cs), and how to find a place on that map: one over its width, 1 where there is one; set by Materials.Worn
+// what the battle leaves on the ground (Core/Meadow.cs), and how to find a place on that map: one over its width, 1 where there is one, how far from the middle nothing is seen through; set by Materials.Worn
 Texture2D _BsWorn;
 SamplerState sampler_BsWorn;
 float4 _BsWornAt;
@@ -267,5 +267,12 @@ float BsDots(float2 px)
 {
     float2 p = floor(fmod(px, 4.0)); float4x4 m = float4x4(1, 9, 3, 11, 13, 5, 15, 7, 4, 12, 2, 10, 16, 8, 14, 6);
     return m[(int)p.y][(int)p.x] / 17.0;
+}
+// how much is left of what stands between the eye and a fighter: the look goes on through this place down to the height of his chest, and the map says if somebody is there
+float BsVeil(float3 world, float3 eye)
+{
+    float3 way = world - eye; float on = (0.9 - eye.y) / min(way.y, -0.001); float2 at = eye.xz + way.xz * on;
+    float who = _BsWorn.SampleLevel(sampler_BsWorn, at * _BsWornAt.x + 0.5, 0).a * _BsWornAt.y * step(_BsWornAt.z, length(world.xz));
+    return 1.0 - 0.62 * smoothstep(0.15, 0.6, who) * smoothstep(0.9, 1.9, (on - 1.0) * length(way));
 }
 #endif

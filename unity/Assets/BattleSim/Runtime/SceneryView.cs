@@ -21,7 +21,7 @@ namespace BattleSim
             string key = f.Id + "/" + look.Id + (stage ? "/menu" : ""); if (key == shown && root != null) return;
             Clear(); shown = key;
             var s = Scenery = new Scenery(f, look, GameDataLoader.Props(look.Id), stage ? Diorama.Open : (System.Func<double, double, bool>)null); root = new GameObject("Scenery " + key).transform; var own = Materials.Body();
-            Part("Ground", s.Ground, own, false, true); Part("Grass", s.Cover, own, false, true); Part("Trees", s.Stand, own, true, true); Part("Far", s.Far, own, false, false);
+            Part("Ground", s.Ground, own, false, true); Part("Grass", s.Cover, own, false, true); Part("Trees", s.Stand, Materials.Standing(Color.white), true, true); Part("Far", s.Far, own, false, false);
             clouds = Part("Clouds", s.Clouds, own, false, false); dome = Part("Sky", s.Dome, own, false, false);
             sea = GameObject.CreatePrimitive(PrimitiveType.Plane).transform; sea.name = "Sea"; Object.Destroy(sea.GetComponent<Collider>()); sea.SetParent(root);
             sea.localScale = new Vector3(60, 1, 60); sea.position = new Vector3(0, (float)Battle.WaterY, 0);

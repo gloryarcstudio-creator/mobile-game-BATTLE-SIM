@@ -9,7 +9,7 @@ namespace BattleSim
     /// <summary>Shared materials, all of the game's own low-poly shader (Resources/BattleSim/shaders), which suits either pipeline.</summary>
     static class Materials
     {
-        static readonly Dictionary<Color, Material> plain = new Dictionary<Color, Material>();
+        static readonly Dictionary<Color, Material> plain = new Dictionary<Color, Material>(), standing = new Dictionary<Color, Material>();
         static readonly Dictionary<int, Material> bodies = new Dictionary<int, Material>();
         static readonly int ColorId = Shader.PropertyToID("_Color"), CoatId = Shader.PropertyToID("_Coat"), FlashId = Shader.PropertyToID("_Flash"), FadeId = Shader.PropertyToID("_Fade"),
             SkyId = Shader.PropertyToID("_BsSky"), GroundId = Shader.PropertyToID("_BsGround"), SunId = Shader.PropertyToID("_BsSun"), OnId = Shader.PropertyToID("_BsLookOn");
@@ -39,6 +39,14 @@ namespace BattleSim
             if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             return plain[c] = m;
+        }
+
+        /// <summary>For what stands on the field, trees, walls, pillars: holes open in it where it would hide a fighter from the eye (BsVeil in the shader).</summary>
+        public static Material Standing(Color c)
+        {
+            if (standing.TryGetValue(c, out var m) && m != null) return m;
+            m = new Material(LowPoly) { enableInstancing = true }; if (m.HasProperty(ColorId)) m.SetColor(ColorId, c); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); m.EnableKeyword("_VEIL_ON");
+            return standing[c] = m;
         }
 
         /// <summary>A fighter's: his mesh has its own colours. how: how thick the coat lies, flash: a blow just taken, seen: 1 solid, less is see-through (all in steps, so a crowd shares a few materials).</summary>
@@ -98,7 +106,7 @@ namespace BattleSim
             if (m == null || m.Bare) { Shader.SetGlobalVector("_BsWornAt", Vector4.zero); return; }
             if (worn == null) worn = new Texture2D(Core.Meadow.Side, Core.Meadow.Side, TextureFormat.RGBA32, false, true) { name = "Worn", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
             if (m.New) { m.New = false; worn.LoadRawTextureData(m.Map); worn.Apply(false); }
-            Shader.SetGlobalTexture("_BsWorn", worn); Shader.SetGlobalVector("_BsWornAt", new Vector4(.5f / (float)m.Half, 1, 0, 0));
+            Shader.SetGlobalTexture("_BsWorn", worn); Shader.SetGlobalVector("_BsWornAt", new Vector4(.5f / (float)m.Half, 1, (float)m.Solid, 0));
         }
 
         /// <summary>Distance paled into the sky's colour, from near to far metres.</summary>

@@ -19,13 +19,13 @@ namespace BattleSim
         {
             string key = f.Id + "/" + look.Id; if (key == shown && root != null) return;
             Clear(); shown = key; root = new GameObject("Fixtures " + key).transform; things = new Fixtures(f, look, GameDataLoader.Props("fixtures"), scenery.GroundAt) { Fx = fx };
-            Piece("Standing", root, Made(things.Stand, "Standing"), Materials.Body(), true, true); Piece("Flat", root, Made(things.Flat, "Flat"), Materials.Body(), false, true);
+            Piece("Standing", root, Made(things.Stand, "Standing"), Materials.Standing(Color.white), true, true); Piece("Flat", root, Made(things.Flat, "Flat"), Materials.Body(), false, true);
             foreach (var (s, rgb, molten) in things.Pools) pools.Add(Piece("Pool", root, Made(s, "Pool"), Materials.Water(BattleView.Hex(rgb), molten ? Materials.Wet.Lava : Materials.Wet.Pool), false, false));
             var meshes = new Dictionary<Shape, Mesh>(); var at = new Dictionary<Fixtures.Part, Transform>();
             foreach (var p in things.Parts)
             {
                 if (!meshes.TryGetValue(p.Shape, out var m)) meshes[p.Shape] = m = Made(p.Shape, p.Name);
-                var t = Piece(p.Name, p.On != null ? at[p.On] : root, m, Materials.Get(BattleView.Hex(p.Tint)), p.Casts, true); at[p] = t; parts.Add(t); skins.Add(t.GetComponent<Renderer>()); tints.Add(p.Tint);
+                var t = Piece(p.Name, p.On != null ? at[p.On] : root, m, Materials.Standing(BattleView.Hex(p.Tint)), p.Casts, true); at[p] = t; parts.Add(t); skins.Add(t.GetComponent<Renderer>()); tints.Add(p.Tint);
             }
             things.Stand.Free(); things.Flat.Free(); foreach (var q in things.Pools) q.shape.Free(); foreach (var s in meshes.Keys) s.Free(); // the meshes hold it now
         }
@@ -38,7 +38,7 @@ namespace BattleSim
             {
                 var p = things.Parts[i]; var t = parts[i]; if (t.gameObject.activeSelf != p.Shown) t.gameObject.SetActive(p.Shown); if (!p.Shown) continue;
                 t.localPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z); t.localRotation = Quaternion.Euler((float)p.Tilt * Mathf.Rad2Deg, (float)p.Yaw * Mathf.Rad2Deg, (float)p.Roll * Mathf.Rad2Deg); t.localScale = new Vector3((float)p.SX, (float)p.SY, (float)p.SZ);
-                if (tints[i] != p.Tint) { tints[i] = p.Tint; skins[i].sharedMaterial = Materials.Get(BattleView.Hex(p.Tint)); }
+                if (tints[i] != p.Tint) { tints[i] = p.Tint; skins[i].sharedMaterial = Materials.Standing(BattleView.Hex(p.Tint)); }
             }
             foreach (var q in things.Level) pools[q.Key].localPosition = new Vector3(0, (float)q.Value, 0);
             air.Show(things.Air); Flash = (float)things.Flash; Materials.Gale((float)things.Gale); FighterMotion.Gale = things.Gale;

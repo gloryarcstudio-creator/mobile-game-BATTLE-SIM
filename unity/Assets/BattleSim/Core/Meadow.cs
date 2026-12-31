@@ -8,35 +8,36 @@ namespace BattleSim.Core
     {
         /// <summary>Squares to a side of the map.</summary>
         public const int Side = 96;
-        /// <summary>Four bytes to a square, row after row along z: trodden, burnt, rimed, and one that is always full.</summary>
+        /// <summary>Four bytes to a square, row after row along z: trodden, burnt, rimed, and whether somebody stands here now (what stands between him and the eye is drawn full of holes: BsVeil in LowPolyLook.hlsl).</summary>
         public readonly byte[] Map = new byte[Side * Side * 4];
         /// <summary>From the middle of the field to the edge of the map, in metres.</summary>
         public double Half { get; private set; } = 30;
+        /// <summary>So far from the middle nothing is seen through: the altar and its bowl stay whole under the flame.</summary>
+        public double Solid { get; private set; }
         /// <summary>The map has changed since this was last set to false.</summary>
         public bool New;
         public bool Bare { get; private set; } = true;
 
-        readonly float[] trod = new float[Side * Side], burnt = new float[Side * Side], rime = new float[Side * Side];
+        readonly float[] trod = new float[Side * Side], burnt = new float[Side * Side], rime = new float[Side * Side], here = new float[Side * Side];
         readonly Dictionary<Fighter, (double x, double z)> was = new Dictionary<Fighter, (double x, double z)>();
         object battle; double wait;
         const double Beat = .1; // ten times a second is enough
 
-        public Meadow() { for (int i = 3; i < Map.Length; i += 4) Map[i] = 255; }
-
         public void Clear()
         {
             battle = null; was.Clear(); wait = 0; if (Bare) return;
-            Array.Clear(trod, 0, trod.Length); Array.Clear(burnt, 0, burnt.Length); Array.Clear(rime, 0, rime.Length); Write(); Bare = true;
+            Array.Clear(trod, 0, trod.Length); Array.Clear(burnt, 0, burnt.Length); Array.Clear(rime, 0, rime.Length); Array.Clear(here, 0, here.Length); Write(); Bare = true;
         }
 
         /// <summary>dt: seconds of the battle. Another battle than before begins on fresh grass.</summary>
         public void Step(Battle b, Field field, double dt)
         {
-            if (!ReferenceEquals(b, battle)) { Clear(); battle = b; Half = Reach(field); }
-            wait += dt; if (wait < Beat) return; double t = wait; wait = 0; float up = (float)Math.Exp(-t / 70), thaw = (float)Math.Exp(-t / 7);
-            for (int i = 0; i < trod.Length; i++) { trod[i] *= up; rime[i] *= thaw; } // it rises slowly; what is burnt stays so
+            if (!ReferenceEquals(b, battle)) { Clear(); battle = b; Half = Reach(field); Solid = field != null && field.Altar ? 1.1 : 0; }
+            wait += dt; if (wait < Beat) return; double t = wait; wait = 0; float up = (float)Math.Exp(-t / 70), thaw = (float)Math.Exp(-t / 7), gone = (float)Math.Exp(-t / .3);
+            for (int i = 0; i < trod.Length; i++) { trod[i] *= up; rime[i] *= thaw; here[i] *= gone; } // it rises slowly; what is burnt stays so
             foreach (var f in b.Fighters)
             {
+                if (!f.Dead && !f.Removed && !f.Hidden && !f.Under && f.Inside == null) Lay(here, f.X, f.Z, f.R + 1.1, Math.Min(1, t * 3.5), true); // soon seen, soon forgotten
                 if (f.Removed || f.Hidden || f.Under || f.Inside != null || f.Y > (field?.HillY(f.X, f.Z) ?? 0) + .4) { was.Remove(f); continue; }
                 double sx = f.X, sz = f.Z; if (was.TryGetValue(f, out var q)) { sx = q.x; sz = q.z; } was[f] = (f.X, f.Z);
                 double way = Math.Sqrt((f.X - sx) * (f.X - sx) + (f.Z - sz) * (f.Z - sz)), r = f.R + .3 + (f.Dead ? .25 : 0); if (way > 4) way = 0; if (f.Dead && way < .01 && f.DeadT > 2) continue; // he lies as he lay
@@ -63,6 +64,9 @@ namespace BattleSim.Core
             int i = Index(x), j = Index(z); if (i < 0 || j < 0 || i >= Side || j >= Side) return (0, 0, 0); int k = j * Side + i; return (trod[k], burnt[k], rime[k]);
         }
 
+        /// <summary>Whether somebody stands at a place now, 0 to 1.</summary>
+        public double Here(double x, double z) { int i = Index(x), j = Index(z); return i < 0 || j < 0 || i >= Side || j >= Side ? 0 : here[j * Side + i]; }
+
         int Index(double v) => (int)Math.Floor((v + Half) / (2 * Half) * Side);
         void Lay(float[] on, double x, double z, double r, double how, bool more)
         {
@@ -76,7 +80,7 @@ namespace BattleSim.Core
         }
         void Write()
         {
-            for (int i = 0; i < trod.Length; i++) { Map[i * 4] = (byte)(Math.Min(1, trod[i]) * 255); Map[i * 4 + 1] = (byte)(Math.Min(1, burnt[i]) * 255); Map[i * 4 + 2] = (byte)(Math.Min(1, rime[i]) * 255); } New = true;
+            for (int i = 0; i < trod.Length; i++) { Map[i * 4] = (byte)(Math.Min(1, trod[i]) * 255); Map[i * 4 + 1] = (byte)(Math.Min(1, burnt[i]) * 255); Map[i * 4 + 2] = (byte)(Math.Min(1, rime[i]) * 255); Map[i * 4 + 3] = (byte)(Math.Min(1, here[i]) * 255); } New = true;
         }
         static double Reach(Field f)
         {

@@ -57,7 +57,7 @@ Shader "BattleSim/LowPoly"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON
+            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON _VEIL_ON
             #pragma multi_compile_instancing
 
             struct Mid
@@ -84,6 +84,9 @@ Shader "BattleSim/LowPoly"
             {
             #ifdef _FADE_ON
                 clip(_Fade - BsDots(i.clip.xy));
+            #endif
+            #ifdef _VEIL_ON
+                clip(BsVeil(i.world.xyz, GetCameraPositionWS()) - BsDots(i.clip.xy));
             #endif
                 float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz)); float seen = 1;
             #ifdef _WATER_ON
@@ -184,7 +187,7 @@ Shader "BattleSim/LowPoly"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
-            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON
+            #pragma multi_compile_local_fragment _ _FADE_ON _WATER_ON _VEIL_ON
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             #include "LowPolyLook.hlsl"
@@ -216,6 +219,9 @@ Shader "BattleSim/LowPoly"
             {
             #ifdef _FADE_ON
                 clip(_Fade - BsDots(i.pos.xy));
+            #endif
+            #ifdef _VEIL_ON
+                clip(BsVeil(i.world.xyz, _WorldSpaceCameraPos) - BsDots(i.pos.xy));
             #endif
                 float3 v = normalize(_WorldSpaceCameraPos - i.world.xyz), l = normalize(_WorldSpaceLightPos0.xyz); float seen = 1;
             #ifdef _WATER_ON
