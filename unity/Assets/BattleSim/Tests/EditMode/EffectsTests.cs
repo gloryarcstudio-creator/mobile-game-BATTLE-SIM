@@ -243,6 +243,21 @@ namespace BattleSim.Tests
             Assert.That(f.Raged); Assert.That(wide, Is.GreaterThan(1)); Assert.That(red, Is.GreaterThan(.8)); Assert.That(fire, Is.GreaterThan(60)); for (int i = 0; i < 30; i++) { b.Tick(); w.Step(f, Battle.Step); } Assert.That(-w.Bones[arm].RZ, Is.LessThan(.8));
         }
 
+        /// <summary>Jelly splashes in the colour of its own army, and the drops lie on the grass for a while.</summary>
+        [Test]
+        public void JellySplashesInItsArmysColour()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
+            for (int team = 0; team < 2; team++)
+            {
+                var b = new Battle(data, 4); b.Add(new Placement("slime", team, 0, team == 0 ? 4 : -4)); b.Add(new Placement("archer", 1 - team, 0, team == 0 ? -4 : 4)); var f = b.Fighters[0]; var fx = new Effects(); fx.Colours[0] = new[] { 0x20c020, 0x108010, 0x80e080 }; // a colour from the shop
+                b.Tick(); fx.Step(b, Battle.Step); f.Hp -= f.MaxHp * .3; b.Tick(); fx.Step(b, Battle.Step); int high = 0, low = 0;
+                void Look(out int drops, double from, double to) { drops = 0; fx.Draw(0, 8, 20); for (int i = 0; i < fx.Shape.Count; i++) if (fx.Shape.Kind[i] == 5 && fx.Shape.Pos[i * 3 + 1] > from && fx.Shape.Pos[i * 3 + 1] < to) { drops++; int r = fx.Shape.Colour[i * 4], g = fx.Shape.Colour[i * 4 + 1]; Assert.That(team == 0 ? g > r : r > g, "a drop of another colour"); } }
+                Look(out high, .15, 4); for (int i = 0; i < 60; i++) { b.Tick(); fx.Step(b, Battle.Step); } Look(out low, 0, .1);
+                Assert.That(high, Is.GreaterThan(30)); Assert.That(low, Is.GreaterThan(30)); Assert.That(SceneryTests.InsideOut(fx.Shape).against, Is.EqualTo(0));
+            }
+        }
+
         /// <summary>Whoever falls off the island lands in the sea of that world: fire where it is lava, cloud where it is cloud, drops elsewhere.</summary>
         [Test]
         public void TheSeaOfEachWorldSplashesInItsOwnWay()

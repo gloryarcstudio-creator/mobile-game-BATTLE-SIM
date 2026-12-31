@@ -9,9 +9,9 @@ namespace BattleSim
         public readonly Effects Effects = new Effects();
         readonly LiveMesh mesh = new LiveMesh("Effects"), mist = new LiveMesh("Dust", soft: true), prints = new LiveMesh("Tracks", soft: true); bool any, fought;
 
-        public void Step(Battle b, float dt, Vector3 eye)
+        public void Step(Battle b, float dt, Vector3 eye, int[] blue = null)
         {
-            if (dt > 0) Effects.Step(b, Mathf.Min(dt, .1f)); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); Tracks(); any = fought = true;
+            if (blue != null) Effects.Colours[0] = blue; if (dt > 0) Effects.Step(b, Mathf.Min(dt, .1f)); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); Tracks(); any = fought = true;
         }
 
         /// <summary>No battle: what blows about the field by itself, and the dust of those who are put on it.</summary>

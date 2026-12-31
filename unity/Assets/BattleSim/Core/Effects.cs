@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare }
+        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod, Sear; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
@@ -109,6 +109,29 @@ namespace BattleSim.Core
             double what = R(0, 1); if (what < .16) Smoke(f.X + c * q, .5, f.Z + s * q, vx * .3, R(.9, 1.5), vz * .3, R(.7, 1.1), .1, R(.22, .36), f.Def.Race == "ice" ? 0xffffff : 0x5c544e, f.Def.Race == "ice" ? 0xe8f4fa : 0x9c948c, -.4, 1.2);
             else if (what < .4) Put(Form.Chip, f.X + c * q, .12, f.Z + s * q, vx * .4 + c * R(.2, .7), R(1.4, 2.6), vz * .4 + s * R(.2, .7), R(.4, .8), .035, .01, 0xffe27a, 0xff6a1a, -.5, 1.3, 2);
         }
+        /// <summary>The armies' colours: what is made of jelly splashes in its own.</summary>
+        public readonly int[][] Colours = { new[] { 0x3d6fd6, 0x274a9a, 0x8fb0f0 }, new[] { 0xd6463d, 0x9a2f28, 0xf09a8f } };
+        int Goo(Fighter f) => f == null || f.Def.Race != "jelly" || f.Def.Id == "slinger" ? 0x7fe05a : Look.Mix(Colours[f.Team][0], Colours[f.Team][2], .4);
+        static bool Runny(Fighter f) => f.Def.Race == "jelly";
+        /// <summary>Drops of jelly, thrown all round or along (dx, dz): they stretch as they fly and lie as flat blots where they come down.</summary>
+        void Gobs(double x, double y, double z, double dx, double dz, int n, double speed, double size, int col)
+        {
+            bool all = dx == 0 && dz == 0; for (int i = 0; i < n; i++) { double a = all ? (i + R(0, .8)) * 6.283 / n : Math.Atan2(dz, dx) + R(-1, 1), v = speed * R(.4, 1.2); Put(Form.Gob, x, y, z, Math.Cos(a) * v, R(1.4, 3.8), Math.Sin(a) * v, 1.5, size * R(.45, 1.1), 0, Look.Mix(col, 0xffffff, R(0, .25)), 0, 10.5, .5, 0, R(0, 6.283)); }
+        }
+        /// <summary>One of them: a drop drawn out along its way, or (kind 1) a blot that dries up from the rim.</summary>
+        void Gob(Shape s, in Bit q, double k)
+        {
+            if (q.Kind == 1)
+            {
+                double r = q.S0 * Math.Min(1, .55 + q.Age * 7) * Math.Pow(1 - k, .4), h = Math.Min(.07, q.S0 * .3) * (1 - k * .7) * (1 + .5 * Math.Exp(-q.Age * 9) * Math.Cos(q.Age * 40)); if (r < .015) return; const int n = 14; int rim = Look.Mix(q.C0, 0xffffff, .22), top = s.Vertex(q.X, q.Y + h, q.Z, 0, 1, 0, q.C0, 1, 5), at = s.Count;
+                for (int ring = 0; ring < 2; ring++) for (int i = 0; i < n; i++) { double a = q.Turn + i * 2 * Math.PI / n, w = r * (ring == 0 ? .66 : 1) * (1 + .13 * Math.Sin(a * 3 + q.Turn * 5) + .08 * Math.Sin(a * 5 + q.Turn * 9)), c = Math.Cos(a), e = Math.Sin(a), lean = ring == 0 ? .35 : .85; s.Vertex(q.X + c * w, q.Y + (ring == 0 ? h * .8 : 0), q.Z + e * w, c * lean, Math.Sqrt(1 - lean * lean), e * lean, ring == 0 ? q.C0 : rim, 1, 5); }
+                for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(top, at + j, at + i); s.Tri(at + i, at + j, at + n + i); s.Tri(at + j, at + n + j, at + n + i); }
+                return;
+            }
+            double v = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, dx = q.VX / v, dy = q.VY / v, dz = q.VZ / v, pull = Math.Min(.8, v * .13) * (.85 + .15 * Math.Sin(q.Age * 30 + q.Turn)), thin = q.S0 * (1 - pull * .3), way = q.S0 * pull; int at0 = s.Count;
+            foreach (var p in ico) { double d = p[0] * dx + p[1] * dy + p[2] * dz, on = d * way - (d < 0 ? way * .6 * d * d : 0); s.Vertex(q.X + p[0] * thin + dx * on, q.Y + p[1] * thin + dy * on, q.Z + p[2] * thin + dz * on, p[0], p[1], p[2], q.C0, 1, 5); }
+            for (int i = 0; i < faces.Length; i += 3) s.Tri(at0 + faces[i], at0 + faces[i + 1], at0 + faces[i + 2]);
+        }
         bool molten, mired; // the wet he stands in is lava, or quicksand
         static int ChipOf(Fighter f, out int kind)
         {
@@ -126,6 +149,7 @@ namespace BattleSim.Core
         {
             double a = R(0, 6.283), c = Math.Cos(a), s = Math.Sin(a); int col = ChipOf(f, out int kind);
             if (f.Def.Race == "gear" || Engines.Contains(f.Def.Id)) { for (int i = 0; i < 2; i++) Smoke(f.X + c * wide * .3, f.Y + head * .75, f.Z + s * wide * .3, R(-.15, .15), R(.7, 1.2), R(-.15, .15), R(.7, 1.1), .1 * big, .3 * big, 0x57504a, 0x9a928a, -.3, 1.2); return; }
+            if (Runny(f)) { Gobs(f.X + c * wide * .7, f.Y + head * R(.3, .6), f.Z + s * wide * .7, c, s, 1, .6, .09 * big, Goo(f)); return; }
             if (kind == 0) { Put(Form.Chip, f.X + c * wide * .6, f.Y + head * R(.45, .8), f.Z + s * wide * .6, c * .6, R(.4, 1), s * .6, .6, .07 * big, .05 * big, col, col, 7, .4); return; }
             for (int i = 0; i < 2; i++) { double q = a + i * 2.4; Put(Form.Ball, f.X + Math.Cos(q) * wide * .45, f.Y + head * .93, f.Z + Math.Sin(q) * wide * .45, Math.Cos(q) * R(.7, 1.1), R(1.1, 1.7), Math.Sin(q) * R(.7, 1.1), .5, .04 * big, .026 * big, 0xd8f2ff, 0x8fd0ff, 6, .3); }
         }
@@ -144,11 +168,11 @@ namespace BattleSim.Core
                 if (lost > f.MaxHp * .012 && lost > .8 && here && !s.Dead)
                 {
                     double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.58, .88); int col = ChipOf(f, out int kind); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
-                    Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
+                    if (Runny(f)) Gobs(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 3 + (int)(hard * 7), 2.2 + hard * 2.4, .1 + .08 * hard, Goo(f)); else Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
                 double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05; molten = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.LavaHere; if (molten) { wet = true; top = .045; if (!f.Dead && (s.Sear -= dt) <= 0) { s.Sear = R(.06, .1); Sear(f, wide, dt > 0 && far < 2 ? dx / dt : 0, dt > 0 && far < 2 ? dz / dt : 0); } if (!f.Dead) Shine(f.X, f.Z, wide + .75, 0xffd070, .5); } mired = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.MireHere > 0; if (mired) { wet = true; top = .045; }
-                if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); }
+                if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); if (Runny(f)) Gobs(f.X, f.Y + head * .5, f.Z, 0, 0, 10 + (int)(big * 3), 2 + wide, .1 + .05 * big, Goo(f)); else { Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); } }
                 s.Dead = f.Dead;
                 if ((s.Beat -= dt) <= 0 && here && !f.Dead && Cheers.TryGetValue(f.Def.Id, out var cheer) && (f.Def.Id == "banner" || f.Attacking > s.Attacking + .05)) { s.Beat = 1.1; if (Cheer(b, f, cheer.near, cheer.far) && f.Def.Id == "banner") s.Beat = 2.1; }
                 if (f.Attacking > s.Attacking + .05 && !f.Dead && here) Blow(f, head, wide, big, sin, cos); s.Attacking = f.Attacking;
@@ -157,7 +181,7 @@ namespace BattleSim.Core
                 if (s.Y > Battle.WaterY + .6 && f.Y <= Battle.WaterY + .6) { Splash(f.X, f.Z); s.Gone = true; }
                 if (Print >= 0 && !f.Dead && here && !wet && f.Y < .1 && far > 1e-4 && far < 2 && far < dt * 9) Go(f, s, dx, dz, far);
                 if (wet && !f.Dead) { if (far < 2 && (s.Far += far + dt * .2) > (f.Mass > 2.5 ? 1 : .75)) { s.Far = R(-.1, .1); bool goes = far / dt > .8; Wash(f.X, f.Z, top, (goes ? .55 : .4) + big * .4, goes ? f.Mass > 2.5 ? 6 : 3 : 0, dx / dt * .25, dz / dt * .25); } } // rings about his legs, drops when he runs
-                else if (!f.Dead && here && f.Y < .1 && land && !f.Def.Has("fly") && f.Def.Id != "ghost" && f.Def.Id != "genie" && f.Def.Id != "siren" && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), dx / dt * R(.05, .3), R(.5, 1.2), dz / dt * R(.05, .3), R(.3, .55), R(.07, .12) * big, R(.05, .2) * big, Look.Mix(Dust, 0xffffff, .14), Look.Mix(Dust, 0xffffff, .36), .4, 2.6, 0, R(0, 6.283)); } // light, carried along a little, up and gone: lumps that lay where they fell looked like stones
+                else if (!f.Dead && here && f.Y < .1 && land && !f.Def.Has("fly") && f.Def.Id != "ghost" && f.Def.Id != "genie" && f.Def.Id != "siren" && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); if (Runny(f) && f.Def.Id != "slinger") Put(Form.Gob, f.X - dx / far * wide * .5 + R(-.1, .1), Floor + .012, f.Z - dz / far * wide * .5 + R(-.1, .1), 0, 0, 0, R(1.1, 1.6), wide * R(.4, .6), 0, Goo(f), 0, kind: 1, turn: R(0, 6.283)); else for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), dx / dt * R(.05, .3), R(.5, 1.2), dz / dt * R(.05, .3), R(.3, .55), R(.07, .12) * big, R(.05, .2) * big, Look.Mix(Dust, 0xffffff, .14), Look.Mix(Dust, 0xffffff, .36), .4, 2.6, 0, R(0, 6.283)); } // light, carried along a little, up and gone: lumps that lay where they fell looked like stones
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .055; Alight(f, head, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .13; Bilious(f, head, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0); }
                 Held(f, s, dt, head, wide, here);
@@ -181,7 +205,7 @@ namespace BattleSim.Core
             {
                 var q = bits[i]; q.Age += dt; if (q.Age < 0) { bits[i] = q; continue; } if (q.Age >= q.Life) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; }
                 double k = Math.Exp(-q.Drag * dt); q.VX *= k; q.VZ *= k; q.VY = q.VY * k - q.Pull * dt; q.X += q.VX * dt; q.Y += q.VY * dt; q.Z += q.VZ * dt;
-                if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } bits[i] = q;
+                if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } if (q.Form == Form.Gob && q.Kind == 0 && q.VY < 0 && q.Y < .05 && q.Y > -.4 && Battle.OnGround(q.X, q.Z)) { q.Kind = 1; q.Y = Floor + .015; q.VX = q.VY = q.VZ = q.Pull = 0; q.S0 *= 1.7; q.Age = 0; q.Life = R(1.3, 2.2); } bits[i] = q;
             }
         }
 
@@ -278,6 +302,7 @@ namespace BattleSim.Core
                             if (near) fine += 4; Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, q.X, q.Y, q.Z, r, q.Turn + k * .5, col, .9 * Math.Min(1, (1 - k) * 1.7), dx * dx + dy * dy + dz * dz, q.Kind == 2 ? 9 : 7); break;
                         }
                     case Form.Thrust: { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, 0)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; }
+                    case Form.Gob: Gob(s, q, k); break;
                     case Form.Ribbon: Ribbons(q, k, col); break;
                     case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }

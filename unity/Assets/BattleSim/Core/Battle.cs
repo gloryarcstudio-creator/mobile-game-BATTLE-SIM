@@ -231,12 +231,13 @@ namespace BattleSim.Core
         public List<string> Cues;
         internal void Cue(string sound) { if (Cues != null && Cues.Count < 48) Cues.Add(sound); }
         /// <summary>What is to be seen of someone's art or of a burst: what, where, how wide, which way.</summary>
-        public readonly struct Flare { public readonly string What; public readonly double X, Y, Z, R, Face, Head; public Flare(string what, double x, double y, double z, double r, double face, double head) { What = what; X = x; Y = y; Z = z; R = r; Face = face; Head = head; } }
+        public readonly struct Flare { public readonly string What; public readonly double X, Y, Z, R, Face, Head; /// <summary>Whose doing it is, where that is known.</summary>
+            public readonly Fighter By; public Flare(string what, double x, double y, double z, double r, double face, double head, Fighter by = null) { By = by; What = what; X = x; Y = y; Z = z; R = r; Face = face; Head = head; } }
         /// <summary>The same for the eye (Effects): null and silent unless someone draws the battle, emptied by him, never read by the rules.</summary>
         public List<Flare> Flares;
-        internal void Show(string what, double x, double y, double z, double r = 0, double face = 0, double head = 1.6) { if (Flares != null && Flares.Count < 64) Flares.Add(new Flare(what, x, y, z, r, face, head)); }
+        internal void Show(string what, double x, double y, double z, double r = 0, double face = 0, double head = 1.6, Fighter by = null) { if (Flares != null && Flares.Count < 64) Flares.Add(new Flare(what, x, y, z, r, face, head, by)); }
         /// <summary>r: how far it reaches; 0: about himself.</summary>
-        internal void Show(string what, Fighter u, double r = 0, double face = 0) { if (Flares != null) Show(what, u.X, u.Y, u.Z, r > 0 ? r : u.R, face != 0 ? face : u.Face, Fighter.HeadH(u)); }
+        internal void Show(string what, Fighter u, double r = 0, double face = 0) { if (Flares != null) Show(what, u.X, u.Y, u.Z, r > 0 ? r : u.R, face != 0 ? face : u.Face, Fighter.HeadH(u), u); }
         int seldom;
         /// <summary>For what happens at every shot: heard one time in three.</summary>
         internal void CueSeldom(string sound) { if (Cues != null && seldom++ % 3 == 0) Cue(sound); }
@@ -2389,7 +2390,7 @@ namespace BattleSim.Core
                         double dx = u.X - p.TX, dz = u.Z - p.TZ;
                         if (dx * dx + dz * dz < (p.Aoe + u.R) * (p.Aoe + u.R)) u.Hurt(p.Damage * Rand(.85, 1.15), dx != 0 ? dx : .01, dz, .5, 0, true, p.Source);
                     }
-                    Cue("pop"); Show("goo", p.TX, 0, p.TZ, p.Aoe); var s0 = p.Source;
+                    Cue("pop"); Show("goo", p.TX, 0, p.TZ, p.Aoe, by: p.Source); var s0 = p.Source;
                     if (Fighters.Count(a => a.Master == s0 && !a.Dead && !a.Removed) < s0.Def.Stat("lobMax"))
                     {
                         var g = Add(new Placement("slimelet", p.Team, p.TX, p.TZ));
