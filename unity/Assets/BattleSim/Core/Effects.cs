@@ -228,7 +228,7 @@ namespace BattleSim.Core
         /// <summary>Puts them all into Shape, stars and crosses turned to the eye.</summary>
         public void Draw(double ex, double ey, double ez)
         {
-            var s = Shape; s.Clear(); Mist.Clear(); puffs.Clear(); int fine = 0; Traces(s); // light thrown on the ground comes after what lies there
+            var s = Shape; s.Clear(); Mist.Clear(); puffs.Clear(); int fine = 0; eyeX = ex; eyeY = ey; eyeZ = ez; Traces(s); // light thrown on the ground comes after what lies there
             foreach (var q in bits)
             {
                 if (q.Age < 0) continue; double k = q.Age / q.Life, ease = 1 - (1 - k) * (1 - k), size = q.S0 + (q.S1 - q.S0) * ease; int col = Look.Mix(q.C0, q.C1, k);
@@ -244,7 +244,7 @@ namespace BattleSim.Core
                             double r = size * Math.Min(1.3, .7 + k * 4), dx = ex - q.X, dy = ey - q.Y, dz = ez - q.Z; int kind = (int)(Math.Abs(q.Turn) * 7) % clouds.Length; if (q.Kind == 2) col = Look.Mix(q.C0, q.C1, Math.Min(1, k * 1.6)); if (r < .01) break; bool near = r * r > 1.2e-3 * (dx * dx + dy * dy + dz * dz) && fine < Round - 3;
                             if (near) fine += 4; Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, q.X, q.Y, q.Z, r, q.Turn + k * .5, col, .9 * Math.Min(1, (1 - k) * 1.7), dx * dx + dy * dy + dz * dz, q.Kind == 2 ? 9 : 7); break;
                         }
-                    case Form.Thrust: { double t = Math.Min(1, .7 + k * 1.6), back = Math.Max(0, k * 1.5 - .5), a = q.S0 * back, b = q.S0 * t, sx = Math.Sin(q.Turn), sz = Math.Cos(q.Turn), h = (b - a) * .5; if (h > .02) for (int i = -1; i <= 1; i++) { double o = i * q.S1 * 2.6, c = i == 0 ? 1 : .7; Dart(s, q.X + sx * (a + h * (i == 0 ? 1 : .8)) + sz * o, q.Y - i * i * .05, q.Z + sz * (a + h * (i == 0 ? 1 : .8)) - sx * o, sx, 0, sz, h * c, q.S1 * c * (1 - k * .6), col, q.Kind); } break; }
+                    case Form.Thrust: { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, 0)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; }
                     case Form.Ribbon: Ribbons(s, q, k, col); break;
                     case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
@@ -254,10 +254,9 @@ namespace BattleSim.Core
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it
-                            if (q.Form == Form.Slash) { Slash(s, q, k, col); break; }
+                            if (q.Form == Form.Slash || q.Form == Form.Star) { fronts.Add((q, k, size)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = l * l }); break; } // drawn among the puffs: see Front
                             int P(double a, double b) => s.Vertex(q.X + rx * a + ux * b + fx * .1, q.Y + uy * b + fy * .1, q.Z + rz * a + uz * b + fz * .1, fx, fy, fz, col, 1, q.Kind);
-                            if (q.Form == Form.Star) { double w = size * (1 - k * k), t = q.Turn; int m = P(0, 0), at = s.Count; for (int i = 0; i < 8; i++) { double a = t + i * Math.PI / 4, d = i % 2 == 0 ? i % 4 == 0 ? w : w * .7 : w * .2; P(Math.Cos(a) * d, Math.Sin(a) * d); } for (int i = 0; i < 8; i++) s.Tri(m, at + i, at + (i + 1) % 8); }
-                            else { double w = size * Math.Min(1, (1 - k) * 3), n = w * .34; foreach (var (a, b) in new[] { (w, n), (n, w) }) { int i = P(-a, -b), j = P(a, -b), g = P(a, b), h = P(-a, b); s.Tri(i, j, g); s.Tri(i, g, h); } }
+                            { double w = size * Math.Min(1, (1 - k) * 3), n = w * .34; foreach (var (a, b) in new[] { (w, n), (n, w) }) { int i = P(-a, -b), j = P(a, -b), g = P(a, b), h = P(-a, b); s.Tri(i, j, g); s.Tri(i, g, h); } }
                             break;
                         }
                 }
@@ -375,6 +374,7 @@ namespace BattleSim.Core
         /// <summary>A wave of light or sound: a clear crest with a veil behind it that thins out towards the middle. With Arc above 0 it is a voice: it trembles, so many lobes to it, and sinks to the ground as far as it is heard.</summary>
         void Front((Bit q, double k, double r) f)
         {
+            if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; }
             var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
             double low = voice ? Math.Max(.07, q.Y - (q.Y - .1) * k * k * .9) : q.Y; int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
             for (int i = 0; i < n; i++)
@@ -421,19 +421,41 @@ namespace BattleSim.Core
             int end = s.Vertex(x + dx * tall + ax * sway, y + dy * tall + ay * sway, z + dz * tall + az * sway, dx, dy, dz, tip, 1, kind);
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(foot, at + j, at + i); for (int k = 0; k < 2; k++) { int p = at + k * n; s.Tri(p + i, p + j, p + n + i); s.Tri(p + j, p + n + j, p + n + i); } s.Tri(at + 2 * n + i, at + 2 * n + j, end); }
         }
-        /// <summary>The sweep of a blade: a thin crescent before him, thick at its head and keen at its tail. arc: 1 down from above, 2 and -2 across.</summary>
-        static void Slash(Shape s, Bit q, double k, int col)
+        double eyeX, eyeY, eyeZ;
+        /// <summary>A glint: eight rays that thin out to nothing, four long and four short, in a soft halo; turned to the eye.</summary>
+        void Gleam(Bit q, double k, double size)
         {
-            const int n = 12; bool down = Math.Abs(q.Arc) == 1, round = q.Arc == 3; double lead = Math.Min(1, .74 + k * 1.1), rest = Math.Max(0, k * 1.35 - .1), from = down ? q.Arc > 0 ? 1.4 : -1.1 : round ? 2.6 : 1.2, to = down ? q.Arc > 0 ? -.8 : 1.3 : round ? -3 : -1.05, r = q.S0, fx = Math.Sin(q.Turn), fz = Math.Cos(q.Turn), side = q.Arc < 0 ? -1 : 1; int at = s.Count; if (lead - rest < .02) return;
+            double fx = eyeX - q.X, fy = eyeY - q.Y, fz = eyeZ - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rl = Math.Sqrt(fx * fx + fz * fz) + 1e-6, rx = fz / rl, rz = -fx / rl, ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, w = size * (1 - k * k) * 1.12, left = Math.Min(1, (1 - k) * 2); var s = Mist; int core = Look.Mix(q.C0, q.C1, k * .5), rim = Look.Mix(q.C0, q.C1, .5 + .5 * k);
+            int P(double a, double d, double near, int rgb, double thick) => s.Vertex(q.X + (rx * Math.Cos(a) + ux * Math.Sin(a)) * d + fx * near, q.Y + uy * Math.Sin(a) * d + fy * near, q.Z + (rz * Math.Cos(a) + uz * Math.Sin(a)) * d + fz * near, fx, fy, fz, rgb, thick * left, 9);
+            int m = P(0, 0, .08, rim, .6), at = s.Count; for (int i = 0; i < 12; i++) P(i * Math.PI / 6, w * .62, .08, rim, 0); for (int i = 0; i < 12; i++) s.Tri(m, at + i, at + (i + 1) % 12);
+            m = P(0, 0, .1, core, 1); at = s.Count; for (int i = 0; i < 16; i++) { bool ray = i % 2 == 0; double far = i % 4 == 0 ? 1 : .66; P(q.Turn + i * Math.PI / 8, ray ? w * far : w * .17, .1, ray ? rim : core, ray ? .1 : .95); } for (int i = 0; i < 16; i++) s.Tri(m, at + i, at + (i + 1) % 16);
+        }
+        /// <summary>The trail of a spear or a sting: three streaks of light the way it went, clear at the point and thinning out behind it.</summary>
+        void Stab(Bit q, double k)
+        {
+            double t = Math.Min(1, .7 + k * 1.6), back = Math.Max(0, k * 1.5 - .5), sx = Math.Sin(q.Turn), sz = Math.Cos(q.Turn), long_ = q.S0 * (t - back), fade = Math.Min(1, (1 - k) * 2); if (long_ < .04) return; var s = Mist;
+            double fx = eyeX - q.X, fy = eyeY - q.Y, fz = eyeZ - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double ax = -sz * fy, ay = sz * fx - sx * fz, az = sx * fy, al = Math.Sqrt(ax * ax + ay * ay + az * az) + 1e-6; ax /= al; ay /= al; az /= al; // across it, as the eye sees it
+            for (int i = -1; i <= 1; i++)
+            {
+                double o = i * q.S1 * 2.4, part = i == 0 ? 1 : .68, from = q.S0 * back, w = q.S1 * (i == 0 ? 1.7 : 1) * (1 - k * .5); int at = s.Count;
+                for (int j = 0; j < 4; j++) for (int e = -1; e <= 1; e++) { double d = from + long_ * part * (j == 0 ? 0 : j == 1 ? .45 : j == 2 ? .82 : 1), h = e * w * (j == 0 ? .3 : j == 1 ? .75 : j == 2 ? 1 : .05); s.Vertex(q.X + sx * d + sz * o + ax * h, q.Y - i * i * .05 + ay * h, q.Z + sz * d - sx * o + az * h, fx, fy, fz, e == 0 ? q.C0 : q.C1, (e != 0 ? 0 : j == 0 ? 0 : j == 1 ? .55 : 1) * fade * part, 9); }
+                for (int j = 0; j < 3; j++) for (int e = 0; e < 2; e++) { int a = at + j * 3 + e; s.Tri(a, a + 3, a + 1); s.Tri(a + 1, a + 3, a + 4); }
+            }
+        }
+        static readonly double[] deep = { 0, .1, .42, 1 }, clear = { .2, 1, .66, 0 };
+        /// <summary>The trail of a blade: a crescent of light before him, clear along the edge that cuts, thinning out inwards and towards its tail. arc: 1 down from above, 2 and -2 across.</summary>
+        void Slash(Bit q, double k)
+        {
+            const int n = 14; bool down = Math.Abs(q.Arc) == 1, round = q.Arc == 3; double lead = Math.Min(1, .74 + k * 1.1), rest = Math.Max(0, k * 1.2 - .25), from = down ? q.Arc > 0 ? 1.4 : -1.1 : round ? 2.6 : 1.2, to = down ? q.Arc > 0 ? -.8 : 1.3 : round ? -3 : -1.05, r = q.S0, fx = Math.Sin(q.Turn), fz = Math.Cos(q.Turn), side = q.Arc < 0 ? -1 : 1, fade = Math.Min(1, (1 - k) * 2.2); var s = Mist; int at = s.Count, m = deep.Length; if (lead - rest < .02) return;
+            double ex = eyeX - q.X, ey = eyeY - q.Y, ez = eyeZ - q.Z, el = Math.Sqrt(ex * ex + ey * ey + ez * ez) + 1e-6; ex /= el; ey /= el; ez /= el;
             for (int i = 0; i <= n; i++)
             {
-                double t = i / (double)n, a = from + (to - from) * (rest + (lead - rest) * t), w = q.S1 * Math.Sin(Math.Min(1, t * 1.12) * Math.PI * .5) * (t > .86 ? Math.Sqrt(Math.Max(0, 1 - (t - .86) * (t - .86) / .0196)) : 1), c = Math.Cos(a), e = Math.Sin(a); // round at the head
+                double t = i / (double)n, a = from + (to - from) * (rest + (lead - rest) * t), w = q.S1 * 1.7 * (.25 + .75 * Math.Sin(Math.Min(1, t * 1.12) * Math.PI * .5)) * (t > .86 ? Math.Sqrt(Math.Max(0, 1 - (t - .86) * (t - .86) / .0196)) : 1), c = Math.Cos(a), e = Math.Sin(a); // round at the head
                 double rx, ry, rz, px, py, pz; // out from the shoulder, and across the crescent
                 if (down) { double lean = .28; rx = fx * c - fz * e * lean; ry = e; rz = fz * c + fx * e * lean; px = fz; py = 0; pz = -fx; } else { double o = e * side; rx = fx * c - fz * o; ry = -.12 + .2 * e; rz = fz * c + fx * o; px = 0; py = 1; pz = 0; }
-                double thick = w * .3; void V(double d, double h, double u) => s.Vertex(q.X + rx * d + px * h, q.Y + ry * d + py * h, q.Z + rz * d + pz * h, rx * u + px * (1 - Math.Abs(u)), ry * u + py, rz * u + pz * (1 - Math.Abs(u)), col, 1, q.Kind);
-                V(r, 0, 1); V(r - w * .45, thick, 0); V(r - w, 0, -1); V(r - w * .45, -thick, 0);
+                for (int j = 0; j < m; j++) { double d = r - w * deep[j], h = w * .3 * Math.Sin(deep[j] * Math.PI); s.Vertex(q.X + rx * d + px * h, q.Y + ry * d + py * h, q.Z + rz * d + pz * h, ex, ey, ez, j < 2 ? q.C0 : q.C1, clear[j] * fade * Math.Min(1, .08 + 1.25 * t), 9); }
             }
-            for (int i = 0; i < n; i++) for (int j = 0; j < 4; j++) { int a = at + i * 4 + j, b = at + i * 4 + (j + 1) % 4; s.Tri(a, b, a + 4); s.Tri(b, b + 4, a + 4); }
+            for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j; s.Tri(a, a + m, a + 1); s.Tri(a + 1, a + m, a + m + 1); }
         }
     }
 }
