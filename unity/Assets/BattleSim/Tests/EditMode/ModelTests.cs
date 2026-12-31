@@ -455,6 +455,27 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Demons: each has a tail that rises and lashes in a fight, the spitter's sac fills and empties, the kindler's hair flickers and goes out when he falls.</summary>
+        [Test]
+        public void DemonsBurnAndLashTheirTails()
+        {
+            foreach (var k in new[] { "imp", "spitter", "devourer", "kindler", "changeling", "lender" })
+            {
+                var m = models[k]; int t = m.Find("tl2"), s = m.Find("sac"), h = m.Find("blaze"); Assert.That(t, Is.GreaterThan(0), k); Assert.That(s > 0, Is.EqualTo(k == "spitter"), k); Assert.That(h > 0, Is.EqualTo(k == "kindler"), k); if (k != "lender") Assert.That(m.Find("earL") > 0 && m.Find("earR") > 0, Is.True, k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("shield", 1, 0, -10)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3);
+                double lo = 9, hi = -9, was = 0, step = 0, small = 9, big = 0, puff = 0, low = 9, high = 0;
+                for (int i = 0; i < 700 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[t].RY; if (i > 30) { step = Math.Max(step, Math.Abs(q - was)); lo = Math.Min(lo, q); hi = Math.Max(hi, q); } was = q;
+                    if (s > 0) { double z = mo.Bones[s].SZ; if (i > 0) step = Math.Max(step, Math.Abs(z - puff)); puff = z; small = Math.Min(small, z); big = Math.Max(big, z); }
+                    if (h > 0) { double y = mo.Bones[h].SY; low = Math.Min(low, y); high = Math.Max(high, y); }
+                }
+                TestContext.WriteLine($"{k}: tail {lo:0.00} to {hi:0.00}, sac {small:0.00} to {big:0.00}, hair {low:0.00} to {high:0.00}, {step:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.3, 2.6), k); Assert.That(step, Is.LessThan(.25), k);
+                if (s > 0) { Assert.That(small, Is.LessThan(.9)); Assert.That(big, Is.InRange(1.15, 1.56)); }
+                if (h > 0) { Assert.That(low, Is.InRange(.7, 1)); Assert.That(high, Is.InRange(1.1, 1.7)); f.Dead = true; for (int i = 0; i < 180; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[h].SY, Is.LessThan(.2), "it goes out"); }
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
