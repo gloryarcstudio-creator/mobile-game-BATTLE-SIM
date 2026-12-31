@@ -217,7 +217,8 @@ namespace BattleSim
             if (Ui.Pressed) { Ui.Pressed = false; sounds.Play("pop"); }
             if (chimeAt > 0 && Time.unscaledTime >= chimeAt) { chimeAt = 0; sounds.Play("chime"); }
             sounds.Step(Time.unscaledDeltaTime);
-            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Codex || mode == Mode.Shop || mode == Mode.Options) { SyncPlaced(scene); return; }
+            if (mode == Mode.Codex) { StepShow(); if (battle == null) SyncPlaced(scene); return; } EndShow();
+            if (mode == Mode.Menu || mode == Mode.RacePick || mode == Mode.Medals || mode == Mode.Shop || mode == Mode.Options) { SyncPlaced(scene); return; }
             if (mode == Mode.Place) { SyncPlaced(army.Units); return; }
             StepBattle();
         }
@@ -311,7 +312,7 @@ namespace BattleSim
         void SyncFighters()
         {
             FighterFigure.Crowd = battle.Fighters.Count; float dt = flow;
-            int won = pace.Since > .5 ? verdict : -1;
+            int won = mode == Mode.Codex ? showWon : pace.Since > .5 ? verdict : -1;
             foreach (var f in battle.Fighters)
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
@@ -427,17 +428,18 @@ namespace BattleSim
         void LateUpdate()
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
-            bool fight = mode == Mode.Battle && battle != null;
-            if (fight)
+            bool show = Showing, fight = show || mode == Mode.Battle && battle != null;
+            if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide);
+            else if (fight)
             {
                 if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt); // the last blow, close by
                 else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, dt);
             }
-            else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageX : .5f, mode == Mode.Menu ? stageAt : .84f, dt);
-            scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && pace.Paused ? 0 : dt, cam.transform);
+            else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageX : .5f, mode == Mode.Menu ? stageAt : .84f, dt, 0, 0, (float)Diorama.Far);
+            scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
-            if (fight) { fxs.Step(battle, flow, cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Rest(cam.transform.position); // sparks, dust, flames
+            if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else fxs.Rest(cam.transform.position); // sparks, dust, flames
             if (fight) { var eye = cam.transform.position; var on = cam.transform.forward; float ahead = Mathf.Min(40, eye.y / Mathf.Max(.2f, -on.y)); tread.Step(battle.Fighters, Battle.Map, flow, eye.x + on.x * ahead, eye.z + on.z * ahead); Materials.Feet(tread); } // the grass parts before them
             else if (tread.Count > 0) { tread.Clear(); Materials.Feet(tread); }
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so

@@ -29,9 +29,9 @@ namespace BattleSim
         }
 
         /// <summary>The top of a book or the shop: the way back, the name, and what is left of the screen for the rest.</summary>
-        Rect Head(string name, out bool back)
+        Rect Head(string name, out bool back, float till = 0)
         {
-            var s = Ui.Safe; back = Ui.Button(new Rect(s.x + 10, s.y + 8, 46, 46), "", Ui.Kind.Blue, 15, "back"); Ui.Title(new Rect(s.x + 62, s.y + 8, s.width - 124, 44), name, 24, Ui.White); return new Rect(s.x + 10, s.y + 64, s.width - 20, s.height - 70);
+            var s = Ui.Safe; back = Ui.Button(new Rect(s.x + 10, s.y + 8, 46, 46), "", Ui.Kind.Blue, 15, "back"); Ui.Title(new Rect(s.x + 62, s.y + 8, till > 0 ? till - s.x - 72 : s.width - 124, 44), name, 24, Ui.White); return new Rect(s.x + 10, s.y + 64, s.width - 20, s.height - 70);
         }
         static string FaceOf(string race) => GameDataLoader.Data.FightersOf(race).First().Id;
 

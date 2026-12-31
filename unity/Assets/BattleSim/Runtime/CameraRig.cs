@@ -30,11 +30,11 @@ namespace BattleSim
             Go(cam, p, Quaternion.LookRotation(new Vector3(0, -3, 0) - p), dt, 1.5f);
         }
 
-        /// <summary>Behind the menu: near the two small armies, from the side, swaying a little. across, at: where on the screen they are to stand, from the left and from the top. On a wide screen with a list in the middle: round the whole field.</summary>
-        public void Stage(Camera cam, float across, float at, float dt)
+        /// <summary>Behind the menu: near the two small armies, from the side, swaying a little. across, at: where on the screen they are to stand, from the left and from the top. x, z: what is in the middle; far: how much is to be seen to either side of it. On a wide screen with a list in the middle: round the whole field.</summary>
+        public void Stage(Camera cam, float across, float at, float dt, float x, float z, float far)
         {
             if (!Tall && across > .45f) { Circle(cam, dt); return; } cam.fieldOfView = Fov;
-            float a = (90 + 24 * Mathf.Sin(Time.time * .13f)) * Mathf.Deg2Rad, half = Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), share = Mathf.Min(across, 1 - across) * 2, r = ((float)Diorama.Far + (Tall ? .5f : 1.5f)) / (half * Mathf.Max(.4f, cam.aspect * share)); var p = new Vector3(Mathf.Sin(a) * r, r * .19f + 1, Mathf.Cos(a) * r);
+            float a = (90 + 24 * Mathf.Sin(Time.time * .13f)) * Mathf.Deg2Rad, half = Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), share = Mathf.Min(across, 1 - across) * 2, r = (far + (Tall ? .5f : 1.5f)) / (half * Mathf.Max(.4f, cam.aspect * share)); var p = new Vector3(x + Mathf.Sin(a) * r, r * .19f + 1, z + Mathf.Cos(a) * r);
             float down = Mathf.Atan2(p.y - .9f, r) + Mathf.Atan((1 - 2 * at) * half); a -= Mathf.Atan((1 - 2 * across) * half * cam.aspect); // turned aside, so that they stand off the middle
             Go(cam, p, Quaternion.LookRotation(new Vector3(-Mathf.Sin(a) * Mathf.Cos(down), -Mathf.Sin(down), -Mathf.Cos(a) * Mathf.Cos(down))), dt, Tall ? 14 : 4);
         }

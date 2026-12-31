@@ -50,7 +50,7 @@ static class Screens
     {
         for (int i = 0; i < 40; i++) Gui(EventType.Repaint, new Vector2(-9, -9)); // the portraits are painted a few in a frame
         var cam = Camera.main; var p = cam.transform.position; var f = p + cam.transform.forward * 10; var who = new StringBuilder(); var battle = (Battle)Get("battle"); string mode = Get("mode").ToString();
-        if (mode == "Battle" && battle != null) who.Append(string.Join(",", battle.Fighters.Where(u => !u.Removed && !u.Dead).Select(u => $"[\"{u.Def.Id}\",{u.Team},{u.X:f3},{u.Y:f3},{u.Z:f3},{u.Face:f3}]"))); else if (mode != "Battle") who.Append(string.Join(",", (mode == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene")).Select(u => $"[\"{u.Type}\",{u.Team},{u.X:f3},0,{u.Z:f3},{(u.Team == 0 ? Math.PI : 0):f3}]")));
+        if (mode is "Battle" or "Codex" && battle != null) who.Append(string.Join(",", battle.Fighters.Where(u => !u.Removed && !u.Dead).Select(u => $"[\"{u.Def.Id}\",{u.Team},{u.X:f3},{u.Y:f3},{u.Z:f3},{u.Face:f3}]"))); else if (mode != "Battle" && battle == null) who.Append(string.Join(",", (mode == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene")).Select(u => $"[\"{u.Type}\",{u.Team},{u.X:f3},0,{u.Z:f3},{(u.Team == 0 ? Math.PI : 0):f3}]")));
         return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"gui\":" + Json(GUI.Drawn) + "}";
     }
     /// <summary>What drifts in the air, as the preview's page takes it.</summary>

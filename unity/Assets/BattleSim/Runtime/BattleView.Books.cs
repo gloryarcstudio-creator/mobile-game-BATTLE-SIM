@@ -20,21 +20,23 @@ namespace BattleSim
         /// <summary>Every fighter by race: his portrait, stats and skills, whom he beats and fears, a tip, and when the campaign brings him.</summary>
         void CodexGUI()
         {
-            var data = GameDataLoader.Data; var cx = GameDataLoader.Codex; var a = Head("Бойцы", out bool back); if (back) { mode = Mode.Menu; return; } float w = Mathf.Min(a.width, 560), x = a.center.x - w / 2, tw = w - 114; if (codexFor != w) { codexTall.Clear(); codexFor = w; }
+            var data = GameDataLoader.Data; var cx = GameDataLoader.Codex; bool wide = Ui.W > Ui.H; float w = wide ? Mathf.Clamp(Ui.Safe.width * .54f, 300, 480) : Mathf.Min(Ui.Safe.width - 20, 560), x = wide ? Ui.Safe.xMax - 10 - w : Ui.Safe.center.x - w / 2; var a = Head("Бойцы", out bool back, wide ? x : 0); if (back) { mode = Mode.Menu; return; } float left = wide ? x - 6 : 0, over = wide ? Ui.Safe.y + 8 : a.y + Mathf.Clamp(Ui.H * .24f, 130, 230), tw = w - 114; // the small battle is seen beside the list, or above it
+            stageX = wide ? (Ui.Safe.x + left) * .5f / Ui.W : .5f; stageAt = wide ? .62f : (a.y + (over - a.y) * .46f) / Ui.H; if (codexFor != w) { codexTall.Clear(); codexFor = w; }
             float High(UnitDef d) { if (codexTall.TryGetValue(d.Id, out var h)) return h; var e = cx.Of(d.Id); float body = 58 + Ui.Tall(d.Desc, 12.5f, tw) + (string.IsNullOrEmpty(e?.Skill) ? 0 : Ui.Tall(e.Skill, 12, tw) + 4), foot = e == null ? 0 : 76 + Ui.Tall(e.Tip, 12, w - 32); return codexTall[d.Id] = Mathf.Max(body, 92) + foot + 14; }
+            if (Showing) { float bx = stageX * Ui.W, by = wide ? Ui.Safe.yMax - 58 : over - 48; Ui.Panel(new Rect(bx - 62, by, 124, 42), Ui.Kind.Pit); Ui.Face(new Rect(bx - 56, by + 3, 36, 36), showOf, Blue); Ui.Icon(new Rect(bx - 12, by + 9, 24, 24), "swords"); Ui.Face(new Rect(bx + 20, by + 3, 36, 36), showFoe, Red); } // who meets whom
             var races = data.Races; var tops = new float[races.Count]; float y = 0; for (int i = 0; i < races.Count; i++) { tops[i] = y; y += 42; foreach (var d in data.FightersOf(races[i].Id)) y += High(d) + Gap; y += 6; }
             int now = 0; while (now + 1 < races.Count && tops[now + 1] <= codexList.At + 60) now++;
-            codexTabs.Begin(new Rect(0, a.y, Ui.W, 44), x * 2 + races.Count * 44, true); for (int i = 0; i < races.Count; i++) { float tx = x + i * 44 - codexTabs.At; if (tx > Ui.W || tx < -44) continue; if (Ui.Button(new Rect(tx, 3, 40, 40), "", i == now ? Ui.Kind.CardOn : Ui.Kind.Card)) codexList.Go(tops[i]); Ui.Face(new Rect(tx + 4, 5, 32, 32), FaceOf(races[i].Id), Blue); } codexTabs.End();
-            if (codexTitle != races[now].Id) { codexTitle = races[now].Id; codexTabs.Go(now * 44 - Ui.W / 2 + 40); }
+            codexTabs.Begin(new Rect(left, over, Ui.W - left, 44), 20 + races.Count * 44, true); for (int i = 0; i < races.Count; i++) { float tx = 8 + i * 44 - codexTabs.At; if (tx > Ui.W || tx < -44) continue; if (Ui.Button(new Rect(tx, 3, 40, 40), "", i == now ? Ui.Kind.CardOn : Ui.Kind.Card)) codexList.Go(tops[i]); Ui.Face(new Rect(tx + 4, 5, 32, 32), FaceOf(races[i].Id), Blue); } codexTabs.End();
+            if (codexTitle != races[now].Id) { codexTitle = races[now].Id; codexTabs.Go(now * 44 - (Ui.W - left) / 2 + 30); }
 
             if (reachFor != campaign.Total) { reachFor = campaign.Total; int reach = 0; for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i)) reach = i; have = new HashSet<string>(Level.Cards(levels, reach, data)); }
-            var view = new Rect(0, a.y + 50, Ui.W, Ui.H - a.y - 50); codexList.Begin(view, y + 20, false); var seen = new Rect(0, codexList.At, 1, view.height); y = 0;
+            var view = new Rect(left, over + 50, Ui.W - left, Ui.H - over - 50); float mid = x - left + w / 2, read = codexList.At + view.height * Mathf.Lerp(.15f, .85f, codexList.At / Mathf.Max(1, y + 20 - view.height)); codexList.Begin(view, y + 20, false); var seen = new Rect(0, codexList.At, 1, view.height); y = 0;
             for (int i = 0; i < races.Count; i++)
             {
-                if (Shows(seen, y, 42)) { string n = races[i].Name; float hw = Ui.Wide(n, 18) + 40; Ui.Panel(new Rect(Ui.W / 2 - hw / 2, y - codexList.At + 4, hw, 34), Ui.Kind.Blue); Ui.Title(new Rect(Ui.W / 2 - hw / 2, y - codexList.At + 4, hw, 30), n, 18, Ui.White); } y += 42;
+                if (Shows(seen, y, 42)) { string n = races[i].Name; float hw = Ui.Wide(n, 18) + 40; Ui.Panel(new Rect(mid - hw / 2, y - codexList.At + 4, hw, 34), Ui.Kind.Blue); Ui.Title(new Rect(mid - hw / 2, y - codexList.At + 4, hw, 30), n, 18, Ui.White); } y += 42;
                 foreach (var d in data.FightersOf(races[i].Id))
                 {
-                    float h = High(d); if (Shows(seen, y, h)) Entry(new Rect(x, y - codexList.At, w, h), d, cx.Of(d.Id), tw); y += h + Gap;
+                    float h = High(d); if (Shows(seen, y, h)) Entry(new Rect(x - left, y - codexList.At, w, h), d, cx.Of(d.Id), tw); if (read >= y - 48 && read < y + h + Gap) Show(d.Id); y += h + Gap;
                 }
                 y += 6;
             }
@@ -44,7 +46,7 @@ namespace BattleSim
 
         void Entry(Rect r, UnitDef d, Codex.Entry e, float tw)
         {
-            Ui.Panel(r, Ui.Kind.Cream); bool got = have.Contains(d.Id); int at = got ? -1 : Codex.FirstLevel(levels, d.Id); Ui.Panel(new Rect(r.x + 8, r.y + 8, 80, 80), Ui.Kind.Pit); Ui.Face(new Rect(r.x + 9, r.y + 9, 78, 78), d.Id, Blue); if (!got && at >= 0) Ui.Icon(new Rect(r.x + 64, r.y + 64, 26, 26), "lock");
+            Ui.Panel(r, Ui.Kind.Cream); bool got = have.Contains(d.Id); int at = got ? -1 : Codex.FirstLevel(levels, d.Id); Ui.Panel(new Rect(r.x + 8, r.y + 8, 80, 80), d.Id == showNext ? Ui.Kind.Hot : Ui.Kind.Pit); Ui.Face(new Rect(r.x + 9, r.y + 9, 78, 78), d.Id, Blue); if (!got && at >= 0) Ui.Icon(new Rect(r.x + 64, r.y + 64, 26, 26), "lock");
             float x = r.x + 98; Ui.Text(new Rect(x, r.y + 7, r.width - 170, 24), d.Name, d.Name.Length > 17 ? 14 : 17, Ui.Navy, TextAnchor.MiddleLeft); Ui.Line(new Rect(r.xMax - 80, r.y + 7, 70, 24), $"¤ {d.Cost}", 15, Ui.Navy, TextAnchor.MiddleRight);
             Ui.Line(new Rect(x, r.y + 31, tw, 20), Short(e?.Numbers ?? "", tw), 11.5f, Ui.Navy, TextAnchor.MiddleLeft, true); Ui.Text(new Rect(x, r.y + 52, tw, Ui.Tall(d.Desc, 12.5f, tw) + 6), d.Desc, 12.5f, Ui.Soft, TextAnchor.UpperLeft, true, true); if (e == null) return;
             float dh = 58 + Ui.Tall(d.Desc, 12.5f, tw); if (e.Skill != "") { float sh = Ui.Tall(e.Skill, 12, tw); Ui.Text(new Rect(x, r.y + dh - 2, tw, sh + 6), e.Skill, 12, Ui.Navy, TextAnchor.UpperLeft, true, true); dh += sh + 4; }
