@@ -55,6 +55,22 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Every point is held by a bone that holds at least one of its neighbours too: a point alone on a bone of its own is torn out of the skin when he moves.</summary>
+        [Test]
+        public void NoPointIsTornOutOfTheSkin()
+        {
+            var bad = new List<string>();
+            foreach (var kv in models)
+                foreach (var q in new[] { kv.Value.Fine, kv.Value.Plain })
+                {
+                    bool met(int v, int u) => q.Bone0[v] == q.Bone0[u] || q.Share[u] < 1 && q.Bone1[u] == q.Bone0[v] || q.Share[v] < 1 && q.Bone1[v] == q.Bone0[u];
+                    var kept = new bool[q.Count]; var used = new bool[q.Count];
+                    for (int t = 0; t < q.Index.Length; t += 3) for (int j = 0; j < 3; j++) { int v = q.Index[t + j]; used[v] = true; if (met(v, q.Index[t + (j + 1) % 3]) || met(v, q.Index[t + (j + 2) % 3])) kept[v] = true; }
+                    int lost = Enumerable.Range(0, q.Count).Count(v => used[v] && !kept[v]); if (lost > 0) bad.Add($"{kv.Key}: {lost}");
+                }
+            Assert.That(bad, Is.Empty);
+        }
+
         /// <summary>Everyone but the two engines has eyes of his own; they blink now and then, screw up at a blow and shut for one who has fallen.</summary>
         [Test]
         public void NoTwoAreQuiteAlike()
@@ -189,6 +205,24 @@ namespace BattleSim.Tests
                         bad.Add($"{id} {what}: {most:0.00}, down {low:0.00}");
                 }
             TestContext.WriteLine(men + " on two legs"); Assert.That(bad, Is.Empty); Assert.That(men, Is.GreaterThan(90));
+        }
+
+        [Test]
+        public void BeastsLieDownToSleep()
+        {
+            var bad = new List<string>(); int beasts = 0;
+            foreach (var id in data.Order)
+            {
+                var m = models[id]; int body = m.Find("body"), leg = m.Find("leg0"), shin = m.Find("shin0"); if (body < 0 || leg < 0 || shin < 0 || m.Find("rider") >= 0) continue; beasts++;
+                var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); double low = 0, most = 0, was = double.NaN, late = 0;
+                for (int i = 0; i < 190; i++)
+                {
+                    if (i >= 50 && i < 110) f.SleepT = .05; b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[body].Y; if (i > 45) most = Math.Max(most, Math.Abs(y - was)); was = y;
+                    if (i == 105) low = m.Bones[body].Pos[1] - y; if (i == 189) late = m.Bones[body].Pos[1] - y;
+                }
+                double hip = m.Bones[leg].Pos[1]; if (low < hip * .25 || most > hip * .2 || late > hip * .2) bad.Add($"{id}: down {low:0.00} of {hip:0.00}, at once {most:0.00}, after {late:0.00}");
+            }
+            TestContext.WriteLine(beasts + " beasts"); Assert.That(bad, Is.Empty); Assert.That(beasts, Is.GreaterThan(4));
         }
 
         [Test]

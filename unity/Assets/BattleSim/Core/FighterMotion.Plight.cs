@@ -59,7 +59,11 @@ namespace BattleSim.Core
                     body.RX = Toward(body.RX, .2 + .03 * breath, q); body.RY = Toward(body.RY, 0, q); body.RZ = Toward(body.RZ, .06 + .02 * Sin(t * .95), q); head.RX = Toward(head.RX, .5 + nod + .03 * breath, q); head.RZ = Toward(head.RZ, .2, q); head.RY = Toward(head.RY, .1, q);
                     if (hands) { armL.RX = Toward(armL.RX, -.28, q); armR.RX = Toward(armR.RX, -.28, q); armL.RZ = Toward(armL.RZ, -.1, q); armR.RZ = Toward(armR.RZ, .1, q); armL.RY = Toward(armL.RY, 0, q); armR.RY = Toward(armR.RY, 0, q); elbL.RX = Toward(elbL.RX, -.35, q); elbR.RX = Toward(elbR.RX, -.35, q); if (wriR != none) wriR.RX = Toward(wriR.RX, .5, q); }
                 }
-                else { root.RZ += (float)(.05 * q); headP.RX += (float)((.5 + .04 * breath) * q); headP.RZ += (float)(.12 * q); }
+                else if (rider != none)
+                {   // the horse dozes with a hanging head, its rider sinks forward over its neck
+                    headP.RX += (float)((.72 + .05 * breath) * q); rider.RX += (float)(((k == "steppe" ? .42 : .62) + .03 * breath) * q); rider.RZ += (float)(((k == "steppe" ? .13 : 0) + .03 * Sin(t * .95)) * q); rider.RY = Toward(rider.RY, 0, q); face.RX += (float)(.35 * q); lance.RX = Toward(lance.RX, -.75, k == "steppe" ? 0 : q);
+                }
+                else { Couch(q); headP.RX += (float)((.42 + .05 * breath) * q); headP.RZ += (float)(.14 * q); }
                 body.SY *= (float)(1 + breath * .022 * q); body.SZ *= (float)(1 + breath * .03 * q);
             }
             if (faint > 0)
@@ -73,6 +77,17 @@ namespace BattleSim.Core
                 else { root.RZ += (float)(.2 * q); headP.RX += (float)(.5 * q); }
                 body.SZ *= (float)(1 + breath * .03 * q);
             }
+        }
+        /// <summary>A beast lies down on its belly, its legs folded under it.</summary>
+        void Couch(double q)
+        {
+            if (shin[0] == none || leg[0] == none) { root.RZ += (float)(.05 * q); return; }
+            double low = 0; for (int i = 0; i < 4; i++)
+            {
+                double thigh = Math.Abs(shin[i].Y), hip = leg[i].Y + body.Y, shank = Math.Max(.05, hip - thigh), a = i < 2 ? .95 : -1.05, b = i < 2 ? -1.5 : 1.35; low += Math.Max(0, hip - thigh * Math.Cos(a) - shank * Math.Cos(b) - .06 * hip) / 4; // elbows back and paws before him; hind knees forward
+                leg[i].RX = Toward(leg[i].RX, a, q); shin[i].RX = Toward(shin[i].RX, b - a, q); leg[i].RZ = Toward(leg[i].RZ, i % 2 == 0 ? -.12 : .12, q);
+            }
+            body.Y -= (float)(low * q); body.RX = Toward(body.RX, 0, q);
         }
         /// <summary>Bends his knees by share and lowers him as far, so that his feet stay on the ground.</summary>
         void Squat(double bend)

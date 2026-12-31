@@ -185,7 +185,7 @@ namespace BattleSim.Core
                 double late = i * .85, far = .55 + .35 * i;
                 tl[i].RY += (float)(far * (slow * .16 * Sin(wagT - late) + step * .2 * Sin(phase - late)) + wagS * (.35 + .12 * i) + (i == 0 ? fallTwist * -.5 : .22) * e);
                 if (rig == "human") tl[i].RZ += (float)((i == 0 ? .75 : .3) * (fallTwist > 0 ? -1 : 1) * e); // beside his legs, not under them
-                tl[i].RX += (float)(lift * (i == 0 ? .7 : -.28) + .05 * slow * Sin(idle * 1.3 - late) + .07 * step * Sin(phase * 2 - late) + e * (i == 0 && rig == "human" ? droop : 0));
+                tl[i].RX += (float)(lift * (i == 0 ? .7 : -.28) + .05 * slow * Sin(idle * 1.3 - late) + .07 * step * Sin(phase * 2 - late) + e * (i == 0 && rig == "human" ? droop : 0) + (rig == "human" ? 0 : Ease(asleep) * (k == "basilisk" ? (i == 0 ? .1 : .06) : i == 0 ? droop + .5 : -.12)));
             }
         }
 
