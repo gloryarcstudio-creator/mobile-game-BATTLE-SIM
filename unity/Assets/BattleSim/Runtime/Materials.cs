@@ -74,6 +74,14 @@ namespace BattleSim
             Shader.SetGlobalVectorArray("_BsIsles", shores); Shader.SetGlobalFloat("_BsIsleCount", Mathf.Min(isles.Length, shores.Length));
         }
 
+        static readonly Vector4[] feet = new Vector4[Core.Tread.Most];
+        /// <summary>Where the fighters press the grass down.</summary>
+        public static void Feet(Core.Tread t)
+        {
+            int n = t?.Count ?? 0; for (int i = 0; i < n; i++) feet[i] = new Vector4(t.Spots[i * 4], t.Spots[i * 4 + 1], t.Spots[i * 4 + 2], t.Spots[i * 4 + 3]);
+            Shader.SetGlobalVectorArray("_BsFeet", feet); Shader.SetGlobalFloat("_BsFeetCount", n);
+        }
+
         /// <summary>Distance paled into the sky's colour, from near to far metres.</summary>
         public static void Haze(Color c, float near, float far)
         {

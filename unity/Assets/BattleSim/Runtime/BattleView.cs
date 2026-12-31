@@ -438,10 +438,12 @@ namespace BattleSim
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (fight) { fxs.Step(battle, flow, cam.transform.position); rig.Shake((float)fxs.Effects.Jolt); } else fxs.Clear(); // sparks, dust, flames
+            if (fight) { var eye = cam.transform.position; var on = cam.transform.forward; float ahead = Mathf.Min(40, eye.y / Mathf.Max(.2f, -on.y)); tread.Step(battle.Fighters, Battle.Map, flow, eye.x + on.x * ahead, eye.z + on.z * ahead); Materials.Feet(tread); } // the grass parts before them
+            else if (tread.Count > 0) { tread.Clear(); Materials.Feet(tread); }
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so
         }
         /// <summary>The bright moments of the battle, written over the field.</summary>
-        readonly Herald herald = new Herald(); bool shoutsOn = true;
+        readonly Herald herald = new Herald(); readonly Tread tread = new Tread(); bool shoutsOn = true;
         /// <summary>Where the cards begin while placing, from the top of the screen (0 to 1).</summary>
         float cardsAt = .72f;
 

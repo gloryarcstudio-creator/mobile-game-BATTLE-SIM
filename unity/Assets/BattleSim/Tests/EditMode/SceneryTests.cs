@@ -45,11 +45,23 @@ namespace BattleSim.Tests
             foreach (var look in new[] { "meadow", "frost", "autumn", "desert" })
             {
                 var s = Build("island", look); int blades = 0, crowns = 0;
-                for (int i = 0; i < s.Cover.Count; i++) { int bend = s.Cover.Kind[i] >> 4; if (bend > 0) { blades++; Assert.That(s.Cover.Pos[i * 3 + 1], Is.GreaterThan(.1), look + ": what stands in the earth stays there"); } Assert.That(s.Cover.Kind[i] & 15, Is.LessThan(5)); }
+                for (int i = 0; i < s.Cover.Count; i++) { int bend = s.Cover.Kind[i] >> 4; if (bend > 0) { blades++; Assert.That(s.Cover.Pos[i * 3 + 1], Is.GreaterThan(.04), look + ": what stands in the earth stays there"); } Assert.That(s.Cover.Kind[i] & 15, Is.LessThan(5)); }
                 for (int i = 0; i < s.Stand.Count; i++) if (s.Stand.Kind[i] >> 4 > 0) { crowns++; Assert.That(s.Stand.Pos[i * 3 + 1], Is.GreaterThan(.7), look); }
                 for (int i = 0; i < s.Ground.Count; i++) if ((s.Ground.Kind[i] & 15) == Shape.Turf) Assert.That(s.Ground.Kind[i] >> 4, Is.EqualTo(0));
                 TestContext.WriteLine($"{look}: {blades} blades and petals, {crowns} places in the crowns"); Assert.That(blades, Is.GreaterThan(400), look); Assert.That(crowns, Is.GreaterThan(300), look); Assert.That(s.Ground.Kind.Count(k => k == Shape.Turf), Is.GreaterThan(1000), look);
             }
+        }
+
+        /// <summary>The grass parts where someone stands, closes slowly behind him, and is left alone by who flies; no more places than the shader has room for.</summary>
+        [Test]
+        public void GrassPartsBeforeFeet()
+        {
+            var b = new Battle(GameData.FromJson(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/game-data.json"))), 7); b.Add(new Placement("shield", 0, 0, 14)); b.Add(new Placement("griffin", 0, 5, 14)); for (int i = 0; i < 34; i++) b.Add(new Placement("brawler", 1, i % 9 * 1.5 - 6, -10 - i / 9 * 1.5)); b.Tick();
+            var t = new Tread(); var on = Fields["island"]; var who = b.Fighters.First(f => f.Def.Id == "shield"); t.Step(b.Fighters, on, .02, who.X, who.Z);
+            Assert.That(t.Count, Is.EqualTo(Tread.Most)); Assert.That(t.Spots[0], Is.EqualTo(who.X).Within(.01), "the nearest first"); Assert.That(t.Spots[3], Is.InRange(.4, 1.5));
+            double At(double x, double z) { double most = 0; for (int i = 0; i < t.Count; i++) if (Math.Abs(t.Spots[i * 4] - x) < .4 && Math.Abs(t.Spots[i * 4 + 2] - z) < .4) most = Math.Max(most, t.Spots[i * 4 + 3]); return most; }
+            double x0 = who.X, z0 = who.Z; who.Removed = true; t.Step(b.Fighters, on, .1, x0, z0); double soon = At(x0, z0); Assert.That(soon, Is.GreaterThan(.3), "it does not spring up at once"); for (int i = 0; i < 40; i++) t.Step(b.Fighters, on, .1, x0, z0); Assert.That(At(x0, z0), Is.EqualTo(0));
+            for (int i = 0; i < 40; i++) { b.Tick(); t.Step(b.Fighters, on, Battle.Step, x0, z0); } var g = b.Fighters.First(f => f.Def.Id == "griffin"); if (g.Y > 1) Assert.That(At(g.X, g.Z), Is.LessThan(.2), "he flies over it");
         }
 
         [Test]
@@ -57,7 +69,7 @@ namespace BattleSim.Tests
         {
             foreach (var look in Looks.Keys)
             {
-                var s = Build("island", look); Sound(s.Cover, look + " ground"); Assert.That(s.Cover.Triangles, Is.LessThan(20000), look);
+                var s = Build("island", look); Sound(s.Cover, look + " ground"); Assert.That(s.Cover.Triangles, Is.LessThan(25000), look);
                 int glow = s.Cover.Kind.Count(k => (k & 15) == 2), white = Enumerable.Range(0, s.Cover.Count).Count(i => s.Cover.Kind[i] == 0 && s.Cover.Pos[i * 3 + 1] > .06 && s.Cover.Colour[i * 4] > 225 && s.Cover.Colour[i * 4 + 2] > 225);
                 if (look == "volcano") { Assert.That(glow, Is.GreaterThan(400), "molten rock in the cracks"); for (int i = 0; i < s.Cover.Count; i++) if ((s.Cover.Kind[i] & 15) == 2) Assert.That(s.Cover.Pos[i * 3 + 1], Is.LessThan(.05), "it lies in the ground"); }
                 if (look == "frost" || look == "glacier") Assert.That(white, Is.GreaterThan(150), look + ": snowdrifts");

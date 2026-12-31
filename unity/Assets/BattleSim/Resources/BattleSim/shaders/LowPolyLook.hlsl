@@ -11,6 +11,9 @@ float4 _BsHaze, _BsSpan;
 // the islands in the sea, for the foam: x, z, how wide at the water; set by Materials.Shores
 float4 _BsIsles[16];
 float _BsIsleCount;
+// where feet press the grass: x, the ground's height, z, how wide (see Core/Tread.cs); set by Materials.Feet
+float4 _BsFeet[24];
+float _BsFeetCount;
 
 // A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it.
 float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
@@ -43,9 +46,23 @@ float BsNoise(float2 p)
     float2 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u);
     return lerp(lerp(BsHash(i), BsHash(i + float2(1, 0)), u.x), lerp(BsHash(i + float2(0, 1)), BsHash(i + float2(1, 1)), u.x), u.y);
 }
+// grass parts before feet: a place that bends goes aside and down, the more the nearer it stands
+float3 BsTread(float3 world, float bend)
+{
+    float2 aside = float2(0, 0); float down = 0.0;
+    for (int i = 0; i < 24; i++)
+    {
+        if (i >= (int)_BsFeetCount) break;
+        float2 d = world.xz - _BsFeet[i].xz; float far = length(d), k = saturate(1.35 - far / _BsFeet[i].w) * step(abs(world.y - _BsFeet[i].y - 0.4), 0.6);
+        aside += d / max(far, 0.05) * k; down = max(down, k * (world.y - _BsFeet[i].y));
+    }
+    return world + float3(aside.x * 0.34, -0.8 * down, aside.y * 0.34) * saturate(bend * 1.6);
+}
 // where the wind carries a place that bends (0 to 1): gusts run over the field, the grass shivers in them
 float3 BsWind(float3 world, float bend, float t)
 {
+    if (bend <= 0.0) return world;
+    world = BsTread(world, bend);
     float gust = 0.5 + 0.5 * sin(world.x * 0.21 + world.z * 0.13 - t * 1.15 + sin(world.z * 0.17 + t * 0.21) * 1.3), way = 0.06 + 0.2 * gust * gust + 0.045 * sin(t * 3.1 + world.x * 1.7 + world.z * 1.1);
     return world + float3(0.9, -0.22, 0.44) * (way * bend);
 }
