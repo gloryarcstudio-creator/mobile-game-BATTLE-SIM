@@ -365,6 +365,20 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The dragon and his child are no longer one model in two sizes: other colours, another head; the child hops about while waiting, the old one looks round.</summary>
+        [Test]
+        public void TheDragonsChildIsNoSmallDragon()
+        {
+            ModelData old = models["dragon"], child = models["drakeling"]; Assert.That(child.Find("earL"), Is.GreaterThan(0)); Assert.That(child.Find("earR"), Is.GreaterThan(0)); Assert.That(old.Find("earL"), Is.LessThan(0));
+            (double high, double round, double jump) Wait(string k)
+            {
+                var m = models[k]; var mo = new FighterMotion(m, k, 3); int b = m.Find("body"), h = m.Find("headP"); double lo = 9, hi = -9, l = 9, r = -9, jump = 0, was = 0, wasZ = 0;
+                for (int i = 0; i < 1500; i++) { mo.Step(null, 1 / 60.0); var q = mo.Bones[b]; var p = mo.Bones[h]; lo = Math.Min(lo, q.Y); hi = Math.Max(hi, q.Y); l = Math.Min(l, p.RY); r = Math.Max(r, p.RY); if (i > 0) jump = Math.Max(jump, Math.Max(Math.Abs(q.Y - was), Math.Abs(p.RZ - wasZ))); was = q.Y; wasZ = p.RZ; }
+                TestContext.WriteLine($"{k}: rises {hi - lo:0.00}, looks {r - l:0.00}, {jump:0.000} a frame"); return (hi - lo, r - l, jump);
+            }
+            var a = Wait("dragon"); var c = Wait("drakeling"); Assert.That(c.high, Is.InRange(.1, .2)); Assert.That(a.high, Is.LessThan(.06)); Assert.That(a.round, Is.InRange(.4, .8)); Assert.That(a.jump, Is.LessThan(.08)); Assert.That(c.jump, Is.LessThan(.08)); /* the shake of the head all beasts have */
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()

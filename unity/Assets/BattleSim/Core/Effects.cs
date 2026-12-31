@@ -13,7 +13,7 @@ namespace BattleSim.Core
     {
         enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
-        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal; public bool Dead, Gone, Left; }
+        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort; public bool Dead, Gone, Left; }
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
@@ -109,6 +109,7 @@ namespace BattleSim.Core
                 else if (!f.Dead && here && f.Y < .1 && land && !f.Def.Has("fly") && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), dx / dt * R(.05, .3), R(.5, 1.2), dz / dt * R(.05, .3), R(.3, .55), R(.07, .12) * big, R(.05, .2) * big, Look.Mix(Dust, 0xffffff, .14), Look.Mix(Dust, 0xffffff, .36), .4, 2.6, 0, R(0, 6.283)); } // light, carried along a little, up and gone: lumps that lay where they fell looked like stones
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .06; double a = R(0, 6.283), q = wide * R(.2, .8); Tongue(f.X + Math.Cos(a) * q, f.Y + R(.05, head * .75), f.Z + Math.Sin(a) * q, 0, R(.8, 1.7), 0, R(.35, .6), R(.12, .2), .05, 0xffc93a, 0xf0401a); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .22; Put(Form.Ball, f.X + R(-.3, .3), f.Y + R(.4, head), f.Z + R(-.3, .3), 0, R(.4, .8), 0, R(.5, .8), .05, .1, 0x9adf4a, 0xd6ff8a); }
+                if (f.Def.Id == "dragon" && !f.Dead && here && f.IceT <= 0 && f.StoneT <= 0 && (s.Snort -= dt) <= 0) { s.Snort = R(0, 1) < .72 ? .13 : R(1.1, 2.2); for (int i = -1; i < 2; i += 2) Put(Form.Cloud, f.X + sin * 1.95 + cos * .13 * i, f.Y + 2.55, f.Z + cos * 1.95 - sin * .13 * i, sin * .3 + cos * .25 * i + dx / dt * .5, R(.25, .5), cos * .3 - sin * .25 * i + dz / dt * .5, R(.6, .95), .06, R(.17, .25), 0x5c5450, 0xb8b0aa, -.5, 1.6, 0, R(0, 6.283)); } // smoke from the old dragon's nostrils, in short snorts
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;
             }
             foreach (var gone in seen.Where(q => q.Value.Left).Select(q => q.Key).ToList()) { var s = seen[gone]; if (s.Y < -3 && !s.Gone) Splash(s.X, s.Z); seen.Remove(gone); }
