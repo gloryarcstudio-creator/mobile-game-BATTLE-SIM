@@ -20,7 +20,7 @@ function make(id){ // runs in the page
     const g = T.leaves[2], h = rand(2, 2.7); const pole = (x, y, r, L) => { const m = part(t, GEO.cyl, g, r, L, r, x, y, 0); const q = part(t, GEO.ico, g, r, r*.9, r, x, y + L/2, 0); q.userData.leaf = 0; return m; };
     pole(0, h/2, .36, h); part(t, GEO.ico, 0xf07a8e, .17, .13, .17, 0, h + .3, 0); for(const sd of k % 2 ? [-1, 1] : [1]){ const y = rand(.35, .55)*h; part(t, GEO.cyl, g, .18, .6, .18, sd*.48, y, 0).rotation.z = Math.PI/2; pole(sd*.74, y + .36, .19, .8); part(t, GEO.ico, 0xf07a8e, .1, .08, .1, sd*.74, y + .94, 0); part(t, GEO.ico, g, .19, .19, .19, sd*.74, y, 0); }
     part(t, GEO.dode, T.rock, .4, .28, .34, -.6, .1, .45).rotation.y = rand(0, 3); };
-  for(let k = 0; k < 6; k++){ dice(k); put('tree' + k, t => T.tree ? T.tree(t, 1) : T.deco === 'cactus' ? cactus(t, k) : plainTree(t, k)); }
+  for(let k = 0; k < 6; k++){ dice(k); const own = PropKit.make(id, k, T); if(own){ out.push(['tree' + k, own]); continue; } put('tree' + k, t => T.tree ? T.tree(t, 1) : T.deco === 'cactus' ? cactus(t, k) : plainTree(t, k)); }
   if(T.ground) for(let k = 0; k < 5; k++){ dice(50 + k); put('patch' + k, g => T.ground(g, {x:0, z:0, r:4}), {round:0, lod:1, far:.3}); }
   if(T.extra){ dice(90); put('far', g => T.extra(g), {round:2, lod:0, far:5}); }
   for(let k = 0; k < 2; k++){ dice(100 + k); put('ruin' + k, g => ruinParts(g), {far:.8, round:1}); }

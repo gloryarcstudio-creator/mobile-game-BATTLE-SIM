@@ -83,6 +83,24 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TreesStandOnTheGroundAndHaveLeaves()
+        {
+            int leafy = 0;
+            foreach (var look in Looks.Keys)
+            {
+                var props = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + look + ".bytes"))); Assert.That(props.Trees.Count, Is.EqualTo(6), look);
+                for (int k = 0; k < 6; k++)
+                {
+                    var t = props.Trees[k]; double low = 9, high = 0, reach = 0; string what = look + " " + k; for (int i = 0; i < t.Count; i++) { low = Math.Min(low, t.Pos[i * 3 + 1]); high = Math.Max(high, t.Pos[i * 3 + 1]); reach = Math.Max(reach, Math.Max(Math.Abs(t.Pos[i * 3]), Math.Abs(t.Pos[i * 3 + 2]))); }
+                    Assert.That(low, Is.InRange(-1.3, .2), what + " stands on the ground"); Assert.That(high, Is.InRange(.2, 6), what); Assert.That(reach, Is.LessThan(3.2), what); Assert.That(t.Index.Length / 3, Is.LessThan(3000), what + " is light enough");
+                }
+                if (look == "meadow" || look == "autumn" || look == "frost" || look == "bloom") // leaves of many shades, not smooth balls
+                    foreach (var t in props.Trees) { int shades = t.Palette.Count(p => look == "frost" ? p[2] > 120 : look == "meadow" ? p[1] > p[0] && p[1] > p[2] : p[0] > p[2]); if (shades >= 6) leafy++; }
+            }
+            Assert.That(leafy, Is.GreaterThanOrEqualTo(20));
+        }
+
+        [Test]
         public void TheSameFieldLooksTheSameEachTime()
         {
             var a = Build("lanes", "bloom"); var b = Build("lanes", "bloom"); Assert.That(a.Stand.Pos.SequenceEqual(b.Stand.Pos) && a.Ground.Colour.SequenceEqual(b.Ground.Colour), Is.True);

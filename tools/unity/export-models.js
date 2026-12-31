@@ -25,7 +25,7 @@ async function open(browser, html){
   const p = await browser.newPage(); p.on('pageerror', e => console.error('page:', e.message));
   await p.route('**/three.min.js', r => r.fulfill({path:THREE_PATH, contentType:'text/javascript'})); await p.route('**/fonts.g*/**', r => r.abort());
   await p.route('http://proto.local/', r => r.fulfill({body:html, contentType:'text/html; charset=utf-8'})); await p.goto('http://proto.local/');
-  await p.waitForFunction(() => window.__mdl, null, {timeout:15000}); await p.addScriptTag({path:path.join(__dirname, 'model-kit.js')}); return p;
+  await p.waitForFunction(() => window.__mdl, null, {timeout:15000}); for(const f of ['model-kit.js', 'prop-kit.js']) await p.addScriptTag({path:path.join(__dirname, f)}); return p;
 }
 module.exports = {patched, open, meshBytes};
 if(require.main === module) (async () => {

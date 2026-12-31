@@ -85,6 +85,17 @@ static class Preview
         }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
+        if (a[1] == "props") // <out> props look,look,... : what stands about in each look, a row each, on bare ground
+        {
+            var ids = a[2].Split(','); var looks = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json"))); Shape stand = new Shape(), ground = new Shape(), none = new Shape();
+            for (int r = 0; r < ids.Length; r++)
+            {
+                var trees = Pieces(ids[r]).Trees; Console.WriteLine(ids[r] + ": " + string.Join(", ", trees.Select(t => t.Index.Length / 3))); double z = r * -6.0; int g = looks[ids[r]].Grass, from = ground.Count;
+                foreach (var (x, dz) in new[] { (-30, 3.0), (30, 3.0), (30, -3.0), (-30, -3.0) }) ground.Vertex(x, 0, z + dz, 0, 1, 0, g); ground.Tri(from, from + 1, from + 2); ground.Tri(from, from + 2, from + 3);
+                for (int i = 0; i < trees.Count; i++) stand.Add(trees[i], (i - (trees.Count - 1) / 2.0) * 3.9, 0, z, .5, 1, sway: .55);
+            }
+            var look = looks[ids[0]]; File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass}}},\"isles\":[],\"ground\":{Packed(ground)},\"cover\":{Packed(none)},\"stand\":{Packed(stand)}}}"); return;
+        }
         if (a[1] == "scene")
         {
             var f = fields[a[2]]; string id = a.Length > 3 ? a[3] : f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; Battle.Map = f;

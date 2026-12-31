@@ -2128,5 +2128,5 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
       for(let k = 0; k < s.p.length; k += 3){ v.fromArray(s.p, k).applyMatrix4(R); n.fromArray(s.n, k).applyMatrix3(N).normalize(); m.p.push(v.x, v.y, v.z); m.n.push(n.x, n.y, n.z); m.c.push(tint ? tint(k/3) : c); m.t.push(0); m.k.push(kd); m.b0.push(0); m.b1.push(0); m.w.push(1); }
       for(const i of s.i) m.i.push(i + f); });
     const out = {mesh:m, tris:m.i.length/3}; if(shaded) shade(out, far); else m.a = m.b0.map(() => 1); return out; }
-  return {build, prop, types:() => Object.keys(DEFS)};
+  return {build, prop, tools:{ball, mix, mul, smooth, shade, fine:() => { LOD = 0; }}, types:() => Object.keys(DEFS)}; // tools: for prop-kit.js
 })();
