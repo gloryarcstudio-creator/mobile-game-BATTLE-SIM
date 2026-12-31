@@ -238,6 +238,7 @@ namespace BattleSim.Core
                 {
                     case Form.Ball:
                         {
+                            if (q.Kind == 2) { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, size * Math.Min(1, (1 - k) * 2.6))); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; } // a mote of light
                             double r = size * Math.Min(1, (1 - k) * 2.6), dx = ex - q.X, dy = ey - q.Y, dz = ez - q.Z; bool near = r * r > 3e-4 * (dx * dx + dy * dy + dz * dz) && fine < Round; // a puff before the very eye must be round, one far off may have corners
                             if (near) { fine++; Ball(s, q.X, q.Y, q.Z, r, col, q.Kind, smooth, smoothFaces, q.Kind == 0); } else Ball(s, q.X, q.Y, q.Z, r, col, q.Kind, ico, faces, q.Kind == 0); break;
                         }
@@ -247,7 +248,7 @@ namespace BattleSim.Core
                             if (near) fine += 4; Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, q.X, q.Y, q.Z, r, q.Turn + k * .5, col, .9 * Math.Min(1, (1 - k) * 1.7), dx * dx + dy * dy + dz * dz, q.Kind == 2 ? 9 : 7); break;
                         }
                     case Form.Thrust: { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, 0)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; }
-                    case Form.Ribbon: Ribbons(s, q, k, col); break;
+                    case Form.Ribbon: Ribbons(q, k, col); break;
                     case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
@@ -256,9 +257,7 @@ namespace BattleSim.Core
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it
-                            if (q.Form == Form.Slash || q.Form == Form.Star) { fronts.Add((q, k, size)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = l * l }); break; } // drawn among the puffs: see Front
-                            int P(double a, double b) => s.Vertex(q.X + rx * a + ux * b + fx * .1, q.Y + uy * b + fy * .1, q.Z + rz * a + uz * b + fz * .1, fx, fy, fz, col, 1, q.Kind);
-                            { double w = size * Math.Min(1, (1 - k) * 3), n = w * .34; foreach (var (a, b) in new[] { (w, n), (n, w) }) { int i = P(-a, -b), j = P(a, -b), g = P(a, b), h = P(-a, b); s.Tri(i, j, g); s.Tri(i, g, h); } }
+                            if (q.Form == Form.Slash || q.Form == Form.Star || q.Form == Form.Cross) { fronts.Add((q, k, size)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = l * l }); break; } // drawn among the puffs: see Front
                             break;
                         }
                 }
@@ -377,7 +376,7 @@ namespace BattleSim.Core
         /// <summary>A wave of light or sound: a clear crest with a veil behind it that thins out towards the middle. With Arc above 0 it is a voice: it trembles, so many lobes to it, and sinks to the ground as far as it is heard.</summary>
         void Front((Bit q, double k, double r) f)
         {
-            if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; }
+            if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; } if (f.q.Form == Form.Ball) { Mote(f.q, f.k, f.r); return; } if (f.q.Form == Form.Cross) { Plus(f.q, f.k, f.r); return; }
             var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
             double low = voice ? Math.Max(.07, q.Y - (q.Y - .1) * k * k * .9) : q.Y; int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
             for (int i = 0; i < n; i++)
@@ -478,6 +477,29 @@ namespace BattleSim.Core
                 for (int j = 0; j < 4; j++) for (int e = -1; e <= 1; e++) { double d = from + long_ * part * (j == 0 ? 0 : j == 1 ? .45 : j == 2 ? .82 : 1), h = e * w * (j == 0 ? .3 : j == 1 ? .75 : j == 2 ? 1 : .05); s.Vertex(q.X + sx * d + sz * o + ax * h, q.Y - i * i * .05 + ay * h, q.Z + sz * d - sx * o + az * h, fx, fy, fz, e == 0 ? q.C0 : q.C1, (e != 0 ? 0 : j == 0 ? 0 : j == 1 ? .55 : 1) * fade * part, 9); }
                 for (int j = 0; j < 3; j++) for (int e = 0; e < 2; e++) { int a = at + j * 3 + e; s.Tri(a, a + 3, a + 1); s.Tri(a + 1, a + 3, a + 4); }
             }
+        }
+        double cX, cY, cZ, cfx, cfy, cfz, crx, crz, cux, cuy, cuz;
+        /// <summary>A flat piece at this place, turned to the eye; Set puts a corner of it so far across and up. No list or delegate is made for it: there may be hundreds in a frame.</summary>
+        void Card(Bit q)
+        {
+            cX = q.X; cY = q.Y; cZ = q.Z; cfx = eyeX - cX; cfy = eyeY - cY; cfz = eyeZ - cZ; double l = Math.Sqrt(cfx * cfx + cfy * cfy + cfz * cfz) + 1e-6; cfx /= l; cfy /= l; cfz /= l; double rl = Math.Sqrt(cfx * cfx + cfz * cfz) + 1e-6; crx = cfz / rl; crz = -cfx / rl; cux = cfy * crz; cuy = cfz * crx - cfx * crz; cuz = -cfy * crx;
+        }
+        int Set(double a, double b, double near, int rgb, double thick) => Mist.Vertex(cX + crx * a + cux * b + cfx * near, cY + cuy * b + cfy * near, cZ + crz * a + cuz * b + cfz * near, cfx, cfy, cfz, rgb, thick, 9);
+        static readonly double[] drop = { .8, 1.05, 2.1 }, dew = { 1, .42, 0 };
+        /// <summary>A mote of light: a clear drop in a halo.</summary>
+        void Mote(Bit q, double k, double r)
+        {
+            if (r < .004) return; const int n = 10; Card(q); var s = Mist; int glow = Look.Mix(q.C0, q.C1, k), m = Set(0, 0, .02, Look.Mix(glow, 0xffffff, .5), 1), at = s.Count;
+            for (int e = 0; e < 3; e++) for (int i = 0; i < n; i++) Set(Math.Cos(i * 2 * Math.PI / n) * r * drop[e], Math.Sin(i * 2 * Math.PI / n) * r * drop[e], .02, glow, dew[e]);
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(m, at + i, at + j); for (int ring = 0; ring < 2; ring++) { int a = at + ring * n; s.Tri(a + i, a + n + i, a + j); s.Tri(a + j, a + n + i, a + n + j); } }
+        }
+        static readonly (double x, double y)[] plus = { (.3, .3), (.3, 1), (-.3, 1), (-.3, .3), (-1, .3), (-1, -.3), (-.3, -.3), (-.3, -1), (.3, -1), (.3, -.3), (1, -.3), (1, .3) };
+        /// <summary>The cross that says someone was healed: light at its heart, with a soft edge that glows.</summary>
+        void Plus(Bit q, double k, double size)
+        {
+            double w = size * Math.Min(1, .5 + k * 6), left = Math.Min(1, (1 - k) * 2.2); if (w < .01) return; Card(q); var s = Mist; int glow = Look.Mix(q.C0, q.C1, k * .6), m = Set(0, 0, .12, Look.Mix(glow, 0xffffff, .75), left), at = s.Count, n = plus.Length;
+            foreach (var (x, y) in plus) Set(x * w * .88, y * w * .88, .12, Look.Mix(glow, 0xffffff, .3), left); foreach (var (x, y) in plus) Set((x + Math.Sign(x) * .34) * w * .9, (y + Math.Sign(y) * .34) * w * .9, .1, glow, 0);
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(m, at + i, at + j); s.Tri(at + i, at + n + i, at + j); s.Tri(at + j, at + n + i, at + n + j); }
         }
         static readonly double[] deep = { 0, .1, .42, 1 }, clear = { .2, 1, .66, 0 };
         /// <summary>The trail of a blade: a crescent of light before him, clear along the edge that cuts, thinning out inwards and towards its tail. arc: 1 down from above, 2 and -2 across.</summary>

@@ -42,6 +42,12 @@ namespace BattleSim.Core
         void Fly(string piece, double x, double y, double z, double dx, double dy, double dz, double roll = 0, double size = 1, int paint = 0xffffff) => Put(piece, x, y, z, Math.Atan2(dx, dz), -Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz) + 1e-9), roll, size, paint);
         void Blob(double x, double y, double z, double r, int rgb, int kind = 0) => Effects.Ball(Light, x, y, z, r, rgb, kind);
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; Effects.Dart(Light, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, 2); }
+        /// <summary>A thread of light hung between two places: a clear core in a wider glow.</summary>
+        void Beam(double x0, double y0, double z0, double x1, double y1, double z1, double sag, double w, int rgb)
+        {
+            if (Fx == null) { Sketch.Rope(Light, x0, y0, z0, x1, y1, z1, sag, w, rgb, 6, 2, 3); return; }
+            for (int pass = 0; pass < 2; pass++) { for (int i = 0; i <= 8; i++) { double k = i / 8.0; Fx.Via(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - sag * 4 * k * (1 - k), z0 + (z1 - z0) * k); } Fx.End(pass == 0 ? w * 4.5 : w * 1.5, pass == 0 ? rgb : Look.Mix(rgb, 0xffffff, .6), pass == 0 ? .5 : 1); }
+        }
         /// <summary>What a thing that flies level leaves behind it: a thread of light so long, from (x, y, z) backwards.</summary>
         void Wake(double x, double y, double z, double ux, double uz, double len, double w, int rgb)
         {
@@ -198,7 +204,7 @@ namespace BattleSim.Core
             foreach (var k in b.Links) // a crystal over the linked, a thread of light down to each; it flares as harm is shared
             {
                 double x = 0, y = 0, z = 0; int n = 0; foreach (var u in k.M) if (!u.Dead && !u.Removed && u.Lnk == k) { x += u.X; z += u.Z; y = Math.Max(y, u.Y + Fighter.HeadH(u)); n++; } if (n == 0) continue; x /= n; z /= n; y += 1.35 + .08 * Math.Sin(now * 2.4); double hot = k.Fx > 0 ? 1 : 0, life = Clamp(k.T * 2);
-                Put("xcrystal", x, y, z, now * 1.6, 0, 0, (.75 + .2 * hot) * life, hot > 0 ? 0xf0e0ff : 0xb07cff); foreach (var u in k.M) if (!u.Dead && !u.Removed && u.Lnk == k) Sketch.Rope(Light, x, y - .2, z, u.X, u.Y + Fighter.HeadH(u) * .95, u.Z, -.15, (.02 + .025 * hot) * life, hot > 0 ? 0xffffff : 0xd9b8ff, 6, 2, 3);
+                Put("xcrystal", x, y, z, now * 1.6, 0, 0, (.75 + .2 * hot) * life, hot > 0 ? 0xf0e0ff : 0xb07cff); foreach (var u in k.M) if (!u.Dead && !u.Removed && u.Lnk == k) Beam(x, y - .2, z, u.X, u.Y + Fighter.HeadH(u) * .95, u.Z, -.15, (.02 + .025 * hot) * life, hot > 0 ? 0xffffff : 0xd9b8ff);
             }
             foreach (var q in b.Alarms) // an alarm clock over its victim, or left where he fell; it shakes harder as its time runs out
             {
@@ -209,11 +215,11 @@ namespace BattleSim.Core
                 if (u.Dead || u.Removed) continue;
                 if (u.ThrP != null && !u.ThrP.Dead) // a thread of starlight to a friend
                 {
-                    var v = u.ThrP; Sketch.Rope(Light, u.X, u.Y + 1.15, u.Z, v.X, v.Y + 1.15, v.Z, .05, .03, 0xfff4c0, 8, 2, 4); double l = Math.Sqrt((v.X - u.X) * (v.X - u.X) + (v.Z - u.Z) * (v.Z - u.Z)); for (int j = 0; j < (int)l + 1; j++) { double t = Frac(now * .35 + j / (l + 1)); Put("xstar", u.X + (v.X - u.X) * t, u.Y + 1.15 + .05 * Math.Sin(now * 6 + j), u.Z + (v.Z - u.Z) * t, Facing(u.X, u.Z), 0, now * 3 + j, .11, 0xffffff, true); }
+                    var v = u.ThrP; Beam(u.X, u.Y + 1.15, u.Z, v.X, v.Y + 1.15, v.Z, .05, .03, 0xfff4c0); double l = Math.Sqrt((v.X - u.X) * (v.X - u.X) + (v.Z - u.Z) * (v.Z - u.Z)); for (int j = 0; j < (int)l + 1; j++) { double t = Frac(now * .35 + j / (l + 1)); Put("xstar", u.X + (v.X - u.X) * t, u.Y + 1.15 + .05 * Math.Sin(now * 6 + j), u.Z + (v.Z - u.Z) * t, Facing(u.X, u.Z), 0, now * 3 + j, .11, 0xffffff, true); }
                 }
                 if (u.CnstG != null && u.CnstT > 0 && u.CnstG != last) // the lines of a constellation
                 {
-                    last = u.CnstG; Fighter from = null; foreach (var v in last.M) { if (v.Dead || v.Removed || v.CnstT <= 0) continue; if (from != null) Sketch.Rope(Light, from.X, from.Y + Fighter.HeadH(from) + .55, from.Z, v.X, v.Y + Fighter.HeadH(v) + .55, v.Z, 0, .018, 0xfff3c4, 3, 2, 3); from = v; }
+                    last = u.CnstG; Fighter from = null; foreach (var v in last.M) { if (v.Dead || v.Removed || v.CnstT <= 0) continue; if (from != null) Beam(from.X, from.Y + Fighter.HeadH(from) + .55, from.Z, v.X, v.Y + Fighter.HeadH(v) + .55, v.Z, 0, .018, 0xfff3c4); from = v; }
                 }
                 if (u.GrabT > 0 && u.GrabBy != null && !u.GrabBy.Dead && !u.GrabBy.Removed) // a kraken's tentacle, coiled round his middle
                 {

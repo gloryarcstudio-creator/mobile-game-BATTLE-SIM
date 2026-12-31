@@ -35,27 +35,32 @@ namespace BattleSim.Core
         public void Tri(int a, int b, int c) { Index.Add(a); Index.Add(b); Index.Add(c); }
 
         /// <summary>A flat facet with corners of its own; it faces away from (ox, oy, oz).</summary>
-        public void Facet(double[] a, double[] b, double[] c, int rgb, double sa, double sb, double sc, double ox, double oy, double oz, int kind = 0)
+        public void Facet(double[] a, double[] b, double[] c, int rgb, double sa, double sb, double sc, double ox, double oy, double oz, int kind = 0) =>
+            Facet(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], rgb, sa, sb, sc, ox, oy, oz, kind);
+        public void Facet(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz, int rgb, double sa, double sb, double sc, double ox, double oy, double oz, int kind = 0)
         {
-            double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            double ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
-            bool turned = nx * (a[0] + b[0] + c[0] - 3 * ox) + ny * (a[1] + b[1] + c[1] - 3 * oy) + nz * (a[2] + b[2] + c[2] - 3 * oz) < 0; if (turned) { nx = -nx; ny = -ny; nz = -nz; }
-            int i = Vertex(a[0], a[1], a[2], nx, ny, nz, rgb, sa, kind), j = Vertex(b[0], b[1], b[2], nx, ny, nz, rgb, sb, kind), k = Vertex(c[0], c[1], c[2], nx, ny, nz, rgb, sc, kind);
+            bool turned = nx * (ax + bx + cx - 3 * ox) + ny * (ay + by + cy - 3 * oy) + nz * (az + bz + cz - 3 * oz) < 0; if (turned) { nx = -nx; ny = -ny; nz = -nz; }
+            int i = Vertex(ax, ay, az, nx, ny, nz, rgb, sa, kind), j = Vertex(bx, by, bz, nx, ny, nz, rgb, sb, kind), k = Vertex(cx, cy, cz, nx, ny, nz, rgb, sc, kind);
             if (turned) Tri(i, k, j); else Tri(i, j, k);
         }
 
+        double[] box; // the corners of the box being made: kept, as hundreds may be made in a frame
+        static readonly int[] walls = { 0, 1, 3, 2, 4, 5, 7, 6, 0, 1, 5, 4, 2, 3, 7, 6, 0, 2, 6, 4, 1, 3, 7, 5 };
         /// <summary>A box with its middle at (x, y, z), turned about the upright by yaw and leaning by tilt (about its own x after the turn).</summary>
         public void Box(double x, double y, double z, double w, double h, double d, int rgb, double yaw = 0, double tilt = 0, double roll = 0, double shade = 1, double low = .75, int kind = 0)
         {
             double cy = Math.Cos(yaw), sy = Math.Sin(yaw), ct = Math.Cos(tilt), st = Math.Sin(tilt), cr = Math.Cos(roll), sr = Math.Sin(roll);
-            double[] P(double a, double b, double c)
+            var v = box ??= new double[24];
+            for (int i = 0; i < 8; i++)
             {
-                double x1 = a * cr - b * sr, y1 = a * sr + b * cr, y2 = y1 * ct - c * st, z2 = y1 * st + c * ct; return new[] { x + x1 * cy + z2 * sy, y + y2, z - x1 * sy + z2 * cy };
+                double a = (i & 1) != 0 ? w / 2 : -w / 2, b = (i & 2) != 0 ? h / 2 : -h / 2, c = (i & 4) != 0 ? d / 2 : -d / 2, x1 = a * cr - b * sr, y1 = a * sr + b * cr, y2 = y1 * ct - c * st, z2 = y1 * st + c * ct;
+                v[i * 3] = x + x1 * cy + z2 * sy; v[i * 3 + 1] = y + y2; v[i * 3 + 2] = z - x1 * sy + z2 * cy;
             }
-            double[][] v = new double[8][]; for (int i = 0; i < 8; i++) v[i] = P((i & 1) != 0 ? w / 2 : -w / 2, (i & 2) != 0 ? h / 2 : -h / 2, (i & 4) != 0 ? d / 2 : -d / 2);
             double S(int i) => (i & 2) != 0 ? shade : shade * low;
-            foreach (var q in new[] { new[] { 0, 1, 3, 2 }, new[] { 4, 5, 7, 6 }, new[] { 0, 1, 5, 4 }, new[] { 2, 3, 7, 6 }, new[] { 0, 2, 6, 4 }, new[] { 1, 3, 7, 5 } })
-            { Facet(v[q[0]], v[q[1]], v[q[2]], rgb, S(q[0]), S(q[1]), S(q[2]), x, y, z, kind); Facet(v[q[0]], v[q[2]], v[q[3]], rgb, S(q[0]), S(q[2]), S(q[3]), x, y, z, kind); }
+            void Half(int i, int j, int k) => Facet(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], v[j * 3], v[j * 3 + 1], v[j * 3 + 2], v[k * 3], v[k * 3 + 1], v[k * 3 + 2], rgb, S(i), S(j), S(k), x, y, z, kind);
+            for (int q = 0; q < 24; q += 4) { Half(walls[q], walls[q + 1], walls[q + 2]); Half(walls[q], walls[q + 2], walls[q + 3]); }
         }
 
         /// <summary>Something made elsewhere, set down here. tint: its colours multiplied so; paint: a colour for what was left white.</summary>

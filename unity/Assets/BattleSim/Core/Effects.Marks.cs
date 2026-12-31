@@ -198,13 +198,13 @@ namespace BattleSim.Core
         }
 
         /// <summary>Two ribbons of light that wind up round someone healed.</summary>
-        static void Ribbons(Shape s, Bit q, double k, int col)
+        void Ribbons(Bit q, double k, int col)
         {
-            const int n = 14; double from = Math.Max(0, k * 1.5 - .5), to = Math.Min(1, k * 1.7);
-            if (to - from > .03) for (int b = 0; b < 2; b++)
+            const int n = 14; double from = Math.Max(0, k * 1.5 - .5), to = Math.Min(1, k * 1.7), left = Math.Min(1, (1 - k) * 3); if (to - from < .03) return;
+            for (int b = 0; b < 2; b++) for (int pass = 0; pass < 2; pass++)
             {
-                int at = s.Count; for (int i = 0; i <= n; i++) { double u = i / (double)n, t = from + (to - from) * u, a = q.Turn + b * Math.PI + t * 7.5, r = q.S0 * (1.08 - .38 * t), w = .075 * Math.Sin(u * Math.PI) + .004, c = Math.Cos(a), e = Math.Sin(a), y = q.Y + .08 + q.S1 * t; foreach (int o in new[] { -1, 1 }) s.Vertex(q.X + c * r, y + o * w, q.Z + e * r, c, 0, e, Look.Mix(col, 0xffffff, .5 * u), 1, 2); }
-                for (int i = 0; i < n; i++) { int p = at + i * 2; s.Tri(p, p + 1, p + 2); s.Tri(p + 1, p + 3, p + 2); s.Tri(p, p + 2, p + 1); s.Tri(p + 1, p + 2, p + 3); }
+                for (int i = 0; i <= n; i++) { double t = from + (to - from) * i / n, a = q.Turn + b * Math.PI + t * 7.5, r = q.S0 * (1.08 - .38 * t); Via(q.X + Math.Cos(a) * r, q.Y + .08 + q.S1 * t, q.Z + Math.Sin(a) * r); }
+                End(pass == 0 ? .19 : .06, pass == 0 ? col : Look.Mix(col, 0xffffff, .7), (pass == 0 ? .55 : 1) * left, true);
             }
         }
     }

@@ -99,10 +99,10 @@ namespace BattleSim.Tests
             var by = b.Fighters.First(f => f.Def.Kind == "heal"); var hurt = b.Fighters.First(f => f.Def.Id == "shield"); hurt.Hp *= .4; var fx = new Effects(); fx.Step(b, Battle.Step); double sent = -1, flew = -1, wound = -1;
             for (int i = 0; i < 400 && wound < 0; i++)
             {
-                double hp = hurt.Hp; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); if (hurt.Hp > hp && sent < 0) sent = b.Time; var s = fx.Shape; double gap = Math.Sqrt((hurt.X - by.X) * (hurt.X - by.X) + (hurt.Z - by.Z) * (hurt.Z - by.Z)); if (sent < 0) continue; Assert.That(gap, Is.GreaterThan(1.2));
-                for (int v = 0; v < s.Count; v++) { double dx = s.Pos[v * 3] - by.X, dz = s.Pos[v * 3 + 2] - by.Z, t = (dx * (hurt.X - by.X) + dz * (hurt.Z - by.Z)) / gap / gap; if (s.Kind[v] != 2) continue; if (t > .55 && t < .7 && s.Pos[v * 3 + 1] > 1.2 && flew < 0) flew = b.Time; if (t > .8 && s.Pos[v * 3 + 1] < .4 && wound < 0) wound = b.Time; }
+                double hp = hurt.Hp; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); if (hurt.Hp > hp && sent < 0) sent = b.Time; var s = fx.Mist; double gap = Math.Sqrt((hurt.X - by.X) * (hurt.X - by.X) + (hurt.Z - by.Z) * (hurt.Z - by.Z)); if (sent < 0) continue; Assert.That(gap, Is.GreaterThan(1.2));
+                for (int v = 0; v < s.Count; v++) { double dx = s.Pos[v * 3] - by.X, dz = s.Pos[v * 3 + 2] - by.Z, t = (dx * (hurt.X - by.X) + dz * (hurt.Z - by.Z)) / gap / gap; if (s.Kind[v] != 9) continue; if (t > .55 && t < .7 && s.Pos[v * 3 + 1] > 1.2 && flew < 0) flew = b.Time; if (t > .8 && s.Pos[v * 3 + 1] < .4 && wound < 0) wound = b.Time; }
             }
-            int again = 0; bool lit = false; for (int i = 0; i < 360; i++) { hurt.Hp = Math.Min(hurt.Hp, hurt.MaxHp * .5); b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); var s = fx.Shape; bool green = Enumerable.Range(0, s.Count).Any(v => s.Kind[v] == 2 && s.Colour[v * 4 + 1] > 215 && s.Colour[v * 4] < 150 && s.Pos[v * 3 + 1] < .4); if (green && !lit) again++; lit = green; }
+            int again = 0; bool lit = false; for (int i = 0; i < 360; i++) { hurt.Hp = Math.Min(hurt.Hp, hurt.MaxHp * .5); b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); var s = fx.Mist; bool green = Enumerable.Range(0, s.Count).Any(v => s.Kind[v] == 9 && s.Colour[v * 4 + 1] > 215 && s.Colour[v * 4] < 150 && s.Pos[v * 3 + 1] < .4); if (green && !lit) again++; lit = green; }
             Assert.That(again, Is.GreaterThan(1), "each time she heals, not only the first");
             TestContext.WriteLine($"sent {sent:0.00}, over half way {flew:0.00}, round him {wound:0.00}"); Assert.That(flew - sent, Is.InRange(.1, .6)); Assert.That(wound, Is.GreaterThan(flew));
         }
