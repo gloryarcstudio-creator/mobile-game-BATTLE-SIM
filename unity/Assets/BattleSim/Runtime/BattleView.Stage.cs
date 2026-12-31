@@ -11,7 +11,7 @@ namespace BattleSim
     {
         List<Placement> scene = new List<Placement>();
         /// <summary>Where on the screen the armies stand, from the top (0 to 1); they go up with the list.</summary>
-        float stageAt = .3f;
+        float stageAt = .3f, stageX = .5f;
 
         /// <summary>The first level open and not yet won; -1 when all of them are.</summary>
         int NextLevel() { for (int i = 0; i < levels.Length; i++) if (!levels[i].IsSandbox && campaign.Open(i) && campaign.Stars(i) == 0) return i; return -1; }

@@ -44,25 +44,26 @@ namespace BattleSim
         /// <summary>The campaign's levels in order, with the stars won; a level opens once the one before is won. Above them the other ways to play.</summary>
         void MenuGUI()
         {
-            var s = Ui.Safe; bool wide = Ui.W > Ui.H, modes = campaign.All || campaign.Stars(2) >= 1; float w = Mathf.Min(s.width - 20, wide ? 700 : 460), x = s.center.x - w / 2; int per = wide ? 2 : 1; float cw = (w - Gap * (per - 1)) / per; const float th = 78;
-            var rows = new List<(int level, string head, float y, int col)>(); float y = 0; float logo = wide ? 64 : 132; y += logo; float stage = wide ? 0 : Mathf.Clamp(Ui.H * .19f, 110, 190); y += stage; float books = y; y += 58; float play = y; if (modes) y += 92; int col = 0; void Heading(string t) { if (col > 0) { y += th + Gap; col = 0; } rows.Add((-1, t, y, 0)); y += 34; } Heading($"Поход  ★ {campaign.Total}");
-            for (int i = 0; i < levels.Length; i++) { if (levels[i].IsSandbox) Heading("Свободная игра"); else if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus)) Heading("Испытания мастера"); rows.Add((i, null, y, col)); if (++col == per) { col = 0; y += th + Gap; } } if (col > 0) y += th + Gap; y += 12;
+            var s = Ui.Safe; bool wide = Ui.W > Ui.H, modes = campaign.All || campaign.Stars(2) >= 1; float w = wide ? Mathf.Clamp(s.width * .5f, 300, 440) : Mathf.Min(s.width - 20, 460), x = wide ? s.xMax - w - 10 : s.center.x - w / 2, mid = x + w / 2; const float th = 78; // on a wide screen the list stands at the right, the name and the two armies at the left
+            var rows = new List<(int level, string head, float y)>(); float y = 0; float logo = wide ? 10 : 132; y += logo; float stage = wide ? 0 : Mathf.Clamp(Ui.H * .19f, 110, 190); y += stage; float books = y; y += 58; float play = y; if (modes) y += 92; void Heading(string t) { rows.Add((-1, t, y)); y += 34; } Heading($"Поход  ★ {campaign.Total}");
+            for (int i = 0; i < levels.Length; i++) { if (levels[i].IsSandbox) Heading("Свободная игра"); else if (levels[i].Bonus && (i == 0 || !levels[i - 1].Bonus)) Heading("Испытания мастера"); rows.Add((i, null, y)); y += th + Gap; } y += 12;
 
-            menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; stageAt = Mathf.Max(-.4f, (o + logo + stage * .5f) / Ui.H); bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
-            if (Seen(0, logo)) { if (wide) { Ui.Title(new Rect(0, o + 6, Ui.W, 52), "Битва островов", 38, Ui.Gold, TextAnchor.MiddleCenter, 3); } else { Ui.Title(new Rect(0, o + 34, Ui.W, 50), "Битва", 46, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 76, Ui.W, 50), "островов", 46, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
+            menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; stageAt = wide ? .7f : Mathf.Max(-.4f, (o + logo + stage * .5f) / Ui.H); stageX = wide ? (s.x + x) * .5f / Ui.W : .5f; float still = wide ? s.y : o; bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
+            if (wide) { float lw = x - s.x, big = Mathf.Min(46, lw / 7.2f); Ui.Title(new Rect(s.x, s.y + 58, lw, 52), "Битва", big, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(s.x, s.y + 58 + big * .92f, lw, 52), "островов", big, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); }
+            else if (Seen(0, logo)) { { Ui.Title(new Rect(0, o + 34, Ui.W, 50), "Битва", 46, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 76, Ui.W, 50), "островов", 46, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
             float bw = (w - Gap) / 2; if (Ui.Button(new Rect(x, o + books, bw, 50), "Бойцы", Ui.Kind.Blue, 17, "book")) { codexList.Reset(); mode = Mode.Codex; } if (Ui.Button(new Rect(x + bw + Gap, o + books, bw, 50), "Награды", Ui.Kind.Gold, 17, "medal")) { medalList.Reset(); mode = Mode.Medals; }
             { string n = $"{medalsGot.Count}/{Medals.All.Length}"; float k = Ui.Wide(n, 11) + 16; Ui.Panel(new Rect(x + w - k + 4, o + books - 7, k, 21), Ui.Kind.Pit); Ui.Text(new Rect(x + w - k + 4, o + books - 7, k, 21), n, 11, Ui.White); }
             if (modes) Modes(new Rect(x, o + play, w, 84));
             int hot = NextLevel();
-            foreach (var (i, head, top, c) in rows)
+            foreach (var (i, head, top) in rows)
             {
-                if (!Seen(top, th)) continue; if (head != null) { float hw = Ui.LineWide(head, 17); Ui.Panel(new Rect(Ui.Safe.center.x - hw / 2 - 16, o + top + 1, hw + 32, 27), Ui.Kind.Pit); Ui.Line(new Rect(x, o + top + 1, w, 27), head, 17, Ui.White, TextAnchor.MiddleCenter); continue; }
-                if (Tile(new Rect(x + c * (cw + Gap), o + top, cw, th), i, i == hot)) { LoadLevel(i); ToPlacement(); }
+                if (!Seen(top, th)) continue; if (head != null) { float hw = Ui.LineWide(head, 17); Ui.Panel(new Rect(mid - hw / 2 - 16, o + top + 1, hw + 32, 27), Ui.Kind.Pit); Ui.Line(new Rect(x, o + top + 1, w, 27), head, 17, Ui.White, TextAnchor.MiddleCenter); continue; }
+                if (Tile(new Rect(x, o + top, w, th), i, i == hot)) { LoadLevel(i); ToPlacement(); }
             }
             // the wallet and the day's gift
-            { string n = sparks.N.ToString(); float k = Ui.Wide(n, 16) + 74; if (Ui.Button(new Rect(s.x + 10, o + 8, k, 42), "", Ui.Kind.Dark)) { askBuy = null; shopList.Reset(); mode = Mode.Shop; } Ui.Icon(new Rect(s.x + 17, o + 15, 24, 24), "spark"); Ui.Text(new Rect(s.x + 44, o + 8, k - 70, 38), n, 16, Ui.White, TextAnchor.MiddleLeft); Ui.Icon(new Rect(s.x + 10 + k - 32, o + 14, 25, 25), "bag"); }
-            if (Ui.Button(new Rect(s.x + 10, o + 58, 42, 42), "", Ui.Kind.Dark, 15, "gear", 27)) mode = Mode.Options;
-            if (ads.GiftReady(Today)) { if (Ui.Button(new Rect(s.xMax - 96, o + 8, 86, 42), $"+{Ads.Gift}", Ui.Kind.Red, 16, "gift")) TakeGift(); }
+            { string n = sparks.N.ToString(); float k = Ui.Wide(n, 16) + 74; if (Ui.Button(new Rect(s.x + 10, still + 8, k, 42), "", Ui.Kind.Dark)) { askBuy = null; shopList.Reset(); mode = Mode.Shop; } Ui.Icon(new Rect(s.x + 17, still + 15, 24, 24), "spark"); Ui.Text(new Rect(s.x + 44, still + 8, k - 70, 38), n, 16, Ui.White, TextAnchor.MiddleLeft); Ui.Icon(new Rect(s.x + 10 + k - 32, still + 14, 25, 25), "bag"); }
+            if (Ui.Button(new Rect(s.x + 10, still + 58, 42, 42), "", Ui.Kind.Dark, 15, "gear", 27)) mode = Mode.Options;
+            if (ads.GiftReady(Today)) { if (Ui.Button(new Rect(wide ? x - 96 - Gap : s.xMax - 96, still + 8, 86, 42), $"+{Ads.Gift}", Ui.Kind.Red, 16, "gift")) TakeGift(); }
             menuList.End();
         }
 
