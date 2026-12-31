@@ -259,7 +259,7 @@ namespace BattleSim.Core
                 Pools.Add((under, Look.Times(look.Water, .6), false)); Set("pondrim", 0, 0);
                 foreach (int i in Field.ThTiles)
                 {
-                    double x = Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS, z = Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS; int col = Look.Mix(0xd4ebf6, 0xffffff, H(i) * .7); var floe = Put("floe", x, .02, z, 0, 1, col, null, false); var crack = Put("crack", x, .02, z, H(i, 1) * 6, 1, 0xffffff, null, false); var bits = Put("icebits", x, .03, z, H(i, 2) * 6, 1, 0xffffff, null, false); int was = 0;
+                    double x = Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS, z = Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS; int col = Look.Mix(0xd4ebf6, 0xffffff, H(i) * .7); var floe = Put("floe", x, .02, z, (int)(H(i, 3) * 4) * Math.PI / 2, 1, col, null, false); var crack = Put("crack", x, .02, z, H(i, 1) * 6, 1, 0xffffff, null, false); var bits = Put("icebits", x, .03, z, H(i, 2) * 6, 1, 0xffffff, null, false); int was = 0;
                     moves.Add((b, t) =>
                     {
                         int st = b == null ? 0 : b.ThinState(i); floe.Shown = st < 2; crack.Shown = st == 1; bits.Shown = st == 2; floe.Tint = st == 1 ? 0xb4d2e0 : col; bits.Yaw = H(i, 2) * 6 + now * .15; bits.Y = .03 + .012 * Math.Sin(now * 2 + i);

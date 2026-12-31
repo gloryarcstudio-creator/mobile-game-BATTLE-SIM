@@ -30,13 +30,15 @@ namespace BattleSim.Tests
         [Test]
         public void EveryFieldIsBuiltWhole()
         {
+            var heavy = new List<string>();
             foreach (var f in Fields.Values)
             {
                 var s = Build(f.Id, f.Theme); foreach (var (q, n) in new[] { (s.Ground, "ground"), (s.Stand, "trees"), (s.Clouds, "clouds") }) Sound(q, f.Id + " " + n);
-                Assert.That(s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles, Is.LessThan(85000), f.Id + " is too heavy for a phone");
+                int all = s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles; TestContext.WriteLine($"{f.Id}: {all} = ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, standing {s.Stand.Triangles}, far {s.Far.Triangles}"); if (all >= 85000) heavy.Add($"{f.Id} {all}");
                 for (int i = 0; i < s.Stand.Count; i++) // nothing tall grows where the fighters are set up, save the field's own ruins
                     if (f.Ruins.Length == 0 && f.Bridges.Length == 0) foreach (var z in f.Zones) Assert.That(s.Stand.Pos[i * 3] > z.X0 && s.Stand.Pos[i * 3] < z.X1 && s.Stand.Pos[i * 3 + 2] > z.Z0 && s.Stand.Pos[i * 3 + 2] < z.Z1 && s.Stand.Pos[i * 3 + 1] < 1, Is.False, f.Id);
             }
+            Assert.That(heavy, Is.Empty, "too heavy for a phone");
         }
 
         [Test]
