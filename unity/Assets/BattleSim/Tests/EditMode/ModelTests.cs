@@ -428,6 +428,19 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"tail waves {near:0.00} at the hips, {far:0.00} at the fluke, {jump:0.000} a frame"); Assert.That(far, Is.GreaterThan(near)); Assert.That(far, Is.InRange(.1, .5)); Assert.That(jump, Is.LessThan(.04));
         }
 
+        /// <summary>Long hair hangs on two bones: at a run it streams back, it never goes through the back of one who stands, and it does not jump.</summary>
+        [Test]
+        public void LongHairSwings()
+        {
+            foreach (var k in new[] { "ranger", "dancer", "dawn", "hawkeye", "harpist", "siren", "harpy" })
+            {
+                var m = models[k]; int a = m.Find("hair0"), b = m.Find("hair1"); Assert.That(a > 0 && b > 0, Is.True, k); if (k != "siren" && k != "harpy") Assert.That(m.Find("earL") > 0 && m.Find("earR") > 0, Is.True, k);
+                var battle = new Battle(data, 7); battle.Add(new Placement(k, 0, 0, 14)); battle.Add(new Placement("shield", 0, 4, 12)); battle.Add(new Placement("brawler", 1, 0, -12)); battle.Tick(); var f = battle.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                for (int i = 0; i < 480 && !battle.Over && !f.Dead; i++) { battle.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[a].RX; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                TestContext.WriteLine($"{k}: hair {lo:0.00} to {hi:0.00}, {step:0.000} a frame"); Assert.That(lo, Is.GreaterThan(-.05), k); Assert.That(hi, Is.InRange(.1, 1.11), k); Assert.That(step, Is.LessThan(.15), k);
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
