@@ -40,7 +40,7 @@ namespace BattleSim.Core
         }
         /// <summary>The same, flying along (dx, dy, dz).</summary>
         void Fly(string piece, double x, double y, double z, double dx, double dy, double dz, double roll = 0, double size = 1, int paint = 0xffffff) => Put(piece, x, y, z, Math.Atan2(dx, dz), -Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz) + 1e-9), roll, size, paint);
-        void Blob(double x, double y, double z, double r, int rgb, int kind = 0) => Effects.Ball(Light, x, y, z, r, rgb, kind);
+        void Blob(double x, double y, double z, double r, int rgb, int kind = 0) { if (kind == 2 && r < .13 && Fx != null) Fx.Ember(x, y, z, r * 1.7, rgb); else Effects.Ball(Light, x, y, z, r, rgb, kind); } // small lights are soft
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; Effects.Dart(Light, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, 2); }
         /// <summary>A thread of light hung between two places: a clear core in a wider glow.</summary>
         void Beam(double x0, double y0, double z0, double x1, double y1, double z1, double sag, double w, int rgb)

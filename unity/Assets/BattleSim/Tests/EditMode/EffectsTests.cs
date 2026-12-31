@@ -214,5 +214,22 @@ namespace BattleSim.Tests
             }
             finally { Battle.Map = prev; }
         }
+
+        /// <summary>Quicksand takes the heavy deeper than the light, and lets a flyer be.</summary>
+        [Test]
+        public void QuicksandTakesTheHeavyDeeper()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var prev = Battle.Map;
+            try
+            {
+                Battle.Map = fields["quick"]; double Deep(string id)
+                {
+                    var b = new Battle(data, 7); b.Add(new Placement(id, 0, 0, 2)); b.Add(new Placement("archer", 1, 0, -14)); var f = b.Fighters[0]; var w = new FighterMotion(ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))), id, 1); double most = 0;
+                    for (int i = 0; i < 90; i++) { b.Tick(); w.Step(f, Battle.Step); most = System.Math.Max(most, w.Sunk); } return most;
+                }
+                double light = Deep("skeleton"), heavy = Deep("mammoth"); Assert.That(light, Is.InRange(.15, .35)); Assert.That(heavy, Is.GreaterThan(light + .15)); Assert.That(Deep("wasp"), Is.LessThan(.01));
+            }
+            finally { Battle.Map = prev; }
+        }
     }
 }

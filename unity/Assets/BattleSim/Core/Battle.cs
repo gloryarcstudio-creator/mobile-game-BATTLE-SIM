@@ -2707,6 +2707,8 @@ namespace BattleSim.Core
         internal double WaterHere => b.WaterAt(X, Z, out _);
         /// <summary>He stands in the river of lava.</summary>
         internal bool LavaHere => Battle.Map.InLava(X, Z);
+        /// <summary>How deep he sticks in quicksand here, the heavier the deeper; 0 where there is none.</summary>
+        internal double MireHere => Battle.Map.InQuick(X, Z) ? Math.Min(.22 + .13 * Math.Max(0, Mass - .6), .7) : 0;
         /// <summary>The fighter's card; a werewolf's becomes his wolf form once he turns.</summary>
         public UnitDef Def { get; internal set; }
         /// <summary>The side he fights for now (a siren's charm changes it for a while; HomeTeam is his own).</summary>

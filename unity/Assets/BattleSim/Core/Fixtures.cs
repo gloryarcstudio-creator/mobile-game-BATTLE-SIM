@@ -262,6 +262,31 @@ namespace BattleSim.Core
             }
             return s;
         }
+        /// <summary>Quicksand: soft arms of sand wind down into the dark middle; turning, they seem to run in.</summary>
+        static Shape Swirl(double r)
+        {
+            const int n = 54, rows = 10; var s = new Shape(); double Wave(double q, double a) { double u = q / r, env = Clamp((1 - u) * 5) * Clamp(u * 3); double t = 3 * a - 8.5 * Math.Log(u + .2) + .4 * Math.Sin(2 * a + u * 5); return .06 * env * (Math.Sin(t) + .35 * Math.Sin(2 * t + .9)); }
+            int mid = s.Vertex(0, .004, 0, 0, 1, 0, 0x7a5830, 1, Shape.Turf), at = s.Count;
+            for (int k = 1; k <= rows; k++) for (int i = 0; i < n; i++)
+                {
+                    double u = Math.Pow(k / (double)rows, .85), q = u * r * .985, a = i * Tau / n, c = Math.Cos(a), e = Math.Sin(a), h = Wave(q, a), away = (Wave(q + .05, a) - Wave(q - .05, a)) / .1, along = (Wave(q, a + .02) - Wave(q, a - .02)) / (.04 * q); away += .16 * Clamp((1 - u) * 5); // the whole of it leans towards the middle
+                    double nx = -(away * c - along * e) * .9, nz = -(away * e + along * c) * .9, l = Math.Sqrt(nx * nx + 1 + nz * nz); s.Vertex(c * q, Math.Max(.002, h + .03 * Clamp((1 - u) * 5)), e * q, nx / l, 1 / l, nz / l, Look.Mix(Look.Mix(0x8a6536, 0xdcba7a, Clamp(u * 1.25)), h < 0 ? 0x8f6230 : 0xfbeab8, Math.Min(.75, Math.Abs(h) * (h < 0 ? 11 : 7))), 1, Shape.Turf);
+                }
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); for (int k = 0; k + 1 < rows; k++) { int a = at + k * n + i, b = at + k * n + j; s.Tri(a, b, a + n); s.Tri(a + n, b, b + n); } }
+            return s;
+        }
+        /// <summary>The low bank of blown sand round a pit, higher here and lower there.</summary>
+        void Bank(double x, double z, double r)
+        {
+            const int n = 60; int at = Flat.Count; double p = R(0, 6), g = R(0, 6);
+            for (int i = 0; i < n; i++)
+            {
+                double a = i * Tau / n, c = Math.Cos(a), s = Math.Sin(a), big = 1 + .35 * Math.Sin(a * 3 + p) + .25 * Math.Sin(a * 7 + g), o = r + .12 * Math.Sin(a * 4 + g);
+                void At(double q, double y, double lean, int col) { double l = Math.Sqrt(1 + lean * lean); Flat.Vertex(x + c * q, y, z + s * q, c * lean / l, 1 / l, s * lean / l, col < 0 ? ground(x + c * q, z + s * q) : col, 1, Shape.Turf); }
+                At(o - .3, .034, -.25, 0xdcb877); At(o - .06, .05 + .07 * big, -.8, 0xd2ab68); At(o + .12, .06 + .1 * big, 0, 0xeed6a0); At(o + .34, .045 + .06 * big, .35, 0xdfc48c); At(o + .55 + .25 * big, .008, .1, -1);
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { int a = at + i * 5 + k, b = at + (i + 1) % n * 5 + k; Flat.Tri(a, b, a + 1); Flat.Tri(a + 1, b, b + 1); }
+        }
         /// <summary>A rut trodden into the ground in a ring: bare earth in the middle, grass again at both sides.</summary>
         void Rut(double r, double half, int rgb)
         {
@@ -278,7 +303,7 @@ namespace BattleSim.Core
         Shape Named(string name, Func<Shape> make) { if (!shapes.TryGetValue(name, out var s)) shapes[name] = s = make(); return s; }
         Part Hoop(double x, double z, double r, double w, int dashes, int tint, double y = .045) => Put("hoop", Named("hoop" + r + "/" + w + "/" + dashes, () => Hoop(r, w, dashes)), x, y, z, 0, 1, tint, null, false);
         int Dim(double k) => Look.Times(look.Grass, k * .84);
-        void Blob(double x, double y, double z, double r, int rgb, int kind = 0) => Effects.Ball(Air, x, y, z, r, rgb, kind);
+        void Blob(double x, double y, double z, double r, int rgb, int kind = 0) { if (kind == 2 && r < .13 && Fx != null) Fx.Ember(x, y, z, r * 1.7, rgb); else Effects.Ball(Air, x, y, z, r, rgb, kind); } // small lights are soft
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb, int kind = 0) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz); Effects.Dart(Air, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, kind); }
         /// <summary>Steam or smoke rising from a spot without end: n puffs, one after another.</summary>
         void Wisp(double x, double y, double z, int n, double high, double size, double secs, int c0, int c1, int id)
@@ -371,11 +396,12 @@ namespace BattleSim.Core
             }
             foreach (var s in f.Springs)
             {
-                Patch(s.X, s.Z, s.R + .55, Look.Mix(Dim(.8), 0x3f9a4a, .35), 1, .02, .03); Water(s.X, s.Z, s.R, 0x36adb4, .045, s.R * .5, 0x1f7f98); Shore(s.X, s.Z, s.R, 6, 10); var hoop = Hoop(s.X, s.Z, s.R + .75, .16, 28, 0x9ff0dc, .06); int[] petals = { 0xffffff, 0xffd1e6, 0xfff1a0, 0xc9b6ff };
+                Patch(s.X, s.Z, s.R + .55, Look.Mix(Dim(.8), 0x3f9a4a, .35), 1, .02, .03); Water(s.X, s.Z, s.R, 0x36adb4, .045, s.R * .5, 0x1f7f98); Shore(s.X, s.Z, s.R, 6, 10); int[] petals = { 0xffffff, 0xffd1e6, 0xfff1a0, 0xc9b6ff };
                 for (int k = 0; k < 26; k++) { double a = R(0, 6.28), r = s.R + R(.7, 1.7); for (int j = 0; j < 3; j++) Effects.Ball(Stand, s.X + Math.Cos(a) * r + R(-.2, .2), .12, s.Z + Math.Sin(a) * r + R(-.2, .2), .07, petals[k % 4], 0); }
                 moves.Add((b, t) =>
                 {
-                    int own = -1; if (b != null) { int n = 0; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.Y < .6 && f.InSpring(u.X, u.Z)) n += u.Team == 0 ? 1 : -1; own = n > 0 ? 0 : n < 0 ? 1 : -1; } hoop.Tint = own < 0 ? 0x9ff0dc : Side(own);
+                    int own = -1; if (b != null) { int n = 0; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.Y < .6 && f.InSpring(u.X, u.Z)) n += u.Team == 0 ? 1 : -1; own = n > 0 ? 0 : n < 0 ? 1 : -1; } int lit = own < 0 ? 0xb8fff0 : Side(own); double breath = .5 + .5 * Math.Sin(now * 1.8);
+                    if (Fx != null) { Fx.Glow(s.X, s.Z, s.R + 1.35, .3 + .1 * breath, lit, own < 0 ? .4 + .2 * breath : .8 + .2 * breath); if (own >= 0) Fx.Shine(s.X, s.Z, s.R + 1.9, lit, .16 + .08 * breath); } else Arc(Air, s.X, .06, s.Z, s.R + 1.25, s.R + 1.4, 0, Tau, 48, lit); // whose spring it is now
                     double q = Frac(now * .5); Arc(Air, s.X, .07, s.Z, .4 + q * 1.6, .47 + q * 1.6, 0, Tau, 24, 0xdffaf6); for (int k = 0; k < 16; k++) { double u = Frac(now * .35 + H(k)), a = H(k, 1) * 6.28, r = s.R * Math.Sqrt(H(k, 2)); Blob(s.X + Math.Cos(a) * r, .1 + u * 1.5, s.Z + Math.Sin(a) * r, .07 * Math.Sin(u * Math.PI), own < 0 ? 0xe8fff4 : 0x9ff5cc, 2); }
                 });
             }
@@ -664,7 +690,7 @@ namespace BattleSim.Core
         {
             foreach (var q in f.Quick)
             {
-                Patch(q.X, q.Z, q.R, 0xe2c284, .9, .02, .02, 0xb48e54); Lay("drift", q.X, q.Z, R(0, 6), q.R); var turn = Put("swirl", q.X, .03, q.Z, 0, q.R, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
+                Patch(q.X, q.Z, q.R, 0xe2c284, .9, .02, .02, 0xb48e54); Bank(q.X, q.Z, q.R); var turn = Put("swirl", Named("swirl" + q.R, () => Swirl(q.R)), q.X, .035, q.Z, 0, 1, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
                 {
                     turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Smoke(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, 0xe8c98a, 0xf0dcb0, 3);
                 });
