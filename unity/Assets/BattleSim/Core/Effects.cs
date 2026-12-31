@@ -307,7 +307,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -327,6 +327,7 @@ namespace BattleSim.Core
                 }
             }
             funnels.Clear(); int own = 0;
+            foreach (var (x, y, z, share, rgb) in spells) { double X = x - ex, Y = y - ey, Z = z - ez; puffs.Add(new Haze { Kind = 98, X = x, Y = y, Z = z, R = .06 + .15 * share, Col = rgb, Far = X * X + Y * Y + Z * Z - 1 }); } spells.Clear();
             foreach (var (x, y, z, r, rgb, thick) in wisps)
             {
                 double far = (ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z); int kind = own++ % clouds.Length; bool near = r * r > 1.2e-3 * far && own < 12;
@@ -353,7 +354,7 @@ namespace BattleSim.Core
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                if (q.Form == null) { if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { if (q.Kind == 98) { Mote(q.X, q.Y, q.Z, q.Col, q.R, .22); continue; } if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }
@@ -480,17 +481,31 @@ namespace BattleSim.Core
         }
         double cX, cY, cZ, cfx, cfy, cfz, crx, crz, cux, cuy, cuz;
         /// <summary>A flat piece at this place, turned to the eye; Set puts a corner of it so far across and up. No list or delegate is made for it: there may be hundreds in a frame.</summary>
-        void Card(Bit q)
+        void Card(Bit q) => Card(q.X, q.Y, q.Z);
+        void Card(double x, double y, double z)
         {
-            cX = q.X; cY = q.Y; cZ = q.Z; cfx = eyeX - cX; cfy = eyeY - cY; cfz = eyeZ - cZ; double l = Math.Sqrt(cfx * cfx + cfy * cfy + cfz * cfz) + 1e-6; cfx /= l; cfy /= l; cfz /= l; double rl = Math.Sqrt(cfx * cfx + cfz * cfz) + 1e-6; crx = cfz / rl; crz = -cfx / rl; cux = cfy * crz; cuy = cfz * crx - cfx * crz; cuz = -cfy * crx;
+            cX = x; cY = y; cZ = z; cfx = eyeX - cX; cfy = eyeY - cY; cfz = eyeZ - cZ; double l = Math.Sqrt(cfx * cfx + cfy * cfy + cfz * cfz) + 1e-6; cfx /= l; cfy /= l; cfz /= l; double rl = Math.Sqrt(cfx * cfx + cfz * cfz) + 1e-6; crx = cfz / rl; crz = -cfx / rl; cux = cfy * crz; cuy = cfz * crx - cfx * crz; cuz = -cfy * crx;
         }
         int Set(double a, double b, double near, int rgb, double thick) => Mist.Vertex(cX + crx * a + cux * b + cfx * near, cY + cuy * b + cfy * near, cZ + crz * a + cuz * b + cfz * near, cfx, cfy, cfz, rgb, thick, 9);
+        readonly List<(double x, double y, double z, double share, int rgb)> spells = new List<(double, double, double, double, int)>();
+        /// <summary>Light gathers here for a spell in this frame, share of the way: a bright drop that grows, and wisps that wind into it. To be said anew for each.</summary>
+        public void Gather(double x, double y, double z, double share, int rgb, double time)
+        {
+            if (share < .04 || spells.Count >= 30) return; spells.Add((x, y, z, Math.Min(1, share), rgb)); if (spells.Count > 14) return;
+            for (int i = 0; i < 3; i++)
+            {
+                double t = time * 1.5 + i / 3.0 + x * .3; t -= Math.Floor(t); double from = .62 * (1 - t); const int n = 5;
+                for (int j = 0; j <= n; j++) { double u = j / (double)n, r = from + .34 * (1 - u) * (1 - t * .4), a = i * 2.1 + t * 5 + u * 1.5, up = Math.Sin(i * 1.9 + 1) * r * .8; Via(x + Math.Cos(a) * r, y + up, z + Math.Sin(a) * r); }
+                End(.1 * share, rgb, 1.2 * share * Math.Min(1, 4 * t * (1 - t) + .15), true);
+            }
+        }
         static readonly double[] drop = { .8, 1.05, 2.1 }, dew = { 1, .42, 0 };
         /// <summary>A mote of light: a clear drop in a halo.</summary>
-        void Mote(Bit q, double k, double r)
+        void Mote(Bit q, double k, double r) => Mote(q.X, q.Y, q.Z, Look.Mix(q.C0, q.C1, k), r, .02);
+        void Mote(double x, double y, double z, int glow, double r, double near)
         {
-            if (r < .004) return; const int n = 10; Card(q); var s = Mist; int glow = Look.Mix(q.C0, q.C1, k), m = Set(0, 0, .02, Look.Mix(glow, 0xffffff, .5), 1), at = s.Count;
-            for (int e = 0; e < 3; e++) for (int i = 0; i < n; i++) Set(Math.Cos(i * 2 * Math.PI / n) * r * drop[e], Math.Sin(i * 2 * Math.PI / n) * r * drop[e], .02, glow, dew[e]);
+            if (r < .004) return; const int n = 10; Card(x, y, z); var s = Mist; int m = Set(0, 0, near, Look.Mix(glow, 0xffffff, .5), 1), at = s.Count;
+            for (int e = 0; e < 3; e++) for (int i = 0; i < n; i++) Set(Math.Cos(i * 2 * Math.PI / n) * r * drop[e], Math.Sin(i * 2 * Math.PI / n) * r * drop[e], near, glow, dew[e]);
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(m, at + i, at + j); for (int ring = 0; ring < 2; ring++) { int a = at + ring * n; s.Tri(a + i, a + n + i, a + j); s.Tri(a + j, a + n + i, a + n + j); } }
         }
         static readonly (double x, double y)[] plus = { (.3, .3), (.3, 1), (-.3, 1), (-.3, .3), (-1, .3), (-1, -.3), (-.3, -.3), (-.3, -1), (.3, -1), (.3, -.3), (1, -.3), (1, .3) };

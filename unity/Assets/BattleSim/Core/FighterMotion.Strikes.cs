@@ -171,6 +171,7 @@ namespace BattleSim.Core
             if (special > 0) { double t = 1 - special; g = Ease(t / .25); go = Ease((t - .3) / .15); back = Ease((t - .75) / .25); }
             else if (atk > 0) { double u = 1 - atk; g = 1; go = Ease(u / .22); back = Ease((u - .45) / .55); }
             else { g = wind; go = back = 0; }
+            Gathered = Math.Max(Math.Max(soon, g) * (1 - go), .55 * go * (1 - back) * (1 - back)); if (Magic.TryGetValue(k, out int hue)) Hue = hue; else Gathered = 0;
             Stance from, to; double turn = idle * 9;
             switch (SpellOf(k))
             {

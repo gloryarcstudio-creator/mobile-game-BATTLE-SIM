@@ -201,6 +201,13 @@ namespace BattleSim
             Afloat(f);
         }
 
+        /// <summary>The light that gathers at the head of his staff before a spell.</summary>
+        public void Conjure(Effects to, float time)
+        {
+            if (motion == null || motion.Gathered < .04 || !rig.gameObject.activeSelf || skin.sharedMesh == kit.Plain || !motion.StaffHead(out double x, out double y, out double z)) return;
+            var p = rig.TransformPoint(new Vector3((float)x, (float)y, (float)z)); to.Gather(p.x, p.y, p.z, motion.Gathered, motion.Hue, time);
+        }
+
         /// <summary>How big he is just now.</summary>
         static float Size(Fighter f)
         {

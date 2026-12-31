@@ -177,5 +177,22 @@ namespace BattleSim.Tests
             }
             Assert.That(shapes.Count, Is.EqualTo(6)); fx.Via(0, 1, 0); fx.End(.1, 0xffffff); Assert.That(fx.Blowing, Is.False, "one place makes no thread"); fx.Via(0, 1, 0); fx.Via(1, 1, 0); fx.End(.1, 0xffffff); fx.Draw(0, 4, 8); Assert.That(fx.Mist.Count, Is.EqualTo(6));
         }
+
+        /// <summary>Light gathers at the head of the staff before a spell, is spent with it, and winds in from round about.</summary>
+        [Test]
+        public void LightGathersAtTheStaffBeforeASpell()
+        {
+            foreach (var id in new[] { "healer", "necro", "icewitch", "weaver", "shaman", "enchant", "flamepriest", "sunpriest", "clock", "comet", "tuner", "gardener", "shrinker", "dawn", "tidepriest", "stargazer", "gatekeeper" })
+            {
+                var m = ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); var mo = new FighterMotion(m, id, 1); mo.Step(null, 0);
+                Assert.That(mo.StaffHead(out double x, out double y, out double z), id); Assert.That(y, Is.InRange(.2, 3.2), id); Assert.That(System.Math.Sqrt(x * x + z * z), Is.LessThan(2), id); Assert.That(mo.Gathered, Is.EqualTo(0), id);
+            }
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 4); b.Add(new Placement("icewitch", 0, 0, 5)); b.Add(new Placement("brute", 1, 0, -5)); var f = b.Fighters.First(u => u.Def.Id == "icewitch");
+            var w = new FighterMotion(ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/icewitch.bytes"))), "icewitch", 1); double most = 0, was = 0; bool spent = false;
+            for (int i = 0; i < 300 && !f.Dead; i++) { b.Tick(); w.Step(f, Battle.Step); most = System.Math.Max(most, w.Gathered); if (w.Gathered > .9) was = i; if (was > 0 && i - was < 24 && w.Gathered < .1) spent = true; }
+            Assert.That(most, Is.GreaterThan(.95)); Assert.That(spent, "it goes out with the spell");
+            var fx = new Effects(); fx.Gather(1, 2, 3, 1, 0xa8e8ff, .4); Assert.That(fx.Blowing); fx.Draw(1, 6, 20); int near = 0, glows = 0; for (int v = 0; v < fx.Mist.Count; v++) if (fx.Mist.Kind[v] == 9) { glows++; double dx = fx.Mist.Pos[v * 3] - 1, dy = fx.Mist.Pos[v * 3 + 1] - 2, dz = fx.Mist.Pos[v * 3 + 2] - 3; Assert.That(dx * dx + dy * dy + dz * dz, Is.LessThan(2.5)); if (dx * dx + dy * dy + dz * dz < .3) near++; }
+            Assert.That(near, Is.GreaterThan(20)); Assert.That(glows, Is.GreaterThan(near)); fx.Draw(1, 6, 20); Assert.That(fx.Mist.Count, Is.EqualTo(0), "it is said anew for each frame");
+        }
     }
 }

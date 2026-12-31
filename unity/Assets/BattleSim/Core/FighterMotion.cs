@@ -117,7 +117,7 @@ namespace BattleSim.Core
             if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; soft = 1; } // he goes down from the pose the blow found him in
             else if (f != null && !dead && soft >= 1 && rig == "human") Hold();
             if (f != null && idled) { idled = false; if (!dead && !f.Dead) { Keep(); ready = 0; } setT = 9; goT = -1; } // the battle begins: from the pose he waited in
-            double struck = atk, drawn = wind; Rest();
+            Gathered = 0; double struck = atk, drawn = wind; Rest();
             if (f == null) { idled |= dt > 0; idle += dt; watch = To(watch, Ordered ? 1 : 0, dt, 6); guard = watch; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05 + .9 * Placing(dt), 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
             Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9); // in an ice hole he stands to the waist
@@ -242,6 +242,7 @@ namespace BattleSim.Core
             bool out_ = f.SleepT > 0 || f.SunT > 0, ready = f.Target != null && !f.Dead && !out_ && v < .5;
             aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null || f.Hold ? 1 : 0, dt, 6); watch = To(watch, f.Hold && !dead ? 1 : 0, dt, 6);
             if (!ready && !out_ && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps
+            soon = !ready || atk > 0 || f.Cd >= .9 ? 0 : f.Cd > 0 ? 1 - f.Cd / .9 : To(soon, 0, dt, 3); // it fades if there is nobody to cast it on
             wind = To(wind, ready && atk <= 0 && f.Cd < .3 && f.Cd >= 0 ? 1 : 0, dt, wind > .5 && atk > 0 ? 30 : 13);
             if (atk <= 0 && special <= 0 && ready && wind > .55 && f.Cd > 0 && f.Cd < BlowTime(f) * (Hurls.ContainsKey(k) ? .12 : .2) && (f.Def.Kind == "melee" || f.Def.Kind == "charge" || Hurls.ContainsKey(k)) && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.FrogT <= 0) { early = true; blow = f.Blows + 1; atk = 1; atkLen = .3; atkD = BlowTime(f); } // he lets fly a little before the harm is dealt, so that the blade is there when it is
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }

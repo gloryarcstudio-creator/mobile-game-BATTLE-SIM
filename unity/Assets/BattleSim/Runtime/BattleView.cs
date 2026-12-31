@@ -355,6 +355,7 @@ namespace BattleSim
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
                 fig.Sync(f, dt, won == f.Team && (muster == null || !muster.Running(f)));
+                if (!f.Dead) fig.Conjure(fxs.Effects, (float)battle.Time);
             }
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {
