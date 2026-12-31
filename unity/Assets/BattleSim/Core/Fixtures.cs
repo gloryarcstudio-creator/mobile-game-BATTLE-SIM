@@ -114,6 +114,24 @@ namespace BattleSim.Core
             double[] P(int i) { var q = ico[i]; double k = .8 + .4 * H(i, seed), a = seed * 1.7, c = Math.Cos(a), e = Math.Sin(a), u = q[0] * k * r * 1.2, v = q[2] * k * r * .9; return new[] { x + u * c + v * e, Math.Max(-.03, h * .3 + q[1] * k * h), z - u * e + v * c }; }
             var F = Scenery.IcoFaces; for (int i = 0; i < F.Length; i += 3) { var a = P(F[i]); var b = P(F[i + 1]); var c = P(F[i + 2]); if (a[1] + b[1] + c[1] < 0) continue; int col = Look.Times(rgb, .92 + .16 * H(i, seed + 5)); Stand.Facet(a, b, c, col, .7 + .3 * Clamp(a[1] / h), .7 + .3 * Clamp(b[1] / h), .7 + .3 * Clamp(c[1] / h), x, 0, z); }
         }
+        /// <summary>A round floor of old flagstones: each a little askew and of its own tone, worn at the edges, some sunk under the sand.</summary>
+        void Paving(double r0, double r1, int rings, int rgb)
+        {
+            for (int k = 0; k < rings; k++)
+            {
+                double a0 = k * .37, wide = (r1 - r0) / rings, q0 = r0 + k * wide, q1 = q0 + wide; int n = (int)Math.Round((q0 + q1) / 2 * Tau / (wide * 1.55));
+                for (int i = 0; i < n; i++)
+                {
+                    double lost = H(i, k + 140); if (lost > .93 && k > 0) continue; double u0 = a0 + (i + .16 * (H(i, k + 141) - .5)) * Tau / n, u1 = a0 + (i + 1 + .16 * (H((i + 1) % n, k + 141) - .5)) * Tau / n, y = .017 + .003 * H(i, k + 142); int col = Look.Times(rgb, .86 + .2 * H(i, k + 143)), at = Flat.Count; const int m = 4;
+                    for (int ring = 0; ring < 2; ring++) // its worn brim, then its face
+                    {
+                        double gap = ring == 0 ? .035 : .11; int c = ring == 0 ? Look.Times(col, .8) : col;
+                        for (int j = 0; j <= m; j++) foreach (bool outer in new[] { false, true }) { double r = outer ? q1 - gap : q0 + gap, a = u0 + gap / r + (u1 - u0 - 2 * gap / r) * j / m; if ((j == 0 || j == m) && ring == 0) r += outer ? -.05 : .05; Flat.Vertex(Math.Cos(a) * r, y + ring * .002, Math.Sin(a) * r, 0, 1, 0, c, 1, Shape.Turf); }
+                    }
+                    for (int ring = 0; ring < 2; ring++) for (int j = 0; j < m; j++) { int p = at + ring * (m + 1) * 2 + j * 2; Flat.Tri(p, p + 2, p + 1); Flat.Tri(p + 1, p + 2, p + 3); }
+                }
+            }
+        }
         /// <summary>A fissure torn open in the ground: a dark deep with ragged brims, earth thrown up at both sides, narrowing to a point at each end.</summary>
         void Fissure(double x, double z, double way, int steps, double wide)
         {
@@ -518,7 +536,7 @@ namespace BattleSim.Core
             }
             if (f.Hglass)
             {
-                Patch(0, 0, Field.HgR - .1, Look.Mix(Dim(1.05), 0xf6e2b4, .5), .25, .018, 0); Set("hourglass", 0, 0, .3); int ink = Look.Mix(Dim(.6), 0x6a5030, .4); Lay("clock", 0, 0, 0, 1, ink); var hand = Put("clockhand", 0, 0, 0, 0, 1, ink, null, false); moves.Add((b, t) => { hand.Yaw = -Tau * now / 60; for (int k = 0; k < 7; k++) Blob(0, 2.3 - Frac(now * 1.4 + k / 7.0) * .75, 0, .035, 0xe8ad4c); });
+                Patch(0, 0, Field.HgR - .1, Look.Mix(Dim(.92), 0xd8bc84, .5), .6, .012, .02); Paving(1.85, Field.HgR - .22, 5, Look.Mix(Dim(1), 0xf0dcae, .6)); Set("hourglass", 0, 0, .3); int ink = Look.Mix(Dim(.6), 0x6a5030, .4); Lay("clock", 0, 0, 0, 1, ink); var hand = Put("clockhand", 0, 0, 0, 0, 1, ink, null, false); moves.Add((b, t) => { hand.Yaw = -Tau * now / 60; for (int k = 0; k < 7; k++) Blob(0, 2.3 - Frac(now * 1.4 + k / 7.0) * .75, 0, .035, 0xe8ad4c); });
             }
             if (f.Portals) for (int i = 0; i < 2; i++)
                 {
