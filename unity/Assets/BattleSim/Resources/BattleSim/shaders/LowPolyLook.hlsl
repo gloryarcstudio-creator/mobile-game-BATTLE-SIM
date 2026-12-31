@@ -130,8 +130,11 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     float3 c = a * (lerp(groundC, skyC, up) * lerp(0.35, 1.0, ao) + sunC * lam * lerp(0.6, 1.0, ao));
     float rim = pow(1.0 - saturate(dot(n, v)), 3.0) * (0.35 + 0.65 * up);
     c += rim * 0.22 * lerp(a, float3(0.75, 0.88, 1.0), 0.55) * ao;
+    float ry = 2.0 * dot(n, v) * n.y - v.y; // metal mirrors what is about it: the ground from below, a bright band over the horizon, a deeper sky above
+    float3 mirrored = lerp(groundC * 0.7, skyC * lerp(1.8, 0.75, smoothstep(0.08, 0.85, ry)), smoothstep(-0.06, 0.08, ry));
+    c = lerp(c, c * 0.45 + a * mirrored * lerp(0.5, 1.0, ao) * lerp(0.7, 1.0, sh), metal);
     float hl = saturate(dot(n, normalize(l + v)));
-    c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh + a * 0.25 * up * up) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
+    c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
     c += wet * (pow(hl, 42.0) * 0.5 * (0.3 + 0.7 * sh) + rim * 0.35 * up) * lerp(skyC, float3(1, 1, 1), 0.4); // and shines
     c = lerp(c, a * 1.5, glow * 0.85);
     float edge = 1.0 - saturate(abs(dot(n, v))), far = saturate(0.5 - 0.5 * dot(n, l)); // clear: deep in the middle, light at the thin edges and on the side away from the sun, where it comes out again; a wet glint

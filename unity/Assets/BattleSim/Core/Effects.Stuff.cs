@@ -48,6 +48,7 @@ namespace BattleSim.Core
         }
 
         /// <summary>He is struck at (x, y, z) and it flies off along (dx, dz), or (both nought) all round him when he falls.</summary>
+        static readonly int[] gold = { 0xffd23f, 0xf2b01e };
         int[] leaves0 = { 0x6f9f3a };
         /// <summary>He pushes through a bush: torn leaves fly up before him and sail down.</summary>
         void Rustle(double x, double z, double wide, double sin, double cos)
@@ -58,6 +59,7 @@ namespace BattleSim.Core
         {
             var what = StuffOf(f); var cols = HuesOf(f, what); bool all = dx == 0 && dz == 0; double big = Math.Min(1.7, .8 + f.Mass * .16); int n = all ? 8 : 2 + (int)(hard * 6); if (what == Stuff.Drop) { Gobs(x, y, z, dx, dz, n + 1, 2.2 + hard * 2, .085 * big, cols[0]); return; }
             if (!all && (what == Stuff.Steel || what == Stuff.Cog)) Chips(x, y, z, dx, dz, what == Stuff.Steel ? n + 2 : 4, 2.8 + hard * 2.4, .12 + .07 * hard, 0xffe08a, 2); else if (what == Stuff.Steel) { Chips(x, y, z, 0, 1, 4, 2, .09, 0xffe08a, 0); Chips(x, y, z, 0, -1, 4, 2, .09, 0xffe08a, 0); }
+            if (all && (f.Def.Id == "goblin" || f.Def.Id == "huckster" || f.Def.Id == "sharper")) Spray(x, y, z, 7, 1.3, 3.8, .1, gold, 1, 1.3); // his loot rolls out of the sack
             if (what == Stuff.Steel) return;
             if (what == Stuff.Wisp || what == Stuff.Spore || what == Stuff.Rag || what == Stuff.Cinder) for (int i = 0; i < (what == Stuff.Wisp ? n : all || hard > .2 ? 1 : 0); i++) { double a = all ? R(0, 6.283) : Math.Atan2(dz, dx) + R(-1, 1), v = R(.6, 1.8); int c = what == Stuff.Rag ? Look.Mix(Dust, 0xffffff, .45) : what == Stuff.Cinder ? 0x5a4a48 : cols[0]; Smoke(x, y, z, Math.Cos(a) * v, R(.1, .9), Math.Sin(a) * v, R(.4, .8), .1 * big, .26 * big, c, Look.Mix(c, 0xffffff, .3), -.2, 2.4); }
             if (what == Stuff.Wisp) return; if (what == Stuff.Cinder) Chips(x, y, z, all ? 1 : dx, dz, 3, 2.6, .1, 0xffa03a, 2);
