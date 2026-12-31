@@ -23,7 +23,7 @@ namespace BattleSim.Core
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
-            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ;
+            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
             Flying(); Ground(); Sky(); Holding(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
@@ -237,6 +237,7 @@ namespace BattleSim.Core
         }
 
         /* ---- signs on a fighter ---- */
+        int dozing, dozed; // how many sleep now, and slept in the last picture: over a crowd fewer letters rise
         void Signs(Fighter u)
         {
             double own = Own(u) * 6, top = u.Y + Fighter.HeadH(u), head = top + .32, x = u.X, z = u.Z, yaw = Facing(x, z); double t = now + own;
@@ -247,7 +248,7 @@ namespace BattleSim.Core
             if (u.Team0 != null) Over("xheart", .24 * (1 + .12 * Math.Sin(now * 9)) * Clamp(u.CharmT / .4 + .2), 0xff6fb5); // charmed by a siren
             if (u.Def.Stats.ContainsKey("lull") && u.LulT > 0) { int n = Math.Min(4, (int)Math.Ceiling(u.LulT / u.Def.Stat("lull") * 4)); double c = Math.Cos(yaw), s = Math.Sin(yaw); for (int j = 0; j < n; j++) { double o = (j - (n - 1) / 2.0) * .42; Put("xnote", x + c * o, head + .3 + (j % 2) * .18 + .06 * Math.Sin(t * 5 + j), z - s * o, yaw, 0, .1 * Math.Sin(t * 4 + j), .32, j % 2 == 0 ? 0xffc93c : 0xb98ae6, true); } }
             if (b.Time - u.DieAt < 1.1) Die(x, head + .45 + Math.Max(0, .3 - (b.Time - u.DieAt)) * 1.5, z, yaw, u.DieFace);
-            if (u.SleepT > 0) for (int j = 0; j < 2; j++) { double k = Frac(now * .5 + j * .5 + own * .13), s = (.1 + .09 * k) * Math.Min(1, (1 - k) * 3), c = Math.Cos(yaw), n = Math.Sin(yaw), o = .25 + k * .35 + .06 * Math.Sin(k * 9); Zed(x + c * o, top + .15 + k * .75, z - n * o, yaw, s, 0xf0e2ff); }
+            if (u.SleepT > 0) { dozing++; bool many = dozed > 5; for (int j = 0; j < (many ? 1 : 2); j++) { double k = Frac(now * .42 + j * .5 + own * .37); if (many && k > .62) continue; double end = many ? .62 : 1, s = (.1 + .08 * k) * Math.Min(Math.Min(1, k * 7), (end - k) * 6), c = Math.Cos(yaw), n = Math.Sin(yaw), o = .22 + k * .4 + .07 * Math.Sin(k * 8); if (s > .012) Zed(x + c * o, top + .15 + k * .7, z - n * o, yaw, s, .22 * Math.Sin(k * 7 + own)); } }
             if (u.MarkT > 0) { double r = u.R + .35, a = now * 2; for (int j = 0; j < 4; j++) { double q = a + j * Tau / 4; Sketch.Sickle(Light, x, u.Y + .07, z, r + .1, .16, q, 1.25, 7, 0xff9a10, 0xffe27a); } Put("xcrystal", x, head + .25 + .08 * Math.Sin(t * 6), z, t, Math.PI, 0, .32, 0xffc21a, true); head += .5; } // a wasp's mark: a pointer over him
             if (u.ConfT > 0) { double k = Clamp(u.ConfT / .3); for (int j = 0; j < 2; j++) Sketch.Cord(Light, q => (x + Math.Cos(q * 11 + t * 5 + j * Math.PI) * (.05 + .33 * q) * k, head - .02 + (.5 * q + .03 * Math.Sin(t * 3)) * k, z + Math.Sin(q * 11 + t * 5 + j * Math.PI) * (.05 + .33 * q) * k), 20, q => (.012 + .03 * q) * (q > .96 ? .3 : 1), j == 0 ? 0xb27cf0 : 0xf0c8ff, 2, 4); head += .6 * k; } // a whirl over his head, wide at the top
             if (u.Daze > 0) Round("xstar", 3, .42, top + .22, 5, .13, 0xffe066);
@@ -282,6 +283,17 @@ namespace BattleSim.Core
             void Dot(double px, double py) => Effects.Ball(Light, x + c * px * .11 + s * a * .5, y + py * .11, z - s * px * .11 + c * a * .5, .042, pip, 0); if (face % 2 == 1) Dot(0, 0); if (face > 1) { Dot(-1, 1); Dot(1, -1); } if (face > 3) { Dot(1, 1); Dot(-1, -1); } if (face == 6) { Dot(-1, 0); Dot(1, 0); }
         }
         /// <summary>The letter Z, turned to the eye.</summary>
-        void Zed(double x, double y, double z, double yaw, double s, int rgb) { Light.Box(x, y + s, z, s * 1.7, s * .42, s * .3, rgb, yaw, kind: 2); Light.Box(x, y - s, z, s * 1.7, s * .42, s * .3, rgb, yaw, kind: 2); Light.Box(x, y, z, s * 2.3, s * .4, s * .3, rgb, yaw, 0, .87, kind: 2); }
+        /// <summary>A plump letter with a dark rim, seen the right way round, rocking a little.</summary>
+        void Zed(double x, double y, double z, double yaw, double s, double roll)
+        {
+            double c = Math.Cos(yaw), n = Math.Sin(yaw), cr = Math.Cos(roll), sr = Math.Sin(roll);
+            for (int rim = 1; rim >= 0; rim--)
+            {
+                double g = rim * .24, front = rim == 1 ? 0 : .012; int rgb = rim == 1 ? 0x4b3f9a : 0xf2ecff;
+                int V(double u, double v) { u = -u; double a = (u * cr - v * sr) * s, b = (u * sr + v * cr) * s; return Light.Vertex(x + c * a + n * front, y + b, z - n * a + c * front, n, 0, c, rgb, 1, 2); }
+                void Four(double u0, double v0, double u1, double v1, double u2, double v2, double u3, double v3) { int a = V(u0, v0), b = V(u1, v1), d = V(u2, v2), e = V(u3, v3); Light.Tri(a, b, d); Light.Tri(a, d, e); }
+                Four(-1 - g, 1.1 + g, 1 + g, 1.1 + g, 1 + g, .5 - g, -1 - g, .5 - g); Four(-1 - g, -.5 + g, 1 + g, -.5 + g, 1 + g, -1.1 - g, -1 - g, -1.1 - g); Four(.2 - g * 1.2, .6, 1 + g, .6, -.2 + g * 1.2, -.6, -1 - g, -.6);
+            }
+        }
     }
 }

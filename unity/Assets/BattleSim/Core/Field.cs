@@ -192,6 +192,12 @@ namespace BattleSim.Core
         public static readonly (double x, double z)[] FtP = { (-7, 0), (0, 0), (7, 0) };
         public const double CnR = 2.6, CnCd = 3.5, CnT0 = 1, CnFly = .9, CnAoe = 2.4, CnDmg = 45, CnKnock = 2.2, CnLift = 1.2, CnMin = 2;
         public static readonly (double x, double z)[] CnP = { (-7, 12.5), (7, -12.5) };
+        /// <summary>How high the stone steps round the altar and under the hourglass are at this spot (for drawing: the battle itself is flat).</summary>
+        public double Stair(double x, double z)
+        {
+            if (!Altar && !Hglass) return 0; double r = Math.Sqrt(x * x + z * z); double On(double rim, double high) => high * Math.Max(0, Math.Min(1, (rim + .12 - r) / .24));
+            return Altar ? On(2.2, .22) + On(1.6, .22) : On(1.7, .3) + On(1.32, .2);
+        }
         /// <summary>The solid things of the last fields: the turnstile's hub, the hourglass, the flytraps' stems, the cannons.</summary>
         public IEnumerable<(double x, double z)> PropBlockers2()
         {

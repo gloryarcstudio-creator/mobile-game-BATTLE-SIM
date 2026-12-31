@@ -1516,6 +1516,8 @@ namespace BattleSim.Core
         readonly Trap2[] flytraps = { new Trap2(), new Trap2(), new Trap2() };
         /// <summary>Flytrap i: shut (holding or digesting), and which way it faces (for drawing).</summary>
         public (bool shut, double face) FlytrapState(int i) => (flytraps[i].St != 0, flytraps[i].Face);
+        /// <summary>Flytrap i has somebody in its mouth (for drawing).</summary>
+        public bool FlytrapHolds(int i) => flytraps[i].St == 1;
         void TickFlytrap(double dt)
         {
             for (int i = 0; i < Field.FtP.Length; i++)

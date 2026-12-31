@@ -19,6 +19,8 @@ namespace BattleSim.Core
         public const int Rooted = 16;
         /// <summary>How far the wind moves a place, 0 to 15, kept above its kind: the tip of a blade of grass 15, its foot 0.</summary>
         public static int Bent(double k, int kind = 0) => kind + 16 * (int)Math.Max(0, Math.Min(15, Math.Round(k * 15)));
+        /// <summary>All that was added since then bends in the wind and before feet as grass does, the more the higher it stands (much: at one metre).</summary>
+        public void Limber(int from, double much) { for (int i = from; i < Count; i++) if (Kind[i] < 3) Kind[i] = (byte)Math.Max(Rooted + Kind[i], Bent(much * Math.Min(1, Math.Max(0, Pos[i * 3 + 1])), Kind[i])); }
         public int Count => Kind.Count;
         public int Triangles => Index.Count / 3;
 

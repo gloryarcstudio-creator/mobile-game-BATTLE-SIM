@@ -48,6 +48,12 @@ namespace BattleSim.Core
         }
 
         /// <summary>He is struck at (x, y, z) and it flies off along (dx, dz), or (both nought) all round him when he falls.</summary>
+        int[] leaves0 = { 0x6f9f3a };
+        /// <summary>He pushes through a bush: torn leaves fly up before him and sail down.</summary>
+        void Rustle(double x, double z, double wide, double sin, double cos)
+        {
+            for (int i = 0; i < 3; i++) { double a = R(0, 6.283), v = R(.3, 1.2); int c = Look.Times(leaves0[rnd.Next(leaves0.Length)], R(.85, 1.1)); Put(Form.Scrap, x + sin * wide * .6 + Math.Cos(a) * .3, R(.4, .9), z + cos * wide * .6 + Math.Sin(a) * .3, sin * 1.1 + Math.Cos(a) * v, R(1.4, 2.8), cos * 1.1 + Math.Sin(a) * v, R(1, 1.7), R(.15, .22), R(.13, .18), c, c, 5, 2.2, 0, R(0, 6.283), (int)Stuff.Petal); }
+        }
         void Shed(Fighter f, double x, double y, double z, double dx, double dz, double hard)
         {
             var what = StuffOf(f); var cols = HuesOf(f, what); bool all = dx == 0 && dz == 0; double big = Math.Min(1.7, .8 + f.Mass * .16); int n = all ? 8 : 2 + (int)(hard * 6); if (what == Stuff.Drop) { Gobs(x, y, z, dx, dz, n + 1, 2.2 + hard * 2, .085 * big, cols[0]); return; }

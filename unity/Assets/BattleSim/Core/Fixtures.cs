@@ -379,8 +379,9 @@ namespace BattleSim.Core
                 Patch(p.X, p.Z, p.R, Dim(.74), .7, .02, .05); int n = (int)(p.R * p.R * 1.15); int[] fruit = { 0xe0404e, 0x6a4a9e, 0xffffff };
                 for (int k = 0; k < n; k++)
                 {
-                    double r = Math.Sqrt((k + .5) / n) * (p.R - .35), a = k * 2.39996, s = R(.78, 1.05) * (1.05 - r / p.R * .3), x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r; int col = look.Leaves[k % look.Leaves.Length]; Stand.Add(Kit("puffbush"), x, -.05, z, R(0, 6), s, 1, 1, col);
+                    double r = Math.Sqrt((k + .5) / n) * (p.R - .35), a = k * 2.39996, s = R(.78, 1.05) * (1.05 - r / p.R * .3), x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r; int col = look.Leaves[k % look.Leaves.Length], from = Stand.Count; Stand.Add(Kit("puffbush"), x, -.05, z, R(0, 6), s, 1, 1, col);
                     for (int j = 0; j < 3; j++) { double q = R(0, 6); Effects.Ball(Stand, x + Math.Cos(q) * s * .6, s * R(.6, 1.05), z + Math.Sin(q) * s * .6, .06, fruit[k % 3], 0); }
+                    Stand.Limber(from, .55); // it gives way before whoever pushes through
                 }
             }
             foreach (var a in f.Ice) // sea ice between the islands
@@ -776,11 +777,11 @@ namespace BattleSim.Core
         {
             if (f.Flytrap) for (int i = 0; i < Field.FtP.Length; i++)
                 {
-                    int n = i; var (x, z) = Field.FtP[i]; Patch(x, z, 1, Look.Mix(Dim(.7), 0x6b5a3a, .5), 1, .02, .05); Set("trapplant", x, z, i); Lay("trapring", x, z); var head = Put("head", new Shape(), x, 2.2, z, 0, 1.45); var up = Put("trapup", -.3, 0, 0, 0, 1, 0xffffff, head); var low = Put("traplow", -.3, 0, 0, 0, 1, 0xffffff, head); double open = .6, bend = 0, yaw = -Math.PI / 2; bool was = false;
+                    int n = i; var (x, z) = Field.FtP[i]; Patch(x, z, 1, Look.Mix(Dim(.7), 0x6b5a3a, .5), 1, .02, .05); Set("trapplant", x, z, i); Lay("trapring", x, z); var head = Put("head", new Shape(), x, 2.2, z, 0, 1.45); var up = Put("trapup", -.3, 0, 0, 0, 1, 0xffffff, head); var low = Put("traplow", -.3, 0, 0, 0, 1, 0xffffff, head); double open = .6, bend = 0, lunge = 0, yaw = -Math.PI / 2; bool was = false;
                     moves.Add((b, t) =>
                     {
-                        var (shut, face) = b == null ? (false, 0) : b.FlytrapState(n); double want = shut ? .06 + .1 * Math.Abs(Math.Sin(now * 9)) : .62 + .06 * Math.Sin(now * 2 + n), way = shut ? face : Math.PI / 2 + 1.2 * Math.Sin(now * .5 + n * 2); open += (want - open) * Math.Min(1, dt * (shut ? 18 : 4)); yaw += Math.IEEERemainder(-way - yaw, Tau) * Math.Min(1, dt * 9); bend += ((shut ? 1 : 0) - bend) * Math.Min(1, dt * 9);
-                        head.Yaw = yaw; head.At(x + Math.Cos(way) * .6 * bend, 2.2 - 1.05 * bend, z + Math.Sin(way) * .6 * bend); up.Roll = open; low.Roll = -open * .35; if (shut && !was) Fx?.Puff(head.X, 1.2, head.Z, 5, 1.2, .14, 0x8fd14f); was = shut;
+                        var (shut, face) = b == null ? (false, 0) : b.FlytrapState(n); bool full = b != null && b.FlytrapHolds(n); double want = full ? .34 + .1 * Math.Abs(Math.Sin(now * 9)) : shut ? .04 + .05 * Math.Abs(Math.Sin(now * 5)) : .62 + .06 * Math.Sin(now * 2 + n), way = shut ? face : Math.PI / 2 + 1.2 * Math.Sin(now * .5 + n * 2); open += (want - open) * Math.Min(1, dt * (shut ? 18 : 4)); yaw += Math.IEEERemainder(-way - yaw, Tau) * Math.Min(1, dt * 9); lunge = shut && !was ? .35 : lunge - dt; bend += ((full || lunge > 0 ? 1 : 0) - bend) * Math.Min(1, dt * (full || lunge > 0 ? 12 : 5)); // it chews what it got with its head up, out of the others' way
+                        head.Yaw = yaw; head.At(x + Math.Cos(way) * .6 * bend, 2.2 - 1.05 * bend, z + Math.Sin(way) * .6 * bend); up.Roll = open; low.Roll = -open * (full ? .55 : .35); if (shut && !was) Fx?.Puff(head.X, 1.2, head.Z, 5, 1.2, .14, 0x8fd14f); was = shut;
                     });
                 }
             if (f.Quake)

@@ -238,6 +238,30 @@ namespace BattleSim.Tests
             finally { Battle.Map = prev; }
         }
 
+        /// <summary>On the steps of the altar he stands higher; a flytrap lifts him off his feet.</summary>
+        [Test]
+        public void TheFieldsThingsHoldAndLiftHim()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var prev = Battle.Map;
+            var model = ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/brawler.bytes")));
+            (double up, double held) Fight(string id, double x)
+            {
+                Battle.Map = fields[id]; var b = new Battle(data, 7); b.Add(new Placement("brawler", 0, x, 5)); b.Add(new Placement("brawler", 1, x, -5)); var mo = b.Fighters.ToDictionary(f => f, f => new FighterMotion(model, "brawler", 1)); double up = 0, held = 0; int trap = System.Array.FindIndex(Field.FtP, p => p.x == x);
+                for (int i = 0; i < 420; i++)
+                {
+                    b.Tick(); double high = 0; foreach (var f in b.Fighters) { mo[f].Step(f, Battle.Step); up = System.Math.Max(up, -mo[f].Sunk); mo[f].Place(f, out _, out var y, out _); if (f.Y < .01) high = System.Math.Max(high, y - f.Y); }
+                    if (id == "flytrap" && b.FlytrapHolds(trap)) held = System.Math.Max(held, high);
+                }
+                return (up, held);
+            }
+            try
+            {
+                Assert.That(Fight("altar", 0).up, Is.InRange(.2, .46)); Assert.That(Fight("island", 0).up, Is.EqualTo(0));
+                var bite = Fight("flytrap", 0); Assert.That(bite.held, Is.InRange(.05, .9)); Assert.That(fields["altar"].Stair(0, 9), Is.EqualTo(0)); Assert.That(fields["hglass"].Stair(1.5, 0), Is.EqualTo(.3).Within(.01));
+            }
+            finally { Battle.Map = prev; }
+        }
+
         /// <summary>Quicksand takes the heavy deeper than the light, and lets a flyer be.</summary>
         [Test]
         public void QuicksandTakesTheHeavyDeeper()

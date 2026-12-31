@@ -20,7 +20,7 @@ namespace BattleSim.Core
         public int PrintCount => dents.Count;
 
         /// <summary>Told once for each field: what its ground is like.</summary>
-        public void Ground(Look look, Field field) { sea = look.Sea; Dust = DustOf(look); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
         public static int PrintOf(Look look, Field field = null)
         {
             if (field != null && field.Id == "arena") return 0xa9824a; // its floor is strewn with sand

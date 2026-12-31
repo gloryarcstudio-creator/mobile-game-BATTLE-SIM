@@ -59,6 +59,24 @@ namespace BattleSim.Tests
             foreach (var f in fields.Values) foreach (var l in looks.Values) { var (snow, wet) = l.Fallen(f); Assert.That(wet > 0, Is.EqualTo(f.Storm), f.Id); if (l.Id != "frost" && !f.Blizzard) Assert.That(snow, Is.EqualTo(0), f.Id + " " + l.Id); }
         }
 
+        /// <summary>Bushes give way to whoever pushes through them (their tops are marked as bending, their feet are not), and torn leaves fly.</summary>
+        [Test]
+        public void BushesGiveWay()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var keep = Battle.Map; var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            try
+            {
+                var f = Battle.Map = fields["thicket"]; var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040); int bends = x.Stand.Kind.Count(k => k >= 32), firm = x.Stand.Kind.Count(k => k >= 16 && k < 32); Assert.That(bends, Is.GreaterThan(500)); Assert.That(firm, Is.GreaterThan(100));
+                var bush = f.Bush[0]; int Leaves(bool through)
+                {
+                    var b = new Battle(data, 3); b.Add(new Placement("brawler", 0, bush.X, bush.Z + 4)); b.Add(new Placement("brawler", 1, bush.X, bush.Z - 4)); var fx = new Effects(); fx.Ground(looks[f.Theme], f); int most = 0;
+                    if (!through) Battle.Map = fields["island"]; for (int i = 0; i < 150; i++) { b.Tick(); fx.Step(b, Battle.Step); fx.Draw(0, 10, 12); most = Math.Max(most, fx.Shape.Triangles); } Battle.Map = f; return most;
+                }
+                Assert.That(Leaves(true), Is.GreaterThan(Leaves(false)));
+            }
+            finally { Battle.Map = keep; }
+        }
+
         /// <summary>The wind leans on the grass while it blows and carries leaves, snow drives across in the blizzard, rain fills the view in the storm and lightning lights the field up; elsewhere it is still.</summary>
         [Test]
         public void TheWeatherIsSeen()
