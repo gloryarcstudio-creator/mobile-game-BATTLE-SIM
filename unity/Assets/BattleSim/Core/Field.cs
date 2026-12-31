@@ -59,7 +59,7 @@ namespace BattleSim.Core
         /// <summary>«Зыбучие пески»: quicksand pits where a heavy fighter lives slower (steps, blows, everything).</summary>
         public Circle[] Quick = new Circle[0];
         public const double LavaD = 10, SpringH = 20, SandK = 1;
-        public bool InLava(double x, double z) => Lava.Any(f => f.Contains(x, z));
+        public bool InLava(double x, double z) { foreach (var f in Lava) if (f.Contains(x, z)) return true; return false; }
         public bool InSpring(double x, double z) => Springs.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         public bool InQuick(double x, double z) => Quick.Any(p => InCircle(x, z, p.X, p.Z, p.R));
         /// <summary>«Остров обвалов»: rings round a firm core; each falls arc by arc (CrN arcs, CrStep s apart) from its time t on.</summary>

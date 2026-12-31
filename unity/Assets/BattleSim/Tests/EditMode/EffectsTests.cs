@@ -194,5 +194,25 @@ namespace BattleSim.Tests
             var fx = new Effects(); fx.Gather(1, 2, 3, 1, 0xa8e8ff, .4); Assert.That(fx.Blowing); fx.Draw(1, 6, 20); int near = 0, glows = 0; for (int v = 0; v < fx.Mist.Count; v++) if (fx.Mist.Kind[v] == 9) { glows++; double dx = fx.Mist.Pos[v * 3] - 1, dy = fx.Mist.Pos[v * 3 + 1] - 2, dz = fx.Mist.Pos[v * 3 + 2] - 3; Assert.That(dx * dx + dy * dy + dz * dz, Is.LessThan(2.5)); if (dx * dx + dy * dy + dz * dz < .3) near++; }
             Assert.That(near, Is.GreaterThan(20)); Assert.That(glows, Is.GreaterThan(near)); fx.Draw(1, 6, 20); Assert.That(fx.Mist.Count, Is.EqualTo(0), "it is said anew for each frame");
         }
+
+        /// <summary>Whoever wades the lava sinks into it to the shins and burns about the legs; the dragonkin do not; the fallen go under.</summary>
+        [Test]
+        public void LavaTakesTheirLegsAndSwallowsTheFallen()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var prev = Battle.Map;
+            try
+            {
+                Battle.Map = fields["lava"]; var b = new Battle(data, 7); b.Add(new Placement("brute", 0, 0, 3.4)); b.Add(new Placement("archer", 1, 0, -12)); b.Add(new Placement("archer", 1, 2, -12)); var f = b.Fighters[0]; var fx = new Effects();
+                var w = new FighterMotion(ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/brute.bytes"))), "brute", 1); double most = 0; int flames = 0, lit = 0; bool waded = false, under = false; double after = 0;
+                for (int i = 0; i < 900 && !under; i++)
+                {
+                    if (i < 5 || !b.Over) b.Tick(); fx.Step(b, Battle.Step); w.Step(f, Battle.Step); bool lava = Battle.Map.InLava(f.X, f.Z);
+                    if (lava && !f.Dead) { waded = true; most = System.Math.Max(most, w.Sunk); if (++flames == 30) { fx.Draw(0, 8, 14); lit = fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2); } if (f.Hp > 0 && flames > 40) f.Hp = System.Math.Min(f.Hp, 4); }
+                    if (f.Dead) { after += Battle.Step; if (!lava) break; under = w.Sunk > .6; }
+                }
+                Assert.That(waded); Assert.That(most, Is.InRange(.25, .4)); Assert.That(lit, Is.GreaterThan(20), "it burns about his legs"); Assert.That(f.Dead && under, "he goes under");
+            }
+            finally { Battle.Map = prev; }
+        }
     }
 }

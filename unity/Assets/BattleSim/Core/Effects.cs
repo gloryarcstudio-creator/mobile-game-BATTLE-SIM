@@ -13,7 +13,7 @@ namespace BattleSim.Core
     {
         enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
-        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
+        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod, Sear; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
@@ -77,9 +77,24 @@ namespace BattleSim.Core
         /// <summary>Water thrown up where one treads, lands or falls in it: rings running out over it, and drops. k: how much, 1 a man's step.</summary>
         void Wash(double x, double z, double top, double k, int drops, double dx = 0, double dz = 0)
         {
+            if (molten)
+            {   // lava is thick: a glowing ring that does not go far, a few heavy gobs
+                Put(Form.Ring, x, top + .03, z, 0, 0, 0, .8 + .2 * k, .25 * k, .5 * k + .15, 0xfff0a0, 0xff7a1a, kind: 2); Glare(x, z, .7 * k + .3, .5, 0xffd060, 0xff6a1a);
+                for (int i = 0; i < (drops + 1) / 2 + 1; i++) { double a = R(0, 6.283), v = R(.3, .9) * Math.Sqrt(k); Put(Form.Ball, x, top + .04, z, Math.Cos(a) * v + dx, R(1.3, 2.6) * Math.Sqrt(k), Math.Sin(a) * v + dz, R(.35, .6), R(.06, .11) * Math.Sqrt(k), .03, 0xffe27a, 0xf0501a, 9, 0, 2); }
+                return;
+            }
             Put(Form.Ring, x, top + .025, z, 0, 0, 0, .75 + .25 * k, .3 * k, .56 * k + .2, 0xc8e6ea, 0x84bcc2, arc: -3); if (k > 1.2) Put(Form.Ring, x, top + .02, z, 0, 0, 0, 1.1, .3 * k, .95 * k, 0xc8e6ea, 0x84bcc2, arc: -4);
             for (int i = 0; i < drops; i++) { double a = R(0, 6.283), v = R(.3, 1.1) * Math.Sqrt(k); Put(Form.Ball, x, top + .04, z, Math.Cos(a) * v + dx, R(1.1, 2.5) * Math.Sqrt(k), Math.Sin(a) * v + dz, R(.3, .55), R(.05, .09) * Math.Sqrt(k), .02, 0xf6fdff, 0xc4e8f0, 9); }
         }
+        /// <summary>Whoever wades the lava: flames lick at his legs, smoke goes up; the dragonkin only stir it.</summary>
+        void Sear(Fighter f, double wide, double vx, double vz)
+        {
+            double a = R(0, 6.283), c = Math.Cos(a), s = Math.Sin(a), q = wide * R(.8, 1.15) + .06; if (f.Def.Race == "drake") { if (R(0, 1) < .2) Put(Form.Chip, f.X + c * q, .1, f.Z + s * q, c * .3, R(1, 1.8), s * .3, R(.4, .7), .04, .01, 0xffe27a, 0xff6a1a, -.4, 1.2, 2); return; }
+            Tongue(f.X + c * q, .04, f.Z + s * q, vx * .5, R(.7, 1.3), vz * .5, R(.3, .5), (.13 + .05 * Math.Min(3, wide)) * R(.8, 1.35), .04, 0xffe07a, 0xf0401a);
+            double what = R(0, 1); if (what < .16) Smoke(f.X + c * q, .5, f.Z + s * q, vx * .3, R(.9, 1.5), vz * .3, R(.7, 1.1), .1, R(.22, .36), f.Def.Race == "ice" ? 0xffffff : 0x5c544e, f.Def.Race == "ice" ? 0xe8f4fa : 0x9c948c, -.4, 1.2);
+            else if (what < .4) Put(Form.Chip, f.X + c * q, .12, f.Z + s * q, vx * .4 + c * R(.2, .7), R(1.4, 2.6), vz * .4 + s * R(.2, .7), R(.4, .8), .035, .01, 0xffe27a, 0xff6a1a, -.5, 1.3, 2);
+        }
+        bool molten; // the wet he stands in is lava
         static int ChipOf(Fighter f, out int kind)
         {
             kind = 0;
@@ -117,7 +132,7 @@ namespace BattleSim.Core
                     Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
-                double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05;
+                double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05; molten = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.LavaHere; if (molten) { wet = true; top = .045; if (!f.Dead && (s.Sear -= dt) <= 0) { s.Sear = R(.06, .1); Sear(f, wide, dt > 0 && far < 2 ? dx / dt : 0, dt > 0 && far < 2 ? dz / dt : 0); } if (!f.Dead) Shine(f.X, f.Z, wide + .75, 0xffd070, .5); }
                 if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); }
                 s.Dead = f.Dead;
                 if ((s.Beat -= dt) <= 0 && here && !f.Dead && Cheers.TryGetValue(f.Def.Id, out var cheer) && (f.Def.Id == "banner" || f.Attacking > s.Attacking + .05)) { s.Beat = 1.1; if (Cheer(b, f, cheer.near, cheer.far) && f.Def.Id == "banner") s.Beat = 2.1; }
@@ -307,7 +322,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -327,7 +342,8 @@ namespace BattleSim.Core
                 }
             }
             funnels.Clear(); int own = 0;
-            foreach (var (x, y, z, share, rgb) in spells) { double X = x - ex, Y = y - ey, Z = z - ez; puffs.Add(new Haze { Kind = 98, X = x, Y = y, Z = z, R = .06 + .15 * share, Col = rgb, Far = X * X + Y * Y + Z * Z - 1 }); } spells.Clear();
+            foreach (var (x, y, z, r, rgb) in embers) { double X = x - ex, Y = y - ey, Z = z - ez; puffs.Add(new Haze { Kind = 98, X = x, Y = y, Z = z, R = r, Col = rgb, Far = X * X + Y * Y + Z * Z }); }
+            foreach (var (x, y, z, share, rgb) in spells) { double X = x - ex, Y = y - ey, Z = z - ez; puffs.Add(new Haze { Kind = 98, X = x, Y = y, Z = z, R = .06 + .15 * share, Col = rgb, Far = X * X + Y * Y + Z * Z - 1 }); } spells.Clear(); embers.Clear();
             foreach (var (x, y, z, r, rgb, thick) in wisps)
             {
                 double far = (ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z); int kind = own++ % clouds.Length; bool near = r * r > 1.2e-3 * far && own < 12;
@@ -487,6 +503,9 @@ namespace BattleSim.Core
             cX = x; cY = y; cZ = z; cfx = eyeX - cX; cfy = eyeY - cY; cfz = eyeZ - cZ; double l = Math.Sqrt(cfx * cfx + cfy * cfy + cfz * cfz) + 1e-6; cfx /= l; cfy /= l; cfz /= l; double rl = Math.Sqrt(cfx * cfx + cfz * cfz) + 1e-6; crx = cfz / rl; crz = -cfx / rl; cux = cfy * crz; cuy = cfz * crx - cfx * crz; cuz = -cfy * crx;
         }
         int Set(double a, double b, double near, int rgb, double thick) => Mist.Vertex(cX + crx * a + cux * b + cfx * near, cY + cuy * b + cfy * near, cZ + crz * a + cuz * b + cfz * near, cfx, cfy, cfz, rgb, thick, 9);
+        readonly List<(double x, double y, double z, double r, int rgb)> embers = new List<(double, double, double, double, int)>();
+        /// <summary>A soft spark hangs here in this frame. To be said anew for each.</summary>
+        public void Ember(double x, double y, double z, double r, int rgb) { if (embers.Count < 60 && r > .01) embers.Add((x, y, z, r, rgb)); }
         readonly List<(double x, double y, double z, double share, int rgb)> spells = new List<(double, double, double, double, int)>();
         /// <summary>Light gathers here for a spell in this frame, share of the way: a bright drop that grows, and wisps that wind into it. To be said anew for each.</summary>
         public void Gather(double x, double y, double z, double share, int rgb, double time)

@@ -429,7 +429,13 @@ namespace BattleSim.Core
                 Set("vent", l.X0 - 1.4, 0); for (double x = l.X0 + 2.4; x < 24; x += 5) foreach (int s in new[] { -1, 1 }) Set("bank", x, s * (l.Z1 + .12), s > 0 ? 0 : Math.PI);
                 moves.Add((b, t) =>
                 {
-                    for (int k = 0; k < 12; k++) { double u = Frac(now * .45 + H(k)), n = Math.Floor(now * .45 + H(k)), x = l.X0 + 1 + (l.X1 - l.X0 - 3) * H((int)n, k), z = (H((int)n, k + 40) - .5) * 3.4; Blob(x, .03 + u * .06, z, .32 * Math.Sin(u * Math.PI), u < .8 ? 0xffb03a : 0xffe890, 2); if (k % 2 == 0) Blob(x + .1, .2 + u * 1.7, z, .06 * (1 - u), 0xffc24a, 2); }
+                    for (int k = 0; k < 12; k++)
+                    {   // it swells, bursts and throws up a few gobs; then a ring runs out and it is flat again
+                        double v = now * .38 + H(k), n = Math.Floor(v), u = v - n, x = l.X0 + 1 + (l.X1 - l.X0 - 3) * H((int)n, k), z = (H((int)n, k + 40) - .5) * 3.4, big = .16 + .2 * H((int)n, k + 80);
+                        if (u < .7) { double e = Math.Sin(u / .7 * Math.PI / 2), shake = u > .5 ? 1 + .05 * Math.Sin(now * 34) : 1; Sketch.Bubble(Air, x, .045, z, big * e, big * .85 * e * shake, Look.Mix(0xffb83a, 0xfff2a8, u / .7), 0xff7a20); continue; }
+                        double q = (u - .7) / .3; Fx?.Shine(x, z, big * (1.6 + 1.6 * q), 0xffe890, .75 * (1 - q)); for (int i = 0; i < 3; i++) { double a = i * 2.1 + n + k, far = big * (.6 + 1.5 * q) , y = .06 + q * (1 - q) * (2.2 + H((int)n, i)); Sketch.Bubble(Air, x + Math.Cos(a) * far, y, z + Math.Sin(a) * far, .06 * (1 - q * .6), .09 * (1 - q * .6), 0xffe58a, 0xff8a2a); }
+                    }
+                    for (int k = 0; k < 9; k++) { double v = now * .3 + H(k, 7), n = Math.Floor(v), u = v - n; Fx?.Ember(l.X0 + 1 + (l.X1 - l.X0 - 3) * H((int)n, k + 120) + Math.Sin(now * 1.3 + k * 2) * .3 * u, .1 + u * 2.6, (H((int)n, k + 160) - .5) * 3.6 + Math.Cos(now + k) * .25 * u, .075 * Math.Min(1, u * 8) * (1 - u * u), Look.Mix(0xffd25a, 0xff6a20, u)); }
                     Wisp(l.X0 - 1.4, 1.3, 0, 5, 3, .38, 3.4, 0x6a5f5a, 0xa89f98, 3); Wisp(10.5, Battle.WaterY + .2, 0, 6, 3.4, .7, 3, 0xffffff, 0xe8f0f2, 5);
                 });
             }

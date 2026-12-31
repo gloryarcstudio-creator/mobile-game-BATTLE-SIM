@@ -123,9 +123,18 @@ float3 BsLava(float3 world, float t)
 {
     float2 p = float2((world.x - world.y * 2.4) * 0.55 - t * 0.55, world.z * 0.9);
     float a = BsRipple(p * 1.3 + float2(0, t * 0.1), 0), b = BsRipple(p * 2.9 + 5.0, 0), cells = sin(p.x * 2.1 + a * 1.7) * sin(p.y * 2.6 + b * 1.5 + a);
-    float hot = smoothstep(-0.55, 0.85, a * 0.55 + b * 0.35 + cells * 0.5), crust = smoothstep(0.45, 0.62, sin(p.x * 1.7 + b * 0.8 + 2.0) * sin(p.y * 1.9 - a * 1.2) + 0.18 * b);
+    float hot = smoothstep(-0.55, 0.85, a * 0.55 + b * 0.35 + cells * 0.5), skin = sin(p.x * 1.7 + b * 0.8 + 2.0) * sin(p.y * 1.9 - a * 1.2) + 0.18 * b + 0.05 * sin(p.x * 11.0 + p.y * 4.0) * sin(p.y * 13.0 - p.x * 3.0), crust = smoothstep(0.47, 0.53, skin);
+    float2 q = p * float2(1.9, 2.1) + float2(b, a) * 0.12, cell = floor(q - 0.5); float near = 9.0, next = 9.0, tint = 0.0; // the crust is broken into crooked plates; the fire shows between them
+    for (int i = 0; i < 4; i++)
+    {
+        float2 o = cell + float2(i & 1, i >> 1); float h = frac(sin(dot(o, float2(12.9898, 78.233))) * 43758.5), g = frac(h * 57.3); float2 to = o + 0.5 + (float2(h, g) - 0.5) * 0.7 - q; float d = length(to);
+        next = min(next, max(d, near)); tint = d < near ? h : tint; near = min(near, d);
+    }
+    float gap = next - near, crack = 1.0 - smoothstep(0.02, 0.12, gap);
     float3 c = lerp(float3(0.86, 0.10, 0.012), float3(1.25, 0.46, 0.05), hot); c = lerp(c, float3(1.5, 1.05, 0.32), smoothstep(0.72, 1.0, hot));
-    return lerp(c, float3(0.13, 0.045, 0.03), crust * 0.9);
+    c = lerp(c, float3(1.45, 0.80, 0.16), smoothstep(0.30, 0.48, skin) * 0.8); // white-hot where it gapes round a floe
+    float3 plate = float3(0.075, 0.040, 0.038) * (0.75 + 0.8 * tint) * (0.75 + 0.5 * smoothstep(0.12, 0.5, gap));
+    return lerp(c, lerp(plate, float3(1.0, 0.24, 0.03), crack * (1.0 - 0.75 * smoothstep(0.62, 1.0, skin))), crust);
 }
 
 // pool: 0 the open sea, 1 a pool inland, 2 lava; rim: how far a pool's shore is, 1 from 2.5 m on

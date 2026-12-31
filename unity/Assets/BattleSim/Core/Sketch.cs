@@ -59,6 +59,14 @@ namespace BattleSim.Core
         public static void Hoop(Shape s, double x, double y, double z, double r, double w, int rgb, int n = 14, int kind = 0, double tall = 0, double turn = 0) =>
             Cord(s, u => (x + Math.Cos(u * 2 * Math.PI) * r, y + tall * Math.Sin(u * 2 * Math.PI + turn), z + Math.Sin(u * 2 * Math.PI) * r), n, u => w, rgb, kind, 4);
 
+        /// <summary>A bubble that swells on something thick: a smooth dome, bright on top, darker towards the brim it rises from.</summary>
+        public static void Bubble(Shape s, double x, double y, double z, double r, double h, int top, int brim)
+        {
+            if (r < .02) return; const int n = 12, rows = 4; int at = s.Count;
+            for (int k = 0; k < rows; k++) { double u = k / (double)rows, a = u * Math.PI / 2, w = Math.Cos(a) * r * (k == 0 ? 1.25 : 1), up = Math.Sin(a) * h; int col = Look.Mix(brim, top, u * u * 1.4 > 1 ? 1 : u * u * 1.4); for (int i = 0; i < n; i++) { double q = i * 2 * Math.PI / n; s.Vertex(x + Math.Cos(q) * w, y + up, z + Math.Sin(q) * w, Math.Cos(q) * Math.Cos(a), Math.Sin(a) + .1, Math.Sin(q) * Math.Cos(a), col, 1, 2); } }
+            int tip = s.Vertex(x, y + h, z, 0, 1, 0, top, 1, 2); for (int k = 0; k < rows; k++) for (int i = 0; i < n; i++) { int a = at + k * n + i, b = at + k * n + (i + 1) % n; if (k == rows - 1) s.Tri(a, tip, b); else { s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); } }
+        }
+
         static readonly double[] Lick = { .6, .96, 1, .78, .5, .24, 0 };
         /// <summary>One tongue of flame, bright at the foot, darker towards the tip: it winds as it climbs, has edges like a blown leaf, and shreds tear off its tip.</summary>
         public static void Tongue(Shape s, double now, double x, double y, double z, double r, double h, int outer, int inner, double id)
