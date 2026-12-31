@@ -50,6 +50,28 @@ namespace BattleSim.Tests
             finally { Battle.Map = keep; Battle.FieldClock = -1; }
             Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
+        /// <summary>The wind leans on the grass while it blows and carries leaves, snow drives across in the blizzard, rain fills the view in the storm and lightning lights the field up; elsewhere it is still.</summary>
+        [Test]
+        public void TheWeatherIsSeen()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var keep = Battle.Map;
+            PropData Kit(string id) => PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + id + ".bytes"))); var kit = Kit("fixtures");
+            try
+            {
+                foreach (var (id, least) in new[] { ("wind", 700), ("blizzard", 1000), ("tstorm", 1000), ("island", 0) })
+                {
+                    var f = fields[id]; Battle.Map = f; var fx = new Effects(); var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040) { Fx = fx }; var b = Fight(data, 5, f); double left = 0, right = 0, flash = 0; int drawn = 0; fx.Draw(0, 14, 18);
+                    for (int i = 0; i < 60 * 16; i++)
+                    {
+                        if (i < 5 || !b.Over) b.Tick(); if (i % 4 != 0) continue; double t = b.Time; x.Pose(b, t, Battle.Step * 4); fx.Draw(0, 14, 18); int n = fx.Shape.Triangles + fx.Mist.Triangles; drawn = Math.Max(drawn, n); Assert.That(n, Is.LessThan(12000), id);
+                        Assert.That(fx.Mist.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 80), Is.True, id); left = Math.Min(left, x.Gale); right = Math.Max(right, x.Gale); flash = Math.Max(flash, x.Flash);
+                    }
+                    Assert.That(drawn, least == 0 ? (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(0) : Is.GreaterThan(least), id); Assert.That(right, least == 0 ? (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(0) : Is.GreaterThan(.15), id);
+                    if (id == "wind") Assert.That(left, Is.LessThan(-.8), "it turns round"); if (id == "tstorm") Assert.That(flash, Is.GreaterThan(.5)); Assert.That(Look.Cast(f).sun, id == "tstorm" || id == "blizzard" ? (NUnit.Framework.Constraints.IResolveConstraint)Is.LessThan(.8) : Is.EqualTo(1), id);
+                }
+            }
+            finally { Battle.Map = keep; }
+        }
         static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
     }
 }

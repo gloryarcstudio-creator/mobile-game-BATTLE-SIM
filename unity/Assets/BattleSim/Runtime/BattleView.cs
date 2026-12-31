@@ -391,7 +391,7 @@ namespace BattleSim
         void SetLook(string id)
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
-            Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f), new Color(.95f, .91f, .85f));
+            Lit(null, 0);
             fxs.Effects.Ground(look, null);
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
@@ -433,13 +433,21 @@ namespace BattleSim
             scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); critters.Destroy(); party.Destroy(); marks.Destroy();
         } // the project's own setting comes back when play stops
 
+        float flashed;
+        /// <summary>The light of this look on that field: dim under a storm, white while lightning strikes (flash, 0 to 1).</summary>
+        void Lit(Field f, float flash)
+        {
+            var (cast, much, sun) = Look.Cast(f); flashed = flash; float dim = 1 - (float)much * .45f, up = 1 + flash * .7f;
+            Materials.Light(Color.Lerp(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Hex(cast), (float)much) * up, Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f) * dim * up, new Color(.95f, .91f, .85f) * (Mathf.Pow((float)sun, .4545f) * up));
+        }
+
         void SetField(Field f, bool stage = false)
         {
             if (look == null) SetLook("meadow");
             Battle.Map = f; fxs.Effects.Ground(look, f);
             scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
-            var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
+            Lit(f, 0); var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
         }
 
         void BuildWorld()
@@ -480,7 +488,7 @@ namespace BattleSim
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
             critters.Step(look, Battle.Map, scenery.Scenery, weather.On, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
             StepMarks(dt);
-            things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
+            things.Step(fight ? battle : null, fight ? flow : dt); if (things.Flash > 0 || flashed > 0) Lit(Battle.Map, things.Flash); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects, mode == Mode.Codex ? null : muster, Blue.Rgb); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (fight) { fxs.Step(battle, flow, cam.transform.position, Blue.Rgb); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else { fxs.Rest(dt, cam.transform.position); if (mode == Mode.Place) rig.Shake((float)fxs.Effects.Jolt); } // sparks, dust, flames
             if (fight) { var eye = cam.transform.position; var on = cam.transform.forward; float ahead = Mathf.Min(40, eye.y / Mathf.Max(.2f, -on.y)); tread.Step(battle.Fighters, Battle.Map, flow, eye.x + on.x * ahead, eye.z + on.z * ahead); Materials.Feet(tread); } // the grass parts before them

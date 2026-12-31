@@ -319,7 +319,7 @@ namespace BattleSim.Core
                 }
             }
             for (int i = 0; i < threads.Count; i++) { int m = threads[i].at + threads[i].n / 2 * 3; double X = places[m] - ex, Y = places[m + 1] - ey, Z = places[m + 2] - ez; puffs.Add(new Haze { Kind = Threads + i, Far = X * X + Y * Y + Z * Z }); }
-            Glares(); Whirls(ex, ey, ez); Mists();
+            Glares(); Whirls(ex, ey, ez); Mists(); Driven();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
@@ -363,7 +363,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count + streaks.Count + leaves.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -405,6 +405,28 @@ namespace BattleSim.Core
                 }
             }
             for (int j = 0; j < rows; j++) for (int i = 0; i < n; i++) { int a = at + j * n + i, b = at + j * n + (i + 1) % n; s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); }
+        }
+        /// <summary>Rain, driven snow and leaves in the wind, in this frame. To be said anew for each, as Wisp.</summary>
+        readonly List<(double x, double y, double z, double dx, double dy, double dz, double w, int rgb, double thick)> streaks = new List<(double, double, double, double, double, double, double, int, double)>(); readonly List<Bit> leaves = new List<Bit>();
+        /// <summary>The middle of what the eye sees of the field, about; and a place brought within so many metres of it, so that a few drops fill the view.</summary>
+        public (double x, double z) Near(double x, double z, double wide)
+        {
+            double cx = eyeX * .4, cz = eyeZ * .4; x = (x - cx) / wide + .5; z = (z - cz) / wide + .5; return (cx + (x - Math.Floor(x) - .5) * wide, cz + (z - Math.Floor(z) - .5) * wide);
+        }
+        /// <summary>One soft streak from (x, y, z) by (dx, dy, dz), clear in its middle.</summary>
+        public void Streak(double x, double y, double z, double dx, double dy, double dz, double w, int rgb, double thick) { if (streaks.Count < 420 && thick > .02) streaks.Add((x, y, z, dx, dy, dz, w, rgb, thick)); }
+        /// <summary>A leaf that tumbles by.</summary>
+        public void Leaf(double x, double y, double z, double turn, double size, int rgb) { if (leaves.Count < 60) leaves.Add(new Bit { X = x, Y = y, Z = z, Turn = turn, S0 = size, C0 = rgb, Pull = 1, Arc = (int)Stuff.Petal }); }
+        void Driven()
+        {
+            foreach (var q in leaves) Scrap(Shape, q, 0); leaves.Clear(); var s = Mist;
+            foreach (var q in streaks)
+            {
+                double fx = eyeX - q.x, fy = eyeY - q.y, fz = eyeZ - q.z, ax = q.dy * fz - q.dz * fy, ay = q.dz * fx - q.dx * fz, az = q.dx * fy - q.dy * fx, al = Math.Sqrt(ax * ax + ay * ay + az * az) + 1e-6, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double w = q.w * Math.Min(1, l / 6) / al; ax *= w; ay *= w; az *= w; // very near ones do not cover the view
+                double mx = q.x + q.dx * .5, my = q.y + q.dy * .5, mz = q.z + q.dz * .5; int a = s.Vertex(q.x, q.y, q.z, fx, fy, fz, q.rgb, 0, 9), b = s.Vertex(mx - ax, my - ay, mz - az, fx, fy, fz, q.rgb, 0, 9), m = s.Vertex(mx, my, mz, fx, fy, fz, q.rgb, q.thick, 9), c = s.Vertex(mx + ax, my + ay, mz + az, fx, fy, fz, q.rgb, 0, 9), d = s.Vertex(q.x + q.dx, q.y + q.dy, q.z + q.dz, fx, fy, fz, q.rgb, 0, 9);
+                s.Tri(a, m, b); s.Tri(a, c, m); s.Tri(b, m, d); s.Tri(m, c, d);
+            }
+            streaks.Clear();
         }
         void Mists()
         {

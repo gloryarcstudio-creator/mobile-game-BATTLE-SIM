@@ -10,6 +10,8 @@ namespace BattleSim
     {
         readonly List<Mesh> made = new List<Mesh>(); readonly LiveMesh air = new LiveMesh("Air");
         readonly List<Transform> pools = new List<Transform>(), parts = new List<Transform>(); readonly List<Renderer> skins = new List<Renderer>(); readonly List<int> tints = new List<int>();
+        /// <summary>How brightly lightning lights the field up now.</summary>
+        public float Flash { get; private set; }
         Transform root; Fixtures things; string shown; float clock;
 
         /// <summary>Builds the field's things in this look; nothing happens if they stand already.</summary>
@@ -39,13 +41,13 @@ namespace BattleSim
                 if (tints[i] != p.Tint) { tints[i] = p.Tint; skins[i].sharedMaterial = Materials.Get(BattleView.Hex(p.Tint)); }
             }
             foreach (var q in things.Level) pools[q.Key].localPosition = new Vector3(0, (float)q.Value, 0);
-            air.Show(things.Air);
+            air.Show(things.Air); Flash = (float)things.Flash; Materials.Gale((float)things.Gale);
         }
 
         public void Clear()
         {
             if (root != null) Object.Destroy(root.gameObject); foreach (var m in made) Object.Destroy(m);
-            made.Clear(); pools.Clear(); parts.Clear(); skins.Clear(); tints.Clear(); air.Destroy(); root = null; things = null; shown = null;
+            made.Clear(); pools.Clear(); parts.Clear(); skins.Clear(); tints.Clear(); air.Destroy(); Flash = 0; Materials.Gale(0); root = null; things = null; shown = null;
         }
 
         Mesh Made(Shape s, string name) { var m = SceneryView.MeshOf(s, name); made.Add(m); return m; }

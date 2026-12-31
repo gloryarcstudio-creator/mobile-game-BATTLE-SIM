@@ -14,6 +14,8 @@ float _BsIsleCount;
 // where feet press the grass: x, the ground's height, z, how wide (see Core/Tread.cs); set by Materials.Feet
 float4 _BsFeet[24];
 float _BsFeetCount;
+// how hard the wind blows across the field now, a minus: to the left (Core/Fixtures.cs); set by Materials.Gale
+float _BsGale;
 
 // A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it.
 float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
@@ -64,7 +66,8 @@ float3 BsWind(float3 world, float bend, float t)
     if (bend <= 0.0) return world;
     world = BsTread(world, bend);
     float gust = 0.5 + 0.5 * sin(world.x * 0.21 + world.z * 0.13 - t * 1.15 + sin(world.z * 0.17 + t * 0.21) * 1.3), way = 0.06 + 0.2 * gust * gust + 0.045 * sin(t * 3.1 + world.x * 1.7 + world.z * 1.1);
-    return world + float3(0.9, -0.22, 0.44) * (way * bend);
+    float gale = saturate(abs(_BsGale)), to = _BsGale < 0.0 ? -1.0 : 1.0; way = lerp(way, 0.62 + 0.14 * sin(t * 9.0 - world.x * 0.8 * to + world.z * 0.5) + 0.03 * sin(t * 23.0 + world.x * 3.1), gale);
+    return world + lerp(float3(0.9, -0.22, 0.44), float3(1.1 * to, -0.4, 0.12), gale) * (way * bend);
 }
 // turf seen near by: short strokes of lighter and darker green, a little earth showing. a: its colour, linear; eye: how far off it is
 float3 BsTurf(float3 a, float2 p, float eye)

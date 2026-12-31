@@ -36,7 +36,9 @@ namespace BattleSim.Core
             return f(16) << 16 | f(8) << 8 | f(0);
         }
         /// <summary>What the far distance fades into on this field, and from how far to how far away: thick and close in fog, dark in a storm.</summary>
-        public (int rgb, double near, double far) Haze(Field f) => f.Fog ? (0xc9d3d6, 26, 105) : f.Blizzard ? (Mix(SkyBot, 0x93a4bb, .55), 45, 160) : f.Storm ? (Mix(SkyBot, 0x56607a, .7), 45, 160) : (SkyBot, 95, 210);
+        public (int rgb, double near, double far) Haze(Field f) => f.Fog ? (0xc9d3d6, 20, 70) : f.Blizzard ? (Mix(SkyBot, 0x93a4bb, .55), 45, 160) : f.Storm ? (Mix(SkyBot, 0x56607a, .7), 45, 160) : (SkyBot, 95, 210);
+        /// <summary>The light on this field: what the sky's own colour is mixed with and how much of it, and how much of the sun comes through.</summary>
+        public static (int rgb, double much, double sun) Cast(Field f) => f == null ? (0, 0, 1) : f.Storm ? (0x5c6a8c, .55, .5) : f.Blizzard ? (0x7f9ccc, .5, .5) : f.Fog ? (0xb4c2c8, .3, .7) : (0, 0, 1);
         public static int Times(int c, double k) { int f(int s) => (int)Math.Max(0, Math.Min(255, Math.Round((c >> s & 255) * k))); return f(16) << 16 | f(8) << 8 | f(0); }
     }
 }

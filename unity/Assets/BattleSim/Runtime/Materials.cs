@@ -98,6 +98,8 @@ namespace BattleSim
         }
 
         /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
+        /// <summary>How hard the wind blows across (a minus: to the left): what grows leans with it.</summary>
+        public static void Gale(float how) => Shader.SetGlobalFloat("_BsGale", how);
         public static void Light(Color sky, Color ground, Color sun)
         {
             Shader.SetGlobalVector(SkyId, sky); Shader.SetGlobalVector(GroundId, ground); Shader.SetGlobalVector(SunId, sun); Shader.SetGlobalFloat(OnId, 1);

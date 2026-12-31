@@ -399,8 +399,9 @@ namespace BattleSim.Core
         /* ---- clouds: heaps of soft balls, flat below ---- */
         void Sky()
         {
+            int skyBot = look.SkyBot, skyTop = look.SkyTop; if (f.Storm) { skyBot = look.Haze(f).rgb; skyTop = 0x3c4458; } else if (f.Blizzard) { skyBot = look.Haze(f).rgb; skyTop = Look.Mix(look.SkyTop, 0x8494ac, .6); } else if (f.Fog) { skyBot = look.Haze(f).rgb; skyTop = Look.Mix(look.SkyTop, 0xb4c0c4, .85); }
             var (lamp, glow, how, big, side, high) = Lamp(); double lx = Math.Sin(side) * Math.Cos(high), ly = Math.Sin(high), lz = -Math.Cos(side) * Math.Cos(high); bool lit = how > 0 && !f.Fog && !f.Blizzard && !f.Storm;
-            int At(double x, double y, double z) { int c = Look.Mix(look.SkyBot, look.SkyTop, Step(.0, .42, Math.Asin(y))); if (!lit) return c; double off = Math.Acos(Math.Max(-1, Math.Min(1, x * lx + y * ly + z * lz))); return Look.Mix(c, glow, how * (.55 * Math.Exp(-off * off * 14) + .45 * Math.Exp(-off * 2.6))); }
+            int At(double x, double y, double z) { int c = Look.Mix(skyBot, skyTop, Step(.0, .42, Math.Asin(y))); if (!lit) return c; double off = Math.Acos(Math.Max(-1, Math.Min(1, x * lx + y * ly + z * lz))); return Look.Mix(c, glow, how * (.55 * Math.Exp(-off * off * 14) + .45 * Math.Exp(-off * 2.6))); }
             const int around = 60, rows = 18; for (int j = 0; j <= rows; j++) for (int i = 0; i < around; i++)
                 {
                     double up = j == 0 ? -.5 : (j - 1) / (rows - 1.0), e = j == 0 ? -.35 : up * up * 1.5, a = i * 2 * Math.PI / around, x = Math.Cos(a) * Math.Cos(e), y = Math.Sin(e), z = Math.Sin(a) * Math.Cos(e); // finer near the horizon
@@ -455,6 +456,7 @@ namespace BattleSim.Core
         /// <summary>The clouds of this sky: where the light falls on them, and below.</summary>
         (int, int) Fleece()
         {
+            if (f.Storm) return (0x7c879c, 0x424b60); if (f.Blizzard) return (0xd4deea, 0x93a3ba);
             switch (look.Id)
             {
                 case "dusk": return (0xffe2cc, 0xd08e94); case "volcano": return (0xa08480, 0x5c4552); case "gloom": return (0xa8a2bc, 0x625e7c); case "starfall": return (0xdcccf6, 0x7a68b4); case "junk": return (0xf8e2b8, 0xc09464); case "bog": return (0xe2efe0, 0x86a898);
