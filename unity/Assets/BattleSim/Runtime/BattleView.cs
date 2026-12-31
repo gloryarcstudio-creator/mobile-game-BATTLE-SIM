@@ -313,10 +313,11 @@ namespace BattleSim
         {
             FighterFigure.Crowd = battle.Fighters.Count; float dt = flow;
             int won = mode == Mode.Codex ? showWon : pace.Since > .5 ? verdict : -1;
+            if (mode != Mode.Codex && won >= 0 && Camera.main != null) { var eye = Camera.main.transform.position; muster = muster ?? new Muster(battle, won, eye.x, eye.z, Camera.main.aspect < 1); muster.Step(dt); }
             foreach (var f in battle.Fighters)
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
-                fig.Sync(f, dt, won == f.Team);
+                fig.Sync(f, dt, won == f.Team && (muster == null || !muster.Running(f)));
             }
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {

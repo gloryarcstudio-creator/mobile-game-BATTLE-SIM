@@ -12,6 +12,7 @@ namespace BattleSim
         /// <summary>After the slow end the battle's own time goes on for so long: what flies lands, whoever was thrown comes down.</summary>
         const float Settling = 2.5f, Banner = .9f; const string HintKey = "battlesim-fhint";
         readonly Pace pace = new Pace(); readonly ConfettiView party = new ConfettiView();
+        Muster muster; // the victors run together
         double acc; int verdict = -1; float flow, introT, shownTime;
         /// <summary>What the battle was made of, to see it again just as it was: its seed and the rush's gifts.</summary>
         uint battleSeed; Dictionary<string, int> battleBoons; bool replaying;
@@ -24,7 +25,7 @@ namespace BattleSim
             ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); ClearBattle();
             battle = new Battle(GameDataLoader.Data, battleSeed) { Cues = new List<string>(), Shouts = shoutsOn ? new List<Shout>() : null, BothMine = level.IsSandbox };
             foreach (var p in battleSetup) battle.Add(p); Rush.ApplyBoons(battle, battleBoons); // the run's gifts, once everyone stands
-            pace.Begin(); acc = 0; verdict = -1; introT = Banner; toastFor = 0; shownFor = shownTime = 0; resultTo = 1; sumOpen = false; herald.Clear(); sounds.Play("horn"); Buzz.Start(); sounds.Tune("battle");
+            pace.Begin(); acc = 0; verdict = -1; muster = null; introT = Banner; toastFor = 0; shownFor = shownTime = 0; resultTo = 1; sumOpen = false; herald.Clear(); sounds.Play("horn"); Buzz.Start(); sounds.Tune("battle");
         }
         void Again() => Fight(true);
 
