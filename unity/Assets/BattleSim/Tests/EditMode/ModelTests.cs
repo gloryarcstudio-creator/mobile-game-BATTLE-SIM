@@ -527,6 +527,20 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Six clockwork heads, not one: the lower half of the grille drops for a cry, the weathervane spins and the cuckoo pops out at a blow, the fencer's tail is a watch chain.</summary>
+        [Test]
+        public void TheClockworkFolkHaveHeadsOfTheirOwn()
+        {
+            foreach (var k in new[] { "windup", "clock", "chimer", "alarm", "pendulum", "secondhand" })
+            {
+                var m = models[k]; int jaw = m.Find("jaw"), top = m.Find("bloom"); Assert.That(jaw, Is.GreaterThan(0), k); Assert.That(k == "secondhand" ? m.Find("hair1") : top, Is.GreaterThan(0), k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 1, 9)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double open = 0, turn = 0, out_ = 0, z = top < 0 ? 0 : new FighterMotion(m, k, 3).Bones[top].Z, was = 0;
+                for (int i = 0; i < 900 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); open = Math.Max(open, mo.Bones[jaw].RX); if (top < 0) continue; var p = mo.Bones[top]; double d = Math.Abs(p.RY - was); if (i > 0) turn += Math.Min(d, Math.PI * 2 - d); was = p.RY; out_ = Math.Max(out_, p.Z - z); }
+                TestContext.WriteLine($"{k}: jaw {open:0.00}, vane {turn:0.0}, out {out_:0.00}"); if (k != "clock") Assert.That(open, Is.InRange(.2, .7), k); // she stands behind and need not cry
+                if (k == "chimer") Assert.That(turn, Is.GreaterThan(6)); if (k == "pendulum") Assert.That(out_, Is.InRange(.1, .2));
+            }
+        }
+
         /// <summary>The ice folk have hats, hair and beards of their own, their white hair stays white; bees go round the beekeeper's hive and are gone with it.</summary>
         [Test]
         public void TheIceFolkAndTheBeekeeper()
