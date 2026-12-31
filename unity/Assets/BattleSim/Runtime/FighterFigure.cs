@@ -126,6 +126,8 @@ namespace BattleSim
         }
         /// <summary>Taken off the field: hops up and is gone; destroy him once Left is true.</summary>
         public void Leave() => motion?.Leave();
+        /// <summary>He is to stand and wait for the foe.</summary>
+        public bool Ordered { set { if (motion != null) motion.Ordered = value; } }
         public bool Left => motion == null || motion.Left;
         public float Tall => top;
         /// <summary>True once, when his feet come down.</summary>

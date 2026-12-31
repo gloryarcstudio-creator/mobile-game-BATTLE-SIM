@@ -16,6 +16,7 @@ static class Preview
     static string N(double v) => Math.Round(v, 4).ToString(CultureInfo.InvariantCulture);
     static string One(string type, int team, double x, double y, double z, double face, FighterMotion m, bool dead, Kin kin = null, string coat = null) => "[\"" + type + "\"," + team + "," + N(x) + "," + N(y) + "," + N(z) + "," + N(face) + "," + N(m.Flash) + "," + (dead ? 1 : 0) + ",["
         + string.Join(",", m.Bones.Select(p => string.Join(",", new[] { p.X, p.Y, p.Z, p.RX, p.RY, p.RZ, p.Off ? 0 : p.SX, p.Off ? 0 : p.SY, p.Off ? 0 : p.SZ }.Select(v => N(v))))) + "]" + (kin == null ? "" : ",[" + string.Join(",", kin.Skin.Concat(kin.Hair).Append(kin.Tall).Append(kin.Broad).Select(v => N(v))) + "]") + (coat == null ? "" : ",[" + coat + "]") + "]";
+    static void Onto(Shape to, Shape s) { int from = to.Count; to.Pos.AddRange(s.Pos); to.Normal.AddRange(s.Normal); to.Colour.AddRange(s.Colour); to.Kind.AddRange(s.Kind); to.Index.AddRange(s.Index.Select(i => i + from)); }
     static readonly double Turned = double.Parse(Environment.GetEnvironmentVariable("FACE") ?? "0.6", CultureInfo.InvariantCulture);
     static string Stages(GameData data, Func<string, ModelData> of, string[] types)
     {
@@ -67,9 +68,9 @@ static class Preview
         var data = GameData.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/game-data.json")));
         var models = new Dictionary<string, ModelData>();
         ModelData Of(string t) => models.TryGetValue(t, out var m) ? m : models[t] = ModelData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("MODELS") ?? Path.Combine(Root, "Resources/BattleSim/models"), t + ".bytes")));
-        if (a[1] == "posed") // one frame: everyone where a screen has him ([type,team,x,y,z,face],...), at ease: for screens.js
+        if (a[1] == "posed") // one frame: everyone where a screen has him ([type,team,x,y,z,face,on guard],...), at ease: for screens.js
         {
-            using var q = System.Text.Json.JsonDocument.Parse(a[2]); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[{\"u\":[" + string.Join(",", q.RootElement.EnumerateArray().Select((u, i) => { var m = new FighterMotion(Of(u[0].GetString()), u[0].GetString(), i); for (int k = 0; k < 12; k++) m.Step(null, 1.0 / 30); return One(u[0].GetString(), u[1].GetInt32(), u[2].GetDouble(), u[3].GetDouble(), u[4].GetDouble(), u[5].GetDouble(), m, false); })) + "],\"a\":[]}]}"); return;
+            using var q = System.Text.Json.JsonDocument.Parse(a[2]); File.WriteAllText(a[0], "{\"fps\":1,\"frames\":[{\"u\":[" + string.Join(",", q.RootElement.EnumerateArray().Select((u, i) => { var m = new FighterMotion(Of(u[0].GetString()), u[0].GetString(), i) { Ordered = u.GetArrayLength() > 6 && u[6].GetInt32() > 0 }; for (int k = 0; k < (m.Ordered ? 45 : 12); k++) m.Step(null, 1.0 / 30); return One(u[0].GetString(), u[1].GetInt32(), u[2].GetDouble(), u[3].GetDouble(), u[4].GetDouble(), u[5].GetDouble(), m, false); })) + "],\"a\":[]}]}"); return;
         }
         if (a[1] == "standing") // one frame for each type, standing at ease: for the portraits (export-portraits.js)
         {
@@ -97,10 +98,14 @@ static class Preview
                     u.Add(One(w.d.Id, 0, w.x, 0, w.z, .5, w.m, false, Kin.Of(w.d.Race, w.d.Id, Kin.Seed(w.x, w.z, 0), w.m.Model)));
                 }
                 fx1.Draw(0, 4, 9);
+                if (Environment.GetEnvironmentVariable("HOLD") is string hs && at >= double.Parse(hs, CultureInfo.InvariantCulture)) // from this second on they all have the order «Стоять»
+                {
+                    foreach (var w in who) { w.m.Ordered = Environment.GetEnvironmentVariable("GOLD") == null || who.IndexOf(w) % 2 == 1; if (Environment.GetEnvironmentVariable("GOLD") is string gd) { mark.Veteran(w.m, w.x, w.z, w.d.Radius, .5, double.Parse(gd, CultureInfo.InvariantCulture) + .1 * (who.IndexOf(w) % 3)); if (who.IndexOf(w) % 2 == 0) continue; } mark.Guard(w.m, w.x, w.z, w.d.Radius, .5, 0x3b7be8); } mark.Step(1.0 / rate); mark.Draw(null, 0, null); Onto(fx1.Mist, mark.Shape);
+                }
                 if (Environment.GetEnvironmentVariable("MARK") is string mk) // x:z:type:Ok|Bad|Erase[:fx/fz/r;...] the ring under the finger, and the foes against him
                 {
                     var q = mk.Split(':'); double V(string v) => double.Parse(v, CultureInfo.InvariantCulture); if (Environment.GetEnvironmentVariable("FIELD") is string mf) Battle.Map = fields0()[mf]; var d = data.Unit(q[2]); mark.Point(V(q[0]), V(q[1]), d.Radius, (Marker.Is)Enum.Parse(typeof(Marker.Is), q[3]), Battle.Reach(d, V(q[0]), V(q[1])), 0, 0x3b7be8); mark.Step(1.0 / rate);
-                    mark.Draw(Battle.Map.Zones[0], 0x5b8cf0, q.Length > 4 ? q[4].Split(';').Select(w => w.Split('/')).Select(w => (V(w[0]), V(w[1]), V(w[2]))).ToList() : null); var ms = mark.Shape; int from = fx1.Mist.Count; fx1.Mist.Pos.AddRange(ms.Pos); fx1.Mist.Normal.AddRange(ms.Normal); fx1.Mist.Colour.AddRange(ms.Colour); fx1.Mist.Kind.AddRange(ms.Kind); fx1.Mist.Index.AddRange(ms.Index.Select(i => i + from));
+                    mark.Draw(Battle.Map.Zones[0], 0x5b8cf0, q.Length > 4 ? q[4].Split(';').Select(w => w.Split('/')).Select(w => (V(w[0]), V(w[1]), V(w[2]))).ToList() : null); Onto(fx1.Mist, mark.Shape);
                 }
                 text.Append(fr > 0 ? "," : "").Append("{\"u\":[" + string.Join(",", u) + "],\"a\":[],\"f\":" + Packed(fx1.Shape) + ",\"d\":" + Packed(fx1.Mist) + "}");
             }

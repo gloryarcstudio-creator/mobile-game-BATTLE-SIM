@@ -31,6 +31,17 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void ALineIsHeldAsLongAsTheOrder()
+        {
+            var m = new Marker(); object one = new object(), two = new object(); void Go(int n, params object[] who) { for (int i = 0; i < n; i++) { foreach (var w in who) m.Guard(w, w == one ? 0 : 3, 7, .4, Math.PI, 0x3b7be8); m.Step(1 / 60.0); } }
+            Go(30, one, two); int both = Drawn(m, null); Assert.That(both, Is.GreaterThan(0)); for (int i = 0; i < m.Shape.Count; i++) Assert.That(m.Shape.Pos[i * 3 + 2], Is.LessThan(7)); // before their feet, towards the foe
+            Go(60, one); Assert.That(Drawn(m, null), Is.EqualTo(both / 2)); Go(60); Assert.That(Drawn(m, null), Is.EqualTo(0)); Assert.That(m.Any, Is.False);
+            for (int i = 0; i < 30; i++) { m.Guard(one, 0, 7, .4, Math.PI, 0x3b7be8); m.Veteran(one, 0, 7, .4, Math.PI, 1.2); m.Step(1 / 60.0); } Assert.That(Drawn(m, null), Is.GreaterThan(both / 2)); for (int i = 0; i < 60; i++) m.Step(1 / 60.0); // both at once about the same man
+            Assert.That(new[] { 1, 1.1, 1.2, 1.3, 2.5 }.Select(Marker.Studs), Is.EqualTo(new[] { 0, 1, 2, 3, 3 }));
+            m.Follow(1, 1, .4, 0xffffff); m.Step(1 / 60.0); Assert.That(m.Any); for (int i = 0; i < 60; i++) m.Step(1 / 60.0); Assert.That(m.Any, Is.False);
+        }
+
+        [Test]
         public void ReachIsShorterInFogAndLongerFromAHill()
         {
             var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var maps = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var was = Battle.Map; UnitDef archer = data.Unit("archer"), shield = data.Unit("shield");

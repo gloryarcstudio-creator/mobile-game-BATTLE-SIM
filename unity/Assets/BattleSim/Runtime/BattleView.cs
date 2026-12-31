@@ -324,9 +324,20 @@ namespace BattleSim
         /// <summary>The ring under the finger, the reach of the one who is put there, the edge of the zone.</summary>
         void StepMarks(float dt)
         {
-            if (mode != Mode.Place) { if (marked) { marker.Clear(); marks.Show(marker.Shape); marked = false; } return; }
-            marked = true; facing.Clear(); if (marker.On) foreach (var u in army.Units) if (u.Team != editTeam) facing.Add((u.X, u.Z, GameDataLoader.Data.Unit(u.Type).Radius));
-            marker.Step(dt); marker.Draw(Battle.Map.Zones[editTeam], editTeam == 0 ? 0x1f6dff : 0xff3d2e, facing); marks.Show(marker.Shape);
+            bool fight = mode == Mode.Battle && battle != null; if (mode != Mode.Place && !fight) { if (marked) { marker.Clear(); marks.Show(marker.Shape); marked = false; } return; }
+            var data = GameDataLoader.Data; marked = true; facing.Clear();
+            if (fight)
+            {
+                marker.Lift(); if (!bare && !pace.Decided) foreach (var q in figures) { var f = q.Key; if (f.Hold && !f.Dead && !f.Removed && f.Y > -.2) marker.Guard(q.Value, f.X, f.Z, f.R, f.Face, (f.Team == 0 ? Blue : Red).Rgb[0]); if (f.Boost > 1 && !f.Dead && !f.Removed && !f.Hidden && !f.Under && f.Y > -.2 && f.Y < 1.5 && battle.Time < 4) marker.Veteran(q.Value, f.X, f.Z, f.R, f.Face, f.Boost); } // gold for the first seconds, then the field is left to the fight
+                if (!bare && follow != null && !follow.Dead && !follow.Removed && follow.Y > -.2) marker.Follow(follow.X, follow.Z, follow.R, (follow.Team == 0 ? Blue : Red).Rgb[0]);
+            }
+            else for (int i = 0; i < placed.Count && i < army.Units.Count; i++)
+            {
+                var u = army.Units[i]; double r = data.Unit(u.Type).Radius; bool waits = u.Hold || (u.Team == 0 || level.IsSandbox) && holds[u.Team].Contains(u.Type); placed[i].Ordered = waits;
+                if (waits) marker.Guard(placed[i], u.X, u.Z, r, u.Team == 0 ? Math.PI : 0, (u.Team == 0 ? Blue : Red).Rgb[0]); if (u.Boost > 1) marker.Veteran(placed[i], u.X, u.Z, r, u.Team == 0 ? Math.PI : 0, u.Boost); if (marker.On && u.Team != editTeam) facing.Add((u.X, u.Z, r));
+            }
+            marker.Step(dt); if (fight) { if (marker.Any || marker.Shape.Count > 0) { marker.Draw(null, 0, null); marks.Show(marker.Shape); } return; }
+            marker.Draw(Battle.Map.Zones[editTeam], editTeam == 0 ? 0x1f6dff : 0xff3d2e, facing); marks.Show(marker.Shape);
         }
         bool marked;
 

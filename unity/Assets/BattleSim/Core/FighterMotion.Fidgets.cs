@@ -37,7 +37,7 @@ namespace BattleSim.Core
             if (dt <= 0 || rig == "engine" || rig == "human" && Busy.Contains(k)) return;
             if (restT < 0)
             {
-                if ((restIn -= dt) > 0) return; restT = 0;
+                if (Ordered || (restIn -= dt) > 0) return; restT = 0; // on guard nobody fidgets
                 if (rig == "human")
                 {
                     if (!Habits.TryGetValue(race ?? "people", out var list)) list = Habits["people"]; habit = list[whim.Next(list.Length)];

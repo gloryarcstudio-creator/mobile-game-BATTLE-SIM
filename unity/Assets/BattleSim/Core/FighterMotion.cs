@@ -73,6 +73,8 @@ namespace BattleSim.Core
         static readonly HashSet<string> Heavy = new HashSet<string> { "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", "icegolem", "druse", "titan", "iron", "walker", "treant", "bolete", "chimer", "thorn", "brute", "heaver", "devourer" };
         static readonly HashSet<string> Gowned = new HashSet<string> { "luna", "stargazer", "flamepriest", "prism", "teller", "enchant", "dawn", "harpist" }; // skirts down to the ground
         readonly bool heavy, gowned;
+        /// <summary>On the placing screen: he has the order «Стоять» (in the battle Fighter.Hold says so).</summary>
+        public bool Ordered; double watch;
         readonly double tipR, broad = .28;
         /// <summary>Which way the thing in a hand points when the arm hangs straight: 0 up along the arm, a quarter turn forward, half a turn down.</summary>
         double Tip(int wrist, int arm)
@@ -116,7 +118,7 @@ namespace BattleSim.Core
             else if (f != null && !dead && soft >= 1 && rig == "human") Hold();
             if (f != null && idled) { idled = false; if (!dead && !f.Dead) { Keep(); ready = 0; } setT = 9; goT = -1; } // the battle begins: from the pose he waited in
             double struck = atk, drawn = wind; Rest();
-            if (f == null) { idled |= dt > 0; idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05 + .9 * Placing(dt), 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idled |= dt > 0; idle += dt; watch = To(watch, Ordered ? 1 : 0, dt, 6); guard = watch; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05 + .9 * Placing(dt), 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
             Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9); // in an ice hole he stands to the waist
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
@@ -237,7 +239,7 @@ namespace BattleSim.Core
             Hit = (float)Math.Max(0, Hit - dt * 3.6); lastHp = f.Hp;
             air = To(air, !f.Def.Has("fly") && f.Y > .25 || f.Arc != null || f.GumT > 0 || f.Y < -.08 && f.DeadT < 5.9 && !f.Def.Has("fly") && !f.Under ? 1 : 0, dt, 14);
             bool out_ = f.SleepT > 0 || f.SunT > 0, ready = f.Target != null && !f.Dead && !out_ && v < .5;
-            aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null ? 1 : 0, dt, 6);
+            aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null || f.Hold ? 1 : 0, dt, 6); watch = To(watch, f.Hold && !dead ? 1 : 0, dt, 6);
             if (!ready && !out_ && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps
             wind = To(wind, ready && atk <= 0 && f.Cd < .3 && f.Cd >= 0 ? 1 : 0, dt, wind > .5 && atk > 0 ? 30 : 13);
             if (atk <= 0 && special <= 0 && ready && wind > .55 && f.Cd > 0 && f.Cd < BlowTime(f) * (Hurls.ContainsKey(k) ? .12 : .2) && (f.Def.Kind == "melee" || f.Def.Kind == "charge" || Hurls.ContainsKey(k)) && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.FrogT <= 0) { early = true; blow = f.Blows + 1; atk = 1; atkLen = .3; atkD = BlowTime(f); } // he lets fly a little before the harm is dealt, so that the blade is there when it is
@@ -259,7 +261,7 @@ namespace BattleSim.Core
             if (rig == "human") Human(f, dt);
             else if (rig == "rider") Rider(f, dt);
             else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f, dt); }
-            else Beast(f, dt);
+            else { Beast(f, dt); if (watch > .01 && atk <= 0) Couch(.2 * watch * (1 - m)); } // crouched to spring
             drowsy = 0; if (f == null) Wait(dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
         }
@@ -287,6 +289,7 @@ namespace BattleSim.Core
             // a fighting stance: one foot forward, a little crouched
             double st = guard * (1 - m);
             legL.RX -= (float)(.30 * st); kneeL.RX += (float)(.34 * st); legR.RX += (float)(.20 * st); kneeR.RX += (float)(.26 * st); body.Y -= (float)(.03 * st); body.RX += (float)(.05 * st);
+            if (watch > .01) { double w = watch * (1 - m) * (gowned ? .4 : 1); legL.RX -= (float)(.2 * w); kneeL.RX += (float)(.24 * w); legR.RX += (float)(.13 * w); kneeR.RX += (float)(.24 * w); legL.RZ -= (float)(.1 * w); legR.RZ += (float)(.1 * w); body.RX += (float)(.09 * w); } // «Стоять»: braced, low, feet apart
             // waiting, he shifts his weight from foot to foot; the feet stay where they are
             { double w = (1 - m) * (1 - .7 * guard) * Math.Max(-1, Math.Min(1, Sin(idle * .55) * 1.8)); body.X += (float)(.035 * w); body.RZ -= (float)(.035 * w); legL.RZ += (float)(.035 * w); legR.RZ += (float)(.035 * w); (w > 0 ? kneeL : kneeR).RX += (float)(.16 * Math.Abs(w)); (w > 0 ? legL : legR).RX -= (float)(.08 * Math.Abs(w)); body.RY += (float)(.05 * w); }
             // arms at ease: they swing against the legs, bent at a run
@@ -294,6 +297,7 @@ namespace BattleSim.Core
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
             Weapons(f, dt, s, sw, u, z, br, fight);
+            if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
             body.Y += (float)(held.Hop * (1 - Hit * .5));
             // the head stays level, looking at the foe or about
