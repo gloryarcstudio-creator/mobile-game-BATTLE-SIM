@@ -27,7 +27,7 @@ namespace BattleSim
             SyncFighters();
 
             float x0 = 99, x1 = -99, z0 = 99, z1 = -99, high = 2; foreach (var f in battle.Fighters) if (!f.Dead && !f.Removed && f.Y > -1) { float r = (float)f.R + .5f; x0 = Mathf.Min(x0, (float)f.X); x1 = Mathf.Max(x1, (float)f.X); z0 = Mathf.Min(z0, (float)f.Z - r); z1 = Mathf.Max(z1, (float)f.Z + r); high = Mathf.Max(high, (float)f.Y + 1.2f + (float)f.R * 2.2f); }
-            if (x0 > x1) return; float k = battle.Time < .1 ? 1 : 1 - Mathf.Exp(-flow * 1.8f); showX = Mathf.Lerp(showX, Mathf.Clamp((x0 + x1) / 2, -8, 6), k); showZ = Mathf.Lerp(showZ, (z0 + z1) / 2, k); showWide = Mathf.Lerp(showWide, Mathf.Clamp(Mathf.Max((z1 - z0) / 2, high * .8f), 2.4f, 9), k);
+            if (x0 > x1) return; float k = battle.Time < .1 ? 1 : 1 - Mathf.Exp(-flow * 1.8f); showX = Mathf.Lerp(showX, Mathf.Clamp((x0 + x1) / 2, -6, 8), k); showZ = Mathf.Lerp(showZ, (z0 + z1) / 2, k); showWide = Mathf.Lerp(showWide, Mathf.Clamp(Mathf.Max((z1 - z0) / 2, high * .8f), 2.4f, 9), k);
         }
 
         void BeginShow()

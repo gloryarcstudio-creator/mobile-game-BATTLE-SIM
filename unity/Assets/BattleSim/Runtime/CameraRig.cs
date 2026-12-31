@@ -30,12 +30,12 @@ namespace BattleSim
             Go(cam, p, Quaternion.LookRotation(new Vector3(0, -3, 0) - p), dt, 1.5f);
         }
 
-        /// <summary>Behind the menu: near the two small armies, from the side, swaying a little. across, at: where on the screen they are to stand, from the left and from the top. x, z: what is in the middle; far: how much is to be seen to either side of it. On a wide screen with a list in the middle: round the whole field.</summary>
-        public void Stage(Camera cam, float across, float at, float dt, float x, float z, float far)
+        /// <summary>Behind the menu: near the two small armies, from the side, blue at the left, swaying a little. across, at: where on the screen they are to stand, from the left and from the top. x, z: what is in the middle; far: how much is to be seen to either side of it; from, sway: from which side, in degrees. On a wide screen with a list in the middle: round the whole field.</summary>
+        public void Stage(Camera cam, float across, float at, float dt, float x, float z, float far, float from = 270, float sway = 24)
         {
             if (!Tall && across > .45f) { Circle(cam, dt); return; } cam.fieldOfView = Fov;
-            float a = (90 + 24 * Mathf.Sin(Time.time * .13f)) * Mathf.Deg2Rad, half = Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), share = Mathf.Min(across, 1 - across) * 2, r = (far + (Tall ? .5f : 1.5f)) / (half * Mathf.Max(.4f, cam.aspect * share)); var p = new Vector3(x + Mathf.Sin(a) * r, r * .19f + 1, z + Mathf.Cos(a) * r);
-            float down = Mathf.Atan2(p.y - .9f, r) + Mathf.Atan((1 - 2 * at) * half); a -= Mathf.Atan((1 - 2 * across) * half * cam.aspect); // turned aside, so that they stand off the middle
+            float a = (from + sway * Mathf.Sin(Time.time * .13f)) * Mathf.Deg2Rad, half = Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), share = Mathf.Min(across, 1 - across) * 2, r = (far + (Tall ? .5f : 1.5f)) / (half * Mathf.Max(.4f, cam.aspect * share)); var p = new Vector3(x + Mathf.Sin(a) * r, r * .19f + 1, z + Mathf.Cos(a) * r);
+            float down = Mathf.Atan2(p.y - .9f, r) + Mathf.Atan((1 - 2 * at) * half); a += Mathf.Atan((1 - 2 * across) * half * cam.aspect); // turned aside, so that they stand off the middle
             Go(cam, p, Quaternion.LookRotation(new Vector3(-Mathf.Sin(a) * Mathf.Cos(down), -Mathf.Sin(down), -Mathf.Cos(a) * Mathf.Cos(down))), dt, Tall ? 14 : 4);
         }
 
@@ -47,8 +47,8 @@ namespace BattleSim
         }
 
         static bool Near(Fighter a, Fighter b, double d) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z) < d * d;
-        /// <summary>In battle: everyone alive. At the end the winners stand below the result's window (under: how far down the screen it reaches), if there is room.</summary>
-        public void Fight(Camera cam, Battle b, bool over, float under, float dt)
+        /// <summary>In battle: everyone alive. At the end the winners stand below the result's window (under: how far down the screen it reaches), if there is room; on a wide screen beside it (across: where, from the left).</summary>
+        public void Fight(Camera cam, Battle b, bool over, float under, float across, float dt)
         {
             points.Clear(); int left = 0; Fighter mid = null; double room = Tall ? 6 : 2.6; if (over) // the winners may be far apart: the thickest of them are shown
             {
@@ -60,9 +60,9 @@ namespace BattleSim
                 points.Add((u.X - r, 0, u.Z)); points.Add((u.X + r, y + 1.9, u.Z)); points.Add((u.X, 0, u.Z + r));
             }
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
-            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f;
+            float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f && across == .5f;
             if (b != seen) { seen = b; side = (float)Framing.Side(points, Tall ? 46 : 36, Fov, Mathf.Max(.3f, cam.aspect), .9, .8, .74, 13, Battle.Map.Tall()); } // once a battle: it does not wander about later
-            Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f);
+            Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f, over ? across : .5f);
         }
 
         /// <summary>Close to one place: round metres about it, never nearer than nearest.</summary>
@@ -72,11 +72,12 @@ namespace BattleSim
             Look(cam, points, Tall ? 40 : 31, .9f, .6f, .6f, nearest, dt, quick);
         }
 
-        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float wide, float top, float bottom, float nearest, float dt, float quick)
+        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float wide, float top, float bottom, float nearest, float dt, float quick, float across = .5f)
         {
-            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide, top, bottom, nearest, side + spin);
+            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide * Mathf.Min(across, 1 - across) * 2, top, bottom, nearest, side + spin);
             var q = Quaternion.Euler(0, side + spin, 0) * Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
             float far = p.y / Mathf.Sin(pitch * Mathf.Deg2Rad); p -= q * Vector3.forward * far * (zoom - 1); // nearer or farther by the player's hand
+            if (across != .5f) p += q * Vector3.right * ((1 - 2 * across) * Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * cam.aspect * far * zoom); // off the middle
             Go(cam, p + slide, q, dt, quick);
         }
 

@@ -82,7 +82,7 @@ namespace BattleSim
         /// <summary>For each kind of fighter on either side: how many went in, the harm he did (or healed), foes beaten, losses.</summary>
         void SummaryGUI()
         {
-            var data = GameDataLoader.Data; var R = new[] { BattleSummary.Rows(battle, 0), BattleSummary.Rows(battle, 1) }; var s = Ui.Safe; const float row = 58; float w = Mathf.Min(s.width - 20, 520), x = s.center.x - w / 2, y = s.y + 76, h = Mathf.Min(s.yMax - y - 12, Math.Max(R[0].Count, R[1].Count) * row + 140); string[] names = level.IsSandbox ? new[] { "Синие", "Красные" } : new[] { "Твоя армия", "Враги" };
+            var data = GameDataLoader.Data; var R = new[] { BattleSummary.Rows(battle, 0), BattleSummary.Rows(battle, 1) }; var s = Ui.Safe; const float row = 58; float w = Mathf.Min(s.width - 20, Ui.W > Ui.H ? 480 : 520), x = Ui.W > Ui.H ? s.xMax - w - 16 : s.center.x - w / 2, y = s.y + (Ui.W > Ui.H ? 12 : 76), h = Mathf.Min(s.yMax - y - 12, Math.Max(R[0].Count, R[1].Count) * row + 140); string[] names = level.IsSandbox ? new[] { "Синие", "Красные" } : new[] { "Твоя армия", "Враги" };
             Ui.Panel(new Rect(x, y, w, h), Ui.Kind.Cream); float cw = (w - 30) / 2; for (int side = 0; side < 2; side++) { float cx = x + 10 + side * (cw + 10); Ui.Panel(new Rect(cx, y + 10, cw, 48), side == 0 ? Ui.Kind.Blue : Ui.Kind.Red); Ui.Title(new Rect(cx, y + 10, cw, 24), names[side], 14, Ui.White); Ui.Text(new Rect(cx, y + 31, cw, 18), $"урон {Num(R[side].Sum(e => e.Dealt))}", 12, Ui.White, TextAnchor.MiddleCenter, true); }
             var view = new Rect(x, y + 64, w, h - 64 - 62); sumList.Begin(view, Math.Max(R[0].Count, R[1].Count) * row + 6, false);
             for (int side = 0; side < 2; side++) for (int i = 0; i < R[side].Count; i++)

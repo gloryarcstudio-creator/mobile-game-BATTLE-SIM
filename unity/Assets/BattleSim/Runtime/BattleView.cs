@@ -387,10 +387,14 @@ namespace BattleSim
             scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); party.Destroy();
         } // the project's own setting comes back when play stops
 
+        bool staged;
+        /// <summary>The sun stands behind the player's shoulder, in the menu too, where the camera looks from the other side: every face turned to the camera is lit, shadows fall away from it.</summary>
+        void Sunlight() { if (sun != null) sun.transform.rotation = Quaternion.LookRotation(new Vector3(staged ? .45f : -.45f, -.8f, -.42f)); }
+
         void SetField(Field f, bool stage = false)
         {
             if (look == null) SetLook("meadow");
-            Battle.Map = f;
+            Battle.Map = f; staged = stage; Sunlight();
             scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
             var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
@@ -409,12 +413,11 @@ namespace BattleSim
             var zr = zoneMark.gameObject.AddComponent<MeshRenderer>(); zr.sharedMaterial = Materials.Body(); zr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ShowZone();
 
-            // the sun stands behind the player's shoulder: every face turned to the camera is lit, shadows fall away from it
             Light sun = null;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
             this.sun = sun; ShadowsOn = PlayerPrefs.GetString(ShadowsKey, "on") != "off"; sun.intensity = 1; sun.color = Color.white; sun.shadowStrength = 1;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(-.45f, -.8f, -.42f));
+            Sunlight();
             FarShadows(130);
 
             var cam = Camera.main;
@@ -429,11 +432,11 @@ namespace BattleSim
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
             bool show = Showing, fight = show || mode == Mode.Battle && battle != null;
-            if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide);
+            if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide, 238, 12); // his face is to be seen
             else if (fight)
             {
                 if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt); // the last blow, close by
-                else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, dt);
+                else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, resultX, dt);
             }
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);

@@ -10,7 +10,7 @@ namespace BattleSim.Core
         /// <summary>No more than so many on a side, and how far from the middle they stand, metres.</summary>
         public const int Most = 10; public const double Near = 1.25, Far = 4.9; const double Wide = 6.4;
         /// <summary>The side the menu looks in from is kept clear of trees.</summary>
-        public static bool Open(double x, double z) => x > -1 && Math.Abs(z) < 11;
+        public static bool Open(double x, double z) => x < 1 && Math.Abs(z) < 11;
 
         /// <summary>Blue at +z out of the cards one may play, red at -z out of the level's own army.</summary>
         public static List<Placement> Of(GameData data, IReadOnlyList<string> cards, IEnumerable<Placement> foes)
