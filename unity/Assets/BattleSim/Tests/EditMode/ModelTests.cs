@@ -895,14 +895,14 @@ namespace BattleSim.Tests
             TestContext.WriteLine($"bubble up to {big:0.00}, {rise:0.000} a frame, {bursts} drops, layer {hi - lo:0.000}"); Assert.That(bursts, Is.GreaterThan(1)); Assert.That(hi - lo, Is.InRange(.03, .15));
         }
 
-        /// <summary>Light goes through jelly, gum and glaze (5), ice and crystal (6) and through nobody else; no crystal is dyed brown, no ice yellow.</summary>
+        /// <summary>Light goes through jelly, gum, glaze and a ghost (5), ice and crystal (6) and through nobody else; no crystal is dyed brown, no ice yellow.</summary>
         [Test]
         public void LightGoesThroughJellyIceAndCrystal()
         {
             foreach (var k in data.Order)
             {
                 string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6 }), k);
-                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap"), k); /* gum, caramel, glaze, dew */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth" || k == "healer"), k); if (!hard || k == "mammoth") continue; // his own is fur
+                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap" || k == "ghost"), k); /* gum, caramel, glaze, dew, a ghost */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth" || k == "healer"), k); if (!hard || k == "mammoth") continue; // his own is fur
                 var own = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
                 for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; if (race == "ice") Assert.That(Lit(2), Is.GreaterThan(Lit(0)), k + " stays cold"); else { int top = Enumerable.Range(0, 3).OrderByDescending(c => (int)own[c]).First(); Assert.That(Lit(top), Is.GreaterThan(.8 * Enumerable.Range(0, 3).Max(Lit)), k + " keeps the colour of his stone"); } }
             }
@@ -1161,6 +1161,18 @@ namespace BattleSim.Tests
             var b = new Battle(data, 5); b.Add(new Placement("mimic", 0, 0, 2)); b.Add(new Placement("treant", 1, 0, -2)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == "mimic"); var move = new FighterMotion(m, "mimic", 3); float struck = 0;
             for (int i = 0; i < 240 && !f.Dead; i++) { b.Tick(); move.Step(f, Battle.Step); struck = Math.Max(struck, move.Bones[glass].RX); }
             Assert.That(struck, Is.GreaterThan(.6f));
+        }
+
+        /// <summary>The ghost's iron ball hangs straight down while he waits, though his arm points ahead, and swings in battle.</summary>
+        [Test]
+        public void TheGhostsChainHangsByItself()
+        {
+            var m = models["ghost"]; int c = m.Find("chain0"), arm = m.Find("armR"), low = m.Find("elbowR"), body = m.Find("body"); Assert.That(c >= 0 && m.Find("chain1") >= 0); var calm = new FighterMotion(m, "ghost", 3);
+            double World(FighterMotion q) => q.Bones[c].RX + q.Bones[low].RX + q.Bones[arm].RX + q.Bones[body].RX;
+            for (int i = 0; i < 300; i++) { calm.Step(null, 1 / 60.0); if (i > 200) { Assert.That(World(calm), Is.EqualTo(0).Within(.25)); Assert.That(calm.Bones[arm].RX, Is.LessThan(-.6f)); } }
+            var b = new Battle(data, 5); b.Add(new Placement("ghost", 0, 0, 6)); b.Add(new Placement("treant", 1, 0, -6)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == "ghost"); var move = new FighterMotion(m, "ghost", 3); double back = 0, ahead = 0;
+            for (int i = 0; i < 480 && !f.Dead; i++) { b.Tick(); move.Step(f, Battle.Step); if (f.Dead) break; double w = World(move); back = Math.Max(back, w); ahead = Math.Min(ahead, w); }
+            Assert.That(back, Is.InRange(.2, .75)); Assert.That(ahead, Is.InRange(-1.55, -.2));
         }
 
         /// <summary>In a line of archers some shoot from one knee and some standing; to walk everyone gets up.</summary>

@@ -422,7 +422,7 @@ namespace BattleSim.Core
                     if (f != null && f.DodgeT > 0) { double d = Sin(f.DodgeT / .3 * Math.PI); body.RZ += (float)(.55 * d); body.X += (float)(.35 * d); } break;
                 case "whirl":
                     if (f != null && f.SpinT > 0) { body.RY = (float)((turnA += dt * 15) % (Math.PI * 2)); Arm(armL, elbL, -.15, 0); Arm(armR, elbR, -.15, 0); armR.RZ = 1.4f; armL.RZ = -1.4f; } else { turnA = 0; Arm(armR, elbR, -.4 + sw * .4, .3); Arm(armL, elbL, -.4 - sw * .4, .3); armR.RZ = .15f; armL.RZ = -.15f; } break;
-                case "ghost": body.Y += (float)(.35 + Sin(idle * 1.6) * .09); body.RX = (float)(.1 + .2 * m); Arm(armL, elbL, -1.15 + Sin(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Arm(armR, elbR, -1.1 + Math.Cos(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); break;
+                case "ghost": body.Y += (float)(.35 + Sin(idle * 1.6) * .09); body.RX = (float)(.1 + .2 * m); Arm(armL, elbL, -1.15 + Sin(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Arm(armR, elbR, -1.1 + Math.Cos(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Drag(dt, z); break;
                 case "genie": body.Y += (float)(.3 + Sin(idle * 1.5) * .08); body.RX = (float)(.05 + .17 * m); maul.RY = (float)(idle * .9); Strike(dt, sw); break;
                 case "harpist": { double l = f != null && f.LulT > 0 ? 1 : 0; armL.RX = -.5f; elbL.RX = 0; Arm(armR, elbR, -.6 - .4 * l + Sin(idle * 13) * .2 * l - 1.4 * Math.Max(z, sp), 0); head.RZ = (float)(Sin(idle * 1.4) * .08); break; }
                 case "boa": { double h = f != null && f.BcV != null ? 1 : 0, q = .5 + .5 * Sin(idle * 9); if (h > 0) { Arm(armL, elbL, -1.3 - .2 * q, .5); Arm(armR, elbR, -1.3 - .2 * q, .5); armR.RZ = -.25f; armL.RZ = .25f; } else Strike(dt, sw); 
