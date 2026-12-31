@@ -18,7 +18,7 @@ namespace BattleSim.Core
         {
             x = f.X; y = f.Y; z = f.Z; if (bitten > 0) { double k = Ease(bitten), r = Math.Sqrt((f.X - trapX) * (f.X - trapX) + (f.Z - trapZ) * (f.Z - trapZ)), to = r < .01 ? 1 : 1 + (1.55 + Fighter.HeadH(f) * .16 - r) / r * k; x = trapX + (f.X - trapX) * to; z = trapZ + (f.Z - trapZ) * to; y += (1.2 - Fighter.HeadH(f) * .5) * k; return; }
             var w = f.Inside; if (w == null || dead) return;
-            double u = Ease(ate), far = 1.25 * w.R; x = wasX + (w.X + Math.Sin(w.Face) * far - wasX) * u; z = wasZ + (w.Z + Math.Cos(w.Face) * far - wasZ) * u; y = 1.25 * u + .35 * Sin(ate * Math.PI);
+            double u = Ease(ate), far = 1.25 * w.R; x = wasX + (w.X + Math.Sin(w.Face) * far - wasX) * u; z = wasZ + (w.Z + Math.Cos(w.Face) * far - wasZ) * u; y = 1.65 * u + .35 * Sin(ate * Math.PI);
         }
 
         void Maw(Fighter f, double dt)
@@ -56,6 +56,15 @@ namespace BattleSim.Core
         /// <summary>Turns him forward about his middle, h above his feet.</summary>
         void Tumble(double a, double h) { root.RX += (float)a; root.Y += (float)(h * (1 - Math.Cos(a))); root.Z -= (float)(h * Sin(a)); }
 
+        Pose[] lips;
+        /// <summary>The worm's three jaws: ajar while he looks about, wide open as he draws back, shut on what he has bitten; when he swallows someone they open as far as they go.</summary>
+        void Lips(double z)
+        {
+            if (lips == null) { lips = new Pose[3]; for (int i = 0; i < 3; i++) { int b = Model.Find("lip" + i); lips[i] = b < 0 ? none : Bones[b]; } }
+            double open = dead ? .5 : Math.Max(Math.Max(.2 + .1 * Sin(idle * 1.5), .95 * wind) * (1 - Ease(Clamp(z * 1.6))), 1.15 * Sin(Math.PI * jaws)); if (lump > .1) open *= 1 - .8 * lump * (1 - Sin(Math.PI * jaws));
+            for (int i = 0; i < 3; i++) { double a = i * Math.PI * 2 / 3; lips[i].RX = (float)(-open * Math.Cos(a)); lips[i].RY = (float)(open * Sin(a)); }
+        }
+
         void Digest(Fighter f, double dt)
         {
             var v = f.Gulp; if (v != null && meal <= 0) { jaws = 1; double a = Math.IEEERemainder(Math.Atan2(v.X - f.X, v.Z - f.Z) - f.Face, Math.PI * 2); jawsAt = Clamp(a, -.6, .6); }
@@ -64,7 +73,8 @@ namespace BattleSim.Core
             for (int i = 0; i < 5; i++)
             {
                 var ring = i < 4 ? leg[i] : headP; double near = (i - down) * (i - down), swell = lump * (.36 * Math.Exp(-near / .7) - .05 * Math.Exp(-(i - down - 1.6) * (i - down - 1.6))); // the throat shuts behind him
-                ring.SX *= (float)(1 + swell + .03 * lump * Math.Exp(-near) * Sin(idle * 13)); ring.SY *= (float)(1 + swell - .03 * lump * Math.Exp(-near) * Sin(idle * 13)); ring.RZ += (float)(.07 * lump * Math.Exp(-near) * Sin(idle * 9 + i));
+                ring.SX *= (float)(1 + swell + .03 * lump * Math.Exp(-near) * Sin(idle * 13)); double thick = 1 + swell - .03 * lump * Math.Exp(-near) * Sin(idle * 13); if (i < 2) ring.SZ *= (float)thick; else ring.SY *= (float)thick; // the lower rings stand upright
+                ring.RZ += (float)(.07 * lump * Math.Exp(-near) * Sin(idle * 9 + i));
             }
             double up = Sin(Math.PI * jaws); headP.SX *= (float)(1 + .16 * up); headP.SY *= (float)(1 + .16 * up); headP.RX -= (float)(.3 * up); leg[3].RX -= (float)(.16 * up); // the jaws open wide, and up goes the head to let him slide down
         }
