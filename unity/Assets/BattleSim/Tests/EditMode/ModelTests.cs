@@ -527,6 +527,24 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Each of the crystal folk is a stone of his own colour; splinters go round four of them, faster in a fight, and go out when they fall.</summary>
+        [Test]
+        public void SplintersGoRoundTheCrystalFolk()
+        {
+            var six = new[] { "shard", "tuner", "druse", "prism", "spire", "diamond" };
+            int[] Skin(string k) { var q = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First(); return new int[] { q[0], q[1], q[2] }; }
+            for (int i = 0; i < 6; i++) for (int j = 0; j < i; j++) { var a = Skin(six[i]); var c = Skin(six[j]); Assert.That(Enumerable.Range(0, 3).Sum(n => Math.Abs(a[n] - c[n])), Is.GreaterThan(24), six[i] + " and " + six[j]); }
+            foreach (var k in new[] { "shard", "tuner", "prism", "diamond" })
+            {
+                var m = models[k]; int o = m.Find("orbit"); Assert.That(o, Is.GreaterThan(0), k); double Turn(FighterMotion.Pose p) => k == "prism" ? p.RZ : p.RY; double Way(double a, double c) { double d = Math.Abs(a - c); return Math.Min(d, Math.PI * 2 - d); }
+                var calm = new FighterMotion(m, k, 3); double slow = 0, was = 0; for (int i = 0; i < 300; i++) { calm.Step(null, 1 / 60.0); double q = Turn(calm.Bones[o]); if (i > 0) slow += Way(q, was); was = q; }
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 1, 9)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double fast = 0; was = 0;
+                for (int i = 0; i < 900 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = Turn(mo.Bones[o]); if (i > 0) fast = Math.Max(fast, Way(q, was) / Battle.Step); was = q; }
+                TestContext.WriteLine($"{k}: {slow / 5:0.00} a second at rest, {fast:0.00} at most in a fight"); Assert.That(slow / 5, Is.InRange(.3, .7), k); Assert.That(fast, Is.InRange(1.2, 5), k);
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[o].SX, Is.LessThan(.05), k);
+            }
+        }
+
         /// <summary>What grows on the flower folk's heads moves: the sunflower's petals open and turn as he shoots and fold when he falls, the bamboo's leaves and the thistle's tuft swing and come to rest.</summary>
         [Test]
         public void FlowersOnHeadsSway()
@@ -639,7 +657,7 @@ namespace BattleSim.Tests
                 string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6 }), k);
                 bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap"), k); /* gum, caramel, glaze, dew */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth" || k == "healer"), k); if (!hard || k == "mammoth") continue; // his own is fur
                 var own = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
-                for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; Assert.That(Lit(2), race == "gem" ? Is.GreaterThan(Lit(1)).And.GreaterThan(.7 * Lit(0)) : Is.GreaterThan(Lit(0)), k + " stays cold"); /* crystal may be pink */ }
+                for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; if (race == "ice") Assert.That(Lit(2), Is.GreaterThan(Lit(0)), k + " stays cold"); else { int top = Enumerable.Range(0, 3).OrderByDescending(c => (int)own[c]).First(); Assert.That(Lit(top), Is.GreaterThan(.8 * Enumerable.Range(0, 3).Max(Lit)), k + " keeps the colour of his stone"); } }
             }
         }
 
