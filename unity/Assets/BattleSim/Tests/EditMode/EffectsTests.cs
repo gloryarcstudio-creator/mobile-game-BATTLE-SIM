@@ -33,6 +33,26 @@ namespace BattleSim.Tests
             TestContext.WriteLine(tris + " triangles, " + most + " bits"); Assert.That(tris, Is.LessThan(16000)); Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
         }
 
+        [TestCase("brawler", true)]
+        [TestCase("bear", true)]
+        [TestCase("treant", true)]
+        [TestCase("knight", false)]
+        [TestCase("skeleton", false)]
+        [TestCase("ghost", false)]
+        public void ArrowsStickInWhatIsSoft(string id, bool soft)
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 5, Enumerable.Repeat("archer", 8).ToArray(), new[] { id, id }); var fx = new Effects(); int most = 0, ground = 0; double oldest = 0;
+            foreach (var f in b.Fighters) if (f.Team == 1) f.Hp = f.MaxHp = 1e6;
+            for (int i = 0; i < 60 * 9; i++)
+            {
+                b.Tick(); fx.Step(b, Battle.Step); Assert.That(fx.Shafts.Count, Is.LessThanOrEqualTo(Effects.MostShafts)); foreach (var s in fx.Shafts) oldest = Math.Max(oldest, s.Age);
+                foreach (var g in fx.Shafts.Where(s => s.In != null).GroupBy(s => s.In)) { most = Math.Max(most, g.Count()); Assert.That(g.Key.Def.Id, Is.EqualTo(id)); Assert.That(g.All(s => s.Team == 0 && s.Y > .2), Is.True); }
+                ground = Math.Max(ground, fx.Shafts.Count(s => s.In == null));
+            }
+            TestContext.WriteLine(id + ": " + most + " in one, " + ground + " in the ground, " + oldest.ToString("0.0") + " s"); if (soft) Assert.That(most, Is.InRange(2, Effects.MostInOne)); else Assert.That(most, Is.EqualTo(0)); Assert.That(oldest, Is.LessThan(9.1));
+            foreach (var f in b.Fighters) f.Dead = true; for (int i = 0; i < 40; i++) fx.Step(b, Battle.Step); Assert.That(fx.Shafts.Count(s => s.In != null), Is.EqualTo(0), "none is left hanging over the fallen");
+        }
+
         [Test]
         public void EveryArtIsSeen()
         {

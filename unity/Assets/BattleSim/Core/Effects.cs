@@ -33,7 +33,7 @@ namespace BattleSim.Core
         double jolt, flame, cloud; readonly List<Bit> bits = new List<Bit>(Most); readonly Dictionary<Fighter, Seen> seen = new Dictionary<Fighter, Seen>(); readonly List<Arrow> flying = new List<Arrow>(); readonly Random rnd = new Random(5);
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
 
-        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); foams.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
+        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); Shafts.Clear(); late.Clear(); foams.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
 
         /// <summary>What is thrown now is seen only after so many seconds.</summary>
         double wait;
@@ -194,6 +194,7 @@ namespace BattleSim.Core
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;
             }
             foreach (var gone in seen.Where(q => q.Value.Left).Select(q => q.Key).ToList()) { var s = seen[gone]; if (s.Y < -3 && !s.Gone) Splash(s.X, s.Z); seen.Remove(gone); }
+            Shafting(dt);
             for (int i = flying.Count - 1; i >= 0; i--) if (!b.Arrows.Contains(flying[i])) { Lands(flying[i]); flying.RemoveAt(i); }
             foreach (var p in b.Arrows) if (!flying.Contains(p)) flying.Add(p); else if ((p.Fire || p.Kind == "fire") && rnd.NextDouble() < dt * 24) { double t = p.Progress; Tongue(p.SX + (p.TX - p.SX) * t, p.SY * (1 - t) + p.Peak * 4 * t * (1 - t), p.SZ + (p.TZ - p.SZ) * t, 0, .5, 0, .3, .1, .03, 0xffc04a, 0xe0401a); }
             foreach (var q in b.Rolls) if (rnd.NextDouble() < dt * 16) Put(Form.Cloud, q.X - q.UX * .5, .08, q.Z - q.UZ * .5, R(-.5, .5), R(.3, .9), R(-.5, .5), R(.4, .7), .12, R(.24, .36), Dust, Look.Mix(Dust, 0xffffff, .2), -.2, 2, 0, R(0, 6.283));
@@ -266,9 +267,6 @@ namespace BattleSim.Core
             }
         }
 
-        /// <summary>Is there anyone where it came down?</summary>
-        bool Hits(Arrow p) { foreach (var f in seen.Keys) if (!f.Dead && !f.Removed && f != p.Source) { double dx = f.X - p.TX, dz = f.Z - p.TZ, r = f.Def.Radius + .3; if (dx * dx + dz * dz < r * r) return true; } return false; }
-
         void Lands(Arrow p)
         {
             if (p.Progress < .9) return; double x = p.TX, z = p.TZ;
@@ -277,7 +275,7 @@ namespace BattleSim.Core
                 case "boulder": Blast(x, 0, z, Math.Max(1.2, p.Aoe), 0xffc04a, Dust, false); break;
                 case "bomb": Blast(x, 0, z, Math.Max(1.2, p.Aoe), 0xffb02e, 0xb4aaa2, true); break;
                 case "fire": Blast(x, .1, z, Math.Max(.7, p.Aoe * .7), 0xffb02e, 0xc9bfb6, true); break;
-                case "arrow": if (Hits(p)) break; { double dx = p.TX - p.SX, dz = p.TZ - p.SZ, l = Math.Sqrt(dx * dx + dz * dz) + 1e-6; Leave(Trace.Arrow, x, z, 0, 5, 0, dx / l, dz / l, R(.7, 1.05), p.Fire); Puff(x, .02, z, 1, .5, .07, Dust, .4); break; } // it stands quivering where it fell
+                case "arrow": case "dart": Lodge(p, x, z); break; // it stands quivering where it fell, or in him whom it hit
                 case "ice": Leave(Trace.Frost, x, z, .75, 2.6, R(0, 6.283)); Chips(x, .5, z, 1, 0, 5, 2.6, .12, 0xcdeeff, 0); Chips(x, .5, z, -1, 0, 5, 2.6, .12, 0xe8f8ff, 0); Puff(x, .2, z, 3, 1, .16, 0xe4f6ff); break;
                 case "hive": Puff(x, .3, z, 5, 1.6, .14, 0xf2c94c); break;
                 default: Puff(x, .02, z, 2, .7, .09, Dust, .5); break;
@@ -463,7 +461,7 @@ namespace BattleSim.Core
         void Front((Bit q, double k, double r) f)
         {
             if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; } if (f.q.Form == Form.Ball) { Mote(f.q, f.k, f.r); return; } if (f.q.Form == Form.Cross) { Plus(f.q, f.k, f.r); return; }
-            var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
+            var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : r < 3 ? 36 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
             double low = voice ? Math.Max(.07, q.Y - (q.Y - .1) * k * k * .9) : q.Y; int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
             for (int i = 0; i < n; i++)
             {

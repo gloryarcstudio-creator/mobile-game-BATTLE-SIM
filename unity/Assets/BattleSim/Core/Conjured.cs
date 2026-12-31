@@ -67,9 +67,9 @@ namespace BattleSim.Core
                 switch (p.Kind)
                 {
                     case "arrow":
-                        Fly("xarrow", a.x, a.y, a.z, dx, dy, dz, 0, 1.15); Tail(p, s, At, p.Fire ? .16 : .09, p.Fire ? .05 : .014, p.Fire ? 0xff9a2a : 0xffffff);
+                        { double turn = p.Time * 8 + p.SX; Fly("xarrow", a.x, a.y, a.z, dx, dy, dz, turn, 1.15); Fly("xfletch", a.x, a.y, a.z, dx, dy, dz, turn, 1.15, Colours[p.Team][0]); } Tail(p, s, At, p.Fire ? .16 : .09, p.Fire ? .05 : .014, p.Fire ? 0xff9a2a : 0xffffff);
                         if (p.Fire) { if (a.y < 3) Fx?.Shine(a.x, a.z, 1.1 + .3 * a.y, 0xffa040, .5 * (1 - a.y / 3)); Blob(a.x, a.y, a.z, .15, 0xffe27a, 2); Sketch.Tongue(Light, now, a.x, a.y, a.z, .13, .45, 0xf4511a, 0xffe47a, spin); } break;
-                    case "dart": Fly("xdart", a.x, a.y, a.z, dx, dy, dz, 0, 1.25); Tail(p, s, At, .07, .02, 0xa6e06a); break;
+                    case "dart": Fly("xdart", a.x, a.y, a.z, dx, dy, dz, p.Time * 8, 1.25); Tail(p, s, At, .07, .02, 0xa6e06a); break;
                     case "seed": Fly("xseed", a.x, a.y, a.z, dx, dy, dz, spin * 3, 1.2); break;
                     case "shard": Fly("xneedle", a.x, a.y, a.z, dx, dy, dz, spin, .95, 0xb67cff); Tail(p, s, At, .08, .03, 0xe0c4ff); break;
                     case "ice":
@@ -92,6 +92,7 @@ namespace BattleSim.Core
                     default: Blob(a.x, a.y, a.z, .16, 0xffffff); break;
                 }
             }
+            Resting();
             foreach (var p in b.Bolts) { Fly("xbolt", p.X, 1.45, p.Z, p.UX, 0, p.UZ, now * 9, 1.15); Wake(p.X - p.UX * .5, 1.45, p.Z - p.UZ * .5, p.UX, p.UZ, 2.6, .035, 0xffffff); }
             foreach (var p in b.Shots) { double y = 1 - (1 - p.Left / p.Far) * .35; Put("xball", p.X, y, p.Z, 0, 0, 0, .14, 0x3a3d46); Wake(p.X, y, p.Z, p.UX, p.UZ, 2, .08, 0xffd890); }
             foreach (var h in b.Hooks)
@@ -112,6 +113,18 @@ namespace BattleSim.Core
                 Put("xcandy", c.X0 + (c.X - c.X0) * f, .15 + 1.1 * (1 - f) + 1.4 * f * (1 - f) + (f >= 1 ? .04 * Math.Abs(Math.Sin(now * 5 + i)) : 0), c.Z0 + (c.Z - c.Z0) * f, i * 1.7 + now * (f < 1 ? 9 : .8), 0, f < 1 ? now * 12 : .2, 1.2, col);
             }
             foreach (var r in b.Rolls) Put("boulder", r.X, .62, r.Z, Math.Atan2(r.UX, r.UZ), r.Ang, 0, .5);
+        }
+        /// <summary>Arrows in the ground and in those who fight on with them.</summary>
+        void Resting()
+        {
+            if (Fx == null) return;
+            foreach (var q in Fx.Shafts)
+            {
+                double size = q.Size * 1.15, tilt = q.Tilt + q.Shake, yaw = q.Yaw, long_ = q.Dart ? .3 : .5, x = q.X, y = Battle.Map.HillY(q.X, q.Z), z = q.Z; if (size < .02) continue; // long_: from the middle of the shaft to its point
+                if (q.In != null) { yaw += q.In.Face; double w = q.Out - .12; x = q.In.X - Math.Sin(yaw) * w; z = q.In.Z - Math.Cos(yaw) * w; y = q.In.Y + q.Y; } else long_ -= .12;
+                double c = Math.Cos(tilt) * long_ * size, sx = Math.Sin(yaw), sz = Math.Cos(yaw); x -= sx * c; z -= sz * c; y += Math.Sin(tilt) * long_ * size;
+                if (q.Dart) { Put("xdart", x, y, z, yaw, tilt, 0, size); continue; } Put("xarrow", x, y, z, yaw, tilt, q.Yaw * 3, size); Put("xfletch", x, y, z, yaw, tilt, q.Yaw * 3, size, Colours[q.Team][0]);
+            }
         }
         /// <summary>A few streaks left hanging behind it on its way.</summary>
         void Tail(Arrow p, double s, Func<double, (double x, double y, double z)> at, double back, double w, int rgb)

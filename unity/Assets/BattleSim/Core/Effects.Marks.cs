@@ -9,7 +9,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Trace : byte { Crater, Scorch, Cracks, Frost, Arrow, Husk }
+        enum Trace : byte { Crater, Scorch, Cracks, Frost, Husk }
         struct Mark { public double X, Z, R, Turn, Age, Life, DX, DZ, Tilt; public Trace What; public int Seed; public bool Fire; }
         /// <summary>So many cast skins lie about at once.</summary>
         public const int MostHusks = 6;
@@ -62,10 +62,10 @@ namespace BattleSim.Core
         static readonly double[] reach = { 0, .22, .48, .75, 1 }, light = { 1, .8, .42, .13, 0 };
         void Glares()
         {
-            const int n = 18; var s = Mist; double y = Floor + .031;
+            var s = Mist; double y = Floor + .031;
             foreach (var g in glares)
             {
-                int m = reach.Length, at = s.Count; for (int i = 0; i < n; i++) { double c = Math.Cos(i * 2 * Math.PI / n), e = Math.Sin(i * 2 * Math.PI / n); for (int j = 0; j < m; j++) s.Vertex(g.x + c * g.r * reach[j], y, g.z + e * g.r * reach[j], 0, 1, 0, g.rgb, light[j] * g.thick, 8); }
+                int n = g.r < 2.5 ? 12 : 18, m = reach.Length, at = s.Count; for (int i = 0; i < n; i++) { double c = Math.Cos(i * 2 * Math.PI / n), e = Math.Sin(i * 2 * Math.PI / n); for (int j = 0; j < m; j++) s.Vertex(g.x + c * g.r * reach[j], y, g.z + e * g.r * reach[j], 0, 1, 0, g.rgb, light[j] * g.thick, 8); }
                 for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j, b = at + (i + 1) % n * m + j; if (j > 0) s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
             }
             glares.Clear();
@@ -113,7 +113,7 @@ namespace BattleSim.Core
             chars.Clear(); Fans(); Lights();
             foreach (var m in marks)
             {
-                double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
+                double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / 1.4), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
                 switch (m.What)
                 {
                     case Trace.Crater: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Pit(m, m.R * (.6 + .4 * grow), lie, earth, k); Rim(s, m, m.R * grow, left, earth); } break;
@@ -121,11 +121,6 @@ namespace BattleSim.Core
                     case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
                     case Trace.Cracks: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Rifts(s, m, m.R * grow, left, lie, Look.Times(earth, .4), Look.Mix(Turf, 0xffffff, .38)); Slabs(s, m, m.R, grow * left, Look.Mix(Turf, earth, .3), earth); } break;
                     case Trace.Husk: Husk(s, m, left); break;
-                    case Trace.Arrow:
-                        {
-                            double shake = Math.Exp(-m.Age * 7) * Math.Sin(m.Age * 46) * .16, c = Math.Cos(m.Tilt + shake), e = Math.Sin(m.Tilt + shake), sink = (1 - left) * .5, len = .3, x = m.X - m.DX * c * len * .8, y = e * len * .8 - sink, z = m.Z - m.DZ * c * len * .8, dx = -m.DX * c, dy = e, dz = -m.DZ * c;
-                            Dart(s, x, y, z, dx, dy, dz, len, .017, 0x9b6a43, 0); double bx = x + dx * len * .72, by = y + dy * len * .72, bz = z + dz * len * .72; Dart(s, bx, by, bz, dx, dy, dz, .085, .042, m.Fire ? 0xff9a2a : 0xf4efe2, 0); break; // the feathers
-                        }
                 }
             }
         }
