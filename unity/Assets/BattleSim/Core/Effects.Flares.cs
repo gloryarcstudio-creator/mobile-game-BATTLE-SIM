@@ -24,9 +24,9 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) Put(Form.Ring, x, y + .02 * i, z, 0, 0, 0, life + .13 * i, r * .12, r * (1 - .2 * i), from, to, kind: kind, arc: arc);
         }
         /// <summary>A puff of magic smoke that swallows someone up.</summary>
-        void Poof(double x, double y, double z, double wide, double head, int from, int to, int n = 7)
+        void Poof(double x, double y, double z, double wide, double head, int from, int to, int n = 7, int kind = 0)
         {
-            for (int i = 0; i < n; i++) { double a = i * 2.4, v = R(.5, 1.3); Put(Form.Cloud, x + Math.Cos(a) * wide * .5, y + head * (i + .5) / n, z + Math.Sin(a) * wide * .5, Math.Cos(a) * v, R(.2, .9), Math.Sin(a) * v, R(.45, .8), (wide + .2) * R(.3, .45), (wide + .2) * R(.5, .75), from, to, -.4, 3, 0, R(0, 6.283)); }
+            for (int i = 0; i < n; i++) { double a = i * 2.4, v = R(.5, 1.3); Put(Form.Cloud, x + Math.Cos(a) * wide * .5, y + head * (i + .5) / n, z + Math.Sin(a) * wide * .5, Math.Cos(a) * v, R(.2, .9), Math.Sin(a) * v, R(.45, .8), (wide + .2) * R(.3, .45), (wide + .2) * R(.5, .75), from, to, -.4, 3, kind, R(0, 6.283)); }
         }
 
         readonly List<(double t, Battle.Flare q)> late = new List<(double, Battle.Flare)>();
@@ -59,7 +59,7 @@ namespace BattleSim.Core
                 case "bless": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xffd23f, 0xfff6c0, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 8, 0xfffbe0, 0xffd23f); break;
                 case "charm": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xff6fb5, 0xffd0e6, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 6, 0xffe0f0, 0xff6fb5); break;
                 case "curse": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0x6a4ab0, 0xb8a0f0, kind: 2, turn: R(0, 6.283)); Poof(x, y, z, r, h, 0x4a3a78, 0x9a8ac8, 5); break;
-                case "rage": Poof(x, y + h * .5, z, r, h * .5, 0xff7a4a, 0xffd0b0, 5); Rings(x, y + h * .6, z, r + 1.3, 2, 0xffe0a0, 0xe8401a, 2, .35); break;
+                case "rage": Poof(x, y + h * .5, z, r, h * .5, 0xffb648, 0xb0523a, 6, 2); Rings(x, y + h * .6, z, r + 1.3, 2, 0xffe0a0, 0xe8401a, 2, .35); break;
                 case "hex": Poof(x, y, z, r + .1, h, 0xff8fd0, 0xffd6f0); Motes(x, y, z, r + .3, h, 8, 0xffffff, 0xff8fd0); break;
                 case "fairy": Motes(x, y, z, r + .2, h, 7, 0xffffff, 0xffb3ea, .8); Poof(x, y, z, r * .8, h, 0xffc8ee, 0xffeaf8, 4); break;
                 case "blink": Poof(x, y, z, r, h, 0x8fa8ff, 0xe0e8ff, 6); Motes(x, y, z, r + .2, h, 7, 0xffffff, 0x9fb8ff, 2); if (land) Rings(x, .07, z, r + .8, 1, 0xffffff, 0x9fb8ff, 2, .35); break;

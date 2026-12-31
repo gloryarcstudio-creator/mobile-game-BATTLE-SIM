@@ -11,6 +11,9 @@ Shader "BattleSim/LowPoly"
         _Hair ("Tint of the hair, linear", Vector) = (1, 1, 1, 1)
         _Fade ("Seen through", Range(0, 1)) = 1
         _Pool ("Water: 0 the sea, 1 a pool, 2 lava", Range(0, 2)) = 0
+        [HideInInspector] _Src ("Blend: its own", Float) = 1
+        [HideInInspector] _Dst ("Blend: what is behind", Float) = 0
+        [HideInInspector] _Write ("Hides what is behind", Float) = 1
     }
 
     SubShader
@@ -46,6 +49,8 @@ Shader "BattleSim/LowPoly"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForwardOnly" }
             Cull Off
+            Blend [_Src] [_Dst]
+            ZWrite [_Write]
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex Vert
@@ -80,17 +85,19 @@ Shader "BattleSim/LowPoly"
             #ifdef _FADE_ON
                 clip(_Fade - BsDots(i.clip.xy));
             #endif
-                float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz));
+                float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz)); float seen = 1;
             #ifdef _WATER_ON
                 float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool)), i.world.xyz, v, GetMainLight().direction, _Time.y, _Pool, i.colour.a);
             #else
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
                 if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, GetCameraPositionWS()));
-                float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash);
+                float3 n = normalize(i.normal.xyz);
+                if (i.world.w > 6.5) seen = BsMist(n, i.colour.a, i.world.w, v, i.world.y);
+                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash);
                 if (abs(i.world.w - 3.0) < 0.5) return half4(BsSky(c), 1);
             #endif
-                return half4(BsOut(BsFar(c, i.world.xyz, GetCameraPositionWS())), 1);
+                return half4(BsOut(BsFar(c, i.world.xyz, GetCameraPositionWS())), seen);
             }
             ENDHLSL
         }
@@ -169,6 +176,8 @@ Shader "BattleSim/LowPoly"
         {
             Tags { "LightMode" = "ForwardBase" }
             Cull Off
+            Blend [_Src] [_Dst]
+            ZWrite [_Write]
             CGPROGRAM
             #pragma target 3.0
             #pragma vertex Vert
@@ -207,16 +216,18 @@ Shader "BattleSim/LowPoly"
             #ifdef _FADE_ON
                 clip(_Fade - BsDots(i.pos.xy));
             #endif
-                float3 v = normalize(_WorldSpaceCameraPos - i.world.xyz), l = normalize(_WorldSpaceLightPos0.xyz);
+                float3 v = normalize(_WorldSpaceCameraPos - i.world.xyz), l = normalize(_WorldSpaceLightPos0.xyz); float seen = 1;
             #ifdef _WATER_ON
                 float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool)), i.world.xyz, v, l, _Time.y, _Pool, i.colour.a);
             #else
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
                 if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
-                float3 c = BsLook(a, i.colour.a, i.world.w, normalize(i.normal.xyz), v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash);
+                float3 n = normalize(i.normal.xyz);
+                if (i.world.w > 6.5) seen = BsMist(n, i.colour.a, i.world.w, v, i.world.y);
+                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash);
                 if (abs(i.world.w - 3.0) < 0.5) return fixed4(BsSky(c), 1);
             #endif
-                return fixed4(BsOut(BsFar(c, i.world.xyz, _WorldSpaceCameraPos)), 1);
+                return fixed4(BsOut(BsFar(c, i.world.xyz, _WorldSpaceCameraPos)), seen);
             }
             ENDCG
         }

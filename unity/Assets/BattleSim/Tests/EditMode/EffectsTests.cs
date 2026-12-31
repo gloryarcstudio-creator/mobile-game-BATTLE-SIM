@@ -26,7 +26,7 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 60 * 14 && !(a.Over && a.Time > .1); i++)
                 {
                     a.Tick(); b.Tick(); if (i % 2 == 0) { fx.Step(b, Battle.Step * 2); fx.Draw(3, 12, 20); }
-                    most = Math.Max(most, fx.Count); seen += fx.Count; Assert.That(fx.Shape.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 200), Is.True); Assert.That(fx.Shape.Index.All(k => k < fx.Shape.Count), Is.True); if (i % 2 == 0) tris = Math.Max(tris, fx.Shape.Index.Count / 3);
+                    most = Math.Max(most, fx.Count); seen += fx.Count; foreach (var s in new[] { fx.Shape, fx.Mist }) { Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 200), Is.True); Assert.That(s.Index.All(k => k < s.Count), Is.True); } if (i % 2 == 0) tris = Math.Max(tris, fx.Shape.Triangles + fx.Mist.Triangles);
                 }
                 Assert.That(b.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp)).SequenceEqual(a.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp))), Is.True, "the battle went another way");
             }
@@ -56,13 +56,28 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 1); b.Add(new Placement("brawler", 0, 30, 30)); const double R = 4; b.Flares = new List<Battle.Flare> { new Battle.Flare(n, 0, 0, 0, R, 0, 1.6) }; var fx = new Effects(); double far = 0, before = 0; int parts = 36;
                 for (int i = 0; i < 90; i++)
                 {
-                    fx.Step(b, 1 / 60.0); fx.Draw(3, 8, 12); var s = fx.Shape; Assert.That(s.Triangles, Is.LessThan(5000), n); double now = 0; var round = new HashSet<int>();
-                    for (int v = 0; v < s.Count; v++) { double x = s.Pos[v * 3], z = s.Pos[v * 3 + 2], d = Math.Sqrt(x * x + z * z); if (d < 9) now = Math.Max(now, d); }
-                    for (int v = 0; v < s.Count; v++) { double x = s.Pos[v * 3], z = s.Pos[v * 3 + 2]; if (Math.Sqrt(x * x + z * z) > now * .985) round.Add((int)((Math.Atan2(z, x) + Math.PI) * 5.7)); }
+                    fx.Step(b, 1 / 60.0); fx.Draw(3, 8, 12); Assert.That(fx.Shape.Triangles + fx.Mist.Triangles, Is.LessThan(5000), n); var pos = fx.Shape.Pos.Concat(fx.Mist.Pos).ToArray(); int all = pos.Length / 3; double now = 0; var round = new HashSet<int>();
+                    for (int v = 0; v < all; v++) { double x = pos[v * 3], z = pos[v * 3 + 2], d = Math.Sqrt(x * x + z * z); if (d < 9) now = Math.Max(now, d); }
+                    for (int v = 0; v < all; v++) { double x = pos[v * 3], z = pos[v * 3 + 2]; if (Math.Sqrt(x * x + z * z) > now * .985) round.Add((int)((Math.Atan2(z, x) + Math.PI) * 5.7)); }
                     if (i < 15) { Assert.That(now, Is.GreaterThan(before - .35), n + " runs outwards"); before = now; } far = Math.Max(far, now); if (i >= 14 && i < 29) parts = Math.Min(parts, round.Count);
                 }
-                Assert.That(far, Is.InRange(R * .85, R * 1.6 + .6), n); Assert.That(parts, Is.LessThan(35), n + " breaks up, it is no plain circle"); Assert.That(fx.Shape.Count, Is.EqualTo(0), n + " leaves nothing behind");
+                Assert.That(far, Is.InRange(R * .85, R * 1.6 + .6), n); Assert.That(parts, Is.LessThan(35), n + " breaks up, it is no plain circle"); Assert.That(fx.Shape.Count + fx.Mist.Count, Is.EqualTo(0), n + " leaves nothing behind");
             }
+        }
+
+        /// <summary>Dust is a mesh of its own, laid over the rest: what lies on the ground first, then the puffs, those far off before those near by; a stain is gone at its edge.</summary>
+        [Test]
+        public void DustIsSoftAndLaidFarFirst()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 3, new[] { "bomber", "bomber", "hammer", "catapult" }, new[] { "brute", "heaver", "axer", "axer" }); var fx = new Effects(); int puffs = 0, stains = 0;
+            for (int i = 0; i < 60 * 8 && !(b.Over && b.Time > .1); i++)
+            {
+                b.Tick(); fx.Step(b, Battle.Step); fx.Draw(3, 9, 16); var m = fx.Mist; Assert.That(fx.Shape.Kind.All(k => k < 7)); Assert.That(m.Kind.All(k => k >= 7 && k <= 9)); if (m.Count == 0) continue;
+                int first = m.Kind.FindIndex(k => k != 8); if (first < 0) first = m.Count; Assert.That(m.Kind.LastIndexOf(8), Is.LessThan(first), "stains lie under the puffs"); stains += first; puffs += m.Count - first;
+                for (int k = 0; k < first; k += 61) for (int e = k + 41; e < k + 61; e++) Assert.That(m.Colour[e * 4 + 3], Is.Zero);
+                Assert.That(Enumerable.Range(0, m.Count).All(v => Math.Abs(m.Normal[v * 3] * m.Normal[v * 3] + m.Normal[v * 3 + 1] * m.Normal[v * 3 + 1] + m.Normal[v * 3 + 2] * m.Normal[v * 3 + 2] - 1) < .01));
+            }
+            Assert.That(puffs, Is.GreaterThan(2000)); Assert.That(stains, Is.GreaterThan(500));
         }
 
         /// <summary>One sees who heals whom: green sparks fly from the herbalist's staff to the wounded, and only then the light winds up round him.</summary>

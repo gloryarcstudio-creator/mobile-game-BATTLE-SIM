@@ -7,14 +7,14 @@ namespace BattleSim
     sealed class EffectsView
     {
         public readonly Effects Effects = new Effects();
-        readonly LiveMesh mesh = new LiveMesh("Effects"); bool any;
+        readonly LiveMesh mesh = new LiveMesh("Effects"), mist = new LiveMesh("Dust", soft: true); bool any;
 
         public void Step(Battle b, float dt, Vector3 eye)
         {
-            if (dt > 0) Effects.Step(b, Mathf.Min(dt, .1f)); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); any = true;
+            if (dt > 0) Effects.Step(b, Mathf.Min(dt, .1f)); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); any = true;
         }
 
-        public void Clear() { if (!any) return; any = false; Effects.Clear(); Effects.Shape.Clear(); mesh.Show(Effects.Shape); }
-        public void Destroy() { mesh.Destroy(); any = false; }
+        public void Clear() { if (!any) return; any = false; Effects.Clear(); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); }
+        public void Destroy() { mesh.Destroy(); mist.Destroy(); any = false; }
     }
 }

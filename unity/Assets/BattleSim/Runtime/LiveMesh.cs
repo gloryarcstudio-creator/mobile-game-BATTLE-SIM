@@ -9,16 +9,16 @@ namespace BattleSim
     sealed class LiveMesh
     {
         readonly List<Vector3> pos = new List<Vector3>(), nor = new List<Vector3>(); readonly List<Color32> col = new List<Color32>(); readonly List<Vector2> what = new List<Vector2>();
-        readonly string name; readonly bool solid; Mesh mesh; GameObject body;
-        /// <summary>solid: it casts shadows and catches them.</summary>
-        public LiveMesh(string name, bool solid = false) { this.name = name; this.solid = solid; }
+        readonly string name; readonly bool solid, soft; Mesh mesh; GameObject body;
+        /// <summary>solid: it casts shadows and catches them. soft: seen through, like dust.</summary>
+        public LiveMesh(string name, bool solid = false, bool soft = false) { this.name = name; this.solid = solid; this.soft = soft; }
 
         public void Show(Shape s)
         {
             if (body == null)
             {
                 mesh = new Mesh { name = name }; mesh.MarkDynamic(); body = new GameObject(name); body.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = body.AddComponent<MeshRenderer>(); r.sharedMaterial = Materials.Body(); r.shadowCastingMode = solid ? ShadowCastingMode.On : ShadowCastingMode.Off; r.receiveShadows = solid;
+                var r = body.AddComponent<MeshRenderer>(); r.sharedMaterial = soft ? Materials.Dust() : Materials.Body(); r.shadowCastingMode = solid ? ShadowCastingMode.On : ShadowCastingMode.Off; r.receiveShadows = solid || soft;
             }
             bool was = pos.Count > 0; pos.Clear(); nor.Clear(); col.Clear(); what.Clear(); if (was) mesh.Clear(); if (s.Count == 0) return;
             for (int i = 0; i < s.Count; i++)

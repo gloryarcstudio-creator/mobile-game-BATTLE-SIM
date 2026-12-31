@@ -53,6 +53,15 @@ namespace BattleSim
             return bodies[key] = m;
         }
 
+        static Material dust;
+        /// <summary>Dust and smoke: laid over what is behind them, drawn after all that is solid.</summary>
+        public static Material Dust()
+        {
+            if (dust != null) return dust; dust = new Material(LowPoly);
+            if (dust.HasProperty("_Write")) { dust.SetFloat("_Src", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); dust.SetFloat("_Dst", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); dust.SetFloat("_Write", 0); dust.SetOverrideTag("RenderType", "Transparent"); dust.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent; }
+            return dust;
+        }
+
         public enum Wet { Sea, Pool, Lava }
         static readonly Dictionary<(Color, int), Material> waters = new Dictionary<(Color, int), Material>();
         /// <summary>Moving water in this colour: the sea with foam at the shores (see Shores), a pool, calmer and without it, or molten rock.</summary>

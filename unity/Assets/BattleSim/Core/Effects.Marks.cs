@@ -28,9 +28,9 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = r * R(.7, 1.9); Put(Form.Clod, x + Math.Cos(a) * r * .2, .15, z + Math.Sin(a) * r * .2, Math.Cos(a) * v, R(3, 6.4), Math.Sin(a) * v, R(.9, 1.6), size * R(.55, 1.2), size * .7, Look.Times(col, R(.8, 1.1)), Look.Times(col, .85), 13, .5, 0, R(0, 6.283)); }
         }
         /// <summary>Smoke or dust that rolls out and climbs.</summary>
-        void Billow(double x, double y, double z, int n, double r, int from, int to, double up, double life)
+        void Billow(double x, double y, double z, int n, double r, int from, int to, double up, double life, int kind = 0)
         {
-            for (int i = 0; i < n; i++) { double a = i * 6.283 / n + R(-.4, .4), v = r * R(.7, 1.5); Put(Form.Cloud, x + Math.Cos(a) * r * .22, y + R(.05, .3), z + Math.Sin(a) * r * .22, Math.Cos(a) * v, up * R(.5, 1.2), Math.Sin(a) * v, life * R(.7, 1.15), r * R(.1, .16), r * R(.24, .36), from, to, -.35, 2.6, 0, R(0, 6.283)); }
+            for (int i = 0; i < n; i++) { double a = i * 6.283 / n + R(-.4, .4), v = r * R(.7, 1.5); Put(Form.Cloud, x + Math.Cos(a) * r * .22, y + R(.05, .3), z + Math.Sin(a) * r * .22, Math.Cos(a) * v, up * R(.5, 1.2), Math.Sin(a) * v, life * R(.7, 1.15), r * R(.1, .16), r * R(.24, .36), from, to, -.35, 2.6, kind, R(0, 6.283)); }
         }
 
         void Wear(double dt)
@@ -45,8 +45,8 @@ namespace BattleSim.Core
                 double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
                 switch (m.What)
                 {
-                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Blot(s, m, m.R * k, lie, Look.Times(earth, .5), Look.Times(earth, .78), .16); Rim(s, m, m.R * k, earth); } break;
-                    case Trace.Scorch: Blot(s, m, m.R * k, lie, 0x40342a, Look.Mix(Dust, 0x5a4a38, .62), .26); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
+                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Stain(m, m.R * 1.12, lie, Look.Times(earth, .5), Look.Times(earth, .8), .9 * k); Rim(s, m, m.R * k, earth); } break;
+                    case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
                     case Trace.Frost: Blot(s, m, m.R * k, lie, 0xf4fcff, 0xc4e8f8, .5); break;
                     case Trace.Cracks: Rifts(s, m, m.R * grow, left, lie, Look.Times(Dust, .42)); break;
                     case Trace.Arrow:
@@ -64,6 +64,13 @@ namespace BattleSim.Core
             const int n = 18; int mid = s.Vertex(m.X, y, m.Z, 0, 1, 0, dark, 1, kind), at = s.Count;
             for (int ring = 0; ring < 2; ring++) for (int i = 0; i < n; i++) { double a = m.Turn + i * 2 * Math.PI / n, f = ring == 0 ? .56 + .1 * Rough(m.Seed, i + 40) : 1 - ragged * (i % 2 == 0 ? .75 + .25 * Rough(m.Seed, i) : .35 * Rough(m.Seed, i)); s.Vertex(m.X + Math.Cos(a) * r * f, y, m.Z + Math.Sin(a) * r * f, 0, 1, 0, ring == 0 ? Look.Mix(dark, pale, .3) : pale, 1, kind); }
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); s.Tri(at + i, at + j, at + n + i); s.Tri(at + j, at + n + j, at + n + i); }
+        }
+        /// <summary>Burnt or broken earth: thick in the middle, gone at its uneven edge (kind 8 of Mist: it lies flat, so nothing but its own thickness thins it).</summary>
+        void Stain(Mark m, double r, double y, int dark, int pale, double thick)
+        {
+            const int n = 20; var s = Mist; int mid = s.Vertex(m.X, y, m.Z, 0, 1, 0, dark, thick, 8), at = s.Count;
+            for (int ring = 0; ring < 3; ring++) for (int i = 0; i < n; i++) { double a = m.Turn + i * 2 * Math.PI / n, f = (ring == 0 ? .42 : ring == 1 ? .74 : 1.05) + (.05 + .07 * ring) * (2 * Rough(m.Seed, i + (ring == 2 ? 0 : 40)) - 1); s.Vertex(m.X + Math.Cos(a) * r * f, y, m.Z + Math.Sin(a) * r * f, 0, 1, 0, ring == 0 ? Look.Mix(dark, pale, .35) : pale, ring == 0 ? thick * .92 : ring == 1 ? thick * (.4 + .3 * Rough(m.Seed, i + 80)) : 0, 8); }
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); for (int k = 0; k < 2 * n; k += n) { s.Tri(at + k + i, at + k + j, at + k + n + i); s.Tri(at + k + j, at + k + n + j, at + k + n + i); } }
         }
         /// <summary>The lip of a crater: a low wall of earth, uneven all the way round.</summary>
         static void Rim(Shape s, Mark m, double r, int col)

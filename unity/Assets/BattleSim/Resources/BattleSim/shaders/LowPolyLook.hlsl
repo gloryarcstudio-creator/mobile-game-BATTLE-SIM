@@ -100,6 +100,13 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     return c * (1 + flash * 0.55) + float3(0.2, 0.18, 0.13) * flash; // brighter, but of his own colour
 }
 
+// dust and smoke (kind 7): how much of a puff is seen here. It thins out towards its edges and where it meets the ground, so no corner shows; its far side is left out. Kind 8, a stain on the ground, is as thick as it says; 9 is fire within the smoke. Its light comes from above, whichever way it faces.
+float BsMist(inout float3 n, inout float thick, inout float kind, float3 v, float high)
+{
+    float seen = thick * lerp(smoothstep(0.02, 0.8, dot(n, v)) * saturate(abs(high) * 7.0 + 0.15), 1.0, step(7.5, kind) * step(kind, 8.5));
+    n = normalize(n + float3(0, 0.75, 0)); thick = 0.94; kind = 2.0 * step(8.5, kind); return seen;
+}
+
 float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHaze.rgb), saturate((distance(world, eye) - _BsSpan.x) * _BsSpan.y)); }
 
 float BsRipple(float2 p, float t) { return sin(p.x * 0.8 + t * 0.9 + sin(p.y * 0.5 + t * 0.3) * 1.6) * 0.5 + sin(p.y * 1.1 - t * 0.7 + sin(p.x * 0.6 - t * 0.4) * 1.4) * 0.5; }

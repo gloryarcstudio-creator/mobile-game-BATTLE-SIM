@@ -25,11 +25,13 @@ namespace BattleSim.Core
         public int Count => bits.Count;
         /// <summary>All of them as one mesh, after Draw.</summary>
         public readonly Shape Shape = new Shape();
+        /// <summary>Dust and smoke, seen through and soft at the edges (kind 7), burnt earth (8), fire within the smoke (9): a second mesh, drawn last, the farthest puff first. A corner's fourth number is how thick it is there.</summary>
+        public readonly Shape Mist = new Shape();
 
         double jolt, flame, cloud; readonly List<Bit> bits = new List<Bit>(Most); readonly Dictionary<Fighter, Seen> seen = new Dictionary<Fighter, Seen>(); readonly List<Arrow> flying = new List<Arrow>(); readonly Random rnd = new Random(5);
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
 
-        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Shape.Clear(); jolt = 0; }
+        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Shape.Clear(); Mist.Clear(); jolt = 0; }
 
         /// <summary>What is thrown now is seen only after so many seconds.</summary>
         double wait;
@@ -59,7 +61,7 @@ namespace BattleSim.Core
             Put(Form.Ring, x, .06, z, 0, 0, 0, .32, r * .3, r * 1.15, Look.Mix(Dust, 0xffffff, .25), Dust);
             if (fire) { Put(Form.Star, x, y + .5, z, 0, 0, 0, .14, r * .9, r * 1.4, 0xfff2b0, 0xffc040, kind: 2, turn: R(0, 1)); for (int i = 0; i < 9; i++) { double a = R(0, 6.283), v = r * R(.8, 2.1); Tongue(x, y + .2, z, Math.Cos(a) * v, R(1.2, 3.4), Math.Sin(a) * v, R(.28, .55), r * R(.13, .21), r * .09, hot, 0xe0401a, -.6, 3); } }
             bool land = y < .5; if (land) { Leave(fire ? Trace.Scorch : Trace.Crater, x, z, r * (fire ? .68 : .52), fire ? 7 : 6, R(0, 6.283)); Clods(x, z, fire ? 6 : 10, r, .1 + .035 * r, Look.Mix(Dust, 0x5a4028, fire ? .75 : .6)); }
-            int smoke = Look.Mix(cold, 0x8a7458, fire ? .1 : .22); Billow(x, y, z, fire ? 5 : 6, r, smoke, Look.Mix(cold, 0xffffff, .25), .7, .9); if (fire) Billow(x, y + r * .35, z, 3, r * .75, 0x6a605a, 0xb0a8a0, 2.6, 1.35); // the smoke climbs, the dust rolls out
+            int smoke = Look.Mix(cold, 0x8a7458, fire ? .1 : .22); if (fire) Billow(x, y, z, 6, r * .95, Look.Mix(hot, 0xffe890, .35), Look.Mix(cold, 0x4a403c, .8), .9, .75, 2); else Billow(x, y, z, 6, r, smoke, Look.Mix(cold, 0xffffff, .25), .7, .9); if (fire) Billow(x, y + r * .35, z, 3, r * .75, 0x6a605a, 0xb0a8a0, 2.6, 1.35); // the smoke climbs, the dust rolls out
             jolt = Math.Max(jolt, Math.Min(1, .25 + r * .14));
         }
         void Splash(double x, double z)
@@ -191,7 +193,7 @@ namespace BattleSim.Core
         /// <summary>Puts them all into Shape, stars and crosses turned to the eye.</summary>
         public void Draw(double ex, double ey, double ez)
         {
-            var s = Shape; s.Clear(); int fine = 0; Traces(s);
+            var s = Shape; s.Clear(); Mist.Clear(); puffs.Clear(); int fine = 0; Traces(s);
             foreach (var q in bits)
             {
                 if (q.Age < 0) continue; double k = q.Age / q.Life, ease = 1 - (1 - k) * (1 - k), size = q.S0 + (q.S1 - q.S0) * ease; int col = Look.Mix(q.C0, q.C1, k);
@@ -204,15 +206,15 @@ namespace BattleSim.Core
                         }
                     case Form.Cloud:
                         {
-                            double r = size * Math.Min(1, (1 - k) * 2.2), dx = ex - q.X, dy = ey - q.Y, dz = ez - q.Z; int kind = (int)(q.Turn * 7) % clouds.Length; if (r < .01) break; bool near = r * r > 1.2e-3 * (dx * dx + dy * dy + dz * dz) && fine < Round - 3;
-                            if (near) fine += 4; Cloud(s, near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, q.X, q.Y, q.Z, r, q.Turn, col); break;
+                            double r = size * Math.Min(1.3, .7 + k * 4), dx = ex - q.X, dy = ey - q.Y, dz = ez - q.Z; int kind = (int)(Math.Abs(q.Turn) * 7) % clouds.Length; if (q.Kind == 2) col = Look.Mix(q.C0, q.C1, Math.Min(1, k * 1.6)); if (r < .01) break; bool near = r * r > 1.2e-3 * (dx * dx + dy * dy + dz * dz) && fine < Round - 3;
+                            if (near) fine += 4; Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, q.X, q.Y, q.Z, r, q.Turn + k * .5, col, .9 * Math.Min(1, (1 - k) * 1.7), dx * dx + dy * dy + dz * dz, q.Kind == 2 ? 9 : 7); break;
                         }
                     case Form.Thrust: { double t = Math.Min(1, .7 + k * 1.6), back = Math.Max(0, k * 1.5 - .5), a = q.S0 * back, b = q.S0 * t, sx = Math.Sin(q.Turn), sz = Math.Cos(q.Turn), h = (b - a) * .5; if (h > .02) for (int i = -1; i <= 1; i++) { double o = i * q.S1 * 2.6, c = i == 0 ? 1 : .7; Dart(s, q.X + sx * (a + h * (i == 0 ? 1 : .8)) + sz * o, q.Y - i * i * .05, q.Z + sz * (a + h * (i == 0 ? 1 : .8)) - sx * o, sx, 0, sz, h * c, q.S1 * c * (1 - k * .6), col, q.Kind); } break; }
                     case Form.Ribbon: Ribbons(s, q, k, col); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
                     case Form.Chip: { double l = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, w = size * Math.Min(1, (1 - k) * 2.2); Dart(s, q.X, q.Y, q.Z, q.VX / l, q.VY / l, q.VZ / l, w * (q.Kind == 2 ? 1.9 : 1), w * (q.Kind == 2 ? .32 : .6), col, q.Kind); break; }
-                    case Form.Ring: Ring(s, q, k, size, (q.Kind == 2 || q.Arc != 0 ? Math.Min(.32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col); break;
+                    case Form.Ring: Ring(s, ex, ey, ez, q, k, size, (q.Kind == 2 || q.Arc != 0 ? Math.Min(.32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col); break;
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it
@@ -224,6 +226,7 @@ namespace BattleSim.Core
                         }
                 }
             }
+            Mists();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
@@ -256,13 +259,22 @@ namespace BattleSim.Core
                 if (nx * a[0] + ny * a[1] + nz * a[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
                 foreach (var q in new[] { a, b, c }) { q[3] += nx; q[4] += ny; q[5] += nz; }
             }
-            foreach (var q in o) { double l = Math.Sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]) + 1e-9, x = q[3] / l, y = q[4] / l + .95, z = q[5] / l, k = Math.Sqrt(x * x + y * y + z * z); q[3] = x / k; q[4] = y / k; q[5] = z / k; }
+            foreach (var q in o) { double l = Math.Sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]) + 1e-9, x = q[3] / l, y = q[4] / l, z = q[5] / l; q[3] = x; q[4] = y; q[5] = z; }
             return o;
         }
-        static void Cloud(Shape s, double[][] form, int[] faces, double x, double y, double z, double r, double turn, int col)
+        struct Haze { public double[][] Form; public int[] Faces; public double X, Y, Z, R, Turn, Thick, Far; public int Col, Kind; }
+        readonly List<Haze> puffs = new List<Haze>(); static readonly Comparison<Haze> farFirst = (a, b) => b.Far.CompareTo(a.Far);
+        /// <summary>Notes one puff; Mists draws them when all are known. thick: 0 to 1, far: how far from the eye, squared.</summary>
+        void Cloud(double[][] form, int[] faces, double x, double y, double z, double r, double turn, int col, double thick, double far, int kind = 7) => puffs.Add(new Haze { Form = form, Faces = faces, X = x, Y = y, Z = z, R = r, Turn = turn, Col = col, Thick = thick, Far = far, Kind = kind });
+        void Mists()
         {
-            int at = s.Count; double c = Math.Cos(turn), e = Math.Sin(turn); foreach (var v in form) s.Vertex(x + (v[0] * c + v[2] * e) * r, y + v[1] * r * .85, z + (v[2] * c - v[0] * e) * r, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, col, Math.Max(.86, Math.Min(1, .94 + v[1] * .15)));
-            for (int i = 0; i < faces.Length; i += 3) s.Tri(at + faces[i], at + faces[i + 1], at + faces[i + 2]);
+            puffs.Sort(farFirst); var s = Mist;
+            foreach (var q in puffs)
+            {
+                int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
+                for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
+            }
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);
         static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces, bool soft = false)
@@ -277,7 +289,7 @@ namespace BattleSim.Core
             for (int i = 0; i < 4; i++) { int j = m + (i + 1) % 4; s.Tri(a, m + i, j); s.Tri(b, j, m + i); }
         }
         /// <summary>A wave that runs outwards. Light and sound (Kind 2, or Arc given): crescents that turn as they go, -Arc of them (three if not said); with Arc above 0 they tremble, so many lobes to each. Dust (Kind 0): a bank of small clouds that rolls out and melts, the smaller ones first.</summary>
-        void Ring(Shape s, Bit q, double k, double r, double w, int col)
+        void Ring(Shape s, double ex, double ey, double ez, Bit q, double k, double r, double w, int col)
         {
             double own = q.X * 7 + q.Z * 5 + q.S1;
             if (q.Kind == 2 || q.Arc != 0)
@@ -289,8 +301,8 @@ namespace BattleSim.Core
             int heaps = (int)Math.Min(12, 5 + r * 2.2); w = Math.Min(w, .8); col = Look.Mix(col, Dust, .5);
             for (int i = 0; i < heaps; i++)
             {
-                double size = Sketch.H(i, (int)(own * 3)), a = (i + .6 * (size - .5)) * 2 * Math.PI / heaps + own, left = Math.Max(0, Math.Min(1, (size - k * 1.2 + .45) * 2.2)), g = (w * (.5 + .45 * size) + .03) * left, d = Math.Max(0, r - w * .5); if (g < .015) continue;
-                Cloud(s, clouds[i % clouds.Length], smoothFaces, q.X + Math.Cos(a) * d, q.Y + g * .3, q.Z + Math.Sin(a) * d, g, own * 3 + i * 2.1 + k * 2, col);
+                double size = Sketch.H(i, (int)(own * 3)), a = (i + .6 * (size - .5)) * 2 * Math.PI / heaps + own, left = Math.Max(0, Math.Min(1, (size - k * 1.2 + .45) * 2.2)), g = (w * (.6 + .5 * size) + .03) * (.6 + .4 * left), d = Math.Max(0, r - w * .5); if (g < .015 || left < .03) continue;
+                double X = q.X + Math.Cos(a) * d, Y = q.Y + g * .3, Z = q.Z + Math.Sin(a) * d; Cloud(clouds[i % clouds.Length], smoothFaces, X, Y, Z, g, own * 3 + i * 2.1 + k * 2, col, .85 * left, (ex - X) * (ex - X) + (ey - Y) * (ey - Y) + (ez - Z) * (ez - Z));
             }
         }
         /// <summary>A tongue of fire on its way: bright at the foot, red at the tip, the tip swaying and leaning the way it flies.</summary>

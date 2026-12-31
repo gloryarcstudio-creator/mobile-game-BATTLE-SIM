@@ -8,7 +8,7 @@ using System.Reflection;
 
 namespace UnityEngine.Rendering
 {
-    public enum IndexFormat { UInt16, UInt32 } public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly } public enum LightProbeUsage { Off } public enum ReflectionProbeUsage { Off }
+    public enum IndexFormat { UInt16, UInt32 } public enum BlendMode { Zero, One, SrcAlpha = 5, OneMinusSrcAlpha = 10 } public enum RenderQueue { Transparent = 3000 } public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly } public enum LightProbeUsage { Off } public enum ReflectionProbeUsage { Off }
 }
 namespace UnityEngine
 {
