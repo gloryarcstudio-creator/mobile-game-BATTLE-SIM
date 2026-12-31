@@ -390,7 +390,11 @@ namespace BattleSim.Core
                     if (sp > 0) { Arm(armL, elbL, -.5 - 2.2 * sp, .1); Arm(armR, elbR, -.5 - 2.2 * sp, .1); body.RX -= (float)(.2 * sp); }
                     else { bool alt = blow % 2 == 0; Arm(armR, elbR, -.9 - (alt ? .6 * z : 0), 1.1 * (alt ? 1 - z : 1)); Arm(armL, elbL, -.9 - (alt ? 0 : .6 * z), 1.1 * (alt ? 1 : 1 - z)); body.RY += (float)((alt ? -.5 : .5) * z); }
                     break;
-                case "skater": body.RX = (float)(.12 + .25 * m); legL.RX = legR.RX = (float)(.15 * m); legL.RZ = (float)(-.06 - Math.Max(0, sw) * .6); legR.RZ = (float)(.06 + Math.Max(0, -sw) * .6); kneeL.RX = (float)(.3 * m); kneeR.RX = (float)(.3 * m); Footed(body.RX * (1 - .6 * m), 0); Strike(dt, sw, -.3); Arm(armL, elbL, -.2 - sw * .8, .4); break;
+                case "skater": // he stoops over bent knees with his blades flat on the ground; one leg glides while the other pushes off to the side and back, and he leans over the one that glides
+                {
+                    double pl = Math.Max(0, sw), pr = Math.Max(0, -sw), low = .5 * m, roll = .16 * sw; body.RX = (float)(.1 + .34 * m); body.RZ = (float)roll; legL.RX = legR.RX = legL.RZ = legR.RZ = 0; Footed(body.RX, roll); legL.RZ += (float)(-.06 - pl * .55); legR.RZ += (float)(.06 + pr * .55);
+                    legL.RX += (float)(-low + pl * 1.05); kneeL.RX = (float)(low - pl * .55); legR.RX += (float)(-low + pr * 1.05); kneeR.RX = (float)(low - pr * .55); head.RX -= (float)(.2 * m); Strike(dt, sw * .5, -.3); Arm(armL, elbL, -.2 - sw * .9, .5); break;
+                }
                 case "gustlash": case "zarnica": case "cloudmaid": case "storm":
                 {
                     double fl = f != null ? Sin(wing += dt * (k == "gustlash" ? 15 : k == "storm" ? 11 : 9)) * .4 : Sin(wing += dt * 2) * .12, p = Math.Max(z, sp);
