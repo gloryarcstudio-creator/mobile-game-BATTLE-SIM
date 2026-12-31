@@ -108,6 +108,24 @@ namespace BattleSim.Core
             for (int j = 0; j < 3; j++) { double k = Frac(now * .9 + j / 3.0), a = j * 2.4 + Own(u) * 6; Put("xball", px + Math.Cos(a) * .4 * k, y + .12 + .5 * k - 1.5 * k * k , pz + Math.Sin(a) * .4 * k, now * 9 + j, now * 7 + j, 0, .08, .08, .02, Gold); }
         }
 
+        /// <summary>A small skull turned to the eye.</summary>
+        void Skull(double x, double y, double z, double yaw, double r)
+        {
+            double c = Math.Cos(yaw), s = Math.Sin(yaw); (double x, double y, double z) At(double side, double up, double front) => (x + (c * side + s * front) * r, y + up * r, z + (-s * side + c * front) * r); const int bone = 0xe9e2f2, dark = 0x3a1c52;
+            Put("xball", x, y, z, yaw, 0, 0, r, r * .92, r * .95, bone, true); var jaw = At(0, -.82, .22); Light.Box(jaw.x, jaw.y, jaw.z, r * 1.05, r * .62, r * .95, bone, yaw);
+            for (int i = -1; i < 2; i += 2) { var e = At(i * .4, -.08, .84); Put("xball", e.x, e.y, e.z, yaw, 0, i * .35, r * .27, r * .31, r * .16, dark, true); var k = At(i * .4, -.08, .99); Effects.Ball(Light, k.x, k.y, k.z, r * .08, 0xd08cff, 2); }
+            var n = At(0, -.42, .92); Put("xball", n.x, n.y, n.z, yaw, 0, 0, r * .1, r * .15, r * .08, dark, true); for (int i = -1; i < 2; i++) { var t = At(i * .27, -.92, .71); Light.Box(t.x, t.y, t.z, r * .07, r * .42, r * .04, dark, yaw); }
+        }
+        /// <summary>A speech bubble crossed out: he can say no spell.</summary>
+        void Hush(double x, double y, double z, double yaw)
+        {
+            double c = Math.Cos(yaw), s = Math.Sin(yaw); void Pane(double front, double w, double h, int rgb)
+            {
+                const int n = 20; int at = Light.Vertex(x + s * front, y, z + c * front, s, 0, c, rgb, 1, 2); for (int i = 0; i < n; i++) { double a = i * Tau / n, u = Math.Cos(a), v = Math.Sin(a); u = Math.Sign(u) * Math.Pow(Math.Abs(u), .6) * w; v = Math.Sign(v) * Math.Pow(Math.Abs(v), .6) * h; Light.Vertex(x + c * u + s * front, y + v, z - s * u + c * front, s, 0, c, rgb, 1, 2); } for (int i = 0; i < n; i++) Light.Tri(at, at + 1 + i, at + 1 + (i + 1) % n);
+                int b0 = Light.Vertex(x + c * -w * .1 + s * front, y - h * .8, z - s * -w * .1 + c * front, s, 0, c, rgb, 1, 2), b1 = Light.Vertex(x + c * w * .45 + s * front, y - h * .8, z - s * w * .45 + c * front, s, 0, c, rgb, 1, 2), b2 = Light.Vertex(x + c * -w * .12 + s * front, y - h - w * .42, z - s * -w * .12 + c * front, s, 0, c, rgb, 1, 2); Light.Tri(b0, b2, b1);
+            }
+            Pane(0, .34, .235, 0x6a55b0); Pane(.012, .3, .195, 0xf1ecff); for (int i = -1; i < 2; i += 2) Light.Box(x + s * .035, y, z + c * .035, .36, .062, .02, 0xe0475a, yaw, 0, i * .55, kind: 2);
+        }
         /// <summary>A leaf folded along its middle, growing from (x, y, z) along (dx, dy, dz).</summary>
         void Leaf(double x, double y, double z, double dx, double dy, double dz, double s, int rgb)
         {
