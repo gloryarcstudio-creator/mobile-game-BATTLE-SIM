@@ -476,6 +476,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A green fire keeps the dead going: it flickers, flares before a blow and goes out with them; a skeleton's skull jumps on its neck when he is struck and comes back to its place; the ghost's veil and the reaper's hood swing.</summary>
+        [Test]
+        public void TheFireOfTheDeadGoesOut()
+        {
+            foreach (var k in new[] { "skeleton", "bones", "necro", "blackknight", "ghost", "reaper", "plague" })
+            {
+                var m = models[k]; int s = m.Find("soul"), h = m.Find("headB"), v = m.Find("hair0"); bool fire = k != "ghost" && k != "reaper" && k != "plague", skull = k == "skeleton" || k == "bones"; Assert.That(s > 0, Is.EqualTo(fire), k); Assert.That(v > 0, Is.EqualTo(k == "ghost" || k == "reaper" || k == "skeleton"), k);
+                if (!fire) continue;
+                var b = new Battle(data, 7); b.Add(new Placement(k == "bones" ? "skeleton" : k, 0, 0, 12)); b.Add(new Placement("shield", 0, 4, 10)); b.Add(new Placement("shield", 1, 0, -10)); b.Tick(); var f = b.Fighters.First(u => u.Team == 0 && u.Def.Id != "shield"); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = 0, was = 0, step = 0, up = 0, y0 = mo.Bones[h].Y;
+                var calm = new FighterMotion(m, k, 3); calm.Step(null, 1 / 60.0); y0 = calm.Bones[h].Y;
+                for (int i = 0; i < 700 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[s].SY; if (i > 30) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); up = Math.Max(up, mo.Bones[h].Y - y0); }
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step);
+                TestContext.WriteLine($"{k}: fire {lo:0.00} to {hi:0.00}, {step:0.000} a frame, out at {mo.Bones[s].SY:0.000}, skull up {up:0.000}"); Assert.That(lo, Is.InRange(.6, 1), k); Assert.That(hi, Is.InRange(1.2, 1.9), k); Assert.That(step, Is.LessThan(.35), k); Assert.That(mo.Bones[s].SY, Is.LessThan(.02), k);
+                if (skull) Assert.That(up, Is.InRange(.04, .3), k);
+            }
+        }
+
         /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch, the brawler's scarf, the healer's plait and kerchiefs too.</summary>
         [Test]
         public void OrcsSetTheirJawsAndPlaitsSwing()
