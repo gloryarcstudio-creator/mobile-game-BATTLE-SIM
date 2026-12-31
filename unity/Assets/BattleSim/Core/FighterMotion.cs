@@ -310,6 +310,7 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
+            if (k == "bear") Bear(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }
 

@@ -15,6 +15,7 @@ namespace BattleSim.Core
             if (rig == "human")
             {
                 if (k == "bomber" || k == "hammer" || k == "banner") return;
+                if (k == "bear" && Fours > .3) { head.RX -= (float)((.42 + .05 * shake) * q); return; } // he roars as he runs, on all fours
                 armR.RX = Toward(armR.RX, -2.75 + .16 * shake, q); armR.RY = Toward(armR.RY, 0, q); armR.RZ = Toward(armR.RZ, .18, q); elbR.RX = Toward(elbR.RX, -.22 - .12 * shake, q); body.RY += (float)(.14 * q); head.RX -= (float)(.14 * q); if (wriR != none) Point(.18 + .14 * shake, q); // the blade to the sky
             }
             else if (rig != "engine") { headP.RX -= (float)((.3 + .06 * shake) * q); headP.RZ += (float)(.08 * Sin(t * 11) * q); }
