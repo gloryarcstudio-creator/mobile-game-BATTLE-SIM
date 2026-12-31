@@ -45,7 +45,7 @@ namespace BattleSim.Core
                 case "sand": skins = Sunny; hairs = Locks; break;
             }
             if (type == "hound") skins = Coats; else if (Beasts.Contains(type)) skins = null;
-            if (skins != null) Towards(k.Skin, model, 4, skins[(int)(a * skins.Length)], .24 * (c - .5)); else Stir(k.Skin, a, b, race == "undead" || race == "paper" || race == "gear" ? .5 : 1);
+            if (skins != null) Towards(k.Skin, model, 4, skins[(int)(a * skins.Length)], .24 * (c - .5)); else Stir(k.Skin, a, b, race == "giant" || race == "undead" || race == "paper" || race == "gear" ? .5 : 1);
             if (hairs != null) Towards(k.Hair, model, 5, hairs[(int)(b * hairs.Length)], .5 * (d - .5)); else Stir(k.Hair, c, d, 1.5);
             return k;
         }

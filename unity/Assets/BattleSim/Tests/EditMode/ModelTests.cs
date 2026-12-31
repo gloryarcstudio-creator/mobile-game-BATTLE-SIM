@@ -495,6 +495,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Giants differ in skin, their ears listen, and four of them carry a paunch that breathes, sags at every step and never flies about.</summary>
+        [Test]
+        public void GiantsCarryTheirPaunches()
+        {
+            foreach (var k in new[] { "troll", "hurler", "bouncer", "avenger" })
+            {
+                var m = models[k]; int p = m.Find("belly"); Assert.That(p > 0 && m.Find("earL") > 0 && m.Find("earR") > 0, Is.True, k); var calm = new FighterMotion(m, k, 3); double lo = 9, hi = -9;
+                for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); double q = calm.Bones[p].SZ; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                Assert.That(hi - lo, Is.InRange(.06, .2), k + " breathes");
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -12)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double y0 = 9, y1 = -9, was = double.NaN, step = 0;
+                for (int i = 0; i < 480 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[p].Y; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; y0 = Math.Min(y0, q); y1 = Math.Max(y1, q); }
+                TestContext.WriteLine($"{k}: breath {hi - lo:0.000}, sags {y1 - y0:0.000}, {step:0.000} a frame"); Assert.That(y1 - y0, Is.InRange(.02, .12), k); Assert.That(step, Is.LessThan(.03), k);
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
