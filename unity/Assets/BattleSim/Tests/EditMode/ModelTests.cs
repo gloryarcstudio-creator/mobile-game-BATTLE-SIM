@@ -441,6 +441,20 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The sky folk's wings are half folded while they wait and open in battle; the long feathers trail behind the stroke, smoothly.</summary>
+        [Test]
+        public void WingsOfFeathersOpenAndTrail()
+        {
+            foreach (var k in new[] { "storm", "gustlash", "cloudmaid", "zarnica" })
+            {
+                var m = models[k]; int r = m.Find("quillR"), l = m.Find("quillL"), arm = m.Find("maul"); Assert.That(r > 0 && l > 0 && m.Find("crest") > 0, Is.True, k); var calm = new FighterMotion(m, k, 3); double rest = 0;
+                for (int i = 0; i < 300; i++) { calm.Step(null, 1 / 60.0); rest += calm.Bones[arm].RY / 300; Assert.That(calm.Bones[l].RZ + calm.Bones[r].RZ, Is.EqualTo(0).Within(1e-4), k); }
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("brawler", 1, 0, -12)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0, turned = 0;
+                for (int i = 0; i < 300 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[r].RZ; if (i > 60) { step = Math.Max(step, Math.Abs(q - was)); lo = Math.Min(lo, q); hi = Math.Max(hi, q); turned = mo.Bones[arm].RY; } was = q; }
+                TestContext.WriteLine($"{k}: folded back by {rest:0.00}, in battle {turned:0.00}; feathers {lo:0.00} to {hi:0.00}, {step:0.000} a frame"); Assert.That(rest - turned, Is.InRange(.35, .75), k); Assert.That(hi - lo, Is.InRange(.15, 1.4), k); Assert.That(step, Is.LessThan(.25), k);
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
