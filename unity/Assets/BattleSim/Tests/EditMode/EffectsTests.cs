@@ -64,5 +64,49 @@ namespace BattleSim.Tests
                 Assert.That(far, Is.InRange(R * .85, R * 1.6 + .6), n); Assert.That(parts, Is.LessThan(35), n + " breaks up, it is no plain circle"); Assert.That(fx.Shape.Count, Is.EqualTo(0), n + " leaves nothing behind");
             }
         }
+
+        /// <summary>One sees who heals whom: green sparks fly from the herbalist's staff to the wounded, and only then the light winds up round him.</summary>
+        [Test]
+        public void HealingFliesFromTheHealer()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 3); b.Add(new Placement("healer", 0, 0, 14)); b.Add(new Placement("shield", 0, 0, 12)); b.Add(new Placement("catapult", 1, 0, -22)); b.Tick();
+            var by = b.Fighters.First(f => f.Def.Kind == "heal"); var hurt = b.Fighters.First(f => f.Def.Id == "shield"); hurt.Hp *= .4; var fx = new Effects(); fx.Step(b, Battle.Step); double sent = -1, flew = -1, wound = -1;
+            for (int i = 0; i < 400 && wound < 0; i++)
+            {
+                double hp = hurt.Hp; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); if (hurt.Hp > hp && sent < 0) sent = b.Time; var s = fx.Shape; double gap = Math.Sqrt((hurt.X - by.X) * (hurt.X - by.X) + (hurt.Z - by.Z) * (hurt.Z - by.Z)); if (sent < 0) continue; Assert.That(gap, Is.GreaterThan(1.2));
+                for (int v = 0; v < s.Count; v++) { double dx = s.Pos[v * 3] - by.X, dz = s.Pos[v * 3 + 2] - by.Z, t = (dx * (hurt.X - by.X) + dz * (hurt.Z - by.Z)) / gap / gap; if (s.Kind[v] != 2) continue; if (t > .55 && t < .7 && s.Pos[v * 3 + 1] > 1.2 && flew < 0) flew = b.Time; if (t > .8 && s.Pos[v * 3 + 1] < .4 && wound < 0) wound = b.Time; }
+            }
+            int again = 0; bool lit = false; for (int i = 0; i < 360; i++) { hurt.Hp = Math.Min(hurt.Hp, hurt.MaxHp * .5); b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); var s = fx.Shape; bool green = Enumerable.Range(0, s.Count).Any(v => s.Kind[v] == 2 && s.Colour[v * 4 + 1] > 215 && s.Colour[v * 4] < 150 && s.Pos[v * 3 + 1] < .4); if (green && !lit) again++; lit = green; }
+            Assert.That(again, Is.GreaterThan(1), "each time she heals, not only the first");
+            TestContext.WriteLine($"sent {sent:0.00}, over half way {flew:0.00}, round him {wound:0.00}"); Assert.That(flew - sent, Is.InRange(.1, .6)); Assert.That(wound, Is.GreaterThan(flew));
+        }
+
+        [Test]
+        public void HelpersShowWhomTheyHelp()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
+            // the furthest any light lies from him on the ground, and whether some climbs round his friend
+            (double far, bool lit) See(string id, double friend, bool asleep)
+            {
+                var b = new Battle(data, 3); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 0, 0, 14 - friend)); b.Add(new Placement("catapult", 1, 0, -22)); b.Tick();
+                var by = b.Fighters.First(f => f.Def.Id == id); var pal = b.Fighters.First(f => f.Def.Id == "shield"); var fx = new Effects(); double far = 0; bool lit = false;
+                for (int i = 0; i < 170; i++)
+                {
+                    by.X = 0; by.Z = 14; pal.X = 0; pal.Z = 14 - friend; if (asleep) by.SleepT = 5; b.Tick(); fx.Step(b, Battle.Step); fx.Draw(6, 6, 20); var s = fx.Shape;
+                    for (int v = 0; v < s.Count; v++)
+                    {
+                        if (s.Kind[v] != 2) continue; double x = s.Pos[v * 3], y = s.Pos[v * 3 + 1], z = s.Pos[v * 3 + 2], d = Math.Sqrt((x - by.X) * (x - by.X) + (z - by.Z) * (z - by.Z)), p = Math.Sqrt((x - pal.X) * (x - pal.X) + (z - pal.Z) * (z - pal.Z));
+                        if (y < .2) far = Math.Max(far, d); if (y > .8 && p < 1) lit = true;
+                    }
+                }
+                return (far, lit);
+            }
+            foreach (var id in new[] { "drummer", "shaman", "banner" })
+            {
+                double aura = data.Units[id].Stat("aura"); var near = See(id, 2.5, false); var away = See(id, aura + 3, false); var off = See(id, 2.5, true); TestContext.WriteLine($"{id} {aura}: {near.far:0.00}");
+                Assert.That(near.far, Is.InRange(aura - .5, aura + .5), id + "'s wave ends where the help ends"); Assert.That(near.lit, Is.True, id);
+                Assert.That(away.lit || away.far > 1, Is.False, id + " has no one near"); Assert.That(off.lit || off.far > 1, Is.False, id + " sleeps");
+            }
+        }
     }
 }

@@ -13,7 +13,7 @@ namespace BattleSim.Core
     {
         enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
-        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort; public bool Dead, Gone, Left; }
+        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat; public bool Dead, Gone, Left; }
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
@@ -31,9 +31,11 @@ namespace BattleSim.Core
 
         public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Shape.Clear(); jolt = 0; }
 
+        /// <summary>What is thrown now is seen only after so many seconds.</summary>
+        double wait;
         void Put(Form form, double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0, int kind = 0, double turn = 0, double arc = 0)
         {
-            if (bits.Count >= Most) return; bits.Add(new Bit { Form = form, X = x, Y = y, Z = z, VX = vx, VY = vy, VZ = vz, Life = life, S0 = s0, S1 = s1, C0 = c0, C1 = c1, Pull = pull, Drag = drag, Kind = (byte)kind, Turn = turn, Arc = arc });
+            if (bits.Count >= Most) return; bits.Add(new Bit { Age = -wait, Form = form, X = x, Y = y, Z = z, VX = vx, VY = vy, VZ = vz, Life = life, S0 = s0, S1 = s1, C0 = c0, C1 = c1, Pull = pull, Drag = drag, Kind = (byte)kind, Turn = turn, Arc = arc });
         }
 
         /* ---- what there is to throw about ---- */
@@ -91,16 +93,17 @@ namespace BattleSim.Core
             {
                 if (!seen.TryGetValue(f, out var s)) { seen[f] = new Seen { Hp = f.Hp, X = f.X, Y = f.Y, Z = f.Z, Dead = f.Dead, Attacking = f.Attacking, Far = R(0, .8) }; continue; }
                 s.Left = false; bool here = !(f.Under || f.Hidden || f.Inside != null), land = Battle.OnGround(f.X, f.Z); double head = Fighter.HeadH(f), wide = f.Def.Radius, big = Math.Min(2.2, .7 + f.Mass * .3), sin = Math.Sin(f.Face), cos = Math.Cos(f.Face); // big: a mammoth's dust is not a man's
-                double lost = s.Hp - f.Hp, dx = f.X - s.X, dz = f.Z - s.Z, far = Math.Sqrt(dx * dx + dz * dz); s.Hp = f.Hp;
+                double lost = s.Hp - f.Hp, dx = f.X - s.X, dz = f.Z - s.Z, far = Math.Sqrt(dx * dx + dz * dz); s.Hp = f.Hp; s.Heal -= dt;
                 if (lost > f.MaxHp * .012 && lost > .8 && here && !s.Dead)
                 {
                     double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.58, .88); int col = ChipOf(f, out int kind); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
                     Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
-                else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && (s.Heal -= dt) <= 0) { s.Heal = .45; if (-lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); }
+                else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
                 double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05;
                 if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); }
                 s.Dead = f.Dead;
+                if ((s.Beat -= dt) <= 0 && here && !f.Dead && Cheers.TryGetValue(f.Def.Id, out var cheer) && (f.Def.Id == "banner" || f.Attacking > s.Attacking + .05)) { s.Beat = 1.1; if (Cheer(b, f, cheer.near, cheer.far) && f.Def.Id == "banner") s.Beat = 2.1; }
                 if (f.Attacking > s.Attacking + .05 && !f.Dead && here) Blow(f, head, wide, big, sin, cos); s.Attacking = f.Attacking;
                 if (s.Y > .3 && f.Y < .08 && wet) { Wash(f.X, f.Z, top, .9 + big * .7, 12); if (f.Mass > 2) jolt = Math.Max(jolt, .3); }
                 else if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
@@ -120,7 +123,7 @@ namespace BattleSim.Core
             if (b.Clouds.Count > 0 && (cloud -= dt) <= 0) { cloud = .07; foreach (var q in b.Clouds) { double a = R(0, 6.283), r = Math.Sqrt(R(0, 1)) * q.R * .85; Put(Form.Ball, q.X + Math.Cos(a) * r, R(.2, .6), q.Z + Math.Sin(a) * r, R(-.2, .2), R(.1, .4), R(-.2, .2), R(.7, 1.1), .22, .42, 0xe6d8b0, 0xf4ecd2, -.1, 1); } }
             Wear(dt); for (int i = bits.Count - 1; i >= 0; i--)
             {
-                var q = bits[i]; q.Age += dt; if (q.Age >= q.Life) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; }
+                var q = bits[i]; q.Age += dt; if (q.Age < 0) { bits[i] = q; continue; } if (q.Age >= q.Life) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; }
                 double k = Math.Exp(-q.Drag * dt); q.VX *= k; q.VZ *= k; q.VY = q.VY * k - q.Pull * dt; q.X += q.VX * dt; q.Y += q.VY * dt; q.Z += q.VZ * dt;
                 if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } bits[i] = q;
             }
@@ -191,7 +194,7 @@ namespace BattleSim.Core
             var s = Shape; s.Clear(); int fine = 0; Traces(s);
             foreach (var q in bits)
             {
-                double k = q.Age / q.Life, ease = 1 - (1 - k) * (1 - k), size = q.S0 + (q.S1 - q.S0) * ease; int col = Look.Mix(q.C0, q.C1, k);
+                if (q.Age < 0) continue; double k = q.Age / q.Life, ease = 1 - (1 - k) * (1 - k), size = q.S0 + (q.S1 - q.S0) * ease; int col = Look.Mix(q.C0, q.C1, k);
                 switch (q.Form)
                 {
                     case Form.Ball:

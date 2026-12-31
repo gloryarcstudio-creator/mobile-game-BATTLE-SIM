@@ -89,6 +89,31 @@ namespace BattleSim.Core
                 }
             }
         }
+        /// <summary>Those whose mere presence helps their friends, and the colours of their help: the drummer's haste, the shaman's thirst for blood, the banner's guard.</summary>
+        static readonly Dictionary<string, (int near, int far)> Cheers = new Dictionary<string, (int, int)> { { "drummer", (0xfff0a0, 0xffa62e) }, { "shaman", (0xffb0a0, 0xe0303a) }, { "banner", (0xffffff, 0x86c4ff) } };
+        /// <summary>A wave runs out from him as far as his help reaches; as it passes a friend, light climbs round that friend. False if there is no one near to help.</summary>
+        bool Cheer(Battle b, Fighter by, int near, int far)
+        {
+            if (by.SleepT > 0 || by.FrogT > 0 || by.IceT > 0 || by.SilT > 0) return false; double reach = by.Def.Stat("aura"); int n = 0;
+            foreach (var u in b.Fighters)
+            {
+                if (u == by || u.Team != by.Team || u.Dead || u.Removed || u.Under || u.Hidden || u.Inside != null || n >= 8) continue; double d = Math.Sqrt(Battle.Sq(u.X - by.X, u.Z - by.Z)); if (d >= reach) continue; n++;
+                double r = u.Def.Radius + .18, h = Fighter.HeadH(u), turn = R(0, 6.283); wait = .08 + .42 * d / reach; Put(Form.Ring, u.X, u.Y + .07, u.Z, 0, 0, 0, .4, r * .8, r + .3, near, far, kind: 2);
+                for (int i = 0; i < 4; i++) { double a = turn + i * 1.571; Put(Form.Chip, u.X + Math.Cos(a) * r, u.Y + .25 + h * .1 * i, u.Z + Math.Sin(a) * r, 0, 1.3 + h * .6, 0, .5, .2, .13, near, far, kind: 2); }
+            }
+            wait = 0; if (n == 0) return false; Put(Form.Ring, by.X, by.Y + .06, by.Z, 0, 0, 0, .55, by.Def.Radius, reach, near, far, kind: 2, arc: -4); return true;
+        }
+
+        /// <summary>The healer at work near by sends it: a glow at the hand and a string of green sparks that fly over in a bow, so that one sees who helps whom.</summary>
+        bool Gift(Battle b, Fighter to, double head, out double after)
+        {
+            after = 0; Fighter by = null; double best = 81; foreach (var u in b.Fighters) if (u != to && u.Team == to.Team && !u.Dead && !u.Removed && !u.Under && !u.Hidden && u.Inside == null && u.Def.Kind == "heal" && u.Attacking > .15) { double d = Battle.Sq(u.X - to.X, u.Z - to.Z); if (d < best) { best = d; by = u; } }
+            if (by == null) return false; double h = Fighter.HeadH(by), x = by.X + Math.Sin(by.Face) * .5, y = by.Y + h * 1.3, z = by.Z + Math.Cos(by.Face) * .5, dx = to.X - x, dy = to.Y + head * .55 - y, dz = to.Z - z, far = Math.Sqrt(dx * dx + dz * dz), way = .24 + far * .025;
+            wait = .1; Put(Form.Star, x, y, z, 0, 0, 0, .32, .5, .95, 0xffffff, 0x7df2a0, kind: 2, turn: R(0, 1.5)); Put(Form.Ring, x, y, z, 0, 0, 0, .3, .08, .55, 0xc8ffd2, 0x4ee07a, kind: 2); // the staff is up by now
+            for (int i = 0; i < 9; i++) { wait = .14 + i * .022; double g = 8 * (.3 + far * .07) / (way * way), w = .3 - .025 * i; Put(i == 0 ? Form.Star : Form.Ball, x, y, z, dx / way, dy / way + g * way / 2, dz / way, way, i == 0 ? .34 : w * .55, i == 0 ? .34 : w * .4, i == 0 ? 0xffffff : 0xd8ffe0, 0x4ee07a, g, kind: 2, turn: R(0, 1.5)); }
+            wait = 0; after = .14 + way; return true;
+        }
+
         /// <summary>Two ribbons of light that wind up round someone healed.</summary>
         static void Ribbons(Shape s, Bit q, double k, int col)
         {
