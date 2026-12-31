@@ -9,7 +9,7 @@ namespace BattleSim.Core
     {
         /// <summary>They cheer where they stand for so long before they run.</summary>
         public const double Pause = .85;
-        sealed class Way { public Fighter F; public double X, Z, V, Run; public bool Done; }
+        sealed class Way { public Fighter F; public double X, Z, V, Run, Near = 1e9, Stuck; public bool Done; }
         readonly List<Way> ways = new List<Way>(); double t;
 
         /// <summary>He is on his way to the others: no cheering yet.</summary>
@@ -59,7 +59,8 @@ namespace BattleSim.Core
             foreach (var w in ways)
             {
                 if (w.Done) continue; var f = w.F; if (!Free(f)) { w.Done = true; continue; }
-                double dx = w.X - f.X, dz = w.Z - f.Z, l = Math.Sqrt(dx * dx + dz * dz); if (l < .06 || t > Pause + 5) { w.Done = true; continue; }
+                double dx = w.X - f.X, dz = w.Z - f.Z, l = Math.Sqrt(dx * dx + dz * dz); if (l < .06 || t > Pause + 3.4 || w.Stuck > .3) { w.Done = true; continue; }
+                if (l < w.Near - .02) { w.Near = l; w.Stuck = 0; } else w.Stuck += dt; // the others leave him no room there: he stays where he got to
                 w.V = Math.Min(Math.Min(w.Run, w.V + 14 * dt), 1 + 5 * l); double go = Math.Min(l, w.V * dt); f.X += dx / l * go; f.Z += dz / l * go; f.KX = f.KZ = 0;
                 double turn = Math.IEEERemainder(Math.Atan2(dx, dz) - f.Face, Math.PI * 2); if (l > .25) f.Face += Math.Max(-11 * dt, Math.Min(11 * dt, turn));
             }

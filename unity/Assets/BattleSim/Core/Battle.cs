@@ -289,11 +289,11 @@ namespace BattleSim.Core
             if (Map.Wind) TickWind(dt);
             if (Map.Lava.Length > 0) TickLava(dt);
             if (Map.Springs.Length > 0) TickSpring(dt);
-            if (Map.Pads.Length > 0) TickPads(dt);
+            if (Map.Pads.Length > 0 && !Peace) TickPads(dt); // when all is decided no trap of the field catches a victor any more
             if (Map.Meteor) TickStars(dt);
             if (Map.Twister) TickTwisters(dt);
             if (kegs.Length > 0) TickKegs(dt);
-            if (pits.Length > 0) TickPits();
+            if (pits.Length > 0 && !Peace) TickPits();
             if (crys.Length > 0) TickCrys();
             if (towers.Length > 0) TickTowers(dt);
             if (Map.Blizzard) TickBlizzard(dt);
@@ -310,8 +310,8 @@ namespace BattleSim.Core
             if (Map.Cages) TickCages(dt);
             if (Map.Turn) TickTurn(dt);
             if (Map.Whirl) TickWhirl(dt);
-            if (Map.Portals) TickPortals();
-            if (Map.Flytrap) TickFlytrap(dt);
+            if (Map.Portals && !Peace) TickPortals();
+            if (Map.Flytrap && !Peace) TickFlytrap(dt);
             if (Map.Cannon) TickCannon();
             TickThreads(dt);
             if (Past.Count > 0) TickPast(dt);

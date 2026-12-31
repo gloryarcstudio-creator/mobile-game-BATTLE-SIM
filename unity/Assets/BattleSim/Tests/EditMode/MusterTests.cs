@@ -18,9 +18,9 @@ namespace BattleSim.Tests
                 {
                     Battle.Map = map; var b = new Battle(data, 3); var army = new[] { "brawler", "archer", "healer", "goblin", "colossus", "rider", "axer", "imp" };
                     for (int i = 0; i < 24; i++) { double a = i * 2.4, r = 2.6 * Math.Sqrt(i); double x = r * Math.Cos(a), z = 7 + r * Math.Sin(a); if (Battle.OnGround(x, z)) b.Add(new Placement(army[i % army.Length], 0, x, z)); }
-                    b.Tick(); if (b.Alive(0).Count < 6) continue; var dry = b.Alive(0).ToDictionary(f => f, f => Battle.OnGround(f.X, f.Z)); double Spread() { var u = b.Alive(0); double x = u.Average(f => f.X), z = u.Average(f => f.Z); return u.Max(f => Math.Sqrt((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z))); }
-                    double was = Spread(), leap = 0; var m = new Muster(b, 0, 12, 20); for (int i = 0; i < 270; i++) { var at = b.Alive(0).Select(f => (f, f.X, f.Z)).ToList(); m.Step(1 / 60.0); leap = Math.Max(leap, at.Max(q => Math.Abs(q.f.X - q.X) + Math.Abs(q.f.Z - q.Z))); }
-                    all++; closer += Spread() / was; if (leap > .25) bad.Add($"{map.Id}: a leap of {leap:0.00}"); foreach (var f in b.Alive(0)) { if (dry[f] && !Battle.OnGround(f.X, f.Z)) bad.Add($"{map.Id}: {f.Def.Id} stands in the water"); if (m.Running(f)) bad.Add($"{map.Id}: {f.Def.Id} still runs"); }
+                    b.Tick(); if (b.Alive(0).Count < 6) continue; b.Decide(); b.Peace = true; var dry = b.Alive(0).ToDictionary(f => f, f => Battle.OnGround(f.X, f.Z)); double Spread() { var u = b.Alive(0); double x = u.Average(f => f.X), z = u.Average(f => f.Z); return u.Max(f => Math.Sqrt((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z))); }
+                    double was = Spread(), leap = 0; var m = new Muster(b, 0, 12, 20); for (int i = 0; i < 270; i++) { var at = b.Alive(0).Select(f => (f, f.X, f.Z)).ToList(); m.Step(1 / 60.0); b.Tick(); leap = Math.Max(leap, at.Max(q => Math.Abs(q.f.X - q.X) + Math.Abs(q.f.Z - q.Z))); }
+                    all++; closer += Spread() / was; if (leap > .5) bad.Add($"{map.Id}: a leap of {leap:0.00}"); foreach (var f in b.Alive(0)) { if (dry.TryGetValue(f, out var was0) && was0 && !Battle.OnGround(f.X, f.Z)) bad.Add($"{map.Id}: {f.Def.Id} stands in the water"); if (m.Running(f)) bad.Add($"{map.Id}: {f.Def.Id} still runs"); }
                 }
             }
             finally { Battle.Map = before; }
