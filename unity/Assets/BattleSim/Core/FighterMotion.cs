@@ -115,13 +115,13 @@ namespace BattleSim.Core
             if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
             Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
-            Follow(f, dt);
+            Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
-            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
+            if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
-            State(f, dt);
+            State(f, dt); Plunge(f);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
             Look(f, dt, won);
         }
@@ -140,7 +140,8 @@ namespace BattleSim.Core
             double to = 1, rate = 16;
             if (f != null)
             {
-                if (dead) { to = Fallen > .35f ? .08 : .5; rate = 12; }
+                if (plungeT > 0 && !limp) to = 1.25;
+                else if (dead) { to = Fallen > .35f ? .08 : .5; rate = 12; }
                 else if (f.SleepT > 0 || f.SunT > 0) { to = .08; rate = 7; }
                 else if (f.IceT > 0 || f.StoneT > 0) to = Open; // caught as he was
                 else if (Hit > .3f) { to = .3; rate = 34; }
@@ -157,8 +158,8 @@ namespace BattleSim.Core
         /// <summary>A cloak hangs on a spring: it streams back at a run, swings on when he stops or turns, and stirs in the wind.</summary>
         void Drape(double dt, double back, double side)
         {
-            if (cape == none) return;
-            back = Math.Min(.8, back + Sin(idle * 1.4) * .025 + m * Sin(idle * 9.5) * .05); side += Sin(idle * .9 + 1) * .03 + m * Sin(phase) * .07;
+            if (cape == none) return; back += 1.4 * over; // falling, it stands up behind him
+            back = Math.Min(.8 + .5 * over, back + Sin(idle * 1.4) * .025 + m * Sin(idle * 9.5) * .05); side += Sin(idle * .9 + 1) * .03 + m * Sin(phase) * .07;
             for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); blownV += ((back - blown) * 70 - blownV * 8) * h; blown += blownV * h; swayedV += ((side - swayed) * 60 - swayedV * 7) * h; swayed += swayedV * h; }
             cape.RX += (float)Clamp(blown, -.04, 1.3); cape.RZ += (float)Clamp(swayed, -.5, .5); cape.SY *= (float)(1 + .05 * Clamp(blown));
         }
@@ -227,7 +228,7 @@ namespace BattleSim.Core
                 Jolt(share); lastShare = share;
             }
             Hit = (float)Math.Max(0, Hit - dt * 3.6); lastHp = f.Hp;
-            air = To(air, !f.Def.Has("fly") && f.Y > .25 || f.Arc != null || f.GumT > 0 ? 1 : 0, dt, 14);
+            air = To(air, !f.Def.Has("fly") && f.Y > .25 || f.Arc != null || f.GumT > 0 || f.Y < -.08 && f.DeadT < 5.9 && !f.Def.Has("fly") && !f.Under ? 1 : 0, dt, 14);
             bool ready = f.Target != null && !f.Dead && v < .5;
             aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null ? 1 : 0, dt, 6);
             if (!ready && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps

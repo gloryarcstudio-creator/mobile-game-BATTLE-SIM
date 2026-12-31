@@ -146,6 +146,28 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>Whoever goes over the edge beats the air and turns over without a jerk until the water has him; he never lies down on nothing.</summary>
+        [Test]
+        public void NobodyLiesDownInMidAir()
+        {
+            var bad = new List<string>(); int fell = 0;
+            foreach (var id in data.Order)
+            {
+                if (data.Unit(id).Has("fly") || models[id].Find("root") < 0) continue; var m = models[id]; int root = m.Find("root"), arm = m.Find("legL");
+                var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 3)); b.Add(new Placement("shield", 0, 3, 6)); b.Add(new Placement("shield", 1, 0, -12)); for (int i = 0; i < 30; i++) b.Tick();
+                var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); mo.Step(f, Battle.Step); f.X = 27.5; f.KX = 3; double most = 0, lain = 0, least = 9, last = 9, turned = 0; float[] was = null; int n = 0;
+                for (int i = 0; i < 120 && !f.Removed; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); if (f.Y > -.1 || f.Removed) continue; n++; var p = mo.Bones[root]; var now = new float[4]; FighterMotion.Turn(p.RX, p.RY, p.RZ, out now[0], out now[1], out now[2], out now[3]);
+                    if (was != null) { double d = 0; for (int a = 0; a < 4; a++) d += now[a] * was[a]; d = 2 * Math.Acos(Math.Min(1, Math.Abs(d))); most = Math.Max(most, d); turned += d; }
+                    was = now; lain = Math.Max(lain, mo.Fallen); if (arm >= 0) { least = Math.Min(least, mo.Bones[arm].RX); last = last > 8 ? mo.Bones[arm].RX : Math.Max(last, mo.Bones[arm].RX); }
+                    if (mo.Bones.Any(q => float.IsNaN(q.X + q.Y + q.Z + q.RX + q.RY + q.RZ))) most = 99;
+                }
+                if (n < 20) continue; fell++; if (most > .3 || lain > .05 || turned < .4 || arm >= 0 && last - least < .5) bad.Add($"{id}: jerks {most:0.00}, lies {lain:0.00}, turns {turned:0.00}, kicks {last - least:0.00}");
+            }
+            TestContext.WriteLine($"{fell} went over the edge"); Assert.That(bad, Is.Empty); Assert.That(fell, Is.GreaterThan(100));
+        }
+
         [Test]
         public void WaitingTheyKeepThemselvesBusy()
         {
