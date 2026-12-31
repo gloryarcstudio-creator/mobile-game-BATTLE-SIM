@@ -493,6 +493,27 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The priest's halo and the sun on his staff turn, the weaver's mirror sways, sand whirls under the duster's hand; turbans and veils have ends that swing; a genie stays blue and a treant is of bark, whatever skins their folk have.</summary>
+        [Test]
+        public void TheSandPeopleHaveSunsAndMirrorsThatTurn()
+        {
+            foreach (var k in new[] { "weaver", "mirage", "whirl", "genie", "duster", "sunpriest" })
+            {
+                var m = models[k]; int h = m.Find("halo"), d = m.Find("disc"), w = m.Find("swirl"); Assert.That(h > 0, Is.EqualTo(k == "sunpriest"), k); Assert.That(d > 0, Is.EqualTo(k == "sunpriest" || k == "weaver"), k); Assert.That(w > 0, Is.EqualTo(k == "duster"), k); Assert.That(m.Find("hair0") > 0, Is.EqualTo(k != "sunpriest"), k);
+                if (k == "mirage") continue; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("shield", 0, 4, 10)); b.Add(new Placement("shield", 1, 0, -10)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double way = 0, step = 0, big = 0; int t = h > 0 ? h : d > 0 ? d : w; if (t < 0) continue;
+                double At() => h > 0 ? mo.Bones[t].RZ : mo.Bones[t].RY; double was = 0;
+                for (int i = 0; i < 700 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = At(), by = Math.Abs(Math.IEEERemainder(q - was, Math.PI * 2)); if (i > 0) { way += by; step = Math.Max(step, by); } was = q; big = Math.Max(big, mo.Bones[t].SX); }
+                TestContext.WriteLine($"{k}: turned {way:0.0}, {step:0.000} a frame, width {big:0.00}"); Assert.That(way, Is.GreaterThan(1), k); Assert.That(step, Is.LessThan(.25), k);
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); double rest = At(); mo.Step(f, Battle.Step); Assert.That(Math.Abs(At() - rest), Is.LessThan(.002), k); if (w > 0) { Assert.That(big, Is.InRange(1.2, 1.5)); Assert.That(mo.Bones[w].SX, Is.LessThan(.02)); }
+            }
+            byte[] Skin(string k) => models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
+            for (int seed = 1; seed < 400; seed += 7)
+            {
+                var own = Skin("genie"); var tint = Kin.Of("sand", "genie", seed, models["genie"]).Skin; Assert.That(own[2] * Math.Pow(tint[2], 1 / 2.2), Is.GreaterThan(1.3 * own[0] * Math.Pow(tint[0], 1 / 2.2)), "a genie is blue");
+                foreach (var c in Kin.Of("elf", "treant", seed, models["treant"]).Skin) Assert.That(c, Is.InRange(.35f, 1.9f), "bark stays bark");
+            }
+        }
+
         /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch, the brawler's scarf, the healer's plait and kerchiefs too.</summary>
         [Test]
         public void OrcsSetTheirJawsAndPlaitsSwing()
