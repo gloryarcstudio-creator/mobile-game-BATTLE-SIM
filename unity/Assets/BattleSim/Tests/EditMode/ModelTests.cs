@@ -1118,11 +1118,12 @@ namespace BattleSim.Tests
         }
 
         /// <summary>The hand of the dragon's wing follows the arm: it hangs while the arm goes up and is bent up while it comes down, the same on both sides.</summary>
-        [Test]
-        public void TheDragonsWingsBendAsTheyBeat()
+        [TestCase("dragon")]
+        [TestCase("drakeling")]
+        public void TheDragonsWingsBendAsTheyBeat(string id)
         {
-            var m = models["dragon"]; int arm = m.Find("wingR"), palm = m.Find("palmR"), left = m.Find("palmL"); Assert.That(palm >= 0 && left >= 0); var b = new Battle(data, 5); b.Add(new Placement("dragon", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick();
-            var f = b.Fighters.First(u => u.Def.Id == "dragon"); var move = new FighterMotion(m, "dragon", 3); float was = 0; double up = 0, down = 0; int ups = 0, downs = 0;
+            var m = models[id]; int arm = m.Find("wingR"), palm = m.Find("palmR"), left = m.Find("palmL"); Assert.That(palm >= 0 && left >= 0); var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick();
+            var f = b.Fighters.First(u => u.Def.Id == id); var move = new FighterMotion(m, id, 3); float was = 0; double up = 0, down = 0; int ups = 0, downs = 0;
             for (int i = 0; i < 240; i++)
             {
                 b.Tick(); f.Attacking = 0; move.Step(f, Battle.Step); float a = move.Bones[arm].RZ, p = move.Bones[palm].RZ; Assert.That(move.Bones[left].RZ, Is.EqualTo(-p).Within(1e-4)); if (i > 90) { if (a - was > .01) { up += p; ups++; } else if (a - was < -.01) { down += p; downs++; } } was = a;
