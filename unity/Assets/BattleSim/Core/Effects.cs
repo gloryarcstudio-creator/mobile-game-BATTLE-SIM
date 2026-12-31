@@ -342,7 +342,7 @@ namespace BattleSim.Core
             double own = q.X * 7 + q.Z * 5 + q.S1;
             if (q.Kind == 2 || q.Arc != 0)
             {
-                int m = q.Arc < 0 ? (int)-q.Arc : 3, lobes = (int)Math.Max(0, q.Arc), n = Math.Max(14, lobes * 7); double step = 2 * Math.PI / m, fat = Math.Min(w * 2.1, r * .5), span = step * (1.28 - .5 * k); int edge = q.Kind == 2 ? Look.Mix(Look.Times(q.C1, .95), col, .1) : col;
+                int m = q.Arc < 0 ? (int)-q.Arc : 3, lobes = (int)Math.Max(0, q.Arc), n = Math.Max(14, lobes * 7); double step = 2 * Math.PI / m, fat = Math.Min(w * 2.1, r * .24), span = step * (1.28 - .5 * k); int edge = q.Kind == 2 ? Look.Mix(Look.Times(q.C1, .95), col, .1) : col;
                 for (int i = 0; i < m; i++) Sketch.Sickle(s, q.X, q.Y, q.Z, r, fat, own + k * 1.1 + i * step, span, n, edge, Look.Mix(q.C0, col, k * .5), q.Kind, Math.Min(.22, fat * .5), lobes > 0 ? Math.Min(.17, r * .07) * (1 - k * .4) : 0, lobes, k * 9);
                 return;
             }

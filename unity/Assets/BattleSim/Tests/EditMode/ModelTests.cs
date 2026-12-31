@@ -287,6 +287,24 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>On the way to the foe many shout, the weapon over the head; the arm goes up and comes down without a jerk.</summary>
+        [Test]
+        public void OnTheWayTheyShoutAWarCry()
+        {
+            var bad = new List<string>(); int up = 0, all = 0;
+            foreach (var id in data.Order)
+            {
+                var d = data.Unit(id); var m = models[id]; int arm = m.Find("armR"); if (arm < 0 || m.Find("legL") < 0 || d.Kind != "melee") continue;
+                for (int seed = 0; seed < 4; seed++)
+                {
+                    var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 12)); b.Add(new Placement("shield", 1, 0, -12)); var f = b.Fighters[0]; var mo = new FighterMotion(m, id, seed); double was = double.NaN, jerk = 0, top = 0; all++;
+                    for (int i = 0; i < 110; i++) { b.Tick(); mo.Step(f, Battle.Step); if (mo.Swung < 1) break; double x = mo.Bones[arm].RX; if (!double.IsNaN(was)) jerk = Math.Max(jerk, Math.Abs(x - was)); was = x; top = Math.Min(top, x); }
+                    if (top < -2.3) up++; if (jerk > .6) bad.Add($"{id} {seed}: {jerk:0.00}");
+                }
+            }
+            TestContext.WriteLine($"{up} of {all} raise the weapon"); Assert.That(up, Is.GreaterThan(all / 4)); Assert.That(bad, Is.Empty);
+        }
+
         [Test]
         public void WaitingTheyKeepThemselvesBusy()
         {
