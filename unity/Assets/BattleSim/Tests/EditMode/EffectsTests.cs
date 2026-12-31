@@ -278,6 +278,15 @@ namespace BattleSim.Tests
             finally { Battle.Map = prev; }
         }
 
+        /// <summary>A bubble is drawn once for each time it is asked for, turned to the eye, thin in the middle and clear at its edge.</summary>
+        [Test]
+        public void ABubbleShinesAtItsEdge()
+        {
+            var fx = new Effects(); fx.Bubble(0, 1, 0, .8, 1.1, 0x7f98ff); fx.Draw(0, 8, 12); var m = fx.Mist; Assert.That(m.Triangles, Is.InRange(80, 160)); double middle = 0, edge = 0;
+            for (int i = 0; i < m.Count; i++) { double x = m.Pos[i * 3], d = System.Math.Abs(x) / .8, a = m.Colour[i * 4 + 3] / 255.0; if (d < .05 && System.Math.Abs(m.Pos[i * 3 + 1] - 1.4) < .5) middle = System.Math.Max(middle, a); if (d > .93 && d < 1) edge = System.Math.Max(edge, a); }
+            Assert.That(edge, Is.GreaterThan(.5)); Assert.That(middle, Is.LessThan(.3)); fx.Draw(0, 8, 12); Assert.That(fx.Mist.Triangles, Is.Zero, "said anew for each frame");
+        }
+
         /// <summary>Quicksand takes the heavy deeper than the light, and lets a flyer be.</summary>
         [Test]
         public void QuicksandTakesTheHeavyDeeper()

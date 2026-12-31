@@ -5,7 +5,7 @@ using BattleSim.Core;
 
 namespace BattleSim
 {
-    /// <summary>A fighter on the field: his model moved by FighterMotion, and what covers him (ice, stone, ash, a bubble of gum).</summary>
+    /// <summary>A fighter on the field: his model moved by FighterMotion, and what covers him (ice, stone, ash).</summary>
     sealed class FighterFigure : MonoBehaviour
     {
         /// <summary>How many stand on the field: past CrowdSize everyone who is small on the screen is drawn plainer.</summary>
@@ -23,7 +23,6 @@ namespace BattleSim
         float top, late;
         int turn;
         static int turns;
-        Transform bubble; // of gum; every other sign on him is drawn by Core/Conjured
 
         public string Type => type;
         /// <summary>Whose colours he wears (ArmyColours.Key).</summary>
@@ -58,7 +57,7 @@ namespace BattleSim
         void Wake(Transform parent)
         {
             transform.SetParent(parent, false); transform.localPosition = Vector3.zero; transform.localRotation = Quaternion.identity; turn = turns++; late = 0; placedOnce = false; seed = 0; kin = Kin.Plain;
-            rig.gameObject.SetActive(true); rig.localScale = Vector3.one * kit.Data.Scale; if (bubble != null) bubble.gameObject.SetActive(false); skin.SetPropertyBlock(null);
+            rig.gameObject.SetActive(true); rig.localScale = Vector3.one * kit.Data.Scale; skin.SetPropertyBlock(null);
             skin.sharedMesh = Crowd > CrowdSize ? kit.Plain : kit.Fine; skin.sharedMaterial = Materials.Body(); motion = new FighterMotion(kit.Data, type, turn) { Race = race }; motion.Step(null, 0); Pose();
         }
 
@@ -198,7 +197,6 @@ namespace BattleSim
             bool seen = f.Dead || !(f.Under && f.Inside == null || f.Hidden || f.FrogT > 0 || f.TortBy != null || motion.Swallowed(f)); // underground, in hiding, a frog, in a cake, swallowed
             if (rig.gameObject.activeSelf != seen) rig.gameObject.SetActive(seen);
             skin.sharedMaterial = Cover(f);
-            Afloat(f);
         }
 
         /// <summary>The light that gathers at the head of his staff before a spell.</summary>
@@ -233,32 +231,6 @@ namespace BattleSim
             if (f.Raged) return Materials.Body(Coat.Rage, motion.Flush, hit); // red with rage
             double worn = f.MoonT > 0 || type == "ghost" ? 0 : FighterMotion.Worn(f); if (worn > .05) return Materials.Body(Coat.Worn, (float)worn, hit); // dust and soot of the fight
             return Materials.Body(Coat.None, 1, hit, f.MoonT > 0 ? .8f : type == "ghost" ? .8f : 1);
-        }
-
-        /// <summary>The see-through bubble a gum-thrower lifts him in.</summary>
-        void Afloat(Fighter f)
-        {
-            bool on = !f.Dead && f.GumT > 0;
-            if (bubble == null)
-            {
-                if (!on) return;
-                bubble = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform; Destroy(bubble.GetComponent<Collider>()); bubble.SetParent(transform, false);
-                var r = bubble.GetComponent<Renderer>(); r.sharedMaterial = Bubble; r.shadowCastingMode = ShadowCastingMode.Off;
-            }
-            if (bubble.gameObject.activeSelf != on) bubble.gameObject.SetActive(on); if (!on) return;
-            float size = (float)f.R * 2.2f + top * .7f, t = Time.time * 5 + turn; bubble.localPosition = new Vector3(0, top * .5f, 0); bubble.localScale = new Vector3(size * (1 + .04f * Mathf.Sin(t)), size * (1 - .04f * Mathf.Sin(t)), size * (1 + .04f * Mathf.Sin(t)));
-        }
-
-        static Material bubbleM;
-        static Material Bubble
-        {
-            get
-            {
-                if (bubbleM != null) return bubbleM;
-                bubbleM = new Material(Materials.Get(BattleView.Hex(0xff8fc8)));
-                if (bubbleM.HasProperty("_Fade")) { bubbleM.SetFloat("_Fade", .4f); bubbleM.EnableKeyword("_FADE_ON"); }
-                return bubbleM;
-            }
         }
 
         bool placedOnce;

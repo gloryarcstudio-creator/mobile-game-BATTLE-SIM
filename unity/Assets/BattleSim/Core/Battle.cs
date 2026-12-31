@@ -3145,7 +3145,7 @@ namespace BattleSim.Core
                     k.Fx = .3;
                 }
             }
-            if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; if (WardHp <= 0) b.Cue("wardBreak"); amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
+            if (WardHp > 0 && amount > 0) { double a = Math.Min(amount, WardHp); WardHp -= a; if (WardHp <= 0) { b.Cue("wardBreak"); b.Show("ward", this); } amount -= a; knock *= .5; lift *= .5; } // a star shield soaks up the harm until it bursts
             if (src != null && src.Def.Stats.ContainsKey("dazzle") && src.Team != Team && amount > 0) { DzT = src.Def.Stat("dazzle"); DzK = src.Def.Stat("dazzleK"); } // a pixie's blow dusts him
             if (Def.Stats.ContainsKey("refract") && amount > 0 && (knock > 0 || ranged) && src != null && src != this && src.Team != Team && !b.refracting) amount = b.RefractHit(this, amount, src); // the prism sends a share of the blow into another foe
             if (Def.Stats.ContainsKey("pendK") && amount > 0 && !pndDrain) { double k = amount * Def.Stat("pendK"); amount -= k; PndS += k; pndR = PndS / Def.Stat("pendT"); } // the pendulum takes its share, to give it back later

@@ -70,6 +70,7 @@ namespace BattleSim.Core
                 case "mirage": Poof(x, y, z, r, h, 0xe8cf98, 0xf8ecd0, 7); break;
                 case "pop": Poof(x, y, z, r * .8, h * .8, Look.Mix(Dust, 0xffffff, .2), 0xffffff, 5); break;
                 case "goo": Gobs(x, y + .5, z, 0, 0, 14, 1.4 + r, .15, Goo(q.By)); if (land) Put(Form.Gob, x, Floor + .02, z, 0, 0, 0, R(2, 2.6), .45 + r * .3, .1, Goo(q.By), 0, kind: 1, turn: R(0, 6.283)); break;
+                case "ward": Spray(x, y + h * .5, z, 12, 3, 1.8, .11, new[] { 0xdfe4ff, 0xffe9a0, 0xffffff }, 0, .55); Pulse(x, y + h * .5, z, .5, 1.6, .3, 0xffffff, 0xb8c4ff); break;
                 case "bubble": Spray(x, y + h * .5, z, 9, 2.4, 1.6, .1, new[] { 0xff8fc8, 0xffc8e6 }, 0, .5); break;
                 case "plague": Poof(x, y, z, r * .45, 1.4, 0x9ab82a, 0xd6e88a, 9); Spray(x, .5, z, 10, r * 1.3, 3.5, .13, new[] { 0xa5d43c, 0x7fae2a }, 0, .8); break;
                 case "confetti": for (int i = 0; i < 2; i++) Spray(x, y + h * .7, z, 13, 2 + 1.4 * i, 5.5, .1, party, 0, 1.3, 6); Put(Form.Star, x, y + h * .8, z, 0, 0, 0, .16, .5, 1.1, 0xffffff, 0xffe066, kind: 2, turn: R(0, 1)); break;

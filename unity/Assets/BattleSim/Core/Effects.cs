@@ -366,7 +366,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count + streaks.Count + leaves.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count + streaks.Count + leaves.Count + films.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -394,6 +394,7 @@ namespace BattleSim.Core
                 Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, x, y, z, r, own * 2.4 + y * .3, rgb, thick, far);
             }
             wisps.Clear();
+            foreach (var (x, y, z, wide, tall, rgb, thick) in films) { double X = x - ex, Y = y - ey, Z = z - ez, l = Math.Sqrt(X * X + Y * Y + Z * Z); puffs.Add(new Haze { Kind = 97, X = x, Y = y, Z = z, R = wide, Turn = tall, Col = rgb, Thick = thick, Far = Math.Pow(Math.Max(0, l - wide * .8), 2) }); } films.Clear();
         }
         void Shell(Haze q)
         {
@@ -436,7 +437,7 @@ namespace BattleSim.Core
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                if (q.Form == null) { if (q.Kind == 98) { Mote(q.X, q.Y, q.Z, q.Col, q.R, .22); continue; } if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { if (q.Kind == 98) { Mote(q.X, q.Y, q.Z, q.Col, q.R, .22); continue; } if (q.Kind == 97) { Film(q); continue; } if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }
@@ -569,6 +570,17 @@ namespace BattleSim.Core
             cX = x; cY = y; cZ = z; cfx = eyeX - cX; cfy = eyeY - cY; cfz = eyeZ - cZ; double l = Math.Sqrt(cfx * cfx + cfy * cfy + cfz * cfz) + 1e-6; cfx /= l; cfy /= l; cfz /= l; double rl = Math.Sqrt(cfx * cfx + cfz * cfz) + 1e-6; crx = cfz / rl; crz = -cfx / rl; cux = cfy * crz; cuy = cfz * crx - cfx * crz; cuz = -cfy * crx;
         }
         int Set(double a, double b, double near, int rgb, double thick) => Mist.Vertex(cX + crx * a + cux * b + cfx * near, cY + cuy * b + cfy * near, cZ + crz * a + cuz * b + cfz * near, cfx, cfy, cfz, rgb, thick, 9);
+        readonly List<(double x, double y, double z, double wide, double tall, int rgb, double thick)> films = new List<(double, double, double, double, double, int, double)>();
+        /// <summary>A bubble round somebody in this frame: hardly to be seen in the middle, bright at its edge, a glint where the sun strikes it. To be said anew for each.</summary>
+        public void Bubble(double x, double y, double z, double wide, double tall, int rgb, double thick = 1) { if (films.Count < 24 && wide > .05 && thick > .02) films.Add((x, y, z, wide, tall, rgb, Math.Min(1, thick))); }
+        void Film(Haze q)
+        {
+            const int n = 16; Card(q.X, q.Y, q.Z); double near = q.R * .8; int light = Look.Mix(q.Col, 0xffffff, .42), m = Set(0, 0, near, q.Col, .13 * q.Thick), at = Mist.Count;
+            for (int ring = 0; ring < 4; ring++) for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, d = ring == 0 ? .68 : ring == 1 ? .88 : ring == 2 ? .975 : 1.03; Set(Math.Cos(a) * d * q.R, Math.Sin(a) * d * q.Turn, near, ring > 1 ? light : q.Col, q.Thick * (ring == 0 ? .17 : ring == 1 ? .42 : ring == 2 ? .72 + .2 * Math.Sin(a * 2 + q.X) : 0)); }
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; Mist.Tri(m, at + i, at + j); for (int ring = 0; ring < 3; ring++) { int p = at + ring * n; Mist.Tri(p + i, p + n + i, p + j); Mist.Tri(p + j, p + n + i, p + n + j); } }
+            at = Mist.Count; for (int i = 0; i < 5; i++) { double a = 2.05 + i * .24, w = i == 0 || i == 4 ? 0 : i == 2 ? .075 : .055; for (int e = -1; e <= 1; e += 2) Set(Math.Cos(a) * (.74 + w * e) * q.R, Math.Sin(a) * (.74 + w * e) * q.Turn, near + .02, 0xffffff, .85 * q.Thick); } // the glint
+            for (int i = 0; i < 4; i++) { int p = at + i * 2; Mist.Tri(p, p + 1, p + 2); Mist.Tri(p + 2, p + 1, p + 3); }
+        }
         readonly List<(double x, double y, double z, double r, int rgb)> embers = new List<(double, double, double, double, int)>();
         /// <summary>A soft spark hangs here in this frame. To be said anew for each.</summary>
         public void Ember(double x, double y, double z, double r, int rgb) { if (embers.Count < 140 && r > .01) embers.Add((x, y, z, r, rgb)); }
