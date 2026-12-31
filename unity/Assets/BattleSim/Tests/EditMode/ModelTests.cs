@@ -527,6 +527,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>What grows on the flower folk's heads moves: the sunflower's petals open and turn as he shoots and fold when he falls, the bamboo's leaves and the thistle's tuft swing and come to rest.</summary>
+        [Test]
+        public void FlowersOnHeadsSway()
+        {
+            foreach (var k in new[] { "sunflower", "bamboo", "burdock" })
+            {
+                var m = models[k]; int c = m.Find("bloom"); Assert.That(c, Is.GreaterThan(0), k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 10)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double was = 0, step = 0, far = 0, wide = 0, turn = 0;
+                for (int i = 0; i < 900 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); var p = mo.Bones[c]; if (i > 0) step = Math.Max(step, Math.Abs(p.RX - was)); was = p.RX; far = Math.Max(far, Math.Abs(p.RX)); wide = Math.Max(wide, p.SX); turn = Math.Max(turn, Math.Abs(p.RZ)); }
+                TestContext.WriteLine($"{k}: leans {far:0.00}, {step:0.000} a frame, as wide as {wide:0.00}, turned {turn:0.00}"); Assert.That(step, Is.LessThan(.12), k); Assert.That(far, Is.InRange(.03, .6), k);
+                if (k == "sunflower") { Assert.That(wide, Is.InRange(1.05, 1.2)); Assert.That(turn, Is.GreaterThan(.5)); }
+                f.Dead = true; for (int i = 0; i < 300; i++) mo.Step(f, Battle.Step); if (k == "sunflower") Assert.That(mo.Bones[c].SX, Is.EqualTo(.74).Within(.02)); else Assert.That(mo.Bones[c].RX, Is.EqualTo(.3).Within(.06), k);
+            }
+            foreach (var k in new[] { "nettle", "gardener" }) Assert.That(models[k].Find("hair1"), Is.GreaterThan(0), k);
+            foreach (var k in new[] { "nettle", "burdock", "thorn" }) Assert.That(models[k].Find("earL") > 0 && models[k].Find("earR") > 0, Is.True, k);
+        }
+
         /// <summary>The fairy people's wings open and close while they stand, flutter on the run and hang when they fall; ears are on bones of their own, long hair swings.</summary>
         [Test]
         public void FairyWingsFlutter()
