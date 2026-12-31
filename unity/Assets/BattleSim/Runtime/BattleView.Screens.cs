@@ -112,7 +112,7 @@ namespace BattleSim
             }
             else
             {
-                string gold = $"¤ {level.Budget - spent}"; float gw = Ui.LineWide($"¤ {level.Budget}", 17) + 26; var n = new Rect(left + 46 + Gap, top, right - left - 46 - Gap * 2 - gw, 46); Ui.Panel(n, Ui.Kind.Dark); Ui.Text(new Rect(n.x + 12, n.y, n.width - 20, 42), level.Name, level.Name.Length > 18 ? 13 : 16, Ui.White, TextAnchor.MiddleLeft);
+                string gold = $"¤ {level.Budget - spent}"; float gw = Ui.LineWide($"¤ {level.Budget}", 17) + 26; var n = new Rect(left + 46 + Gap, top, right - left - 46 - Gap * 2 - gw, 46); Ui.Panel(n, Ui.Kind.Dark); Ui.Text(new Rect(n.x + 12, n.y, n.width - 20, 42), level.Name, level.Name.Length > 18 ? 13 : 16, Ui.White, TextAnchor.MiddleLeft); if (wide) { float nw = Ui.Wide(level.Name, level.Name.Length > 18 ? 13 : 16) + 34; Foes(new Rect(n.x + nw, n.y + 8, n.width - nw - 12, 26), !rushOn && !raceOn, Ui.White); }
                 Ui.Panel(new Rect(right - gw, top, gw, 46), Ui.Kind.Dark); Ui.Line(new Rect(right - gw, top, gw, 42), gold, 17, level.Budget - spent < Cheapest() ? BattleView.Hex(0xffb0a8) : Ui.White, TextAnchor.MiddleCenter);
                 if (rushOn) { string line = rushWave.Title + (rushWave.Boost > 1 ? $" · закалка ❤×{rushWave.Boost:0.##}" : ""), gifts = Rush.BoonLine(rushRec.Run.Boons); if (gifts != "") line += " · " + Ui.Plain(gifts); float lw = Mathf.Min(right - left, Ui.LineWide(line, 12, true) + 24); Ui.Panel(new Rect(left, under, lw, 26), Ui.Kind.Pit); Ui.Line(new Rect(left + 12, under, lw - 16, 26), line, 12, Ui.White, TextAnchor.MiddleLeft, true); under += 30; if (rushRec.Run.Offer != null) { GiftGUI(); return; } } // the wave's gift comes first
             }
@@ -125,13 +125,13 @@ namespace BattleSim
             goAt = new Rect(right - go, wide ? y + 12 : y - 2, go, wide ? 62 : 54); if (Ui.Button(goAt, "В бой!", Ui.Kind.Green, 21, "swords", 28)) { StartBattle(); return; }
             float cy = wide ? y : y - ch - 12, step = cw + 6, reach = wide ? tx - 8 : Ui.W; var deck = Deck();
             cardList.Begin(new Rect(0, cy - 8, reach, ch + 14), left + deck.Count * step + 6 + (wide ? 0 : Ui.W - right), true);
-            for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (deck[i] == FirstCard) cardAt = new Rect(cx, cy, cw, ch); if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; coach.Card(selected == FirstCard); } } cardList.End(); float high = cy - 8;
+            for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (deck[i] == FirstCard) cardAt = new Rect(cx, cy, cw, ch); if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; if (wide) folded = false; coach.Card(selected == FirstCard); } } cardList.End(); float high = cy - 8;
             if (level.IsSandbox) // the peoples, to leaf through the cards faster
             {
                 high -= 46; var races = data.Races; float at = 0; int now = data.Races.ToList().FindIndex(r => r.Id == data.Unit(deck[Mathf.Clamp((int)((cardList.At + step * .6f) / step), 0, deck.Count - 1)]).Race); raceTabs.Begin(new Rect(0, high, Ui.W, 44), left * 2 + races.Count * 44, true);
                 for (int i = 0; i < races.Count; i++) { float cx = left + i * 44 - raceTabs.At; if (cx < Ui.W && cx > -44) { if (Ui.Button(new Rect(cx, 3, 40, 40), "", i == now ? Ui.Kind.CardOn : Ui.Kind.Card)) { cardList.Go(at * step); Toast(races[i].Name); } Ui.Face(new Rect(cx + 4, 5, 32, 32), FaceOf(races[i].Id), editTeam == 0 ? Blue : Red); } at += data.FightersOf(races[i].Id).Count(); } raceTabs.End();
             }
-            var note = Notes(wide ? new Rect(left, under, 300, 0) : new Rect(left, high - 4, right - left, 0), wide); if (!wide) high = note.y - 4;
+            var note = Notes(wide ? new Rect(left, under, folded ? 230 : 300, 0) : new Rect(left, high - 4, right - left, 0), wide); if (!wide) high = note.y - 4;
             cardsAt = high / Ui.H; fieldAt = Rect.MinMaxRect(wide ? note.xMax : 0, under, Ui.W, high);
 
             // a touch on the field between them places fighters (or takes them away); one on an enemy asks about him
@@ -164,12 +164,17 @@ namespace BattleSim
         Rect Notes(Rect r, bool wide)
         {
             var data = GameDataLoader.Data; bool foe = asked != null; string id = asked ?? selected; var d = data.Unit(id); var cx = GameDataLoader.Codex.Of(id); float w = r.width; string text = foe ? "Боится" : d.Desc; bool stars = !level.IsSandbox && !rushOn && !raceOn;
-            float th = folded ? 0 : foe ? 34 : Mathf.Min(38, Ui.Tall(text, 12, w - 66)), h = folded ? 40 : 34 + th + (level.IsSandbox ? 10 : 36); r = new Rect(r.x, wide ? r.y : r.y - h, w, h); if (Ui.Button(r, "", Ui.Kind.Cream)) { if (foe) asked = null; else folded = !folded; }
+            float th = folded ? 0 : foe ? 34 : Mathf.Min(38, Ui.Tall(text, 12, w - 66)), h = folded ? 40 : 34 + th + (level.IsSandbox || wide ? 10 : 36); r = new Rect(r.x, wide ? r.y : r.y - h, w, h); if (Ui.Button(r, "", Ui.Kind.Cream)) { if (foe) asked = null; else folded = !folded; }
             float f = folded ? 32 : 46; Ui.Face(new Rect(r.x + 5, r.y + 3, f, f), id, foe || editTeam == 1 ? Red : Blue); float x = r.x + f + 10; string name = d.Name; Ui.Text(new Rect(x, r.y + 5, 200, 22), name, 14.5f, foe ? BattleView.Hex(0xb03030) : Ui.Navy, TextAnchor.MiddleLeft); float nw = Ui.Wide(name, 14.5f) + 8; if (cx != null) Ui.Line(new Rect(x + nw, r.y + 5, w - nw - f - 20, 22), Short(cx.Numbers, w - nw - f - 24), 11.5f, Ui.Soft, TextAnchor.MiddleLeft, true); if (folded) return r;
             if (foe) { Ui.Text(new Rect(x, r.y + 30, 60, 26), "Боится", 12, Ui.Soft, TextAnchor.MiddleLeft, true); Faces(new Rect(x + 50, r.y + 29, w - f - 74, 29), cx?.Fears, Blue); } else Ui.Text(new Rect(x, r.y + 28, w - f - 20, th), text, 12, Ui.Soft, TextAnchor.UpperLeft, true, true);
-            if (level.IsSandbox) return r; float y = r.yMax - 37; var who = army.Units.Where(u => u.Team == 1).GroupBy(u => u.Type).OrderByDescending(g => g.Count()).ToList(); float ex = r.x + 10, room = stars ? w - 158 : w - 20; int shown = Mathf.Min(who.Count, (int)(room / 54));
-            for (int i = 0; i < shown; i++) { var q = new Rect(ex + i * 54, y, 26, 26); Ui.Face(q, who[i].Key, Red); Ui.Text(new Rect(q.x + 27, y, 28, 26), $"×{who[i].Count()}", 11.5f, Ui.Navy, TextAnchor.MiddleLeft); if (Ui.Tap(new Rect(q.x, y, 52, 28))) asked = who[i].Key; }
-            if (stars) { int sp = army.Spent; bool three = sp <= level.Stars[1], two = sp <= level.Stars[0]; Ui.Stars(new Rect(r.xMax - 148, y + 3, 56, 18), three ? 3 : two ? 2 : 1); Ui.Line(new Rect(r.xMax - 86, y, 78, 26), $"до ¤ {(three || !two ? level.Stars[three ? 1 : 0] : level.Stars[1])}", 11.5f, Ui.Navy, TextAnchor.MiddleLeft); } return r;
+            if (level.IsSandbox) return r; if (!wide) Foes(new Rect(r.x + 10, r.yMax - 37, w - 20, 26), stars, Ui.Navy); return r;
+        }
+        /// <summary>Whom one meets here and how many, and what the stars ask for.</summary>
+        void Foes(Rect r, bool stars, Color ink)
+        {
+            var who = army.Units.Where(u => u.Team == 1).GroupBy(u => u.Type).OrderByDescending(g => g.Count()).ToList(); float room = stars ? r.width - 138 : r.width; int shown = Mathf.Min(who.Count, (int)(room / 54));
+            for (int i = 0; i < shown; i++) { var q = new Rect(r.x + i * 54, r.y, 26, 26); Ui.Face(q, who[i].Key, Red); Ui.Text(new Rect(q.x + 27, r.y, 28, 26), $"×{who[i].Count()}", 11.5f, ink, TextAnchor.MiddleLeft); if (Ui.Tap(new Rect(q.x, r.y, 52, 28))) { asked = who[i].Key; folded = false; } }
+            if (stars) { int sp = army.Spent; bool three = sp <= level.Stars[1], two = sp <= level.Stars[0]; Ui.Stars(new Rect(r.xMax - 138, r.y + 3, 56, 18), three ? 3 : two ? 2 : 1); Ui.Line(new Rect(r.xMax - 76, r.y, 78, 26), $"до ¤ {(three || !two ? level.Stars[three ? 1 : 0] : level.Stars[1])}", 11.5f, ink, TextAnchor.MiddleLeft); }
         }
         /// <summary>The first parts of a stat line that fit.</summary>
         static string Short(string s, float w) { while (Ui.LineWide(s, 11.5f, true) > w && s.LastIndexOf(" · ", StringComparison.Ordinal) is int i && i > 0) s = s.Substring(0, i); return s; }

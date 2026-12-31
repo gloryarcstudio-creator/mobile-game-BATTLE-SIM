@@ -37,14 +37,15 @@ namespace BattleSim.Core
         /// <summary>
         /// How far round to walk so that everyone is seen from the nearest: armies are deep and a phone held sideways is wide, so from behind they would be
         /// small with bare grass on both sides. Not walked for a little gain, and never so far that one army hides the other. tall: what stands about
-        /// the field and could hide the fight in its middle (where, how high, how thick).
+        /// the field and could hide the fight in its middle (where, how high, how thick). He walks towards -x, so that blue stands at the left as on the score's bar
+        /// (Unity's space is left-handed: +z is at the right for one who looks from +x). most: no farther than so many degrees; rest: where he stands already and stays unless it is much nearer elsewhere.
         /// </summary>
-        public static double Side(IReadOnlyList<(double x, double y, double z)> points, double pitch, double fov, double aspect, double side = .9, double top = .9, double bottom = .9, double nearest = 12, IEnumerable<(double x, double z, double h, double r)> tall = null)
+        public static double Side(IReadOnlyList<(double x, double y, double z)> points, double pitch, double fov, double aspect, double side = .9, double top = .9, double bottom = .9, double nearest = 12, IEnumerable<(double x, double z, double h, double r)> tall = null, int most = 60, double rest = 0)
         {
             const double room = 4; var posts = tall == null ? new List<(double x, double z, double h, double r)>() : new List<(double x, double z, double h, double r)>(tall); double best = double.MaxValue, turn = 0, slope = Math.Tan(pitch * Math.PI / 180);
-            for (int a = 0; a <= 60; a += 5)
+            for (int a = 0; a >= -most; a -= 5)
             {
-                double far = Stand(points, pitch, fov, aspect, side, top, bottom, nearest, a).far * (1 + a * .0012), ca = Math.Cos(a * Math.PI / 180), sa = Math.Sin(a * Math.PI / 180), hidden = 0;
+                double far = Stand(points, pitch, fov, aspect, side, top, bottom, nearest, a).far * (1 + Math.Abs(a - rest) * (rest == 0 ? .0012 : .003)), ca = Math.Cos(a * Math.PI / 180), sa = Math.Sin(a * Math.PI / 180), hidden = 0;
                 foreach (var q in posts) // each hides a strip of ground behind it
                 {
                     double x = q.x * ca - q.z * sa, z = q.x * sa + q.z * ca; hidden += Math.Max(0, Math.Min(room, x + q.r) - Math.Max(-room, x - q.r)) * Math.Max(0, Math.Min(room, z) - Math.Max(-room, z - q.h / slope));

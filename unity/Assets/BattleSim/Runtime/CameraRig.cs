@@ -43,7 +43,7 @@ namespace BattleSim
         public void Zones(Camera cam, Field f, float low, float dt)
         {
             points.Clear(); foreach (var z in f.Zones) foreach (double x in new[] { z.X0 - .6, z.X1 + .6 }) { points.Add((x, 0, z.Z0 - .6)); points.Add((x, 0, z.Z1 + .6)); points.Add((x, 1.7, z.Z0)); }
-            seen = null; side = 0; float pitch = Tall ? 58 : 50; Look(cam, points, pitch, .97f, .72f, Mathf.Clamp(low * 2 - 1, .1f, .95f), 12, dt, 4);
+            seen = null; float pitch = Tall ? 58 : 42, foot = Mathf.Clamp(low * 2 - 1, .1f, .95f); side = Tall ? 0 : (float)Framing.Side(points, pitch, Fov, cam.aspect, .97, .66, foot, 12, f.Tall(), 90); Look(cam, points, pitch, .97f, Tall ? .72f : .66f, foot, 12, dt, 4); // a wide screen shows the field from the side, as the battle will
         }
 
         static bool Near(Fighter a, Fighter b, double d) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z) < d * d;
@@ -61,7 +61,7 @@ namespace BattleSim
             }
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
             float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f && across == .5f;
-            if (b != seen) { seen = b; side = (float)Framing.Side(points, Tall ? 46 : 36, Fov, Mathf.Max(.3f, cam.aspect), .9, .8, .74, 13, Battle.Map.Tall()); } // once a battle: it does not wander about later
+            if (b != seen) { seen = b; side = (float)Framing.Side(points, Tall ? 46 : 36, Fov, Mathf.Max(.3f, cam.aspect), .9, .8, .74, 13, Battle.Map.Tall(), Tall ? 60 : 90, Tall ? 0 : side); } // once a battle: it does not wander about later
             Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f, over ? across : .5f);
         }
 

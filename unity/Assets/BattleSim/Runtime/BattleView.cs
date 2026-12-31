@@ -279,7 +279,7 @@ namespace BattleSim
             }
             if (lastPaint.HasValue && Vector2.Distance(lastPaint.Value, at) < army.PaintGap(selected)) return;
             var why = army.Place(editTeam, selected, at.x, at.y);
-            if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; sounds.Play("pop"); }
+            if (why == PlaceCheck.Ok) { stroke.Add(army.Units[army.Units.Count - 1]); lastPaint = at; sounds.Play("pop"); if (Ui.W > Ui.H) folded = true; } // on a low screen the notes make room for the field
             else if (first) Refuse(why == PlaceCheck.Gold ? "Не хватает золота" : why == PlaceCheck.Busy ? "Тут уже кто-то стоит" : "Ставь бойцов на своей половине");
         }
 
@@ -387,14 +387,10 @@ namespace BattleSim
             scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); party.Destroy();
         } // the project's own setting comes back when play stops
 
-        bool staged;
-        /// <summary>The sun stands behind the player's shoulder, in the menu too, where the camera looks from the other side: every face turned to the camera is lit, shadows fall away from it.</summary>
-        void Sunlight() { if (sun != null) sun.transform.rotation = Quaternion.LookRotation(new Vector3(staged ? .45f : -.45f, -.8f, -.42f)); }
-
         void SetField(Field f, bool stage = false)
         {
             if (look == null) SetLook("meadow");
-            Battle.Map = f; staged = stage; Sunlight();
+            Battle.Map = f;
             scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
             var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
@@ -417,7 +413,7 @@ namespace BattleSim
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
             this.sun = sun; ShadowsOn = PlayerPrefs.GetString(ShadowsKey, "on") != "off"; sun.intensity = 1; sun.color = Color.white; sun.shadowStrength = 1;
-            Sunlight();
+            sun.transform.rotation = Quaternion.LookRotation(new Vector3(.45f, -.8f, -.42f)); // behind the player's left shoulder, on the side the camera walks round to: every face turned to it is lit, shadows fall away
             FarShadows(130);
 
             var cam = Camera.main;
