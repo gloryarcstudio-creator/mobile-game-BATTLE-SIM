@@ -73,6 +73,41 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < 6; i++) { double a = own + i * Tau / 6 + .3, far = r + .3 + .2 * H(i, 23); Effects.Ball(Solid, u.X + Math.Cos(a) * far, u.Y + .01, u.Z + Math.Sin(a) * far, (.05 + .04 * H(i, 29)) * k, 0x7a5c3c, 0); } // earth thrown up
         }
+        /// <summary>How far the edge of a broken sheet lies in this direction: corners and dents, never a circle.</summary>
+        static double Rag(int j, int n, int id, double depth) { j = (j % n + n) % n; return 1 - depth * H(j, id + 41); }
+        void Sheet(double x, double y, double z, double r, int n, int id, double depth, int inner, int outer, int kind = 0)
+        {
+            int c = Light.Vertex(x, y, z, 0, 1, 0, inner, 1, kind); for (int j = 0; j < n; j++) { double a = (j + .35 * H(j, id + 43)) * Tau / n, q = r * Rag(j, n, id, depth); Light.Vertex(x + Math.Cos(a) * q, y, z + Math.Sin(a) * q, 0, 1, 0, outer, 1, kind); } for (int j = 0; j < n; j++) Light.Tri(c, c + 1 + (j + 1) % n, c + 1 + j);
+        }
+        /// <summary>Thin ice: a crooked sheet; the more weight it bears, the longer the cracks from its middle.</summary>
+        void ThinIce(Battle.Floe f, double r, int id)
+        {
+            const int n = 15; Sheet(f.X, .022, f.Z, r * 1.05, n, id, .2, 0xe9f7fd, 0xf6fcff); Sheet(f.X, .032, f.Z, r * .94, n, id, .2, 0x9fd2ea, 0xcdeaf6); double load = Clamp(f.Load / Math.Max(1, f.By.Def.Stat("thinHold")));
+            for (int j = 0; j < 6; j++)
+            {
+                double a = j * Tau / 6 + H(j, id) * .7, len = r * (.35 + .5 * load) * (.7 + .3 * H(j, id + 3)), x = f.X, z = f.Z;
+                for (int i = 0; i < 4; i++) { double b0 = a + (H(j * 4 + i, id + 5) - .5) * 1.2, x1 = x + Math.Cos(b0) * len / 4, z1 = z + Math.Sin(b0) * len / 4; Streak((x + x1) / 2, .04, (z + z1) / 2, x1 - x, 0, z1 - z, len / 7.6, .02 * (1 - i * .2), 0x5f9fc2); x = x1; z = z1; }
+            }
+            for (int j = 0; j < 4; j++) { double a = H(j, id + 7) * Tau, d = r * (.3 + .45 * H(j, id + 9)); Sheet(f.X + Math.Cos(a) * d, .038, f.Z + Math.Sin(a) * d, r * .13, 6, id + j, .4, 0xf4fbff, 0xe2f3fb); } // drifted snow on it
+        }
+        /// <summary>A hole in the ice: dark water, a broken rim, pieces of the sheet that bob and tilt.</summary>
+        void Hole(Battle.Floe f, double r, int id)
+        {
+            const int n = 15; Sheet(f.X, .024, f.Z, r * 1.1, n, id, .2, 0xeef9fe, 0xf6fcff); Sheet(f.X, .034, f.Z, r * .93, n, id, .2, 0x0f3550, 0x3a86ac); double wave = Frac(now * .7); Sketch.Arc(Light, f.X, .038, f.Z, r * .3 + r * .5 * wave, r * .3 + r * .5 * wave + .04 * (1 - wave), 0, Tau, 22, Look.Mix(0x9fd6ee, 0x2a6f96, wave));
+            for (int j = 0; j < 7; j++)
+            {
+                double a = j * Tau / 7 + .4 * H(j, id) + .05 * Math.Sin(now * .9 + j), d = r * (.62 + .2 * H(j, id + 3)), x = f.X + Math.Cos(a) * d, z = f.Z + Math.Sin(a) * d, s = r * (.13 + .1 * H(j, 2)), tilt = .16 * Math.Sin(now * 2.1 + j * 1.7), y = .07 + .025 * Math.Sin(now * 2.1 + j); int at = Solid.Count, c = 5;
+                for (int side = 0; side < 2; side++) for (int i = 0; i < c; i++) { double q = a + i * Tau / c + .5 * H(i + j * 5, id), l = s * (.75 + .5 * H(i + j * 5, 11)), px = Math.Cos(q) * l, pz = Math.Sin(q) * l; Solid.Vertex(x + px, y + tilt * px - side * .09, z + pz, side == 0 ? -tilt : px / l, side == 0 ? 1 : .1, side == 0 ? 0 : pz / l, side == 0 ? 0xeaf7fd : 0x8fc7e2, 1); }
+                for (int i = 1; i + 1 < c; i++) Solid.Tri(at, at + i + 1, at + i); for (int i = 0; i < c; i++) { int k = (i + 1) % c; Solid.Tri(at + i, at + k, at + c + i); Solid.Tri(at + k, at + c + k, at + c + i); }
+            }
+        }
+        /// <summary>One who is bought has a purse dancing over his head, coins spilling out of it.</summary>
+        void Coins(Fighter u)
+        {
+            double h = Fighter.HeadH(u), s = Math.Sin(u.Face), c = Math.Cos(u.Face), toss = Math.Abs(Math.Sin(now * 5 + Own(u) * 6)), px = u.X + s * .25, pz = u.Z + c * .25, y = u.Y + h + .22 + .22 * toss; Put("xball", px, y, pz, u.Face, 0, 0, .17, .15, .17, 0x9a6a3a); Put("xball", px, y + .16, pz, u.Face, 0, 0, .07, .07, .07, 0x7a5028);
+            for (int j = 0; j < 3; j++) { double k = Frac(now * .9 + j / 3.0), a = j * 2.4 + Own(u) * 6; Put("xball", px + Math.Cos(a) * .4 * k, y + .12 + .5 * k - 1.5 * k * k , pz + Math.Sin(a) * .4 * k, now * 9 + j, now * 7 + j, 0, .08, .08, .02, Gold); }
+        }
+
         /// <summary>A leaf folded along its middle, growing from (x, y, z) along (dx, dy, dz).</summary>
         void Leaf(double x, double y, double z, double dx, double dy, double dz, double s, int rgb)
         {

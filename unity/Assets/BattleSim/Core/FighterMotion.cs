@@ -117,7 +117,7 @@ namespace BattleSim.Core
             double struck = atk, drawn = wind; Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
             Follow(f, dt); Edge(f, dt);
-            double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
+            double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9); // in an ice hole he stands to the waist
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;

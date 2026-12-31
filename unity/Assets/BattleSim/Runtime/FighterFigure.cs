@@ -174,6 +174,7 @@ namespace BattleSim
             if (f.Def.Has("decoy")) return Materials.Body(Coat.Gold, 1, hit, .55f); // a mirage shimmers
             if (f.BurnT > 0) return Materials.Body(Coat.Fire, .35f + .65f * Mathf.PerlinNoise(Time.time * 9, turn * 3.7f), hit);
             if (f.Paper) return Materials.Body(Coat.Paper, 1, hit);
+            if (f.VenomT > 0) return Materials.Body(Coat.Venom, 1, hit); // green about the gills
             return Materials.Body(Coat.None, 1, hit, f.MoonT > 0 ? .8f : type == "ghost" ? .8f : 1);
         }
 

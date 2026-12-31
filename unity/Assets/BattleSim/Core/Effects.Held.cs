@@ -27,12 +27,23 @@ namespace BattleSim.Core
                 Puff(f.X, f.Y + .1, f.Z, stone ? 5 : 8, 1.1 + wide, .13 * size, 0xa9abb2);
                 if (!stone) Burst(f, head, wide, 14, .12 * size, 0x9da0a8, 0xb9bbc2, 0);
             }
-            s.Ice = ice; s.Stone = stone; if (!here || f.Dead) return;
+            if (here && f.PlgT > 0 != s.Hole) { Wash(f.X, f.Z, .06, s.Hole ? .9 : 1.5 * size, s.Hole ? 5 : 14); if (!s.Hole) Burst(f, head * .3, wide * 1.4, 9, .16, 0xe4f6fd, 0xffffff, 6); }
+            s.Ice = ice; s.Stone = stone; s.Hole = f.PlgT > 0; if (!here || f.Dead) return;
+            if (f.TdT > 0 && (s.Ember -= dt) <= 0) // tinder smoulders in his clothes
+            {
+                s.Ember = .15; double a = R(0, 6.283), q = wide * R(.7, 1), y = head * R(.15, .8), x = f.X + Math.Cos(a) * q, z = f.Z + Math.Sin(a) * q; if (R(0, 1) < .6) Smoke(x, f.Y + y, z, 0, R(.5, .9), 0, R(.7, 1), .07, R(.24, .36), 0xa39b93, 0xd2ccc5, -.3, 1); Put(Form.Ball, x, f.Y + y, z, 0, R(.05, .3), 0, R(.3, .5), .04, .015, 0xffc24a, 0xe0401a, kind: 2);
+            }
             if ((ice || f.FrostT > 0) && (s.Cold -= dt) <= 0) // cold comes off him: a breath of mist that sinks, now and then a flake
             {
                 s.Cold = ice ? .16 : .22; double a = R(0, 6.283), q = wide * R(.5, 1); Smoke(f.X + Math.Cos(a) * q, f.Y + head * R(.1, .5), f.Z + Math.Sin(a) * q, Math.Cos(a) * .15, -R(.35, .6), Math.Sin(a) * .15, R(.45, .7), .03, R(.07, .12) * size, 0xf2faff, 0xd8ecf8, 0, .6);
                 if (R(0, 1) < .5) Put(Form.Star, f.X + Math.Cos(a) * q * 1.2, f.Y + head * R(.3, 1), f.Z + Math.Sin(a) * q * 1.2, 0, -.2, 0, .35, .02, .1, 0xffffff, 0xbfe8ff, kind: 2, turn: R(0, 1.5));
             }
+        }
+        /// <summary>Poison works in him: bubbles that rise and burst, a drop that falls.</summary>
+        void Bilious(Fighter f, double head, double wide, double vx, double vz)
+        {
+            double a = R(0, 6.283), q = wide * R(.75, 1.05), x = f.X + Math.Cos(a) * q, z = f.Z + Math.Sin(a) * q; if (R(0, 1) < .7) Put(Form.Ball, x, f.Y + head * R(.45, .95), z, vx * .6, R(.35, .7), vz * .6, R(.4, .7), .025, R(.06, .1), 0x86c93a, 0xd0f58a, kind: 5);
+            else Put(Form.Ball, x, f.Y + head * R(.3, .6), z, vx * .5, 0, vz * .5, R(.3, .45), .05, .03, 0x6fae2a, 0x86c93a, 6);
         }
         /// <summary>His shell breaks: pieces of it fly from all over him.</summary>
         void Burst(Fighter f, double head, double wide, int n, double size, int c0, int c1, int kind)

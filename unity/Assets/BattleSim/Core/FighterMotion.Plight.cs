@@ -5,7 +5,7 @@ namespace BattleSim.Core
     /// <summary>Asleep, fainted, dizzy, frightened or caught in a net: every such pose comes on and passes off softly, by its own share.</summary>
     public partial class FighterMotion
     {
-        double asleep, faint, giddy, afraid, caught;
+        double asleep, faint, giddy, afraid, caught, choked, muddled, sick, slippery, plunged, bought;
 
         Pose[] limbs; float[] hung;
         /// <summary>Remembers how he holds his arms and his trunk.</summary>
@@ -25,7 +25,7 @@ namespace BattleSim.Core
         {
             bool human = rig == "human", hands = k != "bomber" && k != "hammer" && k != "banner"; double t = idle;
             double Come(double now, bool on, double quick, double slow) => on ? Math.Min(1, now + dt / quick) : Math.Max(0, now - dt / slow);
-            asleep = Come(asleep, f.SleepT > 0, .55, .22); faint = Come(faint, f.SunT > 0, .4, .45); giddy = Come(giddy, f.Daze > 0, .12, .3); afraid = Come(afraid, f.FearT > 0, .16, .3); caught = Come(caught, f.Net > 0, .15, .2);
+            asleep = Come(asleep, f.SleepT > 0, .55, .22); faint = Come(faint, f.SunT > 0, .4, .45); giddy = Come(giddy, f.Daze > 0, .12, .3); afraid = Come(afraid, f.FearT > 0 && f.BribeT <= 0, .16, .3); caught = Come(caught, f.Net > 0, .15, .2); Ail(f, dt);
             if (caught > 0)
             {   // he tugs at the meshes, elbows close, and shakes himself
                 double q = Ease(caught), jerk = Sin(t * 29), pull = Sin(t * 13); root.RY += (float)(jerk * .1 * q); root.RZ += (float)(Sin(t * 21) * .05 * q);

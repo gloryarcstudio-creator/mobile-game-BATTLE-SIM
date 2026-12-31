@@ -190,13 +190,13 @@ namespace BattleSim.Tests
         {
             var bad = new List<string>(); int men = 0;
             foreach (var id in data.Order)
-                foreach (string what in new[] { "sleep", "faint", "daze", "fear", "net" })
+                foreach (string what in new[] { "sleep", "faint", "daze", "fear", "net", "cough", "muddle", "poison", "glaze" })
                 {
                     var m = models[id]; int body = m.Find("body"), arm = m.Find("armL"), root = m.Find("root"); if (m.Find("legL") < 0 || body < 0 || arm < 0 || root < 0) continue; if (what == "sleep") men++;
                     var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2); float[] was = null; double most = 0, low = 0; int[] at = { body, arm, root };
                     for (int i = 0; i < 150; i++)
                     {
-                        if (i >= 50 && i < 110) { switch (what) { case "sleep": f.SleepT = .05; break; case "faint": f.SunT = .05; break; case "daze": f.Daze = .05; break; case "fear": f.FearT = .05; break; default: f.Net = .05; break; } }
+                        if (i >= 50 && i < 110) { switch (what) { case "sleep": f.SleepT = .05; break; case "faint": f.SunT = .05; break; case "daze": f.Daze = .05; break; case "fear": f.FearT = .05; break; case "cough": f.Cough = .05; break; case "muddle": f.ConfT = .05; break; case "poison": f.VenomT = .05; break; case "glaze": f.SlickT = .05; break; default: f.Net = .05; break; } }
                         b.Tick(); mo.Step(f, Battle.Step); var now = new float[12]; for (int k = 0; k < 3; k++) { var p = mo.Bones[at[k]]; FighterMotion.Turn(p.RX, p.RY, p.RZ, out now[k * 4], out now[k * 4 + 1], out now[k * 4 + 2], out now[k * 4 + 3]); }
                         if (was != null && i > 45) for (int k = 0; k < 3; k++) { double d = 0; for (int a = 0; a < 4; a++) d += now[k * 4 + a] * was[k * 4 + a]; most = Math.Max(most, 2 * Math.Acos(Math.Min(1, Math.Abs(d)))); }
                         was = now; if (i == 105) low = m.Bones[body].Pos[1] - mo.Bones[body].Y;
