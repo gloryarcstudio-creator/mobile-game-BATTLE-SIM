@@ -379,6 +379,21 @@ namespace BattleSim.Tests
             var a = Wait("dragon"); var c = Wait("drakeling"); Assert.That(c.high, Is.InRange(.1, .2)); Assert.That(a.high, Is.LessThan(.06)); Assert.That(a.round, Is.InRange(.4, .8)); Assert.That(a.jump, Is.LessThan(.08)); Assert.That(c.jump, Is.LessThan(.08)); /* the shake of the head all beasts have */
         }
 
+        /// <summary>The wild folk listen: their ears flick now and then. The werewolf wags a tail of his own, and the hump of hair on his back is there only once he has turned.</summary>
+        [Test]
+        public void WildFolkPrickUpTheirEars()
+        {
+            foreach (var k in new[] { "were", "werewolf", "alpha", "bear", "skunk", "wolverine", "owl" })
+            {
+                var m = models[k]; int l = m.Find("earL"), r = m.Find("earR"); Assert.That(l, Is.GreaterThan(0), k); Assert.That(r, Is.GreaterThan(0), k); Assert.That(m.Bones[l].Parent, Is.EqualTo(m.Find("headB")), k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, jump = 0, was = 0;
+                for (int i = 0; i < 900; i++) { mo.Step(null, 1 / 60.0); double q = mo.Bones[l].RY; lo = Math.Min(lo, q); hi = Math.Max(hi, q); if (i > 0) jump = Math.Max(jump, Math.Abs(q - was)); was = q; }
+                TestContext.WriteLine($"{k}: ear {lo:0.00} to {hi:0.00}, {jump:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.1, 1.3), k); Assert.That(jump, Is.LessThan(.17), k);
+            }
+            Assert.That(models["were"].Find("tl2"), Is.GreaterThan(0)); int hump = models["were"].Find("maul");
+            var fight = new Battle(data, 7); fight.Add(new Placement("were", 0, 0, 5)); fight.Add(new Placement("axer", 1, 0, -5)); fight.Tick(); var f = fight.Fighters[0]; var w = new FighterMotion(models["were"], "were", 3); w.Step(f, Battle.Step); Assert.That(w.Bones[hump].Off, Is.True);
+            for (int i = 0; i < 900 && !f.Shifted; i++) fight.Tick(); Assert.That(f.Shifted, Is.True); for (int i = 0; i < 30; i++) { fight.Tick(); w.Step(f, Battle.Step); } Assert.That(w.Bones[hump].Off, Is.False); Assert.That(w.Bones[hump].SX, Is.InRange(.2, .28));
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()

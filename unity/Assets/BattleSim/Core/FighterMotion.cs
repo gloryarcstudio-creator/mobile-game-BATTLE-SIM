@@ -308,7 +308,7 @@ namespace BattleSim.Core
                 case "archer": case "ranger": case "hawkeye": case "were":
                     if (k == "were" && wolf)
                     {   // a wolf: hunched, claws forward, raking left and right; rearing up as he turns
-                        double sl = z; bool alt = blow % 2 == 0; body.RX = .42f; head.RX = -.1f;
+                        double sl = z; bool alt = blow % 2 == 0; body.RX = .42f; head.RX = -.1f; float bristle = (float)(1 + .16 * sp + .07 * wind + .02 * Sin(idle * 3)); maul.SX *= bristle; maul.SY *= bristle; maul.SZ *= bristle; // the hair on his back stands up
                         Arm(armR, elbR, -1.1 - (alt ? 0 : 1.2 * sl) + sw * .5, .6 * (1 - sl)); Arm(armL, elbL, -1.1 - (alt ? 1.2 * sl : 0) - sw * .5, .6 * (1 - sl)); armR.RZ = .3f; armL.RZ = -.3f;
                         if (sp > 0) { body.RX = (float)(.42 - .8 * sp); Arm(armL, elbL, -1.1 - 1.6 * sp, .3); Arm(armR, elbR, -1.1 - 1.6 * sp, .3); }
                         break;
