@@ -476,7 +476,7 @@ namespace BattleSim.Tests
             }
         }
 
-        /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch too.</summary>
+        /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch, the brawler's scarf, the healer's plait and kerchiefs too.</summary>
         [Test]
         public void OrcsSetTheirJawsAndPlaitsSwing()
         {
@@ -486,7 +486,7 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 1200; i++) { calm.Step(null, 1 / 60.0); double q = calm.Bones[j].RX; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
                 TestContext.WriteLine($"{k}: jaw {lo:0.000} to {hi:0.000}, {step:0.000} a frame"); Assert.That(lo, Is.GreaterThan(-.01), k); Assert.That(hi, Is.InRange(.02, .3), k); Assert.That(step, Is.LessThan(.05), k);
             }
-            foreach (var k in new[] { "brute", "shaman", "heaver", "sharper", "icewitch" })
+            foreach (var k in new[] { "brute", "shaman", "heaver", "sharper", "icewitch", "headhunter", "bouncer", "brawler", "healer", "hooker" })
             {
                 var m = models[k]; int a = m.Find("hair0"), b = m.Find("hair1"); Assert.That(a > 0 && b > 0, Is.True, k);
                 var battle = new Battle(data, 7); battle.Add(new Placement(k, 0, 0, 14)); battle.Add(new Placement("shield", 0, 4, 12)); battle.Add(new Placement("brawler", 1, 0, -12)); battle.Tick(); var f = battle.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
@@ -554,7 +554,7 @@ namespace BattleSim.Tests
             foreach (var k in data.Order)
             {
                 string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6 }), k);
-                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap"), k); /* gum, caramel, glaze, dew */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth"), k); if (!hard || k == "mammoth") continue; // his own is fur
+                bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap"), k); /* gum, caramel, glaze, dew */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth" || k == "healer"), k); if (!hard || k == "mammoth") continue; // his own is fur
                 var own = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
                 for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; Assert.That(Lit(2), race == "gem" ? Is.GreaterThan(Lit(1)).And.GreaterThan(.7 * Lit(0)) : Is.GreaterThan(Lit(0)), k + " stays cold"); /* crystal may be pink */ }
             }
