@@ -45,6 +45,21 @@ namespace BattleSim.Core
             double a = R(0, 6.283), q = wide * R(.75, 1.05), x = f.X + Math.Cos(a) * q, z = f.Z + Math.Sin(a) * q; if (R(0, 1) < .7) Put(Form.Ball, x, f.Y + head * R(.45, .95), z, vx * .6, R(.35, .7), vz * .6, R(.4, .7), .025, R(.06, .1), 0x86c93a, 0xd0f58a, kind: 5);
             else Put(Form.Ball, x, f.Y + head * R(.3, .6), z, vx * .5, 0, vz * .5, R(.3, .45), .05, .03, 0x6fae2a, 0x86c93a, 6);
         }
+        /// <summary>What flies up where someone joins the battle.</summary>
+        void Arrive(Fighter f)
+        {
+            double head = Fighter.HeadH(f), wide = f.Def.Radius; void Rise(int n, int c0, int c1) { for (int i = 0; i < n; i++) { double a = i * 2.4, q = wide * R(.5, 1.5); Put(Form.Star, f.X + Math.Cos(a) * q, f.Y + R(.05, .4), f.Z + Math.Sin(a) * q, 0, R(.8, 1.7), 0, R(.6, 1), .05, R(.12, .2), c0, c1, -.2, .6, 2, R(0, 1.5)); } }
+            switch (f.Comes)
+            {
+                case Coming.Body when f.Revived: Rise(12, 0xfff4b8, 0xffc94a); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .7, wide * .5, wide + 1, 0xfff4b8, 0xffc94a, kind: 2); break; // the dawn-maiden's light
+                case Coming.Body: for (int i = 0; i < 7; i++) { double a = i * .9; Smoke(f.X + Math.Cos(a) * wide, f.Y + .1, f.Z + Math.Sin(a) * wide, -Math.Sin(a) * .8, R(.4, .9), Math.Cos(a) * .8, R(.6, 1), .1, R(.22, .34), 0x7fe0a0, 0x4a7a68, -.3, 1.4); } break; // cold green mist that turns about him
+                case Coming.Grave: Clods(f.X, f.Z, 14, 1.5, .1, Dust); Puff(f.X, f.Y + .05, f.Z, 9, 1.4, .16, Dust); break;
+                case Coming.Egg: Burst(f, head * .6, wide, 14, .13, 0xf6efd8, 0xffffff, 0); break;
+                case Coming.Sprout: Clods(f.X, f.Z, 7, 1.1, .07, Dust); Puff(f.X, f.Y + .05, f.Z, 5, 1, .11, Dust); break;
+                case Coming.Mirage: Rise(10, 0xffe9b0, 0xffc66a); Puff(f.X, f.Y + .05, f.Z, 6, 1.2, .13, 0xe8cf96); break;
+                case Coming.Paper: Burst(f, head, wide, 16, .1, 0xffffff, 0xf2ecdc, 0); break;
+            }
+        }
         /// <summary>His shell breaks: pieces of it fly from all over him.</summary>
         void Burst(Fighter f, double head, double wide, int n, double size, int c0, int c1, int kind)
         {

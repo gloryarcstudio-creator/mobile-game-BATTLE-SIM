@@ -95,7 +95,7 @@ namespace BattleSim.Core
             foreach (var s in seen.Values) s.Left = true;
             foreach (var f in b.Fighters)
             {
-                if (!seen.TryGetValue(f, out var s)) { seen[f] = new Seen { Hp = f.Hp, X = f.X, Y = f.Y, Z = f.Z, Dead = f.Dead, Attacking = f.Attacking, Far = R(0, .8) }; continue; }
+                if (!seen.TryGetValue(f, out var s)) { seen[f] = new Seen { Hp = f.Hp, X = f.X, Y = f.Y, Z = f.Z, Dead = f.Dead, Attacking = f.Attacking, Far = R(0, .8) }; if (f.Comes != Coming.None && b.Time > .1) Arrive(f); continue; }
                 s.Left = false; bool here = !(f.Under || f.Hidden || f.Inside != null), land = Battle.OnGround(f.X, f.Z); double head = Fighter.HeadH(f), wide = f.Def.Radius, big = Math.Min(2.2, .7 + f.Mass * .3), sin = Math.Sin(f.Face), cos = Math.Cos(f.Face); // big: a mammoth's dust is not a man's
                 double lost = s.Hp - f.Hp, dx = f.X - s.X, dz = f.Z - s.Z, far = Math.Sqrt(dx * dx + dz * dz); s.Hp = f.Hp; s.Heal -= dt;
                 if (lost > f.MaxHp * .012 && lost > .8 && here && !s.Dead)

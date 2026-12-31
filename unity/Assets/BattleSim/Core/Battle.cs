@@ -4,6 +4,9 @@ using System.Linq;
 
 namespace BattleSim.Core
 {
+    /// <summary>How one joins a battle that has begun: up from where a body lay, out of a grave, from an egg, split off a slime, sprung up like a mushroom, shimmering out of hot air, cut out of paper.</summary>
+    public enum Coming { None, Body, Grave, Egg, Blob, Sprout, Mirage, Paper }
+
     /// <summary>One placed fighter before the battle: type, side (0 blue, 1 red) and spot on the field.</summary>
     public readonly struct Placement
     {
@@ -733,7 +736,7 @@ namespace BattleSim.Core
             foreach (var (_, c) in cs.OrderByDescending(e => e.score).Take((int)d.Stat("reviveN")).ToList())
             {
                 var n = Add(new Placement(c.Def.Id, c.Team, c.X, c.Z));
-                n.Hp = Math.Max(1, Math.Round(n.MaxHp * d.Stat("reviveK"), MidpointRounding.AwayFromZero)); n.Revived = true; n.Face = c.Face; n.Seed = c.Seed; n.Wake = Math.Max(n.Wake, .6);
+                n.Hp = Math.Max(1, Math.Round(n.MaxHp * d.Stat("reviveK"), MidpointRounding.AwayFromZero)); n.Revived = true; n.Comes = Coming.Body; n.Face = c.Face; n.Seed = c.Seed; n.Wake = Math.Max(n.Wake, .6);
                 c.Raised = true; c.Removed = true;
             }
             rv.Attacking = .8;
@@ -747,7 +750,7 @@ namespace BattleSim.Core
             var by = u.LastBy?.Def.Kind;
             if (u.Y < -.2 || !OnGround(u.X, u.Z) || by == "smash" || by == "stomp") return;
             var b = Add(new Placement("bones", u.Team, u.X, u.Z));
-            b.Face = u.Face; b.From = u;
+            b.Face = u.Face; b.From = u; b.Comes = Coming.Body;
             u.Removed = true; Cue("whoosh");
         }
 
@@ -779,7 +782,7 @@ namespace BattleSim.Core
             if (best == null) return;
             best.Raised = true;
             var b = Add(new Placement("bones", nc.Team, best.X, best.Z));
-            b.Master = nc; b.Face = nc.Face;
+            b.Master = nc; b.Face = nc.Face; b.Comes = Coming.Body;
             best.Removed = true;
             nc.Attacking = .8; Cue("whoosh");
             nc.RaiseT = nc.Def.Stat("raiseCd");
@@ -1230,7 +1233,7 @@ namespace BattleSim.Core
             foreach (var c in up)
             {
                 Cue("whoosh"); int t = c.LastBy.Team; c.GvDone = true; c.Raised = true;
-                var bn = Add(new Placement("bones", t, c.X, c.Z)); bn.Face = t != 0 ? 0 : Math.PI;
+                var bn = Add(new Placement("bones", t, c.X, c.Z)); bn.Face = t != 0 ? 0 : Math.PI; bn.Comes = Coming.Grave;
                 c.Remove();
             }
         }
@@ -1894,7 +1897,7 @@ namespace BattleSim.Core
             double a = f != null ? Math.Atan2(f.X - w.X, f.Z - w.Z) : w.Face, x = w.X + Math.Sin(a) * 1.2, z = w.Z + Math.Cos(a) * 1.2;
             if (!OnGround(x, z)) { x = w.X; z = w.Z; }
             var m = Add(new Placement("mirage", w.Team, x, z));
-            m.Master = w; m.Face = a; m.Life = w.Def.Stat("mirageLife");
+            m.Master = w; m.Comes = Coming.Mirage; m.Face = a; m.Life = w.Def.Stat("mirageLife");
             Cue("mirage"); w.Attacking = .8;
             w.MirT = w.Def.Stat("mirageCd");
         }
@@ -1910,7 +1913,7 @@ namespace BattleSim.Core
             double x = q.X + Math.Sin(q.Face) * 1.4, z = q.Z + Math.Cos(q.Face) * 1.4;
             if (!OnGround(x, z)) { x = q.X; z = q.Z; }
             var a0 = Add(new Placement("ant", q.Team, x, z));
-            a0.Master = q; a0.Face = q.Face;
+            a0.Master = q; a0.Face = q.Face; a0.Comes = Coming.Egg;
             Cue("pop"); Show("pop", a0); q.Attacking = .8; q.Hatched++;
             q.BroodT = q.Def.Stat("brood");
         }
@@ -1925,7 +1928,7 @@ namespace BattleSim.Core
             if (Fighters.Count(a => a.Master == s && a.Paper && !a.Dead && !a.Removed) >= s.Def.Stat("copyMax")) return;
             c.Copied = true; Cue("whip");
             var g = Add(new Placement(d.Id, s.Team, c.X, c.Z));
-            g.Paper = true; g.Master = s; g.Face = s.Face; g.VY = 3; g.Wake = Math.Max(g.Wake, .4);
+            g.Paper = true; g.Comes = Coming.Paper; g.Master = s; g.Face = s.Face; g.VY = 3; g.Wake = Math.Max(g.Wake, .4);
             g.Hp = g.MaxHp = Math.Round(d.Hp * s.Def.Stat("copyHp"), MidpointRounding.AwayFromZero); if (d.Stats.ContainsKey("pack")) g.Slipped = true; // a copied houndsman brings no hounds
         }
 
@@ -1985,7 +1988,7 @@ namespace BattleSim.Core
             u.Budded = true; Cue("pop"); Show("goo", u); double a = u.Face + 1.6;
             double x = u.X + Math.Sin(a) * .9, z = u.Z + Math.Cos(a) * .9; if (!OnGround(x, z)) { x = u.X; z = u.Z; }
             var g = Add(new Placement(u.Def.Texts["splitOf"], u.Team, x, z));
-            g.Master = u; g.Face = u.Face; g.VY = 4;
+            g.Master = u; g.Face = u.Face; g.VY = 4; g.Comes = Coming.Blob;
         }
 
         /// <summary>spawnN mushroomlings pop up round a fallen bolete, each facing away from him; none if he went into the sea.</summary>
@@ -1999,7 +2002,7 @@ namespace BattleSim.Core
                 double a = u.Face + .6 + Math.PI * 2 * i / n, x = u.X + Math.Sin(a) * 1.1, z = u.Z + Math.Cos(a) * 1.1;
                 if (!OnGround(x, z)) { x = u.X; z = u.Z; }
                 var g = Add(new Placement(u.Def.Texts["spawnOf"], u.Team, x, z));
-                g.Master = u; g.Face = a; g.VY = 4;
+                g.Master = u; g.Face = a; g.VY = 4; g.Comes = Coming.Sprout;
             }
         }
 
@@ -2384,7 +2387,7 @@ namespace BattleSim.Core
                     if (Fighters.Count(a => a.Master == s0 && !a.Dead && !a.Removed) < s0.Def.Stat("lobMax"))
                     {
                         var g = Add(new Placement("slimelet", p.Team, p.TX, p.TZ));
-                        g.Master = s0; g.Face = Math.Atan2(p.TX - p.SX, p.TZ - p.SZ); g.VY = 3;
+                        g.Master = s0; g.Face = Math.Atan2(p.TX - p.SX, p.TZ - p.SZ); g.VY = 3; g.Comes = Coming.Blob;
                     }
                     continue;
                 }
@@ -2802,6 +2805,8 @@ namespace BattleSim.Core
         internal double? RvT;
         /// <summary>Asleep (no step, no blow; a blow or a shot wakes him and lands twice as hard); held by roots.</summary>
         public double SleepT, RootT;
+        /// <summary>How he came into the battle after it had begun (only drawn).</summary>
+        public Coming Comes;
         /// <summary>Till when it is a trap that holds him, not roots (only drawn).</summary>
         public double SnaredTill = -9;
         /// <summary>Sand folk: a mirage's life left; a whirl turning; a sandworm's captive (and the one he holds); a genie's wish; a dust veil; a sun priest's heat and a faint.</summary>

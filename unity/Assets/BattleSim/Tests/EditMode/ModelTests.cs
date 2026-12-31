@@ -225,6 +225,26 @@ namespace BattleSim.Tests
             TestContext.WriteLine(beasts + " beasts"); Assert.That(bad, Is.Empty); Assert.That(beasts, Is.GreaterThan(4));
         }
 
+        /// <summary>Who joins late gets up, climbs out or unfolds; a moment later nothing tells him from the others.</summary>
+        [Test]
+        public void NewcomersMakeAnEntrance()
+        {
+            var bad = new List<string>(); int seen = 0;
+            foreach (Coming how in Enum.GetValues(typeof(Coming)))
+                foreach (var id in how == Coming.Body ? data.Order.ToArray() : new[] { "bones", "brawler", "ant", "slimelet", "sprout", "hound", "rider" })
+                {
+                    if (how == Coming.None) continue; var m = models[id]; int root = m.Find("root"); if (root < 0) continue; var way = new List<float[]>[2]; seen++;
+                    for (int twin = 0; twin < 2; twin++)
+                    {
+                        var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var f = b.Fighters.First(u => u.Def.Id == id); if (twin == 1) f.Comes = how; var mo = new FighterMotion(m, id, 2); way[twin] = new List<float[]>();
+                        for (int i = 0; i < 90; i++) { b.Tick(); mo.Step(f, Battle.Step); var p = mo.Bones[root]; way[twin].Add(new[] { p.RX, p.RY, p.RZ, p.Y, p.SX, p.SY }); }
+                    }
+                    double first = 0, last = 0, jump = 0; for (int k = 0; k < 6; k++) { first = Math.Max(first, Math.Abs(way[1][0][k] - way[0][0][k])); for (int i = 78; i < 90; i++) last = Math.Max(last, Math.Abs(way[1][i][k] - way[0][i][k])); for (int i = 1; i < 90; i++) jump = Math.Max(jump, Math.Abs(way[1][i][k] - way[1][i - 1][k])); }
+                    if (first < .3 || last > .01 || jump > .6) bad.Add($"{id} {how}: at first {first:0.00}, at last {last:0.00}, at once {jump:0.00}");
+                }
+            TestContext.WriteLine(seen + " entrances"); Assert.That(bad, Is.Empty);
+        }
+
         [Test]
         public void WaitingTheyKeepThemselvesBusy()
         {
