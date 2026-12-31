@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+
+namespace BattleSim.Core
+{
+    /// <summary>Tracks in snow, sand and ash: feet, paws, hoofs, wheels and what crawls leave their own; they are filled in again after a while. A mesh of its own that is made anew only now and then.</summary>
+    public sealed partial class Effects
+    {
+        enum Tread : byte { None, Foot, Paw, Legs, Wheel, Smear }
+        struct Dent { public double X, Z, C, S, L, W, Age, Thick; }
+        /// <summary>So many are kept; the oldest go first.</summary>
+        public const int MostPrints = 420;
+        const int Sides = 7;
+        readonly List<Dent> dents = new List<Dent>(); int oldest; double stale; bool trodden;
+        /// <summary>The tracks, to be drawn like Mist; NewPrints says that they have changed since they were last taken.</summary>
+        public readonly Shape Prints = new Shape();
+        public bool NewPrints;
+        /// <summary>The colour of a track in this ground, -1 where the ground takes none; how long it lasts, s.</summary>
+        public int Print = -1; public double PrintLife = 16;
+        public int PrintCount => dents.Count;
+
+        public static int PrintOf(Look look)
+        {
+            switch (look.Id)
+            {
+                case "frost": case "glacier": return Look.Mix(Look.Times(look.Grass, .6), 0x7893c0, .5);
+                case "desert": case "reef": case "dusk": return Look.Mix(Look.Times(look.Grass, .58), 0x8a5a2a, .3);
+                case "volcano": return Look.Times(look.Grass, .45);
+                default: return -1;
+            }
+        }
+
+        static readonly Dictionary<string, Tread> treads = new Dictionary<string, Tread>
+        {
+            { "catapult", Tread.Wheel }, { "ballista", Tread.Wheel }, { "steppe", Tread.Paw }, { "rider", Tread.Paw }, { "basilisk", Tread.Paw }, { "stag", Tread.Paw }, { "beast", Tread.Paw }, { "mammoth", Tread.Paw }, { "hound", Tread.Paw }, { "pdragon", Tread.Paw },
+            { "beetle", Tread.Legs }, { "cicada", Tread.Legs }, { "sprayer", Tread.Legs }, { "queen", Tread.Legs }, { "ant", Tread.Legs }, { "slime", Tread.Smear }, { "slimelet", Tread.Smear }, { "droplet", Tread.Smear }, { "jking", Tread.Smear }, { "studen", Tread.Smear }, { "kraken", Tread.Smear },
+            { "siren", Tread.Smear }, { "snaketooth", Tread.Smear }, { "sandworm", Tread.Smear }, { "ghost", Tread.None }, { "genie", Tread.None }, { "mimic", Tread.None }
+        };
+
+        void Dig(double x, double z, double c, double s, double l, double w, double thick)
+        {
+            if (!Sinks(x, z)) return; var d = new Dent { X = x, Z = z, C = c, S = s, L = l, W = w, Thick = thick }; trodden = true;
+            if (dents.Count < MostPrints) dents.Add(d); else { dents[oldest] = d; oldest = (oldest + 1) % MostPrints; }
+        }
+        /// <summary>Only the soft ground of the islands takes tracks: no bridge, no ice, no hill, no water.</summary>
+        static bool Sinks(double x, double z)
+        {
+            foreach (var c in Battle.Map.Circles) { double dx = x - c.X, dz = z - c.Z, r = c.R - .3; if (dx * dx + dz * dz < r * r) return !Battle.Map.Wading(x, z) && Battle.Map.HillY(x, z) <= 0; }
+            return false;
+        }
+
+        /// <summary>He has gone (dx, dz) further.</summary>
+        void Go(Fighter f, Seen s, double dx, double dz, double far)
+        {
+            if (!treads.TryGetValue(f.Def.Id, out var t)) t = Tread.Foot; if (t == Tread.None || f.Def.Has("fly")) return;
+            double r = f.Def.Radius, size = Math.Max(.55, Math.Min(2.4, Fighter.HeadH(f) / 1.5)), step = t == Tread.Foot ? .58 * size : t == Tread.Paw ? .62 * Math.Sqrt(r) + .12 : t == Tread.Wheel ? .42 : t == Tread.Legs ? .3 + .15 * r : .55 * r;
+            if ((s.Trod += far) < step) return; s.Trod = 0; s.Odd = !s.Odd; double c = dz / far, e = dx / far, side = s.Odd ? 1 : -1, x = f.X, z = f.Z; // e, c: the way he goes; to the side of it is (c, -e)
+            void At(double on, double aside, double l, double w, double thick) => Dig(x + e * on + c * aside, z + c * on - e * aside, c, e, l, w, thick);
+            switch (t)
+            {
+                case Tread.Foot: At(0, side * .14 * size, .2 * size, .1 * size, .62); break;
+                case Tread.Paw: At(r * .55, side * r * .34, .13 + .08 * r, .1 + .07 * r, .62); At(-r * .6, -side * r * .34, .13 + .08 * r, .1 + .07 * r, .62); break;
+                case Tread.Wheel: At(-.3, r * .72, .3, .085, .6); At(-.3, -r * .72, .3, .085, .6); break;
+                case Tread.Legs: At(side * .1, r * .95, .09, .05, .55); At(-side * .1, -r * .95, .09, .05, .55); At(side * .12 - r * .4, r * .75, .08, .045, .5); At(-side * .12 - r * .4, -r * .75, .08, .045, .5); break;
+                case Tread.Smear: At(0, 0, r * .75, r * .62, .3); break;
+            }
+        }
+
+        void Prune(double dt)
+        {
+            if (dents.Count == 0) return; bool all = true;
+            for (int i = 0; i < dents.Count; i++) { var d = dents[i]; d.Age += dt; dents[i] = d; all &= d.Age > PrintLife; }
+            if (all) { dents.Clear(); oldest = 0; Prints.Clear(); NewPrints = true; return; }
+            if ((stale += dt) < (trodden ? .1 : .5)) return; stale = 0; trodden = false; DrawPrints();
+        }
+        void DrawPrints()
+        {
+            Prints.Clear(); NewPrints = true; int n = dents.Count; double going = 70, life = Battle.Map.Blizzard ? PrintLife * .35 : PrintLife;
+            for (int i = 0; i < n; i++)
+            {
+                var d = dents[i]; double k = Math.Min(1, (life - d.Age) / (life * .6)); if (n == MostPrints) k *= Math.Min(1, ((i - oldest + n) % n) / going); if (k < .04) continue;
+                double y = .014 + .0009 * (i % 7), turn = i * .37; int at = Prints.Count;
+                for (int ring = 0; ring < 2; ring++) for (int j = 0; j < Sides; j++)
+                {
+                    double a = turn + j * 2 * Math.PI / Sides, u = Math.Cos(a) * d.L * (ring == 0 ? .78 : 1.24), v = Math.Sin(a) * d.W * (ring == 0 ? .78 : 1.3);
+                    Prints.Vertex(d.X + d.S * u + d.C * v, y, d.Z + d.C * u - d.S * v, 0, 1, 0, Print, ring == 0 ? d.Thick * k : 0, 8);
+                }
+                for (int j = 1; j + 1 < Sides; j++) Prints.Tri(at, at + j, at + j + 1);
+                for (int j = 0; j < Sides; j++) { int b = (j + 1) % Sides; Prints.Tri(at + j, at + Sides + j, at + Sides + b); Prints.Tri(at + j, at + Sides + b, at + b); }
+            }
+        }
+        void Sweep() { dents.Clear(); oldest = 0; stale = 0; if (Prints.Count > 0) { Prints.Clear(); NewPrints = true; } }
+    }
+}

@@ -13,7 +13,7 @@ namespace BattleSim.Core
     {
         enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
-        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip; public bool Dead, Gone, Left, Ice, Stone, Hole; }
+        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
@@ -31,7 +31,7 @@ namespace BattleSim.Core
         double jolt, flame, cloud; readonly List<Bit> bits = new List<Bit>(Most); readonly Dictionary<Fighter, Seen> seen = new Dictionary<Fighter, Seen>(); readonly List<Arrow> flying = new List<Arrow>(); readonly Random rnd = new Random(5);
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
 
-        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Shape.Clear(); Mist.Clear(); jolt = 0; }
+        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); late.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
 
         /// <summary>What is thrown now is seen only after so many seconds.</summary>
         double wait;
@@ -122,6 +122,7 @@ namespace BattleSim.Core
                 if (s.Y > .3 && f.Y < .08 && wet) { Wash(f.X, f.Z, top, .9 + big * .7, 12); if (f.Mass > 2) jolt = Math.Max(jolt, .3); }
                 else if (s.Y > .3 && f.Y < .08 && land) { Puff(f.X, .05, f.Z, 5, 1.8 * big, .17 * big, Dust); if (f.Mass > 2) { Put(Form.Ring, f.X, .05, f.Z, 0, 0, 0, .3, wide, wide * 3, Dust, Dust); jolt = Math.Max(jolt, .3); } }
                 if (s.Y > Battle.WaterY + .6 && f.Y <= Battle.WaterY + .6) { Splash(f.X, f.Z); s.Gone = true; }
+                if (Print >= 0 && !f.Dead && here && !wet && f.Y < .1 && far > 1e-4 && far < 2 && far < dt * 9) Go(f, s, dx, dz, far);
                 if (wet && !f.Dead) { if (far < 2 && (s.Far += far + dt * .2) > (f.Mass > 2.5 ? 1 : .75)) { s.Far = R(-.1, .1); bool goes = far / dt > .8; Wash(f.X, f.Z, top, (goes ? .55 : .4) + big * .4, goes ? f.Mass > 2.5 ? 6 : 3 : 0, dx / dt * .25, dz / dt * .25); } } // rings about his legs, drops when he runs
                 else if (!f.Dead && here && f.Y < .1 && land && !f.Def.Has("fly") && far > 0 && far < 2 && far / dt > 1.7 && (s.Far += far) > (f.Mass > 2.5 ? .8 : 1.5)) { s.Far = R(-.3, .2); for (int i = 0; i < 3; i++) Put(Form.Cloud, f.X - dx / far * wide + R(-.16, .16), .06, f.Z - dz / far * wide + R(-.16, .16), dx / dt * R(.05, .3), R(.5, 1.2), dz / dt * R(.05, .3), R(.3, .55), R(.07, .12) * big, R(.05, .2) * big, Look.Mix(Dust, 0xffffff, .14), Look.Mix(Dust, 0xffffff, .36), .4, 2.6, 0, R(0, 6.283)); } // light, carried along a little, up and gone: lumps that lay where they fell looked like stones
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .055; Alight(f, head, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0); }
@@ -137,7 +138,7 @@ namespace BattleSim.Core
             foreach (var q in b.Rolls) if (rnd.NextDouble() < dt * 16) Put(Form.Cloud, q.X - q.UX * .5, .08, q.Z - q.UZ * .5, R(-.5, .5), R(.3, .9), R(-.5, .5), R(.4, .7), .12, R(.24, .36), Dust, Look.Mix(Dust, 0xffffff, .2), -.2, 2, 0, R(0, 6.283));
             if (b.Flames.Count > 0 && (flame -= dt) <= 0) { flame = .05; foreach (var q in b.Flames) { double a = R(0, 6.283), r = Math.Sqrt(R(0, 1)) * q.R * .9; Tongue(q.X + Math.Cos(a) * r, .04, q.Z + Math.Sin(a) * r, 0, R(.4, 1.1), 0, R(.4, .7), R(.17, .28), .06, 0xffc93a, 0xf0401a); } }
             if (b.Clouds.Count > 0 && (cloud -= dt) <= 0) { cloud = .07; foreach (var q in b.Clouds) { double a = R(0, 6.283), r = Math.Sqrt(R(0, 1)) * q.R * .85; Put(Form.Cloud, q.X + Math.Cos(a) * r, R(.2, .6), q.Z + Math.Sin(a) * r, R(-.2, .2), R(.1, .4), R(-.2, .2), R(.7, 1.1), .22, .42, 0xe6d8b0, 0xf4ecd2, -.1, 1); } }
-            Fly(dt);
+            Prune(dt); Fly(dt);
         }
 
         /// <summary>All that is in the air already goes on its way: enough by itself while there is no battle.</summary>

@@ -61,7 +61,7 @@ static class Screens
         for (int i = 0; i < 40; i++) Gui(EventType.Repaint, new Vector2(-9, -9)); // the portraits are painted a few in a frame
         var cam = Camera.main; var p = cam.transform.position; var f = p + cam.transform.forward * 10; var who = new StringBuilder(); var battle = (Battle)Get("battle"); string mode = Get("mode").ToString();
         if (mode is "Battle" or "Codex" && battle != null) who.Append(string.Join(",", battle.Fighters.Where(u => !u.Removed && !u.Dead).Select(u => $"[\"{u.Def.Id}\",{u.Team},{u.X:f3},{u.Y:f3},{u.Z:f3},{u.Face:f3},{(u.Hold ? 1 : 0)}]"))); else if (mode != "Battle" && battle == null) who.Append(string.Join(",", (mode == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene")).Select((u, i) => $"[\"{u.Type}\",{u.Team},{u.X:f3},0,{u.Z:f3},{(u.Team == 0 ? Math.PI : 0):f3},{(Waits(i) ? 1 : 0)}]")));
-        return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"marks\":{Pack(((Marker)Get("marker")).Shape)},\"gui\":" + Json(GUI.Drawn) + "}";
+        return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"marks\":{Pack(Ground())},\"gui\":" + Json(GUI.Drawn) + "}";
     }
     static bool Waits(int i) { var l = ((IEnumerable)Get("placed")).Cast<FighterFigure>().ToList(); return i < l.Count && ((FighterMotion)typeof(FighterFigure).GetField("motion", Any).GetValue(l[i])).Ordered; }
     /// <summary>What drifts in the air, as the preview's page takes it.</summary>
@@ -69,6 +69,12 @@ static class Screens
     {
         var all = new Shape(); foreach (var name in new[] { "weather", "party" }) { var w = Get(name); var q = (Shape)w.GetType().GetField("air", Any).GetValue(w).GetType().GetField("Shape").GetValue(w.GetType().GetField("air", Any).GetValue(w)); int from = all.Count; all.Pos.AddRange(q.Pos); all.Normal.AddRange(q.Normal); all.Colour.AddRange(q.Colour); all.Kind.AddRange(q.Kind); all.Index.AddRange(q.Index.Select(k => k + from)); }
         return Pack(all);
+    }
+    /// <summary>What lies on the ground: the marks of placing, the tracks in snow and sand.</summary>
+    static Shape Ground()
+    {
+        var all = new Shape(); var fx = Get("fxs"); foreach (var q in new[] { ((Marker)Get("marker")).Shape, ((Effects)fx.GetType().GetField("Effects").GetValue(fx)).Prints }) { int from = all.Count; all.Pos.AddRange(q.Pos); all.Normal.AddRange(q.Normal); all.Colour.AddRange(q.Colour); all.Kind.AddRange(q.Kind); all.Index.AddRange(q.Index.Select(k => k + from)); }
+        return all;
     }
     static string Pack(Shape all)
     {

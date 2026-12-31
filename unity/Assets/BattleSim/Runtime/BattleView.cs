@@ -391,7 +391,7 @@ namespace BattleSim
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
             Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f), new Color(.95f, .91f, .85f));
-            fxs.Effects.Dust = Effects.DustOf(look);
+            fxs.Effects.Dust = Effects.DustOf(look); fxs.Effects.Print = Effects.PrintOf(look);
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
 

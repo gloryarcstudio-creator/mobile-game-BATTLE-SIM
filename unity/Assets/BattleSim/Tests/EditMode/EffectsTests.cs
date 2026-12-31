@@ -132,5 +132,30 @@ namespace BattleSim.Tests
                 Assert.That(away.lit || away.far > 1, Is.False, id + " has no one near"); Assert.That(off.lit || off.far > 1, Is.False, id + " sleeps");
             }
         }
+
+        [Test]
+        public void SnowKeepsTheirTracksForAWhile()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var keep = Battle.Map;
+            try
+            {
+                Battle.Map = fields["bridge"]; var red = new[] { "brute", "rider", "hound", "beetle", "catapult", "slime", "brute", "spear", "spear", "hound" }; var blue = new[] { "shield", "steppe", "queen", "ballista", "mammoth", "siren", "axer", "axer", "archer", "ghost" };
+                foreach (var id in new[] { "frost", "meadow" })
+                {
+                    var b = new Battle(data, 7); for (int i = 0; i < 10; i++) { b.Add(new Placement(blue[i], 0, (i % 5 - 2) * 2, 10 + i / 5 * 2)); b.Add(new Placement(red[i], 1, (i % 5 - 2) * 2, -10 - i / 5 * 2)); }
+                    var fx = new Effects { Print = Effects.PrintOf(looks[id]) }; int most = 0, drawn = 0, new_ = 0;
+                    for (int i = 0; i < 60 * 14; i++)
+                    {
+                        if (!b.Over || i < 5) b.Tick(); fx.Step(b, Battle.Step); most = System.Math.Max(most, fx.PrintCount); drawn = System.Math.Max(drawn, fx.Prints.Triangles); if (fx.NewPrints) { new_++; fx.NewPrints = false; }
+                        if (i % 60 != 0) continue; for (int v = 0; v < fx.Prints.Count; v++) Assert.That(Battle.Map.Circles.Any(c => (fx.Prints.Pos[v * 3] - c.X) * (fx.Prints.Pos[v * 3] - c.X) + (fx.Prints.Pos[v * 3 + 2] - c.Z) * (fx.Prints.Pos[v * 3 + 2] - c.Z) < (c.R + 2) * (c.R + 2)), Is.True, "a track off the ground");
+                        Assert.That(SceneryTests.InsideOut(fx.Prints).against, Is.Zero, "tracks turned inside out");
+                    }
+                    if (id == "meadow") { Assert.That(most, Is.Zero, "grass takes no tracks"); continue; }
+                    Assert.That(most, Is.InRange(60, Effects.MostPrints)); Assert.That(drawn, Is.LessThan(8200)); Assert.That(new_, Is.LessThan(60 * 14 / 6 + 2), "drawn anew too often");
+                    var empty = new Battle(data, 1); for (int i = 0; i < 60 * 17; i++) fx.Step(empty, Battle.Step); Assert.That(fx.PrintCount, Is.Zero, "they are filled in again"); Assert.That(fx.Prints.Count, Is.Zero);
+                }
+            }
+            finally { Battle.Map = keep; }
+        }
     }
 }
