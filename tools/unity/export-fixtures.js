@@ -8,7 +8,7 @@ function make(only){ // runs in the page
   const dice = n => { let a = n*7919 >>> 0; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; };
   const rand = (a, b) => a + Math.random()*(b - a), glow = m => { m.userData.kind = 2; return m; }, metal = m => { m.userData.kind = 1; return m; };
   const cyl = (a, b, n, open) => new THREE.CylinderGeometry(a, b, 1, n, 1, !!open), R = {tower:cyl(.86, 1, 14), ring:cyl(1, 1, 20), dome:new THREE.SphereGeometry(1, 14, 6, 0, P2, 0, Math.PI/2), torus:(r, t, n = 24, arc = P2) => new THREE.TorusGeometry(r, t, 7, n, arc), hex:cyl(1, 1.1, 8), plate:cyl(1, 1, 28)};
-  const piece = (name, build, o) => { if(only && !only.some(q => name.startsWith(q))) return; dice(++seed); const g = new THREE.Group(); build(g); const m = ModelKit.prop(g, Object.assign({far:.9}, o)); if(m.tris) out.push([name, m]); };
+  const piece = (name, build, o) => { if(only && !only.some(q => name.startsWith(q))) return; dice(++seed); const own = PropKit.thing(name); if(own){ out.push([name, own]); return; } const g = new THREE.Group(); build(g); const m = ModelKit.prop(g, Object.assign({far:.9}, o)); if(m.tris) out.push([name, m]); };
   const FLAT = new THREE.PlaneGeometry(1, 1); FLAT.rotateX(-Math.PI/2); // a line drawn on the ground
   const TEAM = [{main:0x3d6fd6, dark:0x2b4f9e, light:0x8fb4ff}, {main:0xd6463d, dark:0x9c2f2a, light:0xffa79c}], WOOD = 0x8a6238, WOOD2 = 0x6f4b2c, IRON = 0x4c4f57, ST = 0xa49c90, ST2 = 0x8c857a, ST3 = 0xb8b0a2;
 
