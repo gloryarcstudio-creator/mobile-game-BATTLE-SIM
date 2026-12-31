@@ -37,7 +37,7 @@ namespace BattleSim.Core
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow, cord, nock;
         readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], stepL = new Pose[6], stepR = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3], vane = new Pose[2];
-        readonly Pose winch, claw, limbL, limbR, face, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
+        readonly Pose skirt, coil0, coil1, winch, claw, limbL, limbR, face, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
@@ -59,7 +59,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) { seg[i] = P("seg" + i); stepL[i] = P("stepL" + i); stepR[i] = P("stepR" + i); } for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
+            skirt = P("skirt"); coil0 = P("coil0"); coil1 = P("coil1"); headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -364,7 +364,11 @@ namespace BattleSim.Core
                 case "drummer": { double b = atk > 0 ? Sin(u * Math.PI * 2) : Sin(idle * 5) * .15; Arm(armL, elbL, -.9 - b * .75, .2); Arm(armR, elbR, -.9 + b * .75, .2); body.RX += (float)(.05 * Math.Abs(b)); head.RX += (float)(.12 * Math.Abs(b)); break; }
                 case "healer": case "necro": case "icewitch": case "weaver": case "shaman": case "enchant": case "flamepriest": case "sunpriest": case "clock": case "comet": case "tuner": case "gardener": case "shrinker": case "dawn": case "tidepriest": case "stargazer": case "gatekeeper":
                     if (f != null && f.Def.Kind == "melee" && special <= 0) Strike(dt, sw * .4, -.32); else Chant(dt, sw * .2, k == "shaman" ? -.5 : -.32); break;
-                case "siren": Arm(armL, elbL, -.3 - sw * .25 - 1.5 * Math.Max(z, sp), .3); Arm(armR, elbR, -.3 + sw * .25 - 1.5 * Math.Max(z, sp), .3); armL.RZ = (float)(-.9 * Math.Max(z, sp) - .08); armR.RZ = (float)(.9 * Math.Max(z, sp) + .08); body.RZ = (float)(Sin(idle * 2.2) * .07); break;
+                case "siren": // she lies forward into her swimming, rises and dips with the wave that runs down her tail, and draws herself along with both arms
+                {
+                    double cast = Math.Max(z, sp), swim = m * (1 - cast), pull = .5 + .5 * Sin(phase * .8), dip = Sin(phase * .8 - .9), lean = .1 + .34 * swim; body.RX = (float)(lean + .07 * swim * dip); body.Z -= (float)(.75 * Sin(body.RX)); body.Y += (float)(swim * (.05 + .07 * dip)); head.RX -= (float)(.3 * swim + .05 * swim * dip);
+                    Arm(armL, elbL, -.3 - 1.15 * swim * pull - 1.5 * cast, .3 + .5 * swim * (1 - pull)); Arm(armR, elbR, -.3 - 1.15 * swim * pull - 1.5 * cast, .3 + .5 * swim * (1 - pull)); double wide = .08 + .9 * cast + .75 * swim * Math.Max(0, Sin(phase * .8 + 1.9)); armL.RZ = (float)-wide; armR.RZ = (float)wide; body.RZ = (float)(Sin(idle * 2.2) * .07 * (1 - swim) + .06 * swim * Sin(phase * .4)); break;
+                }
                 case "spitter": body.RX += (float)(.4 * z - .18 * wind); Arm(armL, elbL, -sw * .6 + .9 * z, .3); Arm(armR, elbR, -.2 + sw * .5 + .9 * z, .3); head.RX -= (float)(.2 * wind); break;
                 case "axer": hook.Off = !loaded; Fling(dt, sw); break;
                 case "bee": case "puffball": case "slinger": case "netter": case "gummer":
@@ -415,7 +419,9 @@ namespace BattleSim.Core
                 case "ghost": body.Y += (float)(.35 + Sin(idle * 1.6) * .09); body.RX = (float)(.1 + .2 * m); Arm(armL, elbL, -1.15 + Sin(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Arm(armR, elbR, -1.1 + Math.Cos(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); break;
                 case "genie": body.Y += (float)(.3 + Sin(idle * 1.5) * .08); body.RX = (float)(.05 + .17 * m); maul.RY = (float)(idle * .9); Strike(dt, sw); break;
                 case "harpist": { double l = f != null && f.LulT > 0 ? 1 : 0; armL.RX = -.5f; elbL.RX = 0; Arm(armR, elbR, -.6 - .4 * l + Sin(idle * 13) * .2 * l - 1.4 * Math.Max(z, sp), 0); head.RZ = (float)(Sin(idle * 1.4) * .08); break; }
-                case "boa": { double h = f != null && f.BcV != null ? 1 : 0, q = .5 + .5 * Sin(idle * 9); if (h > 0) { Arm(armL, elbL, -1.3 - .2 * q, .5); Arm(armR, elbR, -1.3 - .2 * q, .5); armR.RZ = -.25f; armL.RZ = .25f; } else Strike(dt, sw); body.RZ += (float)(Sin(idle * 2) * .05); break; }
+                case "boa": { double h = f != null && f.BcV != null ? 1 : 0, q = .5 + .5 * Sin(idle * 9); if (h > 0) { Arm(armL, elbL, -1.3 - .2 * q, .5); Arm(armR, elbR, -1.3 - .2 * q, .5); armR.RZ = -.25f; armL.RZ = .25f; } else Strike(dt, sw); 
+                    { double wave = phase * .8; body.RX += (float)(.12 * m); body.RY += (float)(.2 * m * Sin(wave)); body.RZ += (float)(Sin(idle * 2) * .05 * (1 - m) + .11 * m * Sin(wave + .9)); body.X += (float)(.1 * m * Sin(wave)); // he creeps: the turns wind this way and that under him, wide and narrow, the trunk swings from side to side
+                      double open = .1 * m * (.5 + .5 * Sin(wave * 2)); coil0.RY = (float)(-body.RY - .42 * m * Sin(wave - .7) + (1 - m) * .05 * Sin(idle * 1.1)); coil1.RY = (float)(-.5 * m * Sin(wave - 1.6) + (1 - m) * .06 * Sin(idle * 1.1 - .8)); coil0.RX = -body.RX; coil0.RZ = -body.RZ; coil0.Size(1 + open, 1, 1 + open + .12 * m); coil1.Size(1 + .08 * m * Sin(wave * 2 - 1), 1, 1 + .08 * m * Sin(wave * 2 - 1)); break; } }
                 case "chief":
                     Strike(dt, sw, -.5, 1); if (sp > 0) { Arm(armL, elbL, -2.7 * sp, .2); Arm(armR, elbR, -2.7 * sp, .2); armL.RZ = (float)(-.5 * sp); body.RX -= (float)(.25 * sp); head.RX -= (float)(.3 * sp); } break; // the war cry
                 case "alpha":
@@ -536,9 +542,10 @@ namespace BattleSim.Core
                 case "slime": case "slimelet": case "jking": case "droplet": case "mimic": case "studen":
                 {   // it hops along, squashing as it lands; on a blow it springs forward and flattens
                     if (f != null && f.Leaping) { double st = Clamp(f.VY * .035, -.25, .3); body.Size(1 - st * .6, 1 + st, 1 - st * .6); return; }
-                    double hop = m * Math.Abs(Sin(phase * .9)), sq = m * Math.Max(0, .25 - Math.Abs(Sin(phase * .9))) * .9 + (1 - m) * Sin(idle * 2.6) * .04 + Hit * .12;
+                    double step = phase * .9 / Math.PI, way = step - Math.Floor(step), low = way < .3 ? Sin(way / .3 * Math.PI) : 0, t = Math.Max(0, (way - .3) / .7), hop = m * 4 * t * (1 - t), pull = m * Math.Abs(Math.Cos(t * Math.PI)) * Math.Min(1, 6 * Math.Min(t, 1 - t)), sq = m * (low * .24 + hop * .05) + (1 - m) * Sin(idle * 2.6) * .04 + Hit * .12; // it gathers itself on the ground, stretches as it leaves it and as it comes down, and is round at the top
                     double leap = atk > 0 && sd < 0 ? Sin(Clamp(u / .45) * Math.PI) : 0, quake = atk > 0 ? Sin(u * 21) * Math.Exp(-u * 3.5) * u * (1 - u) * 1.1 : 0; // every other time it comes down on the foe from above; then it trembles
-                    body.Y += (float)(hop * .42 + .38 * leap); body.Z += (float)(z * .32); body.RX += (float)(.22 * z - .14 * wind); body.Size(1 + sq + z * .14 - wind * .07 + quake - .08 * leap, 1 - sq + hop * .12 - z * .18 + wind * .15 - quake + .16 * leap, 1 + sq - z * .05 - wind * .07 + quake - .08 * leap);
+                    body.Y += (float)(hop * .46 + .38 * leap); body.Z += (float)(z * .32); body.RX += (float)(.22 * z - .14 * wind + .2 * m * Math.Cos(t * Math.PI) * Math.Min(1, 6 * Math.Min(t, 1 - t))); body.Size(1 + sq - .11 * pull + z * .14 - wind * .07 + quake - .08 * leap, 1 - sq + .2 * pull - z * .18 + wind * .15 - quake + .16 * leap, 1 + sq - .11 * pull - z * .05 - wind * .07 + quake - .08 * leap);
+                    double air = Clamp(hop * 1.6 + leap), wide = 1 - .3 * air + .16 * m * low; skirt.Size(wide, 1 + .5 * air, wide); skirt.Y += (float)(.05 * air); // the puddle is drawn up into the drop, and runs out as it lands
                     if (k == "studen") { int n = f?.JcS?.Count ?? 0; wingL.Off = n <= 0; wingR.Off = n <= 3; } // the shots stuck in him
                     return;
                 }
