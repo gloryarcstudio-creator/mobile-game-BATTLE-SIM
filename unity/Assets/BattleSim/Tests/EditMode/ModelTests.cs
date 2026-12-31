@@ -1150,6 +1150,19 @@ namespace BattleSim.Tests
             Assert.That(ups > 20 && downs > 20); Assert.That(down / downs - up / ups, Is.GreaterThan(.3));
         }
 
+        /// <summary>The copycat turns his mirror to himself while he waits, holds it up to the foe in battle and strikes with it.</summary>
+        [Test]
+        public void TheCopycatHoldsUpHisMirror()
+        {
+            var m = models["mimic"]; int glass = m.Find("glass"); Assert.That(glass, Is.GreaterThan(0)); var calm = new FighterMotion(m, "mimic", 3); float turned = 0, away = -9;
+            for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); float r = calm.Bones[glass].RY; turned = Math.Min(turned, r); away = Math.Max(away, r); }
+            Assert.That(turned, Is.LessThan(-1)); Assert.That(away, Is.GreaterThan(-.1f)); // to himself and back
+
+            var b = new Battle(data, 5); b.Add(new Placement("mimic", 0, 0, 2)); b.Add(new Placement("treant", 1, 0, -2)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == "mimic"); var move = new FighterMotion(m, "mimic", 3); float struck = 0;
+            for (int i = 0; i < 240 && !f.Dead; i++) { b.Tick(); move.Step(f, Battle.Step); struck = Math.Max(struck, move.Bones[glass].RX); }
+            Assert.That(struck, Is.GreaterThan(.6f));
+        }
+
         /// <summary>In a line of archers some shoot from one knee and some standing; to walk everyone gets up.</summary>
         [Test]
         public void SomeArchersKneelToShoot()

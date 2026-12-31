@@ -37,7 +37,7 @@ namespace BattleSim.Core
         readonly Pose none = new Pose();
         readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow, cord, nock;
         readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], stepL = new Pose[6], stepR = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3], vane = new Pose[2];
-        readonly Pose skirt, coil0, coil1, winch, claw, limbL, limbR, face, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
+        readonly Pose skirt, coil0, coil1, winch, claw, limbL, limbR, face, glass, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
 
         double phase, idle, v, m, atk, atkD = .4, atkLen, lastAtk, wind, lastHp = double.NaN, hitX, hitZ, aim, guard, cheerT, look, lookTo, lookIn, buzz, wing, lanceA = -1, air, special, castLen, turnA, dip;
@@ -59,7 +59,7 @@ namespace BattleSim.Core
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) { seg[i] = P("seg" + i); stepL[i] = P("stepL" + i); stepR[i] = P("stepR" + i); } for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
-            skirt = P("skirt"); coil0 = P("coil0"); coil1 = P("coil1"); headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
+            skirt = P("skirt"); glass = P("glass"); coil0 = P("coil0"); coil1 = P("coil1"); headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
             rig = model.Find("rider") > 0 ? "rider" : model.Find("legL") > 0 ? "human" : model.Find("arm") > 0 ? "engine" : "beast";
             beastly = rig == "beast";
             phase = rnd.NextDouble() * 6; idle = rnd.NextDouble() * 6; cheerT = rnd.NextDouble() * .8; blow = rnd.Next(2);
@@ -552,6 +552,7 @@ namespace BattleSim.Core
                     double leap = atk > 0 && sd < 0 ? Sin(Clamp(u / .45) * Math.PI) : 0, quake = atk > 0 ? Sin(u * 21) * Math.Exp(-u * 3.5) * u * (1 - u) * 1.1 : 0; // every other time it comes down on the foe from above; then it trembles
                     body.Y += (float)(hop * .46 + .38 * leap); body.Z += (float)(z * .32); body.RX += (float)(.22 * z - .14 * wind + .2 * m * Math.Cos(t * Math.PI) * Math.Min(1, 6 * Math.Min(t, 1 - t))); body.Size(1 + sq - .11 * pull + z * .14 - wind * .07 + quake - .08 * leap, 1 - sq + .2 * pull - z * .18 + wind * .15 - quake + .16 * leap, 1 + sq - .11 * pull - z * .05 - wind * .07 + quake - .08 * leap);
                     double air = Clamp(hop * 1.6 + leap), wide = 1 - .3 * air + .16 * m * low; skirt.Size(wide, 1 + .5 * air, wide); skirt.Y += (float)(.05 * air); // the puddle is drawn up into the drop, and runs out as it lands
+                    if (k == "mimic") Glass(fight, z, wind, atk > 0 ? u : 1, hop);
                     if (k == "studen") { int n = f?.JcS?.Count ?? 0; wingL.Off = n <= 0; wingR.Off = n <= 3; } // the shots stuck in him
                     return;
                 }
