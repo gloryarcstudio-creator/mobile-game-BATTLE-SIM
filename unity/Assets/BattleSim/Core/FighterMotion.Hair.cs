@@ -4,7 +4,7 @@ namespace BattleSim.Core
 {
     public sealed partial class FighterMotion
     {
-        /* ---- long hair: loose, in a tail or in a plait ---- */
+        /* ---- long hair: loose, in a tail or in a plait; the lancer's cape and the fox tail on a hat ---- */
 
         Pose hair0, hair1;
         readonly double[] hang = new double[4], hangV = new double[4]; // back and aside, of the upper and of the lower half
@@ -16,7 +16,7 @@ namespace BattleSim.Core
             if (hair0 == none) return;
             if (f == null || f.IceT <= 0 && f.StoneT <= 0)
             {
-                double e = dead ? Ease(Fallen) : 0, lean = body.RX + head.RX, tilt = body.RZ + head.RZ, turn = body.RY - spun + head.RY, run = Clamp(v / 6, 0, 1.2) * m;
+                double e = dead ? Ease(Fallen) : 0, lean = body.RX + (rider == none ? head.RX : rider.RX + face.RX), tilt = body.RZ + (rider == none ? head.RZ : rider.RZ), turn = body.RY - spun + (rider == none ? head.RY : rider.RY), run = Clamp(v / 6, 0, 1.2) * m;
                 double back = (-lean * .8 + run * (.52 + .14 * Sin(phase * 2)) + .55 * air + .3 * Hit + .035 * Sin(idle * 1.4)) * (1 - e), side = (-tilt * .8 - turn * .35 + run * .1 * Sin(phase) + .03 * Sin(idle * .9 + 1)) * (1 - e);
                 double low = dead && fallBack > 0 ? -.04 - .5 * e : -.04; if (dead && fallBack > 0) { back = -.5 * e; side = .3 * e * (fallTwist > 0 ? -1 : 1); } // face down: it lies on his shoulders
                 if (joyful) back += .12 * Sin(idle * 7);

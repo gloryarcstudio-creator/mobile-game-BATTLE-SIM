@@ -36,7 +36,7 @@ namespace BattleSim.Core
             int[] skins = null, hairs = null; race = race ?? "people";
             switch (race)
             {
-                case "people": skins = Folk; hairs = type == "rider" || type == "steppe" ? Coats : Locks; break;
+                case "people": skins = Folk; hairs = type == "rider" || type == "steppe" ? Coats : type == "chief" ? null : Locks; break; // the chief is grey with years
                 case "dwarf": skins = Fair; hairs = Beards; break;
                 case "elf": skins = Fair; hairs = Pale; break;
                 case "sky": skins = Fair; break;
@@ -44,7 +44,7 @@ namespace BattleSim.Core
             }
             if (type == "hound") skins = Coats; else if (Beasts.Contains(type)) skins = null;
             if (skins != null) Towards(k.Skin, model, 4, skins[(int)(a * skins.Length)], .24 * (c - .5)); else Stir(k.Skin, a, b, race == "giant" || race == "undead" || race == "paper" || race == "gear" || race == "gem" ? .5 : race == "ice" ? .35 : 1);
-            if (hairs != null) Towards(k.Hair, model, 5, hairs[(int)(b * hairs.Length)], .5 * (d - .5)); else Stir(k.Hair, c, d, race == "ice" ? .4 : 1.5); // white hair stays white
+            if (hairs != null) Towards(k.Hair, model, 5, hairs[(int)(b * hairs.Length)], .5 * (d - .5)); else Stir(k.Hair, c, d, race == "ice" || race == "people" ? .4 : 1.5); // white hair stays white
             return k;
         }
 

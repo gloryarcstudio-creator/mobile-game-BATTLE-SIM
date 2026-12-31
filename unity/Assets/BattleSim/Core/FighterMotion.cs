@@ -89,6 +89,7 @@ namespace BattleSim.Core
 
         void Rest()
         {
+            none.X = none.Y = none.Z = none.RX = none.RY = none.RZ = 0; none.SX = none.SY = none.SZ = 1; // what is added to a bone he has not must not pile up
             for (int i = 0; i < Bones.Length; i++)
             {
                 var b = Model.Bones[i]; var p = Bones[i];

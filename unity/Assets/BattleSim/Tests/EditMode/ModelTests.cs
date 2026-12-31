@@ -527,6 +527,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The lancer's cape, the fox tail on the steppe archer's hat and the ends of the hammerer's band stream back at a run; the old chief stays grey, whatever hair others get.</summary>
+        [Test]
+        public void CapesAndFoxTailsFlyBehindTheRiders()
+        {
+            foreach (var k in new[] { "rider", "steppe", "hammer" })
+            {
+                var m = models[k]; int a = m.Find("hair0"), c = m.Find("hair1"); Assert.That(a, Is.GreaterThan(0), k); Assert.That(c, Is.GreaterThan(a), k);
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 18)); b.Add(new Placement("shield", 1, 0, -18)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double far = 0;
+                for (int i = 0; i < 200 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); far = Math.Max(far, mo.Bones[a].RX); }
+                TestContext.WriteLine($"{k}: back {far:0.00}"); Assert.That(far, Is.InRange(.15, 1.11), k); if (k != "steppe") continue;
+                for (int i = 0; i < 90; i++) mo.Step(null, Battle.Step); Assert.That(Math.Abs(mo.Bones[a].RX), Is.LessThan(.2), "it hangs when he stands");
+            }
+            for (int seed = 1; seed < 30; seed++) { var h = Kin.Of(null, "chief", seed, models["chief"]).Hair; Assert.That(h.Max() - h.Min(), Is.LessThan(.25), "seed " + seed); }
+        }
+
         /// <summary>Six clockwork heads, not one: the lower half of the grille drops for a cry, the weathervane spins and the cuckoo pops out at a blow, the fencer's tail is a watch chain.</summary>
         [Test]
         public void TheClockworkFolkHaveHeadsOfTheirOwn()
