@@ -227,7 +227,7 @@ namespace BattleSim
         void SyncPlaced(List<Placement> who)
         {
             int version = who.Count;
-            foreach (var u in who) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode());
+            foreach (var u in who) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode() + u.Type.GetHashCode() * 13);
             if (version == placedFor) { foreach (var f in placed) f.Idle(Time.deltaTime); return; }
             placedFor = version;
             var data = GameDataLoader.Data; int n = who.Count, at = 0;
@@ -248,9 +248,9 @@ namespace BattleSim
         }
 
         /// <summary>The player's army in the colour worn in the shop.</summary>
-        void Dress()
+        void Dress(Shop.Colour tried = null)
         {
-            var c = shop.Wearing; var now = new ArmyColours(c.Main, c.Dark, c.Light);
+            var c = tried ?? shop.Wearing; var now = new ArmyColours(c.Main, c.Dark, c.Light);
             if (now.Key != Blue.Key) { foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); placedFor = -1; FighterModels.Forget(Blue); Ui.Forget(Blue); }
             Blue = now;
         }
@@ -435,7 +435,7 @@ namespace BattleSim
                 if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt); // the last blow, close by
                 else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, dt);
             }
-            else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Menu ? stageX : .5f, mode == Mode.Menu ? stageAt : .84f, dt, 0, 0, (float)Diorama.Far);
+            else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters

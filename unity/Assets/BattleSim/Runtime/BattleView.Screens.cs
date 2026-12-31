@@ -33,6 +33,12 @@ namespace BattleSim
         {
             var s = Ui.Safe; back = Ui.Button(new Rect(s.x + 10, s.y + 8, 46, 46), "", Ui.Kind.Blue, 15, "back"); Ui.Title(new Rect(s.x + 62, s.y + 8, till > 0 ? till - s.x - 72 : s.width - 124, 44), name, 24, Ui.White); return new Rect(s.x + 10, s.y + 64, s.width - 20, s.height - 70);
         }
+        /// <summary>A screen with the living scene beside its list (wide) or above it (held upright, if above): the list's column x, w and where it begins; the scene is told where to stand.</summary>
+        void Page(string name, float most, bool above, out bool back, out float x, out float w, out float top)
+        {
+            var s = Ui.Safe; bool wide = Ui.W > Ui.H; w = wide ? Mathf.Clamp(s.width * .54f, 300, 480) : Mathf.Min(s.width - 20, most); x = wide ? s.xMax - 10 - w : s.center.x - w / 2; var a = Head(name, out back, wide ? x : 0); top = wide ? s.y + 8 : a.y + (above ? Mathf.Clamp(Ui.H * .24f, 130, 230) : 0);
+            stageX = wide ? (s.x + x - 6) * .5f / Ui.W : .5f; stageAt = wide ? .62f : above ? (a.y + (top - a.y) * .5f) / Ui.H : .84f;
+        }
         static string FaceOf(string race) => GameDataLoader.Data.FightersOf(race).First().Id;
 
         /* ---- the menu ---- */

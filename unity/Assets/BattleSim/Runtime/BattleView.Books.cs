@@ -20,8 +20,7 @@ namespace BattleSim
         /// <summary>Every fighter by race: his portrait, stats and skills, whom he beats and fears, a tip, and when the campaign brings him.</summary>
         void CodexGUI()
         {
-            var data = GameDataLoader.Data; var cx = GameDataLoader.Codex; bool wide = Ui.W > Ui.H; float w = wide ? Mathf.Clamp(Ui.Safe.width * .54f, 300, 480) : Mathf.Min(Ui.Safe.width - 20, 560), x = wide ? Ui.Safe.xMax - 10 - w : Ui.Safe.center.x - w / 2; var a = Head("Бойцы", out bool back, wide ? x : 0); if (back) { mode = Mode.Menu; return; } float left = wide ? x - 6 : 0, over = wide ? Ui.Safe.y + 8 : a.y + Mathf.Clamp(Ui.H * .24f, 130, 230), tw = w - 114; // the small battle is seen beside the list, or above it
-            stageX = wide ? (Ui.Safe.x + left) * .5f / Ui.W : .5f; stageAt = wide ? .62f : (a.y + (over - a.y) * .46f) / Ui.H; if (codexFor != w) { codexTall.Clear(); codexFor = w; }
+            var data = GameDataLoader.Data; var cx = GameDataLoader.Codex; bool wide = Ui.W > Ui.H; Page("Бойцы", 560, true, out bool back, out float x, out float w, out float over); if (back) { mode = Mode.Menu; return; } float left = wide ? x - 6 : 0, tw = w - 114; if (codexFor != w) { codexTall.Clear(); codexFor = w; }
             float High(UnitDef d) { if (codexTall.TryGetValue(d.Id, out var h)) return h; var e = cx.Of(d.Id); float body = 58 + Ui.Tall(d.Desc, 12.5f, tw) + (string.IsNullOrEmpty(e?.Skill) ? 0 : Ui.Tall(e.Skill, 12, tw) + 4), foot = e == null ? 0 : 76 + Ui.Tall(e.Tip, 12, w - 32); return codexTall[d.Id] = Mathf.Max(body, 92) + foot + 14; }
             if (Showing) { float bx = stageX * Ui.W, by = wide ? Ui.Safe.yMax - 58 : over - 48; Ui.Panel(new Rect(bx - 62, by, 124, 42), Ui.Kind.Pit); Ui.Face(new Rect(bx - 56, by + 3, 36, 36), showOf, Blue); Ui.Icon(new Rect(bx - 12, by + 9, 24, 24), "swords"); Ui.Face(new Rect(bx + 20, by + 3, 36, 36), showFoe, Red); } // who meets whom
             var races = data.Races; var tops = new float[races.Count]; float y = 0; for (int i = 0; i < races.Count; i++) { tops[i] = y; y += 42; foreach (var d in data.FightersOf(races[i].Id)) y += High(d) + Gap; y += 6; }
@@ -59,8 +58,8 @@ namespace BattleSim
         /// <summary>The chronicle on top, then every medal, won or not.</summary>
         void MedalsGUI()
         {
-            var data = GameDataLoader.Data; var a = Head("Награды", out bool back); if (back) { mode = Mode.Menu; return; } float w = Mathf.Min(a.width, 560), x = a.center.x - w / 2; const float row = 78;
-            float ch = chron.Battles == 0 ? 92 : 176; var view = new Rect(0, a.y, Ui.W, Ui.H - a.y); medalList.Begin(view, ch + 44 + Medals.All.Length * row + 20, false); float y = -medalList.At;
+            var data = GameDataLoader.Data; Page("Награды", 560, false, out bool back, out float x, out float w, out float top); if (back) { mode = Mode.Menu; return; } const float row = 78;
+            float ch = chron.Battles == 0 ? 92 : 176; var view = new Rect(0, top, Ui.W, Ui.H - top); medalList.Begin(view, ch + 44 + Medals.All.Length * row + 20, false); float y = -medalList.At;
             var c = new Rect(x, y, w, ch - Gap); Ui.Panel(c, Ui.Kind.Cream); if (chron.Battles == 0) { Ui.Text(new Rect(x + 14, y + 6, w - 28, 24), "Летопись", 16, Ui.Navy, TextAnchor.MiddleLeft); Ui.Text(new Rect(x + 14, y + 32, w - 28, 46), "Здесь появятся твои итоги: бои, победы, побеждённые враги и любимые бойцы.", 12.5f, Ui.Soft, TextAnchor.UpperLeft, true, true); }
             else
             {
@@ -108,22 +107,22 @@ namespace BattleSim
         /// <summary>The balance, the day's gift, army colours, victory effects and paid items.</summary>
         void ShopGUI()
         {
-            var a = Head("Магазин", out bool back); if (back) { mode = Mode.Menu; return; } { string n = sparks.N.ToString(); float k = Ui.Wide(n, 15) + 42; Ui.Panel(new Rect(Ui.Safe.xMax - 8 - k, Ui.Safe.y + 10, k, 40), Ui.Kind.Dark); Ui.Icon(new Rect(Ui.Safe.xMax - k, Ui.Safe.y + 17, 23, 23), "spark"); Ui.Text(new Rect(Ui.Safe.xMax - k + 25, Ui.Safe.y + 10, k, 36), n, 15, Ui.White, TextAnchor.MiddleLeft); }
-            if (askBuy != null && Time.unscaledTime > askBuyT) askBuy = null; float w = Mathf.Min(a.width, 560), x = a.center.x - w / 2, y = 0; int per = w > 480 ? 4 : 3; float cw = (w - Gap * (per - 1)) / per; const float ch = 128, fh = 96; bool gift = ads.GiftReady(Today); int rc = (Shop.Colours.Length + per - 1) / per, rf = (Shop.Effects.Length + per - 1) / per;
-            shopList.Begin(new Rect(0, a.y, Ui.W, Ui.H - a.y), (gift ? 62 : 0) + 38 * 3 + rc * (ch + Gap) + rf * (fh + Gap) + Iap.Items.Length * 84 + 70, false); y = -shopList.At; void Part(string t) { float hw = Ui.Wide(t, 17) + 34; Ui.Panel(new Rect(Ui.W / 2 - hw / 2, y + 2, hw, 28), Ui.Kind.Pit); Ui.Text(new Rect(0, y + 2, Ui.W, 28), t, 17, Ui.White); y += 38; }
+            Page("Магазин", 560, true, out bool back, out float x, out float w, out float top); if (back) { askBuy = null; Dress(); mode = Mode.Menu; return; } { string n = sparks.N.ToString(); float k = Ui.Wide(n, 15) + 42, to = Ui.W > Ui.H ? x - 8 : Ui.Safe.xMax; Ui.Panel(new Rect(to - 8 - k, Ui.Safe.y + 10, k, 40), Ui.Kind.Dark); Ui.Icon(new Rect(to - k, Ui.Safe.y + 17, 23, 23), "spark"); Ui.Text(new Rect(to - k + 25, Ui.Safe.y + 10, k, 36), n, 15, Ui.White, TextAnchor.MiddleLeft); }
+            if (askBuy != null && Time.unscaledTime > askBuyT) { askBuy = null; Dress(); } float y = 0; int per = w > 480 ? 4 : 3; float cw = (w - Gap * (per - 1)) / per; const float ch = 128, fh = 96; bool gift = ads.GiftReady(Today); int rc = (Shop.Colours.Length + per - 1) / per, rf = (Shop.Effects.Length + per - 1) / per;
+            shopList.Begin(new Rect(0, top, Ui.W, Ui.H - top), (gift ? 62 : 0) + 38 * 3 + rc * (ch + Gap) + rf * (fh + Gap) + Iap.Items.Length * 84 + 70, false); y = -shopList.At; void Part(string t) { float hw = Ui.Wide(t, 17) + 34; Ui.Panel(new Rect(x + w / 2 - hw / 2, y + 2, hw, 28), Ui.Kind.Pit); Ui.Text(new Rect(x, y + 2, w, 28), t, 17, Ui.White); y += 38; }
             if (gift) { if (Ui.Button(new Rect(x, y, w, 52), $"Подарок дня: +{Ads.Gift} за ролик", Ui.Kind.Violet, 16, "gift", 30)) TakeGift(); y += 62; }
             void Price(Rect r, bool on, bool own, string key, int price) { if (on) { Ui.Icon(new Rect(r.center.x - 11, r.y, 22, 22), "check"); return; } if (own) Ui.Text(r, "Выбрать", 12.5f, Ui.Navy); else if (askBuy == key) Ui.Text(r, "Купить?", 14, Hex(0x2f9e44)); else Ui.Line(r, $"✦ {price}", 14, sparks.N < price ? Hex(0xc23b3b) : Ui.Navy, TextAnchor.MiddleCenter); }
             Part("Цвет армии"); for (int i = 0; i < Shop.Colours.Length; i++)
             {
                 var c = Shop.Colours[i]; bool own = shop.Own.Contains(c.Id), on = shop.Col == c.Id; var r = new Rect(x + i % per * (cw + Gap), y + i / per * (ch + Gap), cw, ch); bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); Ui.Face(new Rect(r.center.x - 38, r.y + 4, 76, 76), Models[i % Models.Length], new ArmyColours(c.Main, c.Dark, c.Light)); Ui.Text(new Rect(r.x + 4, r.y + 78, r.width - 8, 20), c.Name, c.Name.Length > 11 ? 11.5f : 13, Ui.Navy); Price(new Rect(r.x, r.y + 98, r.width, 22), on, own, c.Id, c.Price); if (!hit || on) continue;
-                if (own) { shop.Wear(c.Id); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); } else if (sparks.N < c.Price) Short(c.Price); else if (askBuy != c.Id) { askBuy = c.Id; askBuyT = Time.unscaledTime + 3; } // a second tap within 3 s buys
+                if (own) { shop.Wear(c.Id); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); } else if (sparks.N < c.Price) Short(c.Price); else if (askBuy != c.Id) { askBuy = c.Id; askBuyT = Time.unscaledTime + 4; Dress(c); } // the army tries it on; a second tap within 4 s buys
                 else { askBuy = null; shop.BuyColour(c.Id, sparks); sounds.Play("chime"); Dress(); SaveShop(); Toast($"Теперь твоя армия {c.Adj}"); }
             }
             y += rc * (ch + Gap); Part("Эффект победы"); for (int i = 0; i < Shop.Effects.Length; i++)
             {
                 var f = Shop.Effects[i]; bool own = shop.FxOwn.Contains(f.Id), on = shop.Fx == f.Id; string key = "fx:" + f.Id; var r = new Rect(x + i % per * (cw + Gap), y + i / per * (fh + Gap), cw, fh); bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); var cols = FxColours(f.Id); for (int k = 0; k < 9; k++) { var old = GUI.color; GUI.color = Hex((int)cols[k % cols.Length]); float px = r.center.x + (k % 5 - 2) * 13 + (k > 4 ? 6 : 0), py = r.y + 12 + (k > 4 ? 14 : 0) + Mathf.Sin(Time.unscaledTime * 3 + k * 1.7f) * 3; GUI.DrawTexture(new Rect(px * Ui.U, py * Ui.U, 7 * Ui.U, 9 * Ui.U * (.55f + .45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3 + k)))), Texture2D.whiteTexture); GUI.color = old; }
                 Ui.Text(new Rect(r.x + 4, r.y + 44, r.width - 8, 20), f.Name, f.Name.Length > 11 ? 11.5f : 13, Ui.Navy); Price(new Rect(r.x, r.y + 65, r.width, 22), on, own, key, f.Price); if (!hit) continue; StartFx(f.Id); // a look at it either way
-                if (on) { } else if (own) { shop.Show(f.Id); SaveShop(); } else if (sparks.N < f.Price) Short(f.Price); else if (askBuy != key) { askBuy = key; askBuyT = Time.unscaledTime + 3; } else { askBuy = null; shop.BuyEffect(f.Id, sparks); sounds.Play("chime"); SaveShop(); Toast($"Теперь после победы: {f.Name}"); }
+                if (on) { } else if (own) { shop.Show(f.Id); SaveShop(); } else if (sparks.N < f.Price) Short(f.Price); else if (askBuy != key) { askBuy = key; askBuyT = Time.unscaledTime + 4; Dress(); } else { askBuy = null; shop.BuyEffect(f.Id, sparks); sounds.Play("chime"); SaveShop(); Toast($"Теперь после победы: {f.Name}"); }
             }
             y += rf * (fh + Gap); Part("Покупки"); foreach (var it in Iap.Items)
             {
@@ -183,7 +182,14 @@ namespace BattleSim
         void SaveRace() { PlayerPrefs.SetString(RaceKey, raceRec.Save()); PlayerPrefs.Save(); }
         void OpenRacePick()
         {
-            ToMenu(); raceList.Reset(); mode = Mode.RacePick;
+            ToMenu(); raceList.Reset(); mode = Mode.RacePick; raceSeen = null;
+        }
+        string raceSeen;
+        /// <summary>The little armies behind the choice are of the two races chosen; any race, or all of them: a few of each.</summary>
+        void RaceScene(string me, string foe)
+        {
+            if (raceSeen == me + foe) return; raceSeen = me + foe; var data = GameDataLoader.Data; bool Fits(UnitDef u) => Battle.IsSupported(u) && !u.Has("pet"); var foes = foe == "any" || foe == "cup" ? data.Races.Where(r => r.Id != me).Select(r => data.FightersOf(r.Id).First(Fits)).Where((u, i) => i % 5 == (foe == "cup" ? 1 : 3)) : data.FightersOf(foe).Where(Fits);
+            scene = Diorama.Of(data, data.FightersOf(me).Where(Fits).Select(u => u.Id).ToArray(), foes.SelectMany(u => new[] { new Placement(u.Id, 1, 0, 0), new Placement(u.Id, 1, 0, 0) }).ToList());
         }
 
         /// <summary>The current race fight: the foe's army on the map from its seed, the player's race's own cards.</summary>
@@ -200,9 +206,9 @@ namespace BattleSim
         /// <summary>Your race, the foe (any, one race or a tournament), the difficulty.</summary>
         void RacePickGUI()
         {
-            var war = GameDataLoader.RaceWar; var d = raceRec; var a = Head("Битва рас", out bool back); if (back) { mode = Mode.Menu; return; } float w = Mathf.Min(a.width, 640), x = a.center.x - w / 2; int per = w > 520 ? 8 : 5; float cw = (w - 6 * (per - 1)) / per, ch = cw + 22; var list = war.List; d.Won.TryGetValue(d.Me, out var mine);
+            var war = GameDataLoader.RaceWar; var d = raceRec; Page("Битва рас", 640, true, out bool back, out float x, out float w, out float top); if (back) { ToMenu(); return; } int per = w > 520 ? 8 : 5; float cw = (w - 6 * (per - 1)) / per, ch = cw + 22; var list = war.List; d.Won.TryGetValue(d.Me, out var mine);
             var foesOf = new List<string> { "any", "cup" }; foesOf.AddRange(list); int r1 = (list.Count + per - 1) / per, r2 = (foesOf.Count + per - 1) / per; float foot = 74; if (d.Foe == d.Me) { d.Foe = "any"; SaveRace(); }
-            raceList.Begin(new Rect(0, a.y, Ui.W, Ui.Safe.yMax - a.y - foot), 34 * 3 + (r1 + r2) * (ch + 6) + 64 + 96, false); float y = -raceList.At; void Part(string t) { Ui.Title(new Rect(0, y, Ui.W, 28), t, 17, Ui.White); y += 34; }
+            RaceScene(d.Me, d.Foe); raceList.Begin(new Rect(0, top, Ui.W, Ui.Safe.yMax - top - foot), 34 * 3 + (r1 + r2) * (ch + 6) + 64 + 96, false); float y = -raceList.At; void Part(string t) { Ui.Title(new Rect(x, y, w, 28), t, 17, Ui.White); y += 34; }
             string Mark(int k) => new string('★', k); // the hardest win: one to three stars
             bool Cell(int i, string id, bool on, bool off, string sub, bool foe) { var r = new Rect(x + i % per * (cw + 6), y + i / per * (ch + 6), cw, ch); bool hit = Ui.Button(r, "", on ? Ui.Kind.CardOn : Ui.Kind.Card); if (id == "any" || id == "cup") Ui.Icon(new Rect(r.center.x - 20, r.y + 9, 40, 40), id == "any" ? "swords" : "crown"); else Ui.Face(new Rect(r.x + 5, r.y + 2, cw - 10, cw - 10), FaceOf(id), foe ? Red : Blue, off ? .35f : 1); string n = id == "any" ? "Любая" : id == "cup" ? "Турнир" : war.ChipOf(id); Ui.Text(new Rect(r.x, r.y + cw - 9, cw, 16), n, Mathf.Min(12, (cw - 6) / Mathf.Max(1, Ui.Wide(n, 12)) * 12), Ui.Navy); if (sub != "") Ui.Line(new Rect(r.x, r.y + cw + 4, cw, 13), sub, 10, Ui.Soft, TextAnchor.MiddleCenter); return hit && !off; }
             Part("Твоя армия"); for (int i = 0; i < list.Count; i++) { int n = d.Beaten(list[i]); if (Cell(i, list[i], list[i] == d.Me, false, n > 0 ? $"{n}/{list.Count}" : "", false)) { d.Me = list[i]; SaveRace(); } } y += r1 * (ch + 6);
