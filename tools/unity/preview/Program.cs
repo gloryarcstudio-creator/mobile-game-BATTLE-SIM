@@ -83,6 +83,23 @@ static class Preview
             for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { all[i].Step(null, 1.0 / rate); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i], false, Kin.Of(data.Unit(ids[i]).Race, ids[i], Kin.Seed(i * 1.5, 7, 0), all[i].Model))); } text.Append("],\"a\":[]}"); }
             File.WriteAllText(a[0], text.Append("]}").ToString()); return;
         }
+        if (a[1] == "placing") // <out> placing type:x:z:when[:gone],... secs rate : how they come on to the field before the battle, and leave it
+        {
+            var who = a[2].Split(',').Select((w, i) => { var q = w.Split(':'); double V(int n, double or) => q.Length > n ? double.Parse(q[n], CultureInfo.InvariantCulture) : or; return (d: data.Unit(q[0]), x: V(1, 0), z: V(2, 0), on: V(3, 0), off: V(4, 99), m: new FighterMotion(Of(q[0]), q[0], i + 1) { Race = data.Unit(q[0]).Race ?? "people" }); }).ToList();
+            int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3], CultureInfo.InvariantCulture) * rate); var fx1 = new Effects(); if (Environment.GetEnvironmentVariable("LOOK") is string l1) fx1.Dust = Effects.DustOf(Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[l1]); var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":["); foreach (var w in who) w.m.Land(w.d.Mass, w.d.Has("fly"), w.on);
+            for (int fr = 0; fr < n; fr++)
+            {
+                double at = (double)fr / rate; fx1.Fly(1.0 / rate); var u = new List<string>();
+                foreach (var w in who)
+                {
+                    if (w.off <= at) w.m.Leave(); bool went = w.m.Left; w.m.Step(null, 1.0 / rate); if (w.m.Left) { if (!went) fx1.Unset(w.x, w.z, w.d.Radius, 1.7); continue; }
+                    if (w.m.Touched) { fx1.Set(w.x, w.z, w.d.Radius, w.d.Mass, w.d.Has("fly"), 0); if (w.d.Mass > 2.4 && !w.d.Has("fly")) foreach (var o in who) { double far = Math.Sqrt((o.x - w.x) * (o.x - w.x) + (o.z - w.z) * (o.z - w.z)); if (o.m != w.m && far < 4.5) o.m.Start((1 - far / 5) * w.d.Mass / 5, far * .03); } }
+                    u.Add(One(w.d.Id, 0, w.x, 0, w.z, .5, w.m, false, Kin.Of(w.d.Race, w.d.Id, Kin.Seed(w.x, w.z, 0), w.m.Model)));
+                }
+                fx1.Draw(0, 4, 9); text.Append(fr > 0 ? "," : "").Append("{\"u\":[" + string.Join(",", u) + "],\"a\":[],\"f\":" + Packed(fx1.Shape) + ",\"d\":" + Packed(fx1.Mist) + "}");
+            }
+            File.WriteAllText(a[0], text.Append("]}").ToString()); return;
+        }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
         if (a[1] == "props") // <out> props look,look,... : what stands about in each look, a row each, on bare ground

@@ -78,7 +78,9 @@ namespace BattleSim
         Battle battle;
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
         readonly List<FighterFigure> placed = new List<FighterFigure>();
-        int placedFor = -1;
+        readonly List<FighterFigure> leaving = new List<FighterFigure>(); // taken off the field a moment ago
+        readonly List<(string type, int team, double x, double z)> stood = new List<(string, int, double, double)>(); // for whom the placed ones stand
+        int placedFor = -1; List<Placement> placedList;
         Transform root, ghost, zoneMark;
 
         void Start()
@@ -209,7 +211,7 @@ namespace BattleSim
         {
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
-            figures.Clear(); placed.Clear(); placedFor = -1; // the placed ones stood in it too
+            figures.Clear(); Unplace(false); // the placed ones stood in it too
             battle = null; follow = null; bare = false; party.Clear();
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
         }
@@ -226,35 +228,50 @@ namespace BattleSim
             StepBattle();
         }
 
-        /// <summary>Placed fighters stand as figures, rebuilt whenever the army changes.</summary>
+        /// <summary>Placed fighters stand as figures. When the army changes, the new ones drop on to the field and the others hop off it.</summary>
         void SyncPlaced(List<Placement> who)
         {
-            int version = who.Count;
+            int version = who.Count; var data = GameDataLoader.Data; bool known = who == placedList; // else another army is shown: it is there at once
             foreach (var u in who) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode() + u.Type.GetHashCode() * 13);
-            if (version == placedFor) { foreach (var f in placed) f.Idle(Time.deltaTime); return; }
-            placedFor = version;
-            var data = GameDataLoader.Data; int n = who.Count, at = 0;
-            FighterFigure.Crowd = n;
-            // whoever still stands where he stood keeps his figure
-            for (; at < n; at++)
+            if (version != placedFor || !known)
             {
-                var u = who[at]; bool same = false;
-                while (at < placed.Count && !(same = placed[at].Type == u.Type && placed[at].Army == (u.Team == 0 ? Blue : Red).Key) && placed.Count > n) { Destroy(placed[at].gameObject); placed.RemoveAt(at); }
-                if (!same)
+                placedFor = version; placedList = who; FighterFigure.Crowd = who.Count;
+                var at = Lineup.Match(stood, who); var free = new List<FighterFigure>(); var now = new List<FighterFigure>(); int fresh = 0; float gap = Mathf.Min(.035f, .8f / Mathf.Max(1, at.Count(n => n < 0)));
+                for (int i = 0; i < placed.Count; i++) if (Array.IndexOf(at, i) < 0) free.Add(placed[i]);
+                for (int i = 0; i < who.Count; i++)
                 {
-                    var fig = FighterFigure.Make(data.Unit(u.Type), root, u.Team == 0 ? Blue : Red);
-                    if (at < placed.Count) { Destroy(placed[at].gameObject); placed[at] = fig; } else placed.Add(fig);
+                    var u = who[i]; var army = u.Team == 0 ? Blue : Red; var fig = at[i] >= 0 ? placed[at[i]] : null; bool put = fig == null;
+                    if (put && !known && (fig = free.Find(f => f.Type == u.Type && f.Army == army.Key)) != null) free.Remove(fig); if (fig == null) fig = FighterFigure.Make(data.Unit(u.Type), root, army);
+                    fig.Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0, Battle.Map.Water(u.X, u.Z, -1, out _) * .8); now.Add(fig);
+                    if (known && put) fig.Land(data.Unit(u.Type), gap * fresh++); // many at once come down one after another
                 }
-                placed[at].Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0, Battle.Map.Water(u.X, u.Z, -1, out _) * .8);
+                foreach (var f in free) if (known) { f.Leave(); leaving.Add(f); } else Destroy(f.gameObject);
+                placed.Clear(); placed.AddRange(now); stood.Clear(); foreach (var u in who) stood.Add((u.Type, u.Team, u.X, u.Z));
+                if (!known) Dismiss();
             }
-            for (; placed.Count > n; placed.RemoveAt(placed.Count - 1)) Destroy(placed[placed.Count - 1].gameObject);
+            foreach (var f in placed) f.Idle(Time.deltaTime);
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (!placed[i].Touched) continue; var u = who[i]; var d = data.Unit(u.Type); double deep = Battle.Map.Water(u.X, u.Z, -1, out double top);
+                fxs.Effects.Set(u.X, u.Z, d.Radius, d.Mass, d.Has("fly"), deep > .05 ? top : 0);
+                if (d.Mass > 2.4 && !d.Has("fly")) for (int n = 0; n < placed.Count; n++) { double fx = who[n].X - u.X, fz = who[n].Z - u.Z, far = Math.Sqrt(fx * fx + fz * fz); if (n != i && far < 4.5) placed[n].Start((1 - far / 5) * d.Mass / 5, far * .03); } // the ground shakes under his neighbours
+            }
+            for (int i = leaving.Count - 1; i >= 0; i--)
+            {
+                var f = leaving[i]; f.Idle(Time.deltaTime); if (!f.Left) continue;
+                var p = f.transform.position; var d = data.Unit(f.Type); fxs.Effects.Unset(p.x, p.z, d.Radius, f.Tall); Destroy(f.gameObject); leaving.RemoveAt(i);
+            }
         }
+        /// <summary>Whoever is still on his way off the field is gone now.</summary>
+        void Dismiss() { foreach (var f in leaving) if (f != null) Destroy(f.gameObject); leaving.Clear(); }
+        /// <summary>No figure stands for anyone any more.</summary>
+        void Unplace(bool destroy) { if (destroy) { foreach (var f in placed) Destroy(f.gameObject); Dismiss(); } placed.Clear(); leaving.Clear(); stood.Clear(); placedFor = -1; placedList = null; }
 
         /// <summary>The player's army in the colour worn in the shop.</summary>
         void Dress(Shop.Colour tried = null)
         {
             var c = tried ?? shop.Wearing; var now = new ArmyColours(c.Main, c.Dark, c.Light);
-            if (now.Key != Blue.Key) { foreach (var f in placed) Destroy(f.gameObject); placed.Clear(); placedFor = -1; FighterModels.Forget(Blue); Ui.Forget(Blue); }
+            if (now.Key != Blue.Key) { Unplace(true); FighterModels.Forget(Blue); Ui.Forget(Blue); }
             Blue = now;
         }
 
@@ -450,7 +467,7 @@ namespace BattleSim
             critters.Step(look, Battle.Map, scenery.Scenery, weather.On, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects, mode == Mode.Codex ? null : muster, Blue.Rgb); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
-            if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else fxs.Rest(cam.transform.position); // sparks, dust, flames
+            if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else { fxs.Rest(dt, cam.transform.position); if (mode == Mode.Place) rig.Shake((float)fxs.Effects.Jolt); } // sparks, dust, flames
             if (fight) { var eye = cam.transform.position; var on = cam.transform.forward; float ahead = Mathf.Min(40, eye.y / Mathf.Max(.2f, -on.y)); tread.Step(battle.Fighters, Battle.Map, flow, eye.x + on.x * ahead, eye.z + on.z * ahead); Materials.Feet(tread); } // the grass parts before them
             else if (tread.Count > 0) { tread.Clear(); Materials.Feet(tread); }
             float reach = Mathf.Clamp(Mathf.Ceil(cam.transform.position.y / Mathf.Max(.25f, -cam.transform.forward.y) * .2f) * 10, 50, 130); if (reach != shadowsAt) FarShadows(shadowsAt = reach); // no farther than needed: they are sharper so

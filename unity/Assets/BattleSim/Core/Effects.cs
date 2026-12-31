@@ -126,12 +126,32 @@ namespace BattleSim.Core
             foreach (var q in b.Rolls) if (rnd.NextDouble() < dt * 16) Put(Form.Cloud, q.X - q.UX * .5, .08, q.Z - q.UZ * .5, R(-.5, .5), R(.3, .9), R(-.5, .5), R(.4, .7), .12, R(.24, .36), Dust, Look.Mix(Dust, 0xffffff, .2), -.2, 2, 0, R(0, 6.283));
             if (b.Flames.Count > 0 && (flame -= dt) <= 0) { flame = .05; foreach (var q in b.Flames) { double a = R(0, 6.283), r = Math.Sqrt(R(0, 1)) * q.R * .9; Tongue(q.X + Math.Cos(a) * r, .04, q.Z + Math.Sin(a) * r, 0, R(.4, 1.1), 0, R(.4, .7), R(.17, .28), .06, 0xffc93a, 0xf0401a); } }
             if (b.Clouds.Count > 0 && (cloud -= dt) <= 0) { cloud = .07; foreach (var q in b.Clouds) { double a = R(0, 6.283), r = Math.Sqrt(R(0, 1)) * q.R * .85; Put(Form.Cloud, q.X + Math.Cos(a) * r, R(.2, .6), q.Z + Math.Sin(a) * r, R(-.2, .2), R(.1, .4), R(-.2, .2), R(.7, 1.1), .22, .42, 0xe6d8b0, 0xf4ecd2, -.1, 1); } }
+            Fly(dt);
+        }
+
+        /// <summary>All that is in the air already goes on its way: enough by itself while there is no battle.</summary>
+        public void Fly(double dt)
+        {
             Wear(dt); for (int i = bits.Count - 1; i >= 0; i--)
             {
                 var q = bits[i]; q.Age += dt; if (q.Age < 0) { bits[i] = q; continue; } if (q.Age >= q.Life) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; }
                 double k = Math.Exp(-q.Drag * dt); q.VX *= k; q.VZ *= k; q.VY = q.VY * k - q.Pull * dt; q.X += q.VX * dt; q.Y += q.VY * dt; q.Z += q.VZ * dt;
                 if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } bits[i] = q;
             }
+        }
+
+        /// <summary>Someone is put on the field: dust, or a splash where he stands in water (top: how high it is there, 0 where it is dry).</summary>
+        public void Set(double x, double z, double wide, double mass, bool flies, double top)
+        {
+            double big = Math.Min(2.2, .7 + mass * .3); if (top > 0) { if (!flies) Wash(x, z, top, .7 + big * .6, 9); return; }
+            if (flies) { Puff(x, .04, z, 4, 1.1 * big, .1 * big, Dust, .3); return; }
+            Puff(x, .05, z, 5 + (int)(big * 2), (1 + wide) * 1.25, .1 + .06 * big, Dust, .5); Put(Form.Ring, x, .05, z, 0, 0, 0, .3, wide, wide * 1.7 + .5, Look.Mix(Dust, 0xffffff, .5), Dust);
+            if (mass > 2) { Clods(x, z, 6, wide * 1.2, .1, Look.Mix(Dust, 0x5a4028, .6)); jolt = Math.Max(jolt, Math.Min(.35, .08 * mass)); }
+        }
+        /// <summary>Someone is taken off the field: a little cloud stays in his place.</summary>
+        public void Unset(double x, double z, double wide, double high)
+        {
+            for (int i = 0; i < 9; i++) { double a = i * 2.4 + R(-.3, .3), far = wide * Math.Sqrt(i / 9.0) * .75; Put(Form.Cloud, x + Math.Cos(a) * far, high * R(.3, .75), z + Math.Sin(a) * far, Math.Cos(a) * .8, R(.1, .7), Math.Sin(a) * .8, R(.3, .55), .14 + .2 * wide, .24 + .42 * wide, Look.Mix(Dust, 0xffffff, .55), Look.Mix(Dust, 0xffffff, .75), -.3, 3.4); }
         }
 
         enum Cut { None, Down, Across, Back, Up, Round, Thrust, Claws }

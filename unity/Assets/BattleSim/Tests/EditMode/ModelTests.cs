@@ -1017,6 +1017,39 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>Put on the field he falls, touches the ground once and then stands as if he had always stood there; taken away he goes.</summary>
+        [Test]
+        public void WhoIsPutOnTheFieldDropsAndSteadies()
+        {
+            var bad = new List<string>();
+            foreach (var k in data.Order)
+            {
+                var d = data.Unit(k); var still = new FighterMotion(models[k], k, 3) { Race = d.Race }; var put = new FighterMotion(models[k], k, 3) { Race = d.Race }; put.Land(d.Mass, d.Has("fly"), .1); int touched = 0; double high = 0;
+                for (int i = 0; i < 90; i++) { still.Step(null, 1 / 60.0); put.Step(null, 1 / 60.0); if (put.Touched) touched++; if (i > 6) for (int n = 0; n < put.Bones.Length; n++) if (models[k].Bones[n].Name == "root") high = Math.Max(high, (put.Bones[n].Y - still.Bones[n].Y) * models[k].Scale); }
+                double off = 0; for (int n = 0; n < put.Bones.Length; n++) { var a = put.Bones[n]; var b = still.Bones[n]; off = Math.Max(off, Math.Abs(a.Y - b.Y) + Math.Abs(a.RX - b.RX) + Math.Abs(a.RZ - b.RZ) + Math.Abs(a.SY - b.SY)); }
+                if (touched != 1 || !put.Settled || off > .06 || high < .5) bad.Add($"{k}: touched {touched}, off by {off:0.000}, fell from {high:0.0}");
+                put.Leave(); for (int i = 0; i < 20; i++) put.Step(null, 1 / 60.0); if (!put.Left) bad.Add(k + " stays");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
+        /// <summary>When the army changes, whoever still stands where he stood keeps his figure, and only the new ones have none.</summary>
+        [Test]
+        public void FiguresKeepTheirPlacesWhenTheArmyChanges()
+        {
+            var stood = new List<(string, int, double, double)> { ("brawler", 0, 1, 9), ("archer", 0, 3, 9), ("brawler", 0, 5, 9), ("brawler", 1, 1, -9) };
+            var now = new List<Placement> { new Placement("archer", 0, 3, 9), new Placement("brawler", 0, 5, 9), new Placement("brawler", 1, 1, -9), new Placement("brawler", 0, 7, 9), new Placement("brawler", 0, 5, 9) };
+            Assert.That(Lineup.Match(stood, now), Is.EqualTo(new[] { 1, 2, 3, -1, -1 }));
+        }
+
+        /// <summary>The dust of those who are put on the field and taken off it settles by itself, without a battle.</summary>
+        [Test]
+        public void DustOfPlacingSettles()
+        {
+            var fx = new Effects(); for (int i = 0; i < 60; i++) { fx.Set(i, 9, .5, 5, false, 0); fx.Unset(i, 9, .5, 1.8); } Assert.That(fx.Count, Is.InRange(100, Effects.Most));
+            fx.Draw(0, 8, 20); Assert.That(fx.Mist.Triangles, Is.GreaterThan(0)); for (int i = 0; i < 120; i++) fx.Fly(1 / 60.0); Assert.That(fx.Count, Is.EqualTo(0));
+        }
+
         /// <summary>A slain horseman flies out of the saddle and comes to lie on the ground, apart from his horse.</summary>
         [Test]
         public void HorsemenAreThrown()

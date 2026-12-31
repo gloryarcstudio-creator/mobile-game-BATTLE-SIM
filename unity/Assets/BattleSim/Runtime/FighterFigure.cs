@@ -116,6 +116,17 @@ namespace BattleSim
             transform.rotation = Quaternion.Euler(0, (float)face * Mathf.Rad2Deg, 0);
         }
 
+        /// <summary>Put on the field just now, or after so many seconds: drops down and lands.</summary>
+        public void Land(UnitDef def, float after) { if (motion == null) return; motion.Land(def.Mass, def.Has("fly"), after); motion.Step(null, 0); Pose(); }
+        /// <summary>Taken off the field: hops up and is gone; destroy him once Left is true.</summary>
+        public void Leave() => motion?.Leave();
+        public bool Left => motion == null || motion.Left;
+        public float Tall => top;
+        /// <summary>True once, when his feet come down.</summary>
+        public bool Touched => motion != null && motion.Touched;
+        /// <summary>Something heavy came down beside him.</summary>
+        public void Start(double how, double after) => motion?.Start(how, after);
+
         public void Idle(float dt)
         {
             if (kit == null) return;

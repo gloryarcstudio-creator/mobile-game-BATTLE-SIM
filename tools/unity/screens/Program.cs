@@ -40,6 +40,13 @@ static class Screens
             else if (what == "wait") for (double t = 0; t < D(arg); t += 1 / 60.0) Frame();
             else if (what == "end") { var pace = (Pace)Get("pace"); for (int i = 0; i < 60 * 200 && !pace.Decided; i++) Frame(); }
             else if (what == "shot") { Frame(); shots.Add(Shot(arg)); }
+            else if (what == "take") { var u = ((Army)Get("army")).Units; for (int i = int.Parse(arg); i > 0 && u.Count > 0; i--) u.RemoveAt(u.Count / 2); }
+            else if (what == "figures") // do the figures stand for those who are placed, each in his place?
+            {
+                var who = Get("mode").ToString() == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene"); var figs = ((IEnumerable)Get("placed")).Cast<FighterFigure>().ToList(); int going = ((ICollection)Get("leaving")).Count, wrong = Math.Abs(figs.Count - who.Count), air = 0;
+                for (int i = 0; i < Math.Min(figs.Count, who.Count); i++) { var p = figs[i].transform.position; if (figs[i].Type != who[i].Type || Math.Abs(p.x - who[i].X) + Math.Abs(p.z - who[i].Z) > .01) wrong++; if (!((FighterMotion)typeof(FighterFigure).GetField("motion", Any).GetValue(figs[i])).Settled) air++; }
+                var fx = Get("fxs"); Console.WriteLine($"{arg}: {who.Count} placed, {figs.Count} figures, {wrong} wrong, {air} still coming, {going} going, {((Effects)fx.GetType().GetField("Effects").GetValue(fx)).Count} puffs");
+            }
             else if (what != "stars" && what != "pref") throw new ArgumentException("no such step: " + s);
         }
         File.WriteAllText(a[0], "{\"w\":" + Screen.width + ",\"h\":" + Screen.height + ",\"fonts\":" + Json(Directory.Exists(Path.Combine(Resources.Root, "BattleSim/fonts")) ? Directory.GetFiles(Path.Combine(Resources.Root, "BattleSim/fonts"), "*.ttf") : new string[0]) + ",\"shots\":[" + string.Join(",", shots) + "],\"textures\":{" + string.Join(",", textures.Values.Select(t => $"\"{t.id}\":[{t.width},{t.height},\"{Convert.ToBase64String(t.data)}\"]")) + "}}"); Console.WriteLine($"{shots.Count} shots, {textures.Count} textures");

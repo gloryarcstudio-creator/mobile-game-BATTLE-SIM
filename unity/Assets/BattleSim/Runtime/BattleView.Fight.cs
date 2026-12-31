@@ -21,7 +21,7 @@ namespace BattleSim
 
         void Fight(bool again)
         {
-            mode = Mode.Battle; rig.Reset(); replaying = again; foreach (var f in placed) Destroy(f.gameObject); placed.Clear();
+            mode = Mode.Battle; rig.Reset(); replaying = again; Unplace(true);
             ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); ClearBattle();
             battle = new Battle(GameDataLoader.Data, battleSeed) { Cues = new List<string>(), Shouts = shoutsOn ? new List<Shout>() : null, BothMine = level.IsSandbox };
             foreach (var p in battleSetup) battle.Add(p); Rush.ApplyBoons(battle, battleBoons); // the run's gifts, once everyone stands
