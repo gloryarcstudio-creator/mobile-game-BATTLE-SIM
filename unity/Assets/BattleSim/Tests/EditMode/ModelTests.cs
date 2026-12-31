@@ -514,6 +514,19 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>No two heads of the star people are alike: plumes, tails of hair and the bent tip of the stargazer's hat swing, long beards hang, the ring on the comet caller's staff turns.</summary>
+        [Test]
+        public void TheStarPeopleHaveHeadsOfTheirOwn()
+        {
+            foreach (var k in new[] { "knight", "comet", "titan", "stargazer", "luna", "starspin" })
+            {
+                var m = models[k]; int a = m.Find("hair0"), c = m.Find("hair1"); Assert.That(a > 0 && c > 0, Is.EqualTo(k != "titan" && k != "starspin"), k); Assert.That(m.Find("beard") > 0, Is.EqualTo(k == "titan" || k == "stargazer"), k); Assert.That(m.Find("disc") > 0, Is.EqualTo(k == "comet"), k); if (a < 0) continue;
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("shield", 0, 4, 10)); b.Add(new Placement("shield", 1, 0, -10)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                for (int i = 0; i < 700 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[a].RX; if (i > 30) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                TestContext.WriteLine($"{k}: {lo:0.00} to {hi:0.00}, {step:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.15, 1.7), k); Assert.That(step, Is.LessThan(.15), k);
+            }
+        }
+
         /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch, the brawler's scarf, the healer's plait and kerchiefs too.</summary>
         [Test]
         public void OrcsSetTheirJawsAndPlaitsSwing()
