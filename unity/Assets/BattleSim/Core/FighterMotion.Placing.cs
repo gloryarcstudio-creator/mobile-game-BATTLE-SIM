@@ -9,9 +9,12 @@ namespace BattleSim.Core
         /// <summary>How long he falls, and how long he takes to steady himself and to go.</summary>
         public const double Falls = .2, Steadies = .75, Goes = .24;
         double setT = 9, setW = 1, goT = -1, hopT = 9, hopW; bool setFlies, touched;
+        bool idled; double ready = 1; // he stood on the placing screen until now; how far he has gone over from that into the battle
 
         /// <summary>He is put on the field now, or after so many seconds. weight: his mass; flies: comes gliding down instead.</summary>
         public void Land(double weight, bool flies, double after = 0) { setT = -after; setW = Clamp(.6 + weight * .22, .6, 1.5); setFlies = flies; touched = false; goT = -1; }
+        /// <summary>So deep he stood in the water before the battle.</summary>
+        public void Wade(double deep) => Sunk = (float)deep;
         /// <summary>He is taken off the field.</summary>
         public void Leave() { if (goT < 0) goT = 0; }
         /// <summary>Something heavy came down beside him: how hard, 0 to 1, and how soon he feels it.</summary>

@@ -21,10 +21,11 @@ namespace BattleSim
 
         void Fight(bool again)
         {
-            mode = Mode.Battle; rig.Reset(); replaying = again; Unplace(true);
+            mode = Mode.Battle; rig.Reset(); replaying = again; var ranks = again ? new List<FighterFigure>() : placed.ToList(); foreach (var f in ranks) f.transform.SetParent(null, true); Unplace(again); // those who stood there go into the battle themselves
             ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false); ClearBattle();
             battle = new Battle(GameDataLoader.Data, battleSeed) { Cues = new List<string>(), Shouts = shoutsOn ? new List<Shout>() : null, BothMine = level.IsSandbox };
             foreach (var p in battleSetup) battle.Add(p); Rush.ApplyBoons(battle, battleBoons); // the run's gifts, once everyone stands
+            for (int i = 0; i < ranks.Count; i++) { if (i < battle.Fighters.Count && ranks[i].Army == (battle.Fighters[i].Team == 0 ? Blue : Red).Key && ranks[i].Enlist(battle.Fighters[i], root)) figures[battle.Fighters[i]] = ranks[i]; else Destroy(ranks[i].gameObject); }
             pace.Begin(); acc = 0; verdict = -1; muster = null; introT = Banner; toastFor = 0; shownFor = shownTime = 0; resultTo = 1; sumOpen = false; herald.Clear(); sounds.Play("horn"); Buzz.Start(); sounds.Tune("battle");
         }
         void Again() => Fight(true);

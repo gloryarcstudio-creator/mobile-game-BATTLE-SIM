@@ -118,6 +118,12 @@ namespace BattleSim
 
         /// <summary>Put on the field just now, or after so many seconds: drops down and lands.</summary>
         public void Land(UnitDef def, float after) { if (motion == null) return; motion.Land(def.Mass, def.Has("fly"), after); motion.Step(null, 0); Pose(); }
+        /// <summary>The battle begins: he who stood here before it goes into it as he is. False if this is not he.</summary>
+        public bool Enlist(Fighter f, Transform parent)
+        {
+            var p = transform.position; if (type != f.Def.Id || Mathf.Abs(p.x - (float)f.X) + Mathf.Abs(p.z - (float)f.Z) > .01f) return false;
+            transform.SetParent(parent, true); Differ(f.Seed); motion?.Wade(-p.y); placedOnce = true; return true;
+        }
         /// <summary>Taken off the field: hops up and is gone; destroy him once Left is true.</summary>
         public void Leave() => motion?.Leave();
         public bool Left => motion == null || motion.Left;

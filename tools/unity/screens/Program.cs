@@ -43,9 +43,10 @@ static class Screens
             else if (what == "take") { var u = ((Army)Get("army")).Units; for (int i = int.Parse(arg); i > 0 && u.Count > 0; i--) u.RemoveAt(u.Count / 2); }
             else if (what == "figures") // do the figures stand for those who are placed, each in his place?
             {
+                int made = (int)typeof(FighterFigure).GetField("turns", Any | BindingFlags.Static).GetValue(null); if (Get("mode").ToString() == "Battle") { var b = (Battle)Get("battle"); var map = (Dictionary<Fighter, FighterFigure>)Get("figures"); Console.WriteLine($"{arg}: {b.Fighters.Count(f => !f.Removed)} fight, {map.Count} figures, {map.Count(q => q.Value.Type != q.Key.Def.Id || q.Value.gone || q.Value.transform.parent != (Transform)Get("root"))} wrong, {made} made so far"); continue; }
                 var who = Get("mode").ToString() == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene"); var figs = ((IEnumerable)Get("placed")).Cast<FighterFigure>().ToList(); int going = ((ICollection)Get("leaving")).Count, wrong = Math.Abs(figs.Count - who.Count), air = 0;
                 for (int i = 0; i < Math.Min(figs.Count, who.Count); i++) { var p = figs[i].transform.position; if (figs[i].Type != who[i].Type || Math.Abs(p.x - who[i].X) + Math.Abs(p.z - who[i].Z) > .01) wrong++; if (!((FighterMotion)typeof(FighterFigure).GetField("motion", Any).GetValue(figs[i])).Settled) air++; }
-                var fx = Get("fxs"); Console.WriteLine($"{arg}: {who.Count} placed, {figs.Count} figures, {wrong} wrong, {air} still coming, {going} going, {((Effects)fx.GetType().GetField("Effects").GetValue(fx)).Count} puffs");
+                var fx = Get("fxs"); Console.WriteLine($"{arg}: {who.Count} placed, {figs.Count} figures, {wrong} wrong, {air} still coming, {going} going, {((Effects)fx.GetType().GetField("Effects").GetValue(fx)).Count} puffs, {made} made so far");
             }
             else if (what != "stars" && what != "pref") throw new ArgumentException("no such step: " + s);
         }

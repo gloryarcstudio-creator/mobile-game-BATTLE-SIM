@@ -1033,6 +1033,25 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>When the battle begins he goes into it from the pose he waited in, without a jump.</summary>
+        [Test]
+        public void TheBattleBeginsWithoutAJump()
+        {
+            var bad = new List<string>();
+            foreach (var k in data.Order)
+            {
+                var m = models[k]; var mo = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; for (int i = 0; i < 200; i++) mo.Step(null, 1 / 60.0);
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); var f = b.Fighters.First(u => u.Def.Id == k); var was = mo.Bones.Select(p => new[] { p.X, p.Y, p.Z, p.RX, p.RZ }).ToArray(); double most = 0; string where = "";
+                for (int i = 0; i < 3; i++)
+                {
+                    b.Tick(); mo.Step(f, 1 / 60.0);
+                    for (int n = 0; n < was.Length; n++) { var p = mo.Bones[n]; var now = new[] { p.X, p.Y, p.Z, p.RX, p.RZ }; if (!p.Off && !m.Bones[n].Hidden) for (int c = 0; c < 5; c++) { double d = Math.Abs(now[c] - was[n][c]); if (d > most) { most = d; where = m.Bones[n].Name + " " + "xyzXZ"[c]; } } was[n] = now; }
+                }
+                if (most > .25) bad.Add($"{k}: {where} by {most:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         /// <summary>When the army changes, whoever still stands where he stood keeps his figure, and only the new ones have none.</summary>
         [Test]
         public void FiguresKeepTheirPlacesWhenTheArmyChanges()
