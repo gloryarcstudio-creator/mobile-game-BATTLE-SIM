@@ -42,6 +42,12 @@ namespace BattleSim.Core
         void Fly(string piece, double x, double y, double z, double dx, double dy, double dz, double roll = 0, double size = 1, int paint = 0xffffff) => Put(piece, x, y, z, Math.Atan2(dx, dz), -Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz) + 1e-9), roll, size, paint);
         void Blob(double x, double y, double z, double r, int rgb, int kind = 0) => Effects.Ball(Light, x, y, z, r, rgb, kind);
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; Effects.Dart(Light, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, 2); }
+        /// <summary>What a thing that flies level leaves behind it: a thread of light so long, from (x, y, z) backwards.</summary>
+        void Wake(double x, double y, double z, double ux, double uz, double len, double w, int rgb)
+        {
+            if (Fx == null) { Streak(x - ux * len / 2, y, z - uz * len / 2, ux, 0, uz, len / 2, w, rgb); return; }
+            for (int j = 0; j < 4; j++) { double d = len * (1 - j / 3.0); Fx.Via(x - ux * d, y, z - uz * d); } Fx.End(w * 2.6, rgb, .85, true);
+        }
         void Ring(double x, double z, double r, double w, int rgb, double y = .055, int n = 30, int kind = 2) => Sketch.Arc(Light, x, y, z, Math.Max(0, r - w), r, 0, Tau, n, rgb, kind);
         /// <summary>Turned to the eye.</summary>
         double Facing(double x, double z) => Math.Atan2(ex - x, ez - z);
@@ -80,8 +86,8 @@ namespace BattleSim.Core
                     default: Blob(a.x, a.y, a.z, .16, 0xffffff); break;
                 }
             }
-            foreach (var p in b.Bolts) { Fly("xbolt", p.X, 1.45, p.Z, p.UX, 0, p.UZ, now * 9, 1.15); Streak(p.X - p.UX * 1.5, 1.45, p.Z - p.UZ * 1.5, p.UX, 0, p.UZ, .9, .035, 0xffffff); }
-            foreach (var p in b.Shots) { double y = 1 - (1 - p.Left / p.Far) * .35; Put("xball", p.X, y, p.Z, 0, 0, 0, .14, 0x3a3d46); Streak(p.X - p.UX * .75, y, p.Z - p.UZ * .75, p.UX, 0, p.UZ, .7, .07, 0xffe0a0); }
+            foreach (var p in b.Bolts) { Fly("xbolt", p.X, 1.45, p.Z, p.UX, 0, p.UZ, now * 9, 1.15); Wake(p.X - p.UX * .5, 1.45, p.Z - p.UZ * .5, p.UX, p.UZ, 2.6, .035, 0xffffff); }
+            foreach (var p in b.Shots) { double y = 1 - (1 - p.Left / p.Far) * .35; Put("xball", p.X, y, p.Z, 0, 0, 0, .14, 0x3a3d46); Wake(p.X, y, p.Z, p.UX, p.UZ, 2, .08, 0xffd890); }
             foreach (var h in b.Hooks)
             {
                 double dx = h.X - h.HX, dy = h.Y - h.HY, dz = h.Z - h.HZ, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); if (l > .05) { Sketch.Rope(Solid, h.HX, h.HY, h.HZ, h.X, h.Y, h.Z, h.Phase == 0 ? .1 * l * .3 : 0, .03, 0xc7a56e, 7); Fly("xhook", h.X, h.Y, h.Z, dx, dy, dz, 0, 1.2); }
@@ -92,7 +98,7 @@ namespace BattleSim.Core
                 double t = p.Progress; var a = At(t); var q = At(Math.Min(1, t + .03)); double vx = q.x - a.x, vy = q.y - a.y, vz = q.z - a.z, yaw = Math.Atan2(vx, vz), tilt = -Math.Atan2(vy, Math.Sqrt(vx * vx + vz * vz) + 1e-9), flap = t > .7 ? -.75 : .55 * Math.Sin(now * 22), bank = -.35 * p.Side; Put("xfalcon", a.x, a.y, a.z, yaw, tilt, bank, 1.25);
                 foreach (int s in new[] { 1, -1 }) { double r = bank + s * flap, c = Math.Cos(yaw), n = Math.Sin(yaw), o = .12 * s; Put("xfalconwing", a.x + c * o, a.y + .04, a.z - n * o, yaw, tilt, r, 1.35 * s, 1.35, 1.35); }
             }
-            foreach (var p in b.Planes) { double y = 1.55 + .06 * Math.Sin(now * 5 + p.HX); Put("xplane", p.X, y, p.Z, Math.Atan2(p.UX, p.UZ), .06 * Math.Sin(now * 4), p.Ph == 1 ? -.6 * p.Side : .1 * Math.Sin(now * 6), 1.25); Streak(p.X - p.UX * 1.2, y, p.Z - p.UZ * 1.2, p.UX, 0, p.UZ, .55, .02, 0xffffff); }
+            foreach (var p in b.Planes) { double y = 1.55 + .06 * Math.Sin(now * 5 + p.HX); Put("xplane", p.X, y, p.Z, Math.Atan2(p.UX, p.UZ), .06 * Math.Sin(now * 4), p.Ph == 1 ? -.6 * p.Side : .1 * Math.Sin(now * 6), 1.25); Wake(p.X - p.UX * .5, y, p.Z - p.UZ * .5, p.UX, p.UZ, 1.6, .025, 0xffffff); }
             foreach (var g in b.Gums) { double r = .16 + .2 * Clamp(g.T * 2.2), w = .03 * Math.Sin(now * 11 + g.X); Put("xball", g.X, g.Y, g.Z, Facing(g.X, g.Z), 0, 0, r + w, r - w, r + w, Pink); }
             int i = 0; foreach (var c in b.Candies)
             {
@@ -104,6 +110,7 @@ namespace BattleSim.Core
         /// <summary>A few streaks left hanging behind it on its way.</summary>
         void Tail(Arrow p, double s, Func<double, (double x, double y, double z)> at, double back, double w, int rgb)
         {
+            if (Fx != null) { double far = 1.9 * back / Math.Max(.15, p.T); for (int j = 0; j <= 5; j++) { var c = at(Math.Max(0, s - far * (1 - j / 5.0))); Fx.Via(c.x, c.y, c.z); } Fx.End(w * 2.6, rgb, .8, true); return; }
             double step = back / Math.Max(.15, p.T); for (int j = 1; j <= 3; j++) { double k = s - step * j * .8; if (k < 0) return; var a = at(k); var q = at(k + step * .5); Streak(a.x, a.y, a.z, q.x - a.x, q.y - a.y, q.z - a.z, Math.Sqrt((q.x - a.x) * (q.x - a.x) + (q.y - a.y) * (q.y - a.y) + (q.z - a.z) * (q.z - a.z)) + .02, w * (1.15 - j * .25), rgb); }
         }
 
@@ -143,7 +150,10 @@ namespace BattleSim.Core
                 }
                 if (c.T >= .55) continue; Fx?.Shine(c.X, c.Z, c.R * (1 + f), 0xffc060, .8 * f); double ux = c.X - (c.Src?.X ?? c.X), uz = c.Z - (c.Src?.Z ?? c.Z), l = Math.Sqrt(ux * ux + uz * uz) + 1e-6; ux /= l; uz /= l; double x = c.X - ux * 5 * (1 - f), y = 11 * (1 - f) + .3, z = c.Z - uz * 5 * (1 - f); Put("xstar", x, y, z, Facing(x, z), 0, now * 9, .55, 0xffe98a, true);
                 foreach (var (len, wide, turn, rgb) in new[] { (4.6, .3, 0.0, 0xff9a3a), (3.7, .17, 2.1, 0xffc85a), (3.9, .15, 4.2, 0xff7a3a), (2.6, .24, 0.0, 0xfff4c0) }) // three tongues wound about each other, white hot at the head
-                    Sketch.Cord(Light, q => { double d = q * len, w = turn == 0 ? .06 * Math.Sin(now * 21 + q * 7) : .26 * (1 - .4 * q) * Math.Min(1, q * 5), a = turn + now * 14 - q * 5; return (x - ux * d * .45 + Math.Cos(a) * w, y + d, z - uz * d * .45 + Math.Sin(a) * w); }, 9, q => wide * Math.Pow(1 - q, .8) * (.75 + .25 * Math.Sin(q * 9 - now * 25)) + .004, rgb, 2, 6);
+                {
+                    Func<double, (double x, double y, double z)> way = q => { double d = q * len, w = turn == 0 ? .06 * Math.Sin(now * 21 + q * 7) : .26 * (1 - .4 * q) * Math.Min(1, q * 5), a = turn + now * 14 - q * 5; return (x - ux * d * .45 + Math.Cos(a) * w, y + d, z - uz * d * .45 + Math.Sin(a) * w); };
+                    if (Fx != null) { for (int j = 9; j >= 0; j--) { var at = way(j / 9.0); Fx.Via(at.x, at.y, at.z); } Fx.End(wide * 2.1, rgb, .95, true); } else Sketch.Cord(Light, way, 9, q => wide * Math.Pow(1 - q, .8) * (.75 + .25 * Math.Sin(q * 9 - now * 25)) + .004, rgb, 2, 6);
+                }
                 for (int j = 0; j < 8; j++) { double q = Frac(H(j) + now * 2.4), s = (H(j, 2) - .5) * 1.1 * q; Blob(x - ux * q * 2 + s, y + q * 4.6, z - uz * q * 2 + (H(j, 4) - .5) * 1.1 * q, .07 * (1 - q), 0xffe9a0, 2); }
             }
             foreach (var e in b.Past) // a pale dial where her shadow will thrust again, its hand running out
@@ -179,11 +189,11 @@ namespace BattleSim.Core
         {
             int flick = (int)(now * 22); foreach (var z in b.Zaps)
             {
-                double k = 1 - z.T / .3, x = z.From.X, y = z.From.Y + Fighter.HeadH(z.From) * .8, q = z.From.Z; int j = 0; foreach (var f in z.Hit) { double y1 = f.Y + Fighter.HeadH(f) * .55; if (f.Y < 1) Fx?.Shine(f.X, f.Z, 1.9, 0xb8d8ff, .75 * k); for (int s = 0; s < 2; s++) Sketch.Bolt(Light, x, y, q, f.X, y1, f.Z, 6, s == 0 ? .28 : .5, (s == 0 ? .1 : .045) * k + .012, s == 0 ? 0xffffff : 0x9ccbff, flick / 2 + j * 7 + s * 31); Put("xstar", f.X, y1, f.Z, Facing(f.X, f.Z), 0, j, .32 * k, 0xe4f2ff, true); x = f.X; y = y1; q = f.Z; j++; }
+                double k = 1 - z.T / .3, x = z.From.X, y = z.From.Y + Fighter.HeadH(z.From) * .8, q = z.From.Z; int j = 0; foreach (var f in z.Hit) { double y1 = f.Y + Fighter.HeadH(f) * .55; if (f.Y < 1) Fx?.Shine(f.X, f.Z, 1.9, 0xb8d8ff, .75 * k); if (Fx != null) Fx.Bolt(x, y, q, f.X, y1, f.Z, .075 * k + .02, 0x6fb4ff, Math.Min(1, k * 1.6), flick / 2 + j * 7, j == 0 ? 3 : 1); else for (int s = 0; s < 2; s++) Sketch.Bolt(Light, x, y, q, f.X, y1, f.Z, 6, s == 0 ? .28 : .5, (s == 0 ? .1 : .045) * k + .012, s == 0 ? 0xffffff : 0x9ccbff, flick / 2 + j * 7 + s * 31); Put("xstar", f.X, y1, f.Z, Facing(f.X, f.Z), 0, j, .32 * k, 0xe4f2ff, true); x = f.X; y = y1; q = f.Z; j++; }
             }
             foreach (var f in b.Fences)
             {
-                if (f.A.Dead || f.B.Dead) continue; for (int s = 0; s < 3; s++) Sketch.Bolt(Light, f.A.X, f.A.Y + 1.15, f.A.Z, f.B.X, f.B.Y + 1.15, f.B.Z, 7, .22 + s * .09, s == 0 ? .055 : .03, s == 0 ? 0xffffff : 0x86bcff, flick + s * 17 + (int)(f.L * 10)); foreach (var u in new[] { f.A, f.B }) Put("xstar", u.X, u.Y + 1.15, u.Z, Facing(u.X, u.Z), 0, now * 8, .2, 0xcfe6ff, true);
+                if (f.A.Dead || f.B.Dead) continue; if (Fx != null) for (int s = 0; s < 2; s++) Fx.Bolt(f.A.X, f.A.Y + 1.15, f.A.Z, f.B.X, f.B.Y + 1.15, f.B.Z, s == 0 ? .05 : .025, 0x6fb0ff, s == 0 ? 1 : .7, flick / 2 + s * 17 + (int)(f.L * 10), s); else for (int s = 0; s < 3; s++) Sketch.Bolt(Light, f.A.X, f.A.Y + 1.15, f.A.Z, f.B.X, f.B.Y + 1.15, f.B.Z, 7, .22 + s * .09, s == 0 ? .055 : .03, s == 0 ? 0xffffff : 0x86bcff, flick + s * 17 + (int)(f.L * 10)); foreach (var u in new[] { f.A, f.B }) Put("xstar", u.X, u.Y + 1.15, u.Z, Facing(u.X, u.Z), 0, now * 8, .2, 0xcfe6ff, true);
             }
             foreach (var k in b.Links) // a crystal over the linked, a thread of light down to each; it flares as harm is shared
             {

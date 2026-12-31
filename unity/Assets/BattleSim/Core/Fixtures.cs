@@ -445,7 +445,7 @@ namespace BattleSim.Core
                 {
                     var (p, own) = b == null ? (0, -1) : b.AltarState; int lit = own < 0 ? 0xffe08a : own == 0 ? 0x5b93ff : 0xff6a55; Flame(0, 2.25, 0, own < 0 ? .8 : 1.15, own < 0 ? 0xffa83a : lit, own < 0 ? 0xfff6c8 : Look.Mix(lit, 0xffffff, .75)); runes.Tint = lit; hoop.Tint = own < 0 ? 0xfff0c0 : lit;
                     if (Math.Abs(p) > .02) Lights(0, 0, Field.AltR, p, p > 0 ? 0x4a86ff : 0xff5a45, 40, .17, own >= 0); // its side fills the ring
-                    if (own >= 0 && own != was) { Fx?.Wave(0, .1, 0, 1, Field.AltR, .6, Look.Mix(lit, 0xffffff, .4), lit); Fx?.Spark(0, 2.9, 0, 1.3, 0xffffff, lit); } was = own;
+                    if (own >= 0 && own != was) { Fx?.Pulse(0, .1, 0, 1, Field.AltR, .6, Look.Mix(lit, 0xffffff, .4), lit); Fx?.Spark(0, 2.9, 0, 1.3, 0xffffff, lit); } was = own;
                     if (own >= 0) foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && u.Team == own && !u.Under && u.Inside == null) { double q = Frac(now * .8 + H(u.GetHashCode() & 1023)); Blob(u.X + Math.Sin(q * 9) * .3, u.Y + Fighter.HeadH(u) * (.4 + q * .8), u.Z + Math.Cos(q * 9) * .3, .06 * (1 - q), Look.Mix(lit, 0xffffff, .4), 2); }
                 });
             }
@@ -531,7 +531,7 @@ namespace BattleSim.Core
                 moves.Add((b, t) =>
                 {
                     var by = b == null ? null : b.Crystals.ElementAt(n).by; gem.Yaw = i * 1.3 + now * .9; if (by == null) { gem.Shown = true; gem.Size(1.25); gem.At(q.x, 1.35 + Math.Sin(now * 2 + n) * .1, q.z); for (int k = 0; k < 4; k++) { double u = Frac(now * .4 + H(k, n)), a = H(k, n + 5) * 6 + now; Blob(q.x + Math.Cos(a) * .6, .4 + u * 1.8, q.z + Math.Sin(a) * .6, .055 * Math.Sin(u * Math.PI), 0xfff2a0, 2); } }
-                    else { gem.Shown = !by.Dead && !by.Removed && !by.Under && by.Inside == null; gem.Size(.42); gem.At(by.X, by.Y + Fighter.HeadH(by) * 1.2 + .45 + .05 * Math.Sin(now * 3), by.Z); gem.Yaw = now * 2.2; if (had == null) { Fx?.Spark(q.x, 1.4, q.z, 1.2, 0xffffff, 0xffd84a); Fx?.Wave(q.x, .1, q.z, .4, 2.2, .5, 0xffe27a, 0xffd84a); } }
+                    else { gem.Shown = !by.Dead && !by.Removed && !by.Under && by.Inside == null; gem.Size(.42); gem.At(by.X, by.Y + Fighter.HeadH(by) * 1.2 + .45 + .05 * Math.Sin(now * 3), by.Z); gem.Yaw = now * 2.2; if (had == null) { Fx?.Spark(q.x, 1.4, q.z, 1.2, 0xffffff, 0xffd84a); Fx?.Pulse(q.x, .1, q.z, .4, 2.2, .5, 0xffe27a, 0xffd84a); } }
                     had = by;
                 });
             }
@@ -673,7 +673,7 @@ namespace BattleSim.Core
                     foreach (var s in stars) s.Shown = false; if (b == null) { due.Clear(); return; } int i = 0; var on = new List<(double x, double z)>();
                     foreach (var s in b.StarsFalling)
                     {
-                        if (i >= 3) break; double left = s.t - t, k = Clamp(left / Field.StarWarn), r = Field.StarR; on.Add((s.x, s.z)); Arc(Air, s.x, .07, s.z, r - .13, r + .05, 0, Tau, 36, 0xffc23a, 2); double q = r * k; Arc(Air, s.x, .075, s.z, Math.Max(0, q - .16), q, 0, Tau, 30, 0xfff2b0, 2); for (int a = 0; a < 4; a++) { double c = a * Tau / 4 + now * 2; Streak(s.x + Math.Cos(c) * (r + .5), .08, s.z + Math.Sin(c) * (r + .5), Math.Cos(c), 0, Math.Sin(c), .3, .08, 0xffc23a, 2); }
+                        if (i >= 3) break; double left = s.t - t, k = Clamp(left / Field.StarWarn), r = Field.StarR; on.Add((s.x, s.z)); double q = r * k; if (Fx != null) { Fx.Glow(s.x, s.z, r, .12, 0xffc23a, 1, 4, now); Fx.Glow(s.x, s.z, q, .1 + .08 * (1 - k), 0xffa040); Fx.Fan(s.x, s.z, 0, 0, r * .98, Math.PI, Look.Mix(0xff6a28, 0xffc050, k), .16 + .4 * (1 - k)); } else { Arc(Air, s.x, .07, s.z, r - .13, r + .05, 0, Tau, 36, 0xffc23a, 2); Arc(Air, s.x, .075, s.z, Math.Max(0, q - .16), q, 0, Tau, 30, 0xfff2b0, 2); } for (int a = 0; a < 4; a++) { double c = a * Tau / 4 + now * 2; Streak(s.x + Math.Cos(c) * (r + .5), .08, s.z + Math.Sin(c) * (r + .5), Math.Cos(c), 0, Math.Sin(c), .3, .08, 0xffc23a, 2); }
                         var p = stars[i++]; if (left < .75) { p.Shown = true; double h = left * 26; p.At(s.x - h * .32, h + .4, s.z - h * .18); p.Roll = .31; p.Tilt = -.17; p.Yaw = 0; }
                     }
                     foreach (var q in due) if (!on.Contains(q)) { Fx?.Blast(q.x, .1, q.z, Field.StarR, 0xffd84a, 0x8a86b0, true); Fx?.Spark(q.x, .8, q.z, 1.6, 0xffffff, 0xffe066); } due.Clear(); due.AddRange(on);
@@ -701,8 +701,8 @@ namespace BattleSim.Core
                 moves.Add((b, t) =>
                 {
                     for (int k = 0; k < 260; k++) { double sp = 1.5 + .5 * H(k, 2), u = Frac(now * sp + H(k)), n = Math.Floor(now * sp + H(k)) % 997, x = -24 + 48 * H((int)n, k), z = -24 + 48 * H((int)n, k + 300), y = 13 * (1 - u); if (y < .7) { if (k % 4 == 0) Arc(Air, x, .05, z, .2, .27, 0, Tau, 9, 0xdfe8f4); continue; } Streak(x + u * 2.8, y, z, .22, -1, 0, .55, .022, 0xc9d8ec); }
-                    if (b == null) return; var next = b.LightningNext; if (next != null && !next.Dead) { double r = next.R + .45, q = now * 9; Arc(Air, next.X, .07, next.Z, r, r + .13, 0, Tau, 26, 0xffe066, 2); for (int k = 0; k < 3; k++) { double a = q + k * 2.1; Bolt(next.X + Math.Cos(a) * r, .3, next.Z + Math.Sin(a) * r, next.X + Math.Cos(a + 1) * r * .7, Fighter.HeadH(next) * 1.1, next.Z + Math.Sin(a + 1) * r * .7, 4, .25, .03, (int)(now * 18) + k); } }
-                    var (hit, at) = b.LightningLast; double e = t - at; if (hit == null || e < 0 || e > .34) return; Fx?.Shine(hit.X, hit.Z, 5, 0xe4f0ff, .95 * (1 - e / .34)); double top = hit.Y + Fighter.HeadH(hit); int seed = (int)(at * 100); Bolt(hit.X + 2.2, top + 17, hit.Z - 4, hit.X, top, hit.Z, 10, 1.3, .17 * (1 - e / .34) + .03, seed); Bolt(hit.X + 1.4, top + 10, hit.Z - 2.3, hit.X - 3, top + 4, hit.Z - 3.4, 5, .8, .08 * (1 - e / .34) + .02, seed + 3); if (e < dt * 1.5) { Fx?.Spark(hit.X, top, hit.Z, 1.4, 0xffffff, 0xfff0a0); Fx?.Wave(hit.X, .08, hit.Z, .4, hit.R + 1.8, .4, 0xfff6c8, 0xffe066); Fx?.Shock(.45); }
+                    if (b == null) return; var next = b.LightningNext; if (next != null && !next.Dead) { double r = next.R + .45, q = now * 9; if (Fx != null) { Fx.Glow(next.X, next.Z, r + .06, .1, 0xffe066, 1, 3, now * 2); Fx.Shine(next.X, next.Z, r + 1, 0xffec90, .45); } else Arc(Air, next.X, .07, next.Z, r, r + .13, 0, Tau, 26, 0xffe066, 2); for (int k = 0; k < 3; k++) { double a = q + k * 2.1; Bolt(next.X + Math.Cos(a) * r, .3, next.Z + Math.Sin(a) * r, next.X + Math.Cos(a + 1) * r * .7, Fighter.HeadH(next) * 1.1, next.Z + Math.Sin(a + 1) * r * .7, 4, .25, .03, (int)(now * 18) + k); } }
+                    var (hit, at) = b.LightningLast; double e = t - at; if (hit == null || e < 0 || e > .34) return; Fx?.Shine(hit.X, hit.Z, 5, 0xe4f0ff, .95 * (1 - e / .34)); double top = hit.Y + Fighter.HeadH(hit); int seed = (int)(at * 100); Bolt(hit.X + 2.2, top + 17, hit.Z - 4, hit.X, top, hit.Z, 10, 1.3, .17 * (1 - e / .34) + .03, seed); Bolt(hit.X + 1.4, top + 10, hit.Z - 2.3, hit.X - 3, top + 4, hit.Z - 3.4, 5, .8, .08 * (1 - e / .34) + .02, seed + 3); if (e < dt * 1.5) { Fx?.Spark(hit.X, top, hit.Z, 1.4, 0xffffff, 0xfff0a0); Fx?.Pulse(hit.X, .08, hit.Z, .4, hit.R + 2.4, .45, 0xffffff, 0x9fc4ff); Fx?.Shock(.45); }
                 });
             }
             foreach (var p in f.Poppies) // red poppies as far as the patch goes, on deeper green
@@ -711,7 +711,7 @@ namespace BattleSim.Core
                 moves.Add((b, t) => { for (int k = 0; k < 12; k++) { double u = Frac(now * .2 + H(k, id)), a = H(k, id + 1) * 6, r = p.R * Math.Sqrt(H(k, id + 2)); Blob(p.X + Math.Cos(a) * r + Math.Sin(now * .9 + k) * .4, .5 + u * 1.6, p.Z + Math.Sin(a) * r, .055 * Math.Sin(u * Math.PI), 0xffeeb0, 2); } });
             }
         }
-        void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int seed) => Sketch.Bolt(Air, x0, y0, z0, x1, y1, z1, n, wild, w, 0xfffbe0, seed);
+        void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, int n, double wild, double w, int seed) { if (Fx != null) Fx.Bolt(x0, y0, z0, x1, y1, z1, w, 0x9fc4ff, Math.Min(1, .25 + w * 9), seed, n > 6 ? 5 : n > 4 ? 2 : 0); else Sketch.Bolt(Air, x0, y0, z0, x1, y1, z1, n, wild, w, 0xfffbe0, seed); }
 
         /* ---- the living and the dead ---- */
         void Beasts()
@@ -739,7 +739,7 @@ namespace BattleSim.Core
                 Set("graves", 0, 0); moves.Add((b, t) =>
                 {
                     for (int k = 0; k < 14; k++) { double u = Frac(now * .12 + H(k)), n = Math.Floor(now * .12 + H(k)), x = -20 + 40 * H((int)n, k), z = (H((int)n, k + 20) - .5) * 6; Blob(x + Math.Sin(now + k) * .5, .3 + u * 1.5, z + Math.Cos(now * .8 + k) * .4, .075 * Math.Sin(u * Math.PI), 0x9dffcf, 2); }
-                    if (b != null) foreach (var c in b.Fighters) if (c.Dead && Battle.Stirs(c)) { double k = Clamp((c.DeadT - .2) / (Field.GvT - .2)), r = .3 + .7 * k; Arc(Air, c.X, .05, c.Z, r - .12, r, 0, Tau, 24, 0x7dffc0, 2); for (int i = 0; i < 5; i++) { double u = Frac(now * 1.2 + H(i)), a = i * 1.26 + now * 2; Blob(c.X + Math.Cos(a) * r * .8, u * 1.3, c.Z + Math.Sin(a) * r * .8, .1 * k * (1 - u), 0xb0ffd8, 2); } }
+                    if (b != null) foreach (var c in b.Fighters) if (c.Dead && Battle.Stirs(c)) { double k = Clamp((c.DeadT - .2) / (Field.GvT - .2)), r = .3 + .7 * k; if (Fx != null) { Fx.Glow(c.X, c.Z, r, .09, 0x7dffc0, 1, 3, now); Fx.Shine(c.X, c.Z, r + .5, 0x7dffc0, .5 * k); } else Arc(Air, c.X, .05, c.Z, r - .12, r, 0, Tau, 24, 0x7dffc0, 2); for (int i = 0; i < 5; i++) { double u = Frac(now * 1.2 + H(i)), a = i * 1.26 + now * 2; Blob(c.X + Math.Cos(a) * r * .8, u * 1.3, c.Z + Math.Sin(a) * r * .8, .1 * k * (1 - u), 0xb0ffd8, 2); } }
                 });
             }
             if (f.Lair) Dragon();

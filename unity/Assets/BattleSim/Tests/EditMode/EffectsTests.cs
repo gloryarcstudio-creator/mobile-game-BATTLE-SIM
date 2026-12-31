@@ -160,5 +160,22 @@ namespace BattleSim.Tests
             }
             finally { Battle.Map = keep; }
         }
+
+        /// <summary>Lightning and the trails of arrows are said anew for each frame: a jagged thread from one end to the other, soft at both rims, that is gone when nobody says it.</summary>
+        [Test]
+        public void LightningIsAJaggedThreadOfLight()
+        {
+            var fx = new Effects(); var shapes = new HashSet<string>();
+            for (int seed = 0; seed < 6; seed++)
+            {
+                fx.Bolt(0, 2, 0, 8, 1.5, 3, .07, 0x6fb4ff, 1, seed); Assert.That(fx.Blowing); fx.Draw(4, 9, 18); var m = fx.Mist; Assert.That(m.Triangles, Is.InRange(40, 300)); double off = 0, near = 9, far = 9;
+                for (int v = 0; v < m.Count; v += 3)
+                {
+                    Assert.That(m.Colour[v * 4 + 3] + m.Colour[(v + 2) * 4 + 3], Is.Zero, "soft at its rims"); double x = m.Pos[v * 3 + 3], y = m.Pos[v * 3 + 4], z = m.Pos[v * 3 + 5]; off = Math.Max(off, Math.Abs(x * 3 - z * 8) / Math.Sqrt(73)); near = Math.Min(near, Math.Sqrt(x * x + (y - 2) * (y - 2) + z * z)); far = Math.Min(far, Math.Sqrt((x - 8) * (x - 8) + (y - 1.5) * (y - 1.5) + (z - 3) * (z - 3)));
+                }
+                Assert.That(near + far, Is.LessThan(.01), "from one end to the other"); Assert.That(off, Is.InRange(.12, 2.2), "no straight line"); shapes.Add(string.Join(" ", m.Pos.Select(q => q.ToString("0.0")))); fx.Draw(4, 9, 18); Assert.That(fx.Mist.Count, Is.Zero);
+            }
+            Assert.That(shapes.Count, Is.EqualTo(6)); fx.Via(0, 1, 0); fx.End(.1, 0xffffff); Assert.That(fx.Blowing, Is.False, "one place makes no thread"); fx.Via(0, 1, 0); fx.Via(1, 1, 0); fx.End(.1, 0xffffff); fx.Draw(0, 4, 8); Assert.That(fx.Mist.Count, Is.EqualTo(6));
+        }
     }
 }

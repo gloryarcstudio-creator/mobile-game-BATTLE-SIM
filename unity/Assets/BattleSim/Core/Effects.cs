@@ -48,6 +48,8 @@ namespace BattleSim.Core
         /// <summary>One tongue of fire: a bright round foot and a red tip that points where it flies.</summary>
         internal void Tongue(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0) => Put(Form.Flame, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, 2, R(0, 6.283));
         internal void Spark(double x, double y, double z, double size, int c0, int c1) => Put(Form.Star, x, y, z, 0, 0, 0, .18, size, size * 1.6, c0, c1, kind: 2, turn: R(0, 1));
+        /// <summary>A ring of light that runs outwards, soft: see Front.</summary>
+        internal void Pulse(double x, double y, double z, double r0, double r1, double life, int c0, int c1) => Put(Form.Ring, x, y, z, 0, 0, 0, life, r0, r1, c0, c1, kind: 2, arc: -4);
         internal void Wave(double x, double y, double z, double r0, double r1, double life, int c0, int c1) => Put(Form.Ring, x, y, z, 0, 0, 0, life, r0, r1, c0, c1, arc: -4);
         internal void Shock(double how) => jolt = Math.Max(jolt, how);
         internal void Puff(double x, double y, double z, int n, double wide, double size, int col, double up = .6)
@@ -261,6 +263,7 @@ namespace BattleSim.Core
                         }
                 }
             }
+            for (int i = 0; i < threads.Count; i++) { int m = threads[i].at + threads[i].n / 2 * 3; double X = places[m] - ex, Y = places[m + 1] - ey, Z = places[m + 2] - ez; puffs.Add(new Haze { Kind = Threads + i, Far = X * X + Y * Y + Z * Z }); }
             Glares(); Whirls(ex, ey, ez); Mists();
         }
 
@@ -305,7 +308,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -351,11 +354,11 @@ namespace BattleSim.Core
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                if (q.Form == null) { if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }
-            fronts.Clear();
+            fronts.Clear(); threads.Clear(); places.Clear();
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);
         static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces, bool soft = false)
@@ -422,6 +425,40 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(foot, at + j, at + i); for (int k = 0; k < 2; k++) { int p = at + k * n; s.Tri(p + i, p + j, p + n + i); s.Tri(p + j, p + n + j, p + n + i); } s.Tri(at + 2 * n + i, at + 2 * n + j, end); }
         }
         double eyeX, eyeY, eyeZ;
+        /// <summary>Threads of light in the air in this frame: where each begins among the places, how many it has, how wide, its colour, how thick, and whether it thins out towards its beginning.</summary>
+        readonly List<(int at, int n, double w, int rgb, double thick, bool tail)> threads = new List<(int, int, double, int, double, bool)>(); readonly List<double> places = new List<double>(); const int Threads = 1000;
+        /// <summary>One more place of the thread that End will close. To be said anew for each frame, as Wisp.</summary>
+        public void Via(double x, double y, double z) { places.Add(x); places.Add(y); places.Add(z); }
+        /// <summary>Closes the thread begun with the last End: a soft ribbon through all places since, turned to the eye. tail: it thins out towards its beginning.</summary>
+        public void End(double w, int rgb, double thick = 1, bool tail = false)
+        {
+            int from = threads.Count == 0 ? 0 : threads[threads.Count - 1].at + threads[threads.Count - 1].n * 3, n = (places.Count - from) / 3; if (n < 2 || threads.Count >= 150 || thick < .02) { places.RemoveRange(from, places.Count - from); return; }
+            threads.Add((from, n, w, rgb, thick, tail));
+        }
+        /// <summary>A stroke of lightning: a jagged white core in a halo, with forks that lose themselves in the air. seed: which shape it has at this moment.</summary>
+        public void Bolt(double x0, double y0, double z0, double x1, double y1, double z1, double w, int glow, double left, int seed, int forks = 2)
+        {
+            double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-6; dx /= l; dy /= l; dz /= l; double ax = Math.Abs(dy) > .9 ? 1 : dz, az = Math.Abs(dy) > .9 ? 0 : -dx, al = Math.Sqrt(ax * ax + az * az) + 1e-6; ax /= al; az /= al; double bx = -dy * az, by = dx * az - dz * ax, bz = dy * ax; // two ways across it
+            int n = (int)Math.Max(4, Math.Min(16, 3 + l * 1.1)); double wild = Math.Min(.42, l * .07);
+            (double x, double y, double z) At(int i) { double k = i / (double)n, q = i == 0 || i == n ? 0 : wild, u = ((i % 2) * 2 - 1) * (.35 + .65 * Sketch.H(seed, i)) * q, v = (Sketch.H(seed, i + 40) - .5) * 1.5 * q; return (x0 + dx * l * k + ax * u + bx * v, y0 + dy * l * k + by * v + (ax == 1 ? 0 : u * .3), z0 + dz * l * k + az * u + bz * v); }
+            for (int pass = 0; pass < 2; pass++) { for (int i = 0; i <= n; i++) { var p = At(i); Via(p.x, p.y, p.z); } End(pass == 0 ? w * 5 : w, pass == 0 ? glow : 0xffffff, (pass == 0 ? .42 : 1) * left); }
+            for (int f = 0; f < forks; f++)
+            {
+                int i = 1 + (int)(Sketch.H(seed, f + 70) * (n - 2)); var p = At(i); double side = Sketch.H(seed, f + 80) < .5 ? -1 : 1, up = Sketch.H(seed, f + 90) - .55, far = Math.Min(1.7, l * .22) * (.6 + .6 * Sketch.H(seed, f + 95)); // told from its tip, so that it thins out there
+                for (int j = 3; j >= 0; j--) { double k = j / 3.0, jag = (j % 2 == 0 ? .12 : -.12) * far * k; Via(p.x + (dx * .75 + ax * side * .8) * far * k + bx * jag, p.y + (dy * .75 + up * .8) * far * k + jag, p.z + (dz * .75 + az * side * .8) * far * k + bz * jag); } End(w * 1.6, Look.Mix(glow, 0xffffff, .55), .95 * left, true);
+            }
+        }
+        void Thread((int at, int n, double w, int rgb, double thick, bool tail) f)
+        {
+            var s = Mist; int at = s.Count; int core = Look.Mix(f.rgb, 0xffffff, .15);
+            for (int i = 0; i < f.n; i++)
+            {
+                int c = f.at + i * 3, a = f.at + Math.Max(0, i - 1) * 3, b = f.at + Math.Min(f.n - 1, i + 1) * 3; double x = places[c], y = places[c + 1], z = places[c + 2], dx = places[b] - places[a], dy = places[b + 1] - places[a + 1], dz = places[b + 2] - places[a + 2], fx = eyeX - x, fy = eyeY - y, fz = eyeZ - z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l;
+                double ax = dy * fz - dz * fy, ay = dz * fx - dx * fz, az = dx * fy - dy * fx, al = Math.Sqrt(ax * ax + ay * ay + az * az) + 1e-6, k = i / (double)(f.n - 1), w = f.w * (f.tail ? .25 + .75 * k : 1), thick = f.thick * (f.tail ? k : 1); ax /= al; ay /= al; az /= al;
+                for (int e = -1; e <= 1; e++) s.Vertex(x + ax * e * w, y + ay * e * w, z + az * e * w, fx, fy, fz, e == 0 ? core : f.rgb, e == 0 ? thick : 0, 9);
+            }
+            for (int i = 0; i + 1 < f.n; i++) for (int e = 0; e < 2; e++) { int a = at + i * 3 + e; s.Tri(a, a + 3, a + 1); s.Tri(a + 1, a + 3, a + 4); }
+        }
         /// <summary>A glint: eight rays that thin out to nothing, four long and four short, in a soft halo; turned to the eye.</summary>
         void Gleam(Bit q, double k, double size)
         {
