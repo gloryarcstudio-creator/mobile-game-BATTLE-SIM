@@ -16,10 +16,14 @@ namespace BattleSim.Core
         readonly List<Mark> marks = new List<Mark>(MostMarks); int made;
         public int Marks => marks.Count;
 
+        /// <summary>What burns, freezes or is torn up here is told to it, so that the grass shows it too.</summary>
+        public Meadow Meadow;
+
         void Leave(Trace what, double x, double z, double r, double life, double turn = 0, double dx = 0, double dz = 0, double tilt = 0, bool fire = false)
         {
             if (!Battle.OnGround(x, z) || Battle.Map.Wading(x, z)) return;
             if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
+            if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) Meadow?.Burn(x, z, r, .7); else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
             marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
         }
         /// <summary>Lumps of earth or stone thrown up: they fall, bounce and lie a moment.</summary>
@@ -42,10 +46,10 @@ namespace BattleSim.Core
         public double Floor;
         readonly List<(double x, double z, double r, double thick)> chars = new List<(double, double, double, double)>();
         /// <summary>The ground is burnt black here in this frame: to be said anew for each.</summary>
-        public void Char(double x, double z, double r, double thick = .85) { if (chars.Count < 60 && r > .05 && thick > .02) chars.Add((x, z, r, thick)); }
+        public void Char(double x, double z, double r, double thick = .85) { if (chars.Count < 60 && r > .05 && thick > .02) { chars.Add((x, z, r, thick)); Meadow?.Burn(x, z, r, thick); } }
         readonly List<(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt)> fans = new List<(double, double, double, double, double, double, int, double, bool)>();
         /// <summary>A sector of the ground glows (or lies burnt) in this frame, soft at its rims: to be said anew for each. a: its middle, span: to either side.</summary>
-        public void Fan(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt = false) { if (fans.Count < 8) fans.Add((x, z, a, r0, r1, span, rgb, thick, burnt)); }
+        public void Fan(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt = false) { if (fans.Count < 8) { fans.Add((x, z, a, r0, r1, span, rgb, thick, burnt)); if (burnt) Meadow?.Sear(x, z, a, r0, r1, span, thick); } }
         const int MostGlares = 40; readonly List<(double x, double z, double r, int rgb, double thick)> glares = new List<(double, double, double, int, double)>();
         /// <summary>A fire or a flash near the ground throws its light on it in this frame, soft and strongest in the middle: to be said anew for each.</summary>
         public void Shine(double x, double z, double r, int rgb, double thick) { if (glares.Count < MostGlares && r > .1 && thick > .02) glares.Add((x, z, r, rgb, Math.Min(1, thick))); }

@@ -91,15 +91,25 @@ namespace BattleSim
             Shader.SetGlobalVectorArray("_BsFeet", feet); Shader.SetGlobalFloat("_BsFeetCount", n);
         }
 
+        static Texture2D worn;
+        /// <summary>What the battle has done to the grass and the turf; none: it is as it grew.</summary>
+        public static void Worn(Core.Meadow m)
+        {
+            if (m == null || m.Bare) { Shader.SetGlobalVector("_BsWornAt", Vector4.zero); return; }
+            if (worn == null) worn = new Texture2D(Core.Meadow.Side, Core.Meadow.Side, TextureFormat.RGBA32, false, true) { name = "Worn", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
+            if (m.New) { m.New = false; worn.LoadRawTextureData(m.Map); worn.Apply(false); }
+            Shader.SetGlobalTexture("_BsWorn", worn); Shader.SetGlobalVector("_BsWornAt", new Vector4(.5f / (float)m.Half, 1, 0, 0));
+        }
+
         /// <summary>Distance paled into the sky's colour, from near to far metres.</summary>
         public static void Haze(Color c, float near, float far)
         {
             Shader.SetGlobalVector("_BsHaze", c); Shader.SetGlobalVector("_BsSpan", new Vector4(near, 1 / Mathf.Max(1, far - near), 0, 0));
         }
 
-        /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
         /// <summary>How hard the wind blows across (a minus: to the left): what grows leans with it.</summary>
         public static void Gale(float how) => Shader.SetGlobalFloat("_BsGale", how);
+        /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
         public static void Light(Color sky, Color ground, Color sun)
         {
             Shader.SetGlobalVector(SkyId, sky); Shader.SetGlobalVector(GroundId, ground); Shader.SetGlobalVector(SunId, sun); Shader.SetGlobalFloat(OnId, 1);

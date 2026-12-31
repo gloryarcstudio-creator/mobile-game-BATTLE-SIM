@@ -15,6 +15,8 @@ namespace BattleSim.Core
         public readonly List<byte> Kind = new List<byte>();
         public readonly List<int> Index = new List<int>();
         public const int Turf = 4;
+        /// <summary>The foot of a blade of grass or of a stalk: it does not move, but burns and is rimed with the rest.</summary>
+        public const int Rooted = 16;
         /// <summary>How far the wind moves a place, 0 to 15, kept above its kind: the tip of a blade of grass 15, its foot 0.</summary>
         public static int Bent(double k, int kind = 0) => kind + 16 * (int)Math.Max(0, Math.Min(15, Math.Round(k * 15)));
         public int Count => Kind.Count;

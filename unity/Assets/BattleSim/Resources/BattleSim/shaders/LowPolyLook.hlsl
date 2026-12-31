@@ -16,6 +16,10 @@ float4 _BsFeet[24];
 float _BsFeetCount;
 // how hard the wind blows across the field now, a minus: to the left (Core/Fixtures.cs); set by Materials.Gale
 float _BsGale;
+// what the battle leaves on the ground (Core/Meadow.cs), and how to find a place on that map: one over its width, 1 where there is one; set by Materials.Worn
+Texture2D _BsWorn;
+SamplerState sampler_BsWorn;
+float4 _BsWornAt;
 
 // A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it.
 float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
@@ -48,6 +52,20 @@ float BsNoise(float2 p)
     float2 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u);
     return lerp(lerp(BsHash(i), BsHash(i + float2(1, 0)), u.x), lerp(BsHash(i + float2(0, 1)), BsHash(i + float2(1, 1)), u.x), u.y);
 }
+// what the battle has done to the ground here: trodden, burnt, rimed, 0 to 1 each; none far above it, in the crowns of trees
+float3 BsWorn(float3 world) { return _BsWorn.SampleLevel(sampler_BsWorn, world.xz * _BsWornAt.x + 0.5, 0).rgb * (_BsWornAt.y * saturate(3.2 - world.y)); }
+// trodden grass lies every way, burnt grass is short; it lies still
+float3 BsLie(float3 world, inout float bend)
+{
+    float3 worn = BsWorn(world); float lie = saturate(max(worn.r, worn.g * 0.7)), a = BsNoise(world.xz * 0.9) * 12.0, tall = bend * 0.8;
+    bend *= 1.0 - 0.75 * lie; return world + float3(cos(a) * 0.5, -0.74, sin(a) * 0.5) * (tall * lie);
+}
+// the colour of what grows there, linear: black where it burnt, white with rime
+float3 BsSered(float3 c, float3 world, float bend)
+{
+    if (bend <= 0.0) return c;
+    float3 worn = BsWorn(world); c *= 1.0 - 0.14 * worn.r; c = lerp(c, c * 0.05 + float3(0.016, 0.012, 0.01), worn.g * 0.94); return lerp(c, float3(0.68, 0.84, 0.95), worn.b * 0.8);
+}
 // grass parts before feet: a place that bends goes aside and down, the more the nearer it stands
 float3 BsTread(float3 world, float bend)
 {
@@ -64,7 +82,8 @@ float3 BsTread(float3 world, float bend)
 float3 BsWind(float3 world, float bend, float t)
 {
     if (bend <= 0.0) return world;
-    world = BsTread(world, bend);
+    bend = max(0.0, bend - 0.0667) * 1.0714; // the smallest bend only says that it is grass (Shape.Rooted)
+    world = BsLie(world, bend); world = BsTread(world, bend);
     float gust = 0.5 + 0.5 * sin(world.x * 0.21 + world.z * 0.13 - t * 1.15 + sin(world.z * 0.17 + t * 0.21) * 1.3), way = 0.06 + 0.2 * gust * gust + 0.045 * sin(t * 3.1 + world.x * 1.7 + world.z * 1.1);
     float gale = saturate(abs(_BsGale)), to = _BsGale < 0.0 ? -1.0 : 1.0; way = lerp(way, 0.62 + 0.14 * sin(t * 9.0 - world.x * 0.8 * to + world.z * 0.5) + 0.03 * sin(t * 23.0 + world.x * 3.1), gale);
     return world + lerp(float3(0.9, -0.22, 0.44), float3(1.1 * to, -0.4, 0.12), gale) * (way * bend);
@@ -76,7 +95,10 @@ float3 BsTurf(float3 a, float2 p, float eye)
     p += float2(sin(p.y * 1.9 + wide * 5.0), sin(p.x * 1.6 - wide * 4.0)) * 0.1; // no straight rows
     float fine = BsNoise(float2(p.x * 0.8 + p.y * 0.6, (p.y * 0.8 - p.x * 0.6) * 0.42) * 6.3), low = BsNoise(float2((p.x * 0.45 - p.y * 0.89) * 0.45, p.x * 0.89 + p.y * 0.45) * 5.7 + 9.0);
     a *= 1.0 + (wide - 0.5) * 0.18 + (smoothstep(0.5, 0.85, fine) * 0.12 - smoothstep(0.5, 0.85, low) * 0.1) * near;
-    return lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * saturate((a.g - max(a.r, a.b)) * 6.0)); // drier here and there, where it is grass
+    float3 worn = BsWorn(float3(p.x, 0, p.y)); float green = saturate((a.g - max(a.r, a.b)) * 6.0), bare = smoothstep(0.35, 0.85, worn.r + (fine - 0.5) * 0.5), black = smoothstep(0.15, 0.95, worn.g + (fine - 0.5) * 0.6 * worn.g);
+    a = lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * green); // drier here and there, where it is grass
+    a = lerp(a, a * lerp(float3(0.9, 0.88, 0.86), float3(1.06, 0.64, 0.56), green), bare * 0.9); // earth where many have trodden
+    return lerp(a, dot(a, float3(0.3, 0.5, 0.2)) * float3(0.42, 0.33, 0.27), black * 0.72); // and ash where it burnt
 }
 // the shadows of clouds that drift over the field: how much of the sun is left
 float BsClouds(float2 p, float t) { float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }

@@ -76,7 +76,7 @@ Shader "BattleSim/LowPoly"
                 o.world = float4(BsWind(TransformObjectToWorld(i.place.xyz), i.kind.y, _Time.y), kind);
                 o.normal = float4(TransformObjectToWorldNormal(i.normal), BsClouds(o.world.xz, _Time.y));
                 o.clip = TransformWorldToHClip(o.world.xyz);
-                o.colour = float4(BsLinear(i.colour.rgb) * kin, i.colour.a);
+                o.colour = float4(BsSered(BsLinear(i.colour.rgb) * kin, o.world.xyz, i.kind.y), i.colour.a);
                 return o;
             }
 
@@ -206,7 +206,7 @@ Shader "BattleSim/LowPoly"
                 o.world = float4(BsWind(mul(unity_ObjectToWorld, v.vertex).xyz, v.kind.y, _Time.y), kind);
                 o.pos = mul(UNITY_MATRIX_VP, float4(o.world.xyz, 1));
                 o.normal = float4(UnityObjectToWorldNormal(v.normal), BsClouds(o.world.xz, _Time.y));
-                o.colour = float4(BsLinear(v.colour.rgb) * kin, v.colour.a);
+                o.colour = float4(BsSered(BsLinear(v.colour.rgb) * kin, o.world.xyz, v.kind.y), v.colour.a);
                 TRANSFER_SHADOW(o);
                 return o;
             }
