@@ -67,7 +67,7 @@ namespace BattleSim.Core
             else
             {
                 waited = wind > .4 ? waited + dt : 0; double w = way.Tick ? Ticked(wind, .5) : wind; from.Hop *= 1 - Ease((waited - .25) / .2);
-                want = Stance.Mix(guarding, from, w); want.Arm += sw * .55 * (1 - w); if (m > .3) want.Hop *= .6;
+                want = Stance.Mix(guarding, from, w); want.Arm += sw * .55 * (1 - w); { double up = Math.Max(brace, .62 * wary) * (1 - w); if (up > .01) want = Stance.Mix(want, Parry(s), up); } // up before him, not through the foe if (m > .3) want.Hop *= .6;
             }
             want.Lean *= way.Heft; want.Twist *= way.Heft; want.Hop += way.Skip * (atk > 0 ? 1 - Ease(u / .25) : Ease(wind * 1.6 - .6) * (1 - Ease((waited - .2) / .2)));
             Take(dt, want); if (s == Swing.Twirl && atk > 0) spun -= Ease(u / .62) * Math.PI * 2;

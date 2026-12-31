@@ -303,7 +303,7 @@ namespace BattleSim.Core
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
-            Weapons(f, dt, s, sw, u, z, br, fight);
+            Wary(f, dt); Weapons(f, dt, s, sw, u, z, br, fight);
             if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
             body.Y += (float)(held.Hop * (1 - Hit * .5));
@@ -350,7 +350,7 @@ namespace BattleSim.Core
                     Arm(armL, elbL, -1.0 - sw * .3 + (-.62 + sw * .3) * aim, .35 * (1 - aim)); Arm(armR, elbR, -.9 + sw * .3 + (-.6 - sw * .3 + .15 * z) * aim, .35 * (1 - aim)); body.RX -= (float)(.14 * z * aim); break;
                 case "shield":
                 {
-                    double g = f != null && f.Unbrace > 0 ? -.15 + Sin(idle * 9) * .12 : -1.1; dip = double.IsNaN(aR) ? g : To(dip, g, dt, f != null && f.Unbrace > 0 ? 18 : 6); armL.RX = (float)dip; elbL.RX = 0; armL.RZ = f != null && f.Unbrace > 0 ? .35f : .05f;
+                    double g = f != null && f.Unbrace > 0 ? -.15 + Sin(idle * 9) * .12 : -1.1 - .3 * brace; dip = double.IsNaN(aR) ? g : To(dip, g, dt, f != null && f.Unbrace > 0 ? 18 : 6); armL.RX = (float)dip; elbL.RX = 0; armL.RZ = f != null && f.Unbrace > 0 ? .35f : .05f;
                     Strike(dt, sw, -.42, .9); break;
                 }
                 case "warden": { double b = f != null && atk > 0 && atkLen < .28 ? z : 0; Arm(armL, elbL, -1.35 - .25 * b, 0); body.Z -= (float)(.06 * b); if (b <= 0) Strike(dt, sw, -.4, .9); break; }

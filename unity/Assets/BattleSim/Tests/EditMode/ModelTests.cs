@@ -162,6 +162,25 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>Between two blows he holds his weapon up before him, not through the foe, and shrinks from the blow he sees coming.</summary>
+        [Test]
+        public void HeGuardsHimselfBetweenTheBlows()
+        {
+            var bad = new List<string>();
+            foreach (var id in new[] { "knight", "brawler", "brute", "duelist", "goblin" })
+            {
+                var m = models[id]; int arm = m.Find("armR"), elb = m.Find("elbowR"), leg = m.Find("kneeL"), body = m.Find("body");
+                var b = new Battle(data, 9); b.Add(new Placement(id, 0, 0, 1)); b.Add(new Placement("shield", 1, 0, -1)); b.Tick(); var f = b.Fighters.First(u => u.Team == 0); var mo = new FighterMotion(m, id, 2); double up = 0, still = 9, moved = -9; int n = 0;
+                for (int i = 0; i < 60 * 12 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); if (f.Target == null || f.Attacking > 0 || f.Cd < .35 || f.Cd > f.Def.Cooldown - .45) continue;
+                    up += mo.Bones[arm].RX + mo.Bones[elb].RX; n++; double q = mo.Bones[leg].RX + Math.Abs(mo.Bones[body].RZ); still = Math.Min(still, q); moved = Math.Max(moved, q);
+                }
+                if (n > 0 && up / n > -.6 || n > 0 && moved - still < .1) bad.Add($"{id}: arm {up / n:0.00}, moves {moved - still:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         /// <summary>Whoever goes over the edge beats the air and turns over without a jerk until the water has him; he never lies down on nothing.</summary>
         [Test]
         public void NobodyLiesDownInMidAir()
