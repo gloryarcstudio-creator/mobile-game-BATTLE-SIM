@@ -527,6 +527,16 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The ice folk have hats, hair and beards of their own, their white hair stays white; bees go round the beekeeper's hive and are gone with it.</summary>
+        [Test]
+        public void TheIceFolkAndTheBeekeeper()
+        {
+            foreach (var (k, bone) in new[] { ("icewitch", "hair1"), ("frostmason", "beard"), ("skater", "bloom"), ("angler", "beard"), ("bee", "orbit") }) Assert.That(models[k].Find(bone), Is.GreaterThan(0), k);
+            for (int i = 0; i < 60; i++) foreach (var k in new[] { "icewitch", "angler" }) foreach (var q in Kin.Of("ice", k, Kin.Seed(i * .7, i % 5, 0), models[k]).Hair) Assert.That(q, Is.InRange(.65f, 1.35f), k);
+            var m = models["bee"]; int o = m.Find("orbit"); var calm = new FighterMotion(m, "bee", 3); double slow = 0, was = 0; for (int i = 0; i < 300; i++) { calm.Step(null, 1 / 60.0); double q = calm.Bones[o].RY, d = Math.Abs(q - was); if (i > 0) slow += Math.Min(d, Math.PI * 2 - d); was = q; }
+            TestContext.WriteLine($"bees: {slow / 5:0.00} a second"); Assert.That(slow / 5, Is.InRange(1, 3)); Assert.That(m.Bones[o].Parent, Is.EqualTo(m.Find("hook")), "they fly with the hive");
+        }
+
         /// <summary>Each of the crystal folk is a stone of his own colour; splinters go round four of them, faster in a fight, and go out when they fall.</summary>
         [Test]
         public void SplintersGoRoundTheCrystalFolk()

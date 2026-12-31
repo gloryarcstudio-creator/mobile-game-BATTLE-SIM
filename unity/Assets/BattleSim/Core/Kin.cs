@@ -19,7 +19,7 @@ namespace BattleSim.Core
         // people's own colours: from fair to dark
         static readonly int[] Fair = { 0xf4c9a3, 0xf1c39b, 0xe9b58a, 0xd9a077 }, Folk = { 0xf4c9a3, 0xf1c39b, 0xf1c39b, 0xe3ad80, 0xc98f63, 0x9c6945, 0x74492f }, Sunny = { 0xe0b878, 0xc98b5a, 0xa8703f, 0x85552f },
             Locks = { 0x2b1c14, 0x4a2f1e, 0x6b4226, 0x8a5a3b, 0xb8642c, 0xd9a441, 0x9c948a }, Pale = { 0xf6e2a8, 0xeedb9a, 0xdfe4ee, 0xc9743a, 0x6a4a34 }, Beards = { 0xc8602a, 0x7a4a28, 0x3a2820, 0xd9a441, 0xd8d2c6, 0x9a8f86 },
-            Djinns = { 0x5aa6dc, 0x4a90d6, 0x68b6dc, 0x6e9ce6 }, Ices = { 0xbfe8f0, 0xa6daf4, 0xd8f2fa, 0xb6ccf6 },
+            Djinns = { 0x5aa6dc, 0x4a90d6, 0x68b6dc, 0x6e9ce6 },
             Coats = { 0x7a4a2a, 0x46342a, 0xa8743e, 0x8d8780, 0xc9a878, 0x5a3420 };
         /// <summary>Engines and those whose colour is their sign.</summary>
         static readonly HashSet<string> Same = new HashSet<string> { "catapult", "ballista", "jking", "slime", "slimelet", "droplet", "mimic", "studen", "pdragon", "tort" };
@@ -40,12 +40,11 @@ namespace BattleSim.Core
                 case "dwarf": skins = Fair; hairs = Beards; break;
                 case "elf": skins = Fair; hairs = Pale; break;
                 case "sky": skins = Fair; break;
-                case "ice": skins = Ices; break; // no yellow ice
                 case "sand": skins = type == "genie" ? Djinns : Sunny; hairs = Locks; break; // a genie is blue
             }
             if (type == "hound") skins = Coats; else if (Beasts.Contains(type)) skins = null;
-            if (skins != null) Towards(k.Skin, model, 4, skins[(int)(a * skins.Length)], .24 * (c - .5)); else Stir(k.Skin, a, b, race == "giant" || race == "undead" || race == "paper" || race == "gear" || race == "gem" ? .5 : 1);
-            if (hairs != null) Towards(k.Hair, model, 5, hairs[(int)(b * hairs.Length)], .5 * (d - .5)); else Stir(k.Hair, c, d, 1.5);
+            if (skins != null) Towards(k.Skin, model, 4, skins[(int)(a * skins.Length)], .24 * (c - .5)); else Stir(k.Skin, a, b, race == "giant" || race == "undead" || race == "paper" || race == "gear" || race == "gem" ? .5 : race == "ice" ? .35 : 1);
+            if (hairs != null) Towards(k.Hair, model, 5, hairs[(int)(b * hairs.Length)], .5 * (d - .5)); else Stir(k.Hair, c, d, race == "ice" ? .4 : 1.5); // white hair stays white
             return k;
         }
 
