@@ -22,7 +22,7 @@ function make(id){ // runs in the page
     part(t, GEO.dode, T.rock, .4, .28, .34, -.6, .1, .45).rotation.y = rand(0, 3); };
   for(let k = 0; k < 6; k++){ dice(k); const own = PropKit.make(id, k, T); if(own){ out.push(['tree' + k, own]); continue; } put('tree' + k, t => T.tree ? T.tree(t, 1) : T.deco === 'cactus' ? cactus(t, k) : plainTree(t, k)); }
   if(T.ground) for(let k = 0; k < 5; k++){ dice(50 + k); put('patch' + k, g => T.ground(g, {x:0, z:0, r:4}), {round:0, lod:1, far:.3}); }
-  if(T.extra){ dice(90); put('far', g => T.extra(g), {round:2, lod:0, far:5}); }
+  dice(90); const own = PropKit.far(id, T); if(own) out.push(['far', own]); else if(T.extra){ put('far', g => T.extra(g), {round:2, lod:0, far:5}); }
   for(let k = 0; k < 2; k++){ dice(100 + k); put('ruin' + k, g => ruinParts(g), {far:.8, round:1}); }
   Math.random = true_; return JSON.stringify(out);
 }

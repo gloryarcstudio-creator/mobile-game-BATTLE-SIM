@@ -356,18 +356,22 @@ namespace BattleSim.Core
                 }
             for (int j = 0; j < rows; j++) for (int i = 0; i < around; i++) { int a = j * around + i, b = j * around + (i + 1) % around; Dome.Tri(a, a + around, b); Dome.Tri(b, a + around, b + around); }
             int tint = Look.Mix(0xffffff, look.SkyBot, .2);
-            for (int i = 0; i < 9; i++)
+            int low = Look.Mix(0xaebfe0, look.SkyBot, .45);
+            for (int i = 0; i < 9; i++) // a long low bank, two or three heads piled on it, a wisp trailing behind
             {
-                double a = Rnd(0, 6.283), r = Rnd(52, 88), x = Math.Cos(a) * r, y = Rnd(-4, 14), z = Math.Sin(a) * r; int n = 4 + (int)(Rnd() * 3);
-                for (int k = 0; k < n; k++) { double w = Rnd(2.4, 4.4) * (1 - .35 * Math.Abs(k - (n - 1) / 2.0) / n * 2); Ball(Clouds, x + (k - (n - 1) / 2.0) * 3, y + Rnd(-.3, .6), z + Rnd(-1.2, 1.2), w, w * .62, w * .85, tint, 0xbfd0e6); }
+                double a = Rnd(0, 6.283), r = Rnd(56, 92), x = Math.Cos(a) * r, y = Rnd(-2, 17), z = Math.Sin(a) * r, k = Rnd(.75, 1.3), ux = -Math.Sin(a), uz = Math.Cos(a); int n = 4 + (int)(Rnd() * 2);
+                void Puff(double along, double up, double deep, double w) => Ball(Clouds, x + (ux * along + Math.Cos(a) * deep) * k, y + up * k, z + (uz * along + Math.Sin(a) * deep) * k, w * k, w * .8 * k, w * .85 * k, tint, low);
+                for (int j = 0; j < n; j++) { double u = (j - (n - 1) / 2.0) / n * 2; Puff(u * n * 1.5, 0, Rnd(-.8, .8), 3.3 - 1.7 * Math.Abs(u) + Rnd(-.3, .3)); }
+                for (int j = 0; j < 3; j++) Puff((j - 1) * 2.5 + Rnd(-.6, .6), 1.5 + (j == 1 ? 1.2 : 0), Rnd(-.6, .6), j == 1 ? 2.9 : 2.1);
+                Puff(-n * 1.9, .1, 0, 1.1);
             }
         }
         void Ball(Shape s, double x, double y, double z, double w, double h, double d, int rgb, int low)
         {
-            const int n = 12, m = 7; int at = s.Count;
+            const int n = 11, m = 6; int at = s.Count;
             for (int j = 0; j <= m; j++) for (int i = 0; i < n; i++)
                 {
-                    double v = Math.PI * j / m, u = 2 * Math.PI * i / n, ny = Math.Cos(v), q = Math.Sin(v), nx = q * Math.Cos(u), nz = q * Math.Sin(u), yy = ny < -.3 ? -.3 + (ny + .3) * .3 : ny;
+                    double v = Math.PI * j / m, u = 2 * Math.PI * i / n, ny = Math.Cos(v), q = Math.Sin(v), nx = q * Math.Cos(u), nz = q * Math.Sin(u), yy = ny < -.25 ? -.25 + (ny + .25) * .08 : ny;
                     s.Vertex(x + nx * w, y + yy * h, z + nz * d, nx, ny, nz, Look.Mix(low, rgb, Step(-.8, .5, ny)));
                 }
             for (int j = 0; j < m; j++) for (int i = 0; i < n; i++) { int a = at + j * n + i, b = at + j * n + (i + 1) % n; s.Tri(a, b, a + n); s.Tri(b, b + n, a + n); }
