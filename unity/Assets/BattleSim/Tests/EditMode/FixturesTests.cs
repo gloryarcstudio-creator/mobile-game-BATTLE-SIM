@@ -29,7 +29,7 @@ namespace BattleSim.Tests
                 {
                     Battle.Map = f; var x = new Fixtures(f, looks[f.Theme], kit, new Scenery(f, looks[f.Theme], Kit(f.Theme)).GroundAt) { Fx = new Effects() }; Battle.FieldClock = -1; x.Pose(null, 1, .03); string first = Places(x);
                     Sound(x.Stand, f.Id); Sound(x.Flat, f.Id); foreach (var (s, name) in x.Parts.Select(p => (p.Shape, p.Name)).Concat(new[] { (x.Stand, "stand"), (x.Flat, "flat") })) { var (against, all) = SceneryTests.InsideOut(s); if (against > all * .02 + 1) reversed.Add($"{f.Id} {name}: {against} of {all}"); } foreach (var p in x.Pools) Sound(p.shape, f.Id + " pool"); foreach (var p in x.Parts) Sound(p.Shape, f.Id + " " + p.Name); if (x.Stand.Count + x.Flat.Count + x.Parts.Count + x.Pools.Count > 0) dressed++;
-                    Assert.That(x.Stand.Triangles + x.Flat.Triangles + x.Parts.Sum(p => p.Shape.Triangles), Is.LessThan(45000), f.Id + " is too heavy for a phone");
+                    Assert.That(x.Stand.Triangles + x.Flat.Triangles + x.Parts.Where(p => p.Name != "pitcover" /* never seen together with the open pit */).Sum(p => p.Shape.Triangles), Is.LessThan(45000), f.Id + " is too heavy for a phone");
                     foreach (var p in x.Parts) Assert.That(p.On == null || x.Parts.IndexOf(p.On) < x.Parts.IndexOf(p), Is.True, f.Id + ": " + p.Name + " hangs on something made later");
                     var way = new List<(string, double, double, double)>[2]; bool stirred = false;
                     for (int watched = 0; watched < 2; watched++) // the same battle twice, one after the other (the drawbridge and the ice are shared by all battles), the second one watched

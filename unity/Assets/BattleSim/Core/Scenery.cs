@@ -306,7 +306,7 @@ namespace BattleSim.Core
             foreach (var q in f.Hills) if (Near(x, z, q.x, q.z, q.rb + .2) && !Near(x, z, q.x, q.z, q.rt - .3)) return false;
             foreach (var r in f.Ruins) if (Near(x, z, r.x, r.z, 1.7)) return false;
             bool Under((double x, double z)[] at, double r) => at.Any(p => Near(x, z, p.x, p.z, r)); // no grass grows through what stands there
-            if (f.Portals && Under(Field.PtP, 2.2) || f.Cages && Under(Field.CgP, 1.15) || f.Cannon && Under(Field.CnP, 1.9) || f.Hives && Under(Field.HvP, .9) || f.Braz && Under(Field.BrP, 1.15) || f.Hglass && Near(x, z, 0, 0, Field.HgR) || f.Turn && Near(x, z, 0, 0, 2.4)) return false;
+            if (Under(f.Traps, 1.4) || f.Altar && Near(x, z, 0, 0, 2.45) || f.Flytrap && Under(Field.FtP, 1.1) || f.Portals && Under(Field.PtP, 2.2) || f.Cages && Under(Field.CgP, 1.15) || f.Cannon && Under(Field.CnP, 1.9) || f.Hives && Under(Field.HvP, .9) || f.Braz && Under(Field.BrP, 1.15) || f.Hglass && Near(x, z, 0, 0, Field.HgR) || f.Turn && Near(x, z, 0, 0, 2.4)) return false;
             if (f.Tide && Math.Abs(z) < Field.TdW + .3 || f.Thin && Math.Abs(z) < 4.6 && Math.Abs(x) < 13.6) return false;
             return true;
         }

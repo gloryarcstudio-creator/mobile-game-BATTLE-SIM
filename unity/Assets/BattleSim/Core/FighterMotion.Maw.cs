@@ -45,6 +45,14 @@ namespace BattleSim.Core
         }
         void Loose(Fighter f, double to, double dt) => bitten = to > bitten ? Math.Min(to, bitten + dt / .22) : Math.Max(to, bitten - dt / .28);
 
+        /// <summary>The straw gave way under him: down he goes, feet first, his arms flung up, and is seen no more.</summary>
+        void Pitfall(Fighter f, double dt)
+        {
+            dropT = Math.Min(1.2, dropT + dt); double deep = Fighter.HeadH(f) + 1.1, u = Clamp(dropT * 7); Sunk = (float)Math.Min(deep, 5.5 * dropT * dropT); Stand(f, dt); head.RX -= (float)(.35 * u); root.RZ += (float)(.1 * Sin(dropT * 11) * u);
+            if (rig == "human") { armL.RX = Toward(armL.RX, -2.9 + .25 * Sin(idle * 24), u); armR.RX = Toward(armR.RX, -2.9 - .25 * Sin(idle * 24), u); legL.RX += (float)(.7 * Sin(idle * 22) * u); legR.RX -= (float)(.7 * Sin(idle * 22) * u); }
+        }
+        double dropT;
+
         /// <summary>Turns him forward about his middle, h above his feet.</summary>
         void Tumble(double a, double h) { root.RX += (float)a; root.Y += (float)(h * (1 - Math.Cos(a))); root.Z -= (float)(h * Sin(a)); }
 

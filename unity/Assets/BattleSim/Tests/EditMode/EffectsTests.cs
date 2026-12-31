@@ -154,7 +154,7 @@ namespace BattleSim.Tests
                         Assert.That(SceneryTests.InsideOut(fx.Prints).against, Is.Zero, "tracks turned inside out");
                     }
                     if (id == "meadow") { Assert.That(most, Is.Zero, "grass takes no tracks"); continue; }
-                    Assert.That(most, Is.InRange(60, Effects.MostPrints)); Assert.That(drawn, Is.LessThan(8200)); Assert.That(new_, Is.LessThan(60 * 14 / 6 + 2), "drawn anew too often");
+                    Assert.That(most, Is.InRange(60, Effects.MostPrints)); Assert.That(drawn, Is.LessThan(15600)); Assert.That(new_, Is.LessThan(60 * 14 / 6 + 2), "drawn anew too often");
                     var empty = new Battle(data, 1); for (int i = 0; i < 60 * 17; i++) fx.Step(empty, Battle.Step); Assert.That(fx.PrintCount, Is.Zero, "they are filled in again"); Assert.That(fx.Prints.Count, Is.Zero);
                 }
             }
@@ -258,6 +258,22 @@ namespace BattleSim.Tests
             {
                 Assert.That(Fight("altar", 0).up, Is.InRange(.2, .46)); Assert.That(Fight("island", 0).up, Is.EqualTo(0));
                 var bite = Fight("flytrap", 0); Assert.That(bite.held, Is.InRange(.05, .9)); Assert.That(fields["altar"].Stair(0, 9), Is.EqualTo(0)); Assert.That(fields["hglass"].Stair(1.5, 0), Is.EqualTo(.3).Within(.01));
+            }
+            finally { Battle.Map = prev; }
+        }
+
+        /// <summary>Who treads on the straw goes down out of sight, and the pit fills with earth after him.</summary>
+        [Test]
+        public void ThePitSwallowsHim()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var prev = Battle.Map;
+            var model = ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/brawler.bytes"))); var kit = PropData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            try
+            {
+                var f = Battle.Map = fields["pits"]; var b = new Battle(data, 7); var pit = f.Traps[0]; b.Add(new Placement("brawler", 0, pit.x, pit.z + 2)); b.Add(new Placement("brawler", 1, pit.x, pit.z - 6)); var mo = b.Fighters.ToDictionary(u => u, u => new FighterMotion(model, "brawler", 1)); var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040); double down = 0;
+                x.Pose(b, 0, Battle.Step); int Shown() => x.Parts.Count(p => p.Name == "pitfill" && p.Shown); Assert.That(Shown(), Is.Zero);
+                for (int i = 0; i < 420; i++) { b.Tick(); x.Pose(b, b.Time, Battle.Step); foreach (var u in b.Fighters) { mo[u].Step(u, Battle.Step); if (u.InPit) down = System.Math.Max(down, mo[u].Sunk); } }
+                Assert.That(down, Is.GreaterThan(2.4), "he is out of sight"); Assert.That(Shown(), Is.GreaterThan(0));
             }
             finally { Battle.Map = prev; }
         }

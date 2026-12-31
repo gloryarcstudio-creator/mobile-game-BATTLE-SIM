@@ -7,10 +7,10 @@ namespace BattleSim.Core
     public sealed partial class Effects
     {
         enum Tread : byte { None, Foot, Paw, Legs, Wheel, Smear }
-        struct Dent { public double X, Z, C, S, L, W, Age, Thick; }
+        struct Dent { public double X, Z, C, S, L, W, Age, Thick; public bool Sole; }
         /// <summary>So many are kept; the oldest go first.</summary>
-        public const int MostPrints = 420;
-        const int Sides = 7;
+        public const int MostPrints = 360;
+        const int Sides = 9;
         readonly List<Dent> dents = new List<Dent>(); int oldest; double stale; bool trodden;
         /// <summary>The tracks, to be drawn like Mist; NewPrints says that they have changed since they were last taken.</summary>
         public readonly Shape Prints = new Shape();
@@ -40,9 +40,9 @@ namespace BattleSim.Core
             { "siren", Tread.Smear }, { "snaketooth", Tread.Smear }, { "sandworm", Tread.Smear }, { "ghost", Tread.None }, { "genie", Tread.None }, { "mimic", Tread.None }
         };
 
-        void Dig(double x, double z, double c, double s, double l, double w, double thick)
+        void Dig(double x, double z, double c, double s, double l, double w, double thick, bool sole = false)
         {
-            if (!Sinks(x, z)) return; var d = new Dent { X = x, Z = z, C = c, S = s, L = l, W = w, Thick = thick }; trodden = true;
+            if (!Sinks(x, z)) return; var d = new Dent { X = x, Z = z, C = c, S = s, L = l, W = w, Thick = thick, Sole = sole }; trodden = true;
             if (dents.Count < MostPrints) dents.Add(d); else { dents[oldest] = d; oldest = (oldest + 1) % MostPrints; }
         }
         /// <summary>Only the soft ground of the islands takes tracks: no bridge, no ice, no hill, no water.</summary>
@@ -58,10 +58,10 @@ namespace BattleSim.Core
             if (!treads.TryGetValue(f.Def.Id, out var t)) t = Tread.Foot; if (t == Tread.None || f.Def.Has("fly")) return;
             double r = f.Def.Radius, size = Math.Max(.55, Math.Min(2.4, Fighter.HeadH(f) / 1.5)), step = t == Tread.Foot ? .58 * size : t == Tread.Paw ? .62 * Math.Sqrt(r) + .12 : t == Tread.Wheel ? .42 : t == Tread.Legs ? .3 + .15 * r : .55 * r;
             if ((s.Trod += far) < step) return; s.Trod = 0; s.Odd = !s.Odd; double c = dz / far, e = dx / far, side = s.Odd ? 1 : -1, x = f.X, z = f.Z; // e, c: the way he goes; to the side of it is (c, -e)
-            void At(double on, double aside, double l, double w, double thick) => Dig(x + e * on + c * aside, z + c * on - e * aside, c, e, l, w, thick);
+            void At(double on, double aside, double l, double w, double thick, bool sole = false) => Dig(x + e * on + c * aside, z + c * on - e * aside, c, e, l, w, thick, sole);
             switch (t)
             {
-                case Tread.Foot: At(0, side * .14 * size, .2 * size, .1 * size, .62); break;
+                case Tread.Foot: At(0, side * .14 * size, .19 * size, .088 * size, .62, true); break;
                 case Tread.Paw: At(r * .55, side * r * .34, .13 + .08 * r, .1 + .07 * r, .62); At(-r * .6, -side * r * .34, .13 + .08 * r, .1 + .07 * r, .62); break;
                 case Tread.Wheel: At(-.3, r * .72, .3, .085, .6); At(-.3, -r * .72, .3, .085, .6); break;
                 case Tread.Legs: At(side * .1, r * .95, .09, .05, .55); At(-side * .1, -r * .95, .09, .05, .55); At(side * .12 - r * .4, r * .75, .08, .045, .5); At(-side * .12 - r * .4, -r * .75, .08, .045, .5); break;
@@ -82,14 +82,14 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++)
             {
                 var d = dents[i]; double k = Math.Min(1, (life - d.Age) / (life * .6)); if (n == MostPrints) k *= Math.Min(1, ((i - oldest + n) % n) / going); if (k < .04) continue;
-                double y = Floor + .014 + .0009 * (i % 7), turn = i * .37; int at = Prints.Count;
-                for (int ring = 0; ring < 2; ring++) for (int j = 0; j < Sides; j++)
+                double y = Floor + .014 + .0009 * (i % 7), turn = d.Sole ? 0 : i * .37; int at = Prints.Count, lit = Look.Mix(Print, 0xffffff, (Print >> 8 & 255) < 90 ? .38 : .7);
+                for (int ring = 0; ring < 3; ring++) for (int j = 0; j < Sides; j++) // the hollow, its edge that the sun picks out on the side away from it, and nothing
                 {
-                    double a = turn + j * 2 * Math.PI / Sides, u = Math.Cos(a) * d.L * (ring == 0 ? .78 : 1.24), v = Math.Sin(a) * d.W * (ring == 0 ? .78 : 1.3);
-                    Prints.Vertex(d.X + d.S * u + d.C * v, y, d.Z + d.C * u - d.S * v, 0, 1, 0, Print, ring == 0 ? d.Thick * k : 0, 8);
+                    double a = turn + j * 2 * Math.PI / Sides, ca = Math.Cos(a), wide = d.Sole ? 1 + .16 * ca - .2 * Math.Exp(-(ca + .3) * (ca + .3) * 14) : 1, more = ring * .028, u = ca * (d.L * (ring == 0 ? .84 : 1.06) + more), v = Math.Sin(a) * (d.W * wide * (ring == 0 ? .84 : 1.06) + more), ox = d.S * u + d.C * v, oz = d.C * u - d.S * v, o = Math.Sqrt(ox * ox + oz * oz) + 1e-6, sunny = (ox * .73 - oz * .68) / o;
+                    Prints.Vertex(d.X + ox, y, d.Z + oz, 0, 1, 0, ring == 0 ? Look.Times(Print, 1 + .2 * sunny) : lit, ring == 0 ? d.Thick * k : ring == 1 ? k * (.04 + .5 * Math.Max(0, sunny)) : 0, 8);
                 }
                 for (int j = 1; j + 1 < Sides; j++) Prints.Tri(at, at + j, at + j + 1);
-                for (int j = 0; j < Sides; j++) { int b = (j + 1) % Sides; Prints.Tri(at + j, at + Sides + j, at + Sides + b); Prints.Tri(at + j, at + Sides + b, at + b); }
+                for (int ring = 0; ring < 2; ring++) for (int j = 0; j < Sides; j++) { int b = (j + 1) % Sides, p = at + ring * Sides; Prints.Tri(p + j, p + Sides + j, p + Sides + b); Prints.Tri(p + j, p + Sides + b, p + b); }
             }
         }
         void Sweep() { dents.Clear(); oldest = 0; stale = 0; if (Prints.Count > 0) { Prints.Clear(); NewPrints = true; } }

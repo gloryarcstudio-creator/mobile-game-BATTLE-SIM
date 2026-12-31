@@ -568,8 +568,9 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < f.Traps.Length; i++)
             {
-                int n = i; var q = f.Traps[i]; var cov = Put("pitcover", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); var hole = Put("pithole", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); bool was = false;
-                moves.Add((b, t) => { bool open = b != null && b.PitCovers.ElementAt(n).open; cov.Shown = !open; hole.Shown = open; if (open && !was) { Fx?.Puff(q.x, .2, q.z, 8, 1.7, .2, 0xd9b45a, 1.4); Fx?.Wave(q.x, .08, q.z, .6, 1.9, .4, 0xd9b45a, 0x8a6a42); } was = open; });
+                int n = i; var q = f.Traps[i]; var cov = Put("pitcover", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); var hole = Put("pithole", q.x, 0, q.z, i * 1.3, 1, 0xffffff, null, false); var earth = Put("pitfill", q.x, 0, q.z, i * 2.1, 1, 0xffffff, null, false); bool was = false; double age = 0;
+                moves.Add((b, t) => { bool open = b != null && b.PitCovers.ElementAt(n).open; cov.Shown = !open; hole.Shown = open; if (open && !was) { Fx?.Puff(q.x, .2, q.z, 8, 1.7, .2, 0xd9b45a, 1.4); Fx?.Wave(q.x, .08, q.z, .6, 1.9, .4, 0xd9b45a, 0x8a6a42); } was = open;
+                    double old = age; age = open ? age + dt : 0; double k = Math.Max(0, Math.Min(1, (age - .6) / .7)); earth.Shown = k > 0; earth.Y = -.45 * (1 - k) * (1 - k); if (old <= .6 && k > 0) { Fx?.Puff(q.x, .1, q.z, 7, 1.1, .2, 0x7a5a3a, .8); for (int j = 0; j < 6; j++) { double a = j * 1.05 + n; Fx?.Smoke(q.x + Math.Cos(a) * .9, .1, q.z + Math.Sin(a) * .9, -Math.Cos(a) * .6, .5, -Math.Sin(a) * .6, .8, .12, .3, 0x7a5a3a, 0x9a7c56); } } }); // the walls cave in after him, and the hole is a scar of loose earth that can be walked on
             }
             for (int i = 0; i < f.Crys.Length; i++)
             {
