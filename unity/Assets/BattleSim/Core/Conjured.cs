@@ -134,7 +134,7 @@ namespace BattleSim.Core
             }
             foreach (var q in b.Beds)
             {
-                double k = Clamp(Math.Min(q.T / .4, (q.Total - q.T) / .6)); Sketch.Disc(Light, q.X, .02, q.Z, q.R * k, 24, 0x78c84a, 0x46943a); Put("xbed", q.X, 0, q.Z, q.X * 3, 0, 0, q.R * k, 1.5 * k, q.R * k); Sketch.Rim(Light, q.X, .055, q.Z, q.R * k, .08, 0x9fe070, now * .25);
+                double k = Clamp(Math.Min(q.T / .4, (q.Total - q.T) / .6)); Put("xbed", q.X, 0, q.Z, q.X * 3, 0, 0, q.R * k, 1.5 * k, q.R * k); Sketch.Rim(Light, q.X, .06, q.Z, q.R * k, .035, 0xc8f59a, now * .25);
                 for (int j = 0; j < 7; j++) { double u = Frac(now * .4 + H(j)), a = H(j, 1) * Tau, r = q.R * Math.Sqrt(H(j, 2)); Blob(q.X + Math.Cos(a) * r, .2 + u * 1.3, q.Z + Math.Sin(a) * r, .055 * k * Math.Sin(u * Math.PI), 0xd8ffb0, 2); }
             }
             foreach (var w in b.Walls)
