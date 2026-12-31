@@ -410,9 +410,9 @@ namespace BattleSim.Core
                     hook.RZ = (float)-fl; maul.RZ = (float)fl; Dangle(); Arm(armR, elbR, -.4 - 1.9 * p, .4 * (1 - p)); Arm(armL, elbL, -.25 - (k == "cloudmaid" ? 2.0 : .9) * p, .4 * (1 - p)); if (k == "gustlash") armR.RZ = (float)(.1 - .9 * sp); break;
                 }
                 case "harpy": case "owl":
-                {   // the arms are the wings
-                    double fl = f != null ? Sin(wing += dt * (k == "owl" ? 9 : 12) * (moving ? 1.3 : 1)) * .5 : Sin(wing += dt * 2) * .15, p = Math.Max(z, sp);
-                    armL.RX = armR.RX = (float)(-.15 + (k == "owl" ? .55 : -.9) * p); elbL.RX = elbR.RX = 0; armL.RZ = (float)(-1.25 - fl * (1 - p) - .3 * p); armR.RZ = (float)(1.25 + fl * (1 - p) + .3 * p); Dangle(); break;
+                {   // the arms are the wings: forearm and hand trail behind the upper arm, hang on the way up and are bent up by the air on the way down
+                    double beat = f != null ? (k == "owl" ? 7.5 : 9.5) * (moving ? 1.25 : 1) : 2, wide = f != null ? .62 : .12, fl = Sin(wing += dt * beat) * wide, p = Math.Max(z, sp), lag = Sin(wing - 1) * wide * .55 * (1 - p), end = Sin(wing - 1.7) * wide * .75 * (1 - p), up = Math.Max(0, Math.Cos(wing)) * (f != null ? .28 : 0) * (1 - p); fold = To(fold, f != null ? 0 : 1, dt, 5);
+                    armL.RX = armR.RX = (float)(-.12 + (k == "owl" ? .55 : -.9) * p); elbL.RX = elbR.RX = 0; armR.RZ = (float)(1.42 + fl * (1 - p) + .15 * p - .34 * fold); armL.RZ = -armR.RZ; armR.RY = (float)(up + .25 * fold); armL.RY = -armR.RY; elbR.RZ = (float)(lag - .12 * fold); elbL.RZ = -elbR.RZ; wriR.RZ = (float)(end - .1 * fold); wriL.RZ = -wriR.RZ; body.Y -= (float)(fl * .07); Dangle(); break;
                 }
                 case "pixie": { double w = Sin(wing += dt * 26) * .45; hook.RY = (float)(-.35 - w); maul.RY = (float)(.35 + w); Strike(dt, sw * .5, -.35); break; }
                 case "imp": { double w = Sin(wing += dt * (moving ? 16 : 6)) * (moving ? .45 : .2); hook.RY = (float)(-.5 - w); maul.RY = (float)(.5 + w); Strike(dt, sw); break; }
