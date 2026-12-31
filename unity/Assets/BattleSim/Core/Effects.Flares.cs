@@ -68,7 +68,7 @@ namespace BattleSim.Core
                 case "blink": Poof(x, y, z, r, h, 0x8fa8ff, 0xe0e8ff, 6); Motes(x, y, z, r + .2, h, 7, 0xffffff, 0x9fb8ff, 2); if (land) Rings(x, .07, z, r + .8, 1, 0xffffff, 0x9fb8ff, 2, .35); break;
                 case "gate": Rings(x, .07, z, r + 1, 2, 0xf4ffd8, 0x8fd45a, 2, .6, -4); Motes(x, y, z, r + .5, h, 10, 0xf8ffe0, 0x9fe06a, 1.8); break;
                 case "mirage": Poof(x, y, z, r, h, 0xe8cf98, 0xf8ecd0, 7); break;
-                case "pop": Poof(x, y, z, r * .8, h * .8, Look.Mix(Dust, 0xffffff, .2), 0xffffff, 5); break;
+                case "pop": Poof(x, y, z, r * .8, h * .8, Look.Mix(Dust, 0xffffff, .2), 0xffffff, 5); if (land) Leave(Trace.Husk, x, z, r / .42, 14, q.Face); Spray(x, y + h * .5, z, 9, 2.6, 3.4, .12, new[] { 0xb87a38, 0xe2b878, 0x8a5226 }, 0, 1); Pulse(x, y + h * .45, z, .3, 1.3, .25, 0xf0fff4, 0xb4ecd0); break;
                 case "goo": Gobs(x, y + .5, z, 0, 0, 14, 1.4 + r, .15, Goo(q.By)); if (land) Put(Form.Gob, x, Floor + .02, z, 0, 0, 0, R(2, 2.6), .45 + r * .3, .1, Goo(q.By), 0, kind: 1, turn: R(0, 6.283)); break;
                 case "ward": Spray(x, y + h * .5, z, 12, 3, 1.8, .11, new[] { 0xdfe4ff, 0xffe9a0, 0xffffff }, 0, .55); Pulse(x, y + h * .5, z, .5, 1.6, .3, 0xffffff, 0xb8c4ff); break;
                 case "bubble": Spray(x, y + h * .5, z, 9, 2.4, 1.6, .1, new[] { 0xff8fc8, 0xffc8e6 }, 0, .5); break;

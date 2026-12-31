@@ -1106,6 +1106,17 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>Struck down, the cicada leaps out of her skin: the empty one stays where she stood, her wings fill out in under a second, and in time the skin is gone.</summary>
+        [Test]
+        public void TheCicadaLeavesHerSkinBehind()
+        {
+            var m = models["cicada"]; int shell = m.Find("seg0"), hood = m.Find("hood"), wing = m.Find("wingL"); Assert.That(shell >= 0 && hood >= 0 && wing >= 0); var b = new Battle(data, 5); b.Add(new Placement("cicada", 0, 0, 5)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick();
+            var f = b.Fighters.First(u => u.Def.Id == "cicada"); var move = new FighterMotion(m, "cicada", 3); var fx = new Effects(); b.Flares = new List<Battle.Flare>(); void Step() { b.Tick(); f.Hp = Math.Max(f.Hp, 20); move.Step(f, Battle.Step); fx.Step(b, Battle.Step); }
+            for (int i = 0; i < 10; i++) Step(); Assert.That(!move.Bones[shell].Off && !move.Bones[hood].Off && move.Bones[wing].Off, "in her skin"); Assert.That(fx.Marks, Is.EqualTo(0)); double x = f.X, z = f.Z;
+            f.Hurt(f.Hp + 1, 0, 1, 0, 0, false, null); Step(); Assert.That(f.Molted && !f.Dead); Assert.That(move.Bones[shell].Off && move.Bones[hood].Off && !move.Bones[wing].Off, "out of it"); Assert.That(fx.Marks, Is.EqualTo(1)); float small = move.Bones[wing].SZ; Assert.That(small, Is.LessThan(.4));
+            for (int i = 0; i < 70; i++) Step(); Assert.That(move.Bones[wing].SZ, Is.GreaterThan(.97)); Assert.That(fx.Marks, Is.EqualTo(1)); for (int i = 0; i < 15 * 60; i++) Step(); Assert.That(fx.Marks, Is.EqualTo(0));
+        }
+
         /// <summary>In a line of archers some shoot from one knee and some standing; to walk everyone gets up.</summary>
         [Test]
         public void SomeArchersKneelToShoot()

@@ -9,8 +9,10 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Trace : byte { Crater, Scorch, Cracks, Frost, Arrow }
+        enum Trace : byte { Crater, Scorch, Cracks, Frost, Arrow, Husk }
         struct Mark { public double X, Z, R, Turn, Age, Life, DX, DZ, Tilt; public Trace What; public int Seed; public bool Fire; }
+        /// <summary>So many cast skins lie about at once.</summary>
+        public const int MostHusks = 6;
         /// <summary>The oldest marks give way to new ones.</summary>
         public const int MostMarks = 26;
         readonly List<Mark> marks = new List<Mark>(MostMarks); int made;
@@ -23,6 +25,7 @@ namespace BattleSim.Core
         {
             if (!Battle.OnGround(x, z) || Battle.Map.Wading(x, z)) return;
             if (what == Trace.Cracks) for (int i = 0; i < marks.Count; i++) { var m = marks[i]; if (m.What == what && Battle.Sq(m.X - x, m.Z - z) < .2 * r * r) { m.Age = Math.Min(m.Age, .3); m.R = Math.Max(m.R, r); marks[i] = m; return; } } // broken already: it stays so for longer
+            if (what == Trace.Husk) { int n = 0, first = -1; for (int i = marks.Count - 1; i >= 0; i--) if (marks[i].What == what) { n++; first = i; } if (n >= MostHusks) marks.RemoveAt(first); }
             if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
             if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) { Meadow?.Burn(x, z, r, .7); Bury(x, z, r); } else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
             marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
@@ -117,6 +120,7 @@ namespace BattleSim.Core
                     case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
                     case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
                     case Trace.Cracks: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Rifts(s, m, m.R * grow, left, lie, Look.Times(earth, .4), Look.Mix(Turf, 0xffffff, .38)); Slabs(s, m, m.R, grow * left, Look.Mix(Turf, earth, .3), earth); } break;
+                    case Trace.Husk: Husk(s, m, left); break;
                     case Trace.Arrow:
                         {
                             double shake = Math.Exp(-m.Age * 7) * Math.Sin(m.Age * 46) * .16, c = Math.Cos(m.Tilt + shake), e = Math.Sin(m.Tilt + shake), sink = (1 - left) * .5, len = .3, x = m.X - m.DX * c * len * .8, y = e * len * .8 - sink, z = m.Z - m.DZ * c * len * .8, dx = -m.DX * c, dy = e, dz = -m.DZ * c;
@@ -125,6 +129,31 @@ namespace BattleSim.Core
                 }
             }
         }
+        static readonly double[] huskZ = { .37, .3, .18, .05, -.09, -.24, -.42, -.6, -.76 }, huskW = { .06, .2, .27, .28, .25, .26, .23, .165, .03 }, huskY = { .46, .47, .5, .5, .48, .46, .42, .36, .29 }, huskGape = { 0, .3, .62, .66, .4, 0, 0, 0, 0 };
+        /// <summary>The skin a cicada leapt out of: it stands as she stood, empty and torn open along the back, rocks a little, and falls in at last.</summary>
+        static void Husk(Shape s, Mark m, double left)
+        {
+            const int n = 9; double size = 1.45 * m.R, rock = Math.Exp(-m.Age * 3.5) * Math.Sin(m.Age * 21) * .22, c = Math.Cos(m.Turn), e = Math.Sin(m.Turn), tall = .25 + .75 * left, sink = (1 - left) * .3;
+            void At(double lx, double ly, double lz, out double x, out double y, out double z) { lx += ly * rock; x = m.X + (e * lz + c * lx) * size; y = ly * size * tall - sink; z = m.Z + (c * lz - e * lx) * size; }
+            void On(int i, int j, out double x, out double y, out double z) { double gap = huskGape[i], a = gap + (6.2832 - 2 * gap) * j / n, w = huskW[i] * (j == 0 || j == n ? 1 + .22 * gap : 1), h = w * .86; At(Math.Sin(a) * w, huskY[i] - .06 + Math.Cos(a) * h, huskZ[i], out x, out y, out z); }
+            for (int i = 0; i + 1 < huskZ.Length; i++)
+            {
+                At(0, huskY[i] - .06, (huskZ[i] + huskZ[i + 1]) / 2, out double mx, out double my, out double mz); int col = i < 4 ? 0xc08a48 : i % 2 == 0 ? 0xa87038 : 0xcf9c5c;
+                for (int j = 0; j < n; j++)
+                {
+                    On(i, j, out double ax, out double ay, out double az); On(i, j + 1, out double bx, out double by, out double bz); On(i + 1, j, out double dx, out double dy, out double dz); On(i + 1, j + 1, out double gx, out double gy, out double gz);
+                    s.Facet(ax, ay, az, bx, by, bz, dx, dy, dz, col, 1, 1, .92, mx, my, mz); s.Facet(bx, by, bz, gx, gy, gz, dx, dy, dz, col, 1, .92, .92, mx, my, mz);
+                    if (i > 4 || j == 0 || j == n - 1) continue; double ox = 2 * (ax + gx) / 2 - mx, oy = ay + gy - my, oz = az + gz - mz; // the inside, seen through the tear
+                    s.Facet(ax, ay, az, bx, by, bz, dx, dy, dz, 0x5a3820, .9, .9, .7, ox, oy, oz); s.Facet(bx, by, bz, gx, gy, gz, dx, dy, dz, 0x5a3820, .9, .7, .7, ox, oy, oz);
+                }
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                double sg = i % 2 == 0 ? -1 : 1, lz = .2 - .16 * (i / 2), way = (i / 2 - 1) * -.12; At(sg * .2, .38, lz, out double x0, out double y0, out double z0); At(sg * .46, .46, lz + way * .5, out double x1, out double y1, out double z1); At(sg * .55, .0, lz + way * 1.6, out double x2, out double y2, out double z2);
+                Limb(s, x0, y0, z0, x1, y1, z1, .017 * size); Limb(s, x1, y1, z1, x2, y2, z2, .014 * size);
+            }
+        }
+        static void Limb(Shape s, double x0, double y0, double z0, double x1, double y1, double z1, double w) { double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); if (l > .01) Dart(s, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, dx / l, dy / l, dz / l, l / 2, w, 0x8a5a30, 0); }
         static double Rough(int seed, int i) { double v = Math.Sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.Floor(v); }
         /// <summary>A flat blot with a ragged edge: dark within, paler without; ragged: how far its rays reach.</summary>
         static void Blot(Shape s, Mark m, double r, double y, int dark, int pale, double ragged, int kind = 0)

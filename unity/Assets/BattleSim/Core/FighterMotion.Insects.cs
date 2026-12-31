@@ -26,5 +26,16 @@ namespace BattleSim.Core
             feelL2.RX += (float)(Down(.7, -1) - .5 * lay); feelR2.RX += (float)(Down(.7, 1) - .5 * lay); feelL2.RY += (float)(1.3 * Side(.7, -1)); feelR2.RY -= (float)(1.3 * Side(.7, 1));
             manL.RY -= (float)(.62 * bite - .05); manR.RY += (float)(.62 * bite - .05);
         }
+
+        Pose[] skin; double free = -1;
+        /// <summary>The cicada in her old skin, and out of it: she shoots up, long and thin, shakes herself, and the crumpled wings fill out; then they lie like a roof and whirr as she runs.</summary>
+        void Moult(bool bare, bool moving, double dt)
+        {
+            if (skin == null) { var names = new[] { "seg0", "hood", "digL", "digR" }; skin = new Pose[4]; for (int i = 0; i < 4; i++) { int b = Model.Find(names[i]); skin[i] = b < 0 ? none : Bones[b]; } }
+            for (int i = 0; i < 4; i++) skin[i].Off = bare; wingL.Off = wingR.Off = !bare; if (!bare) { free = -1; return; }
+            free = free < 0 ? 0 : free + dt; double full = Ease(Clamp((free - .12) / .75)), leap = Math.Max(0, 1 - free / .45), shake = free < .9 ? Sin(free * 46) * .13 * Sin(Math.PI * free / .9) : 0, whirr = Sin(buzz += dt * (moving || free < 1.1 ? 45 : 5)) * (moving ? .3 : free < 1.1 ? .25 * full : .04), open = moving ? .22 : 0;
+            body.SX *= (float)(1 - .28 * leap); body.SY *= (float)(1 - .2 * leap); body.SZ *= (float)(1 + .38 * leap); body.RX -= (float)(.5 * leap); body.RZ += (float)shake;
+            wingL.Size(.35 + .65 * full, .5 + .5 * full, .22 + .78 * full); wingR.Size(.35 + .65 * full, .5 + .5 * full, .22 + .78 * full); wingL.RZ = (float)(-whirr - open); wingR.RZ = (float)(whirr + open); wingL.RY = (float)(open * .8); wingR.RY = (float)(-open * .8);
+        }
     }
 }
