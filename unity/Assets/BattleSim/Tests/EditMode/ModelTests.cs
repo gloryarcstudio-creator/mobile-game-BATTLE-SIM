@@ -394,6 +394,25 @@ namespace BattleSim.Tests
             for (int i = 0; i < 900 && !f.Shifted; i++) fight.Tick(); Assert.That(f.Shifted, Is.True); for (int i = 0; i < 30; i++) { fight.Tick(); w.Step(f, Battle.Step); } Assert.That(w.Bones[hump].Off, Is.False); Assert.That(w.Bones[hump].SX, Is.InRange(.2, .28));
         }
 
+        /// <summary>The lizards: a frill folded back along the neck springs open, a forked tongue flicks out and in again, a rattle shakes; all of it smoothly.</summary>
+        [Test]
+        public void TheFrillOpensAndTheTongueFlicks()
+        {
+            foreach (var k in new[] { "darter", "boa" })
+            {
+                var m = models[k]; int l = m.Find("frillL"), r = m.Find("frillR"); Assert.That(l, Is.GreaterThan(0), k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, jump = 0, was = 0;
+                for (int i = 0; i < 1200; i++) { mo.Step(null, 1 / 60.0); double q = mo.Bones[r].RY; Assert.That(mo.Bones[l].RY + q, Is.EqualTo(0).Within(1e-4), k); if (i > 60) { lo = Math.Min(lo, q); hi = Math.Max(hi, q); jump = Math.Max(jump, Math.Abs(q - was)); } was = q; }
+                TestContext.WriteLine($"{k}: frill {lo:0.00} to {hi:0.00}, {jump:0.000} a frame"); Assert.That(lo, Is.LessThan(.2), k); Assert.That(hi, Is.InRange(1.2, 1.5), k); Assert.That(jump, Is.LessThan(.15), k);
+            }
+            foreach (var k in new[] { "chameleon", "varan", "snaketooth", "boa" })
+            {
+                var m = models[k]; int t = m.Find("tongue"); Assert.That(t, Is.GreaterThan(0), k); var mo = new FighterMotion(m, k, 3); double hi = 0; int inside = 0;
+                for (int i = 0; i < 900; i++) { mo.Step(null, 1 / 60.0); hi = Math.Max(hi, mo.Bones[t].SZ); if (mo.Bones[t].SZ < .05) inside++; }
+                TestContext.WriteLine($"{k}: tongue out to {hi:0.00}, inside for {inside} of 900"); Assert.That(hi, Is.GreaterThan(.9), k); Assert.That(inside, Is.GreaterThan(500), k);
+            }
+            Assert.That(models["boa"].Find("rattle"), Is.GreaterThan(0));
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
