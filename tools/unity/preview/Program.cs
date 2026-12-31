@@ -86,7 +86,7 @@ static class Preview
         if (a[1] == "placing") // <out> placing type:x:z:when[:gone],... secs rate : how they come on to the field before the battle, and leave it
         {
             var who = a[2].Split(',').Select((w, i) => { var q = w.Split(':'); double V(int n, double or) => q.Length > n ? double.Parse(q[n], CultureInfo.InvariantCulture) : or; return (d: data.Unit(q[0]), x: V(1, 0), z: V(2, 0), on: V(3, 0), off: V(4, 99), m: new FighterMotion(Of(q[0]), q[0], i + 1) { Race = data.Unit(q[0]).Race ?? "people" }); }).ToList();
-            int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3], CultureInfo.InvariantCulture) * rate); var fx1 = new Effects(); if (Environment.GetEnvironmentVariable("LOOK") is string l1) fx1.Dust = Effects.DustOf(Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[l1]); var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":["); foreach (var w in who) w.m.Land(w.d.Mass, w.d.Has("fly"), w.on);
+            int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3], CultureInfo.InvariantCulture) * rate); var fx1 = new Effects(); var mark = new Marker(); Dictionary<string, Field> fields0() => Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json"))); if (Environment.GetEnvironmentVariable("LOOK") is string l1) fx1.Dust = Effects.DustOf(Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[l1]); var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":["); foreach (var w in who) w.m.Land(w.d.Mass, w.d.Has("fly"), w.on);
             for (int fr = 0; fr < n; fr++)
             {
                 double at = (double)fr / rate; fx1.Fly(1.0 / rate); var u = new List<string>();
@@ -96,7 +96,13 @@ static class Preview
                     if (w.m.Touched) { fx1.Set(w.x, w.z, w.d.Radius, w.d.Mass, w.d.Has("fly"), 0); if (w.d.Mass > 2.4 && !w.d.Has("fly")) foreach (var o in who) { double far = Math.Sqrt((o.x - w.x) * (o.x - w.x) + (o.z - w.z) * (o.z - w.z)); if (o.m != w.m && far < 4.5) o.m.Start((1 - far / 5) * w.d.Mass / 5, far * .03); } }
                     u.Add(One(w.d.Id, 0, w.x, 0, w.z, .5, w.m, false, Kin.Of(w.d.Race, w.d.Id, Kin.Seed(w.x, w.z, 0), w.m.Model)));
                 }
-                fx1.Draw(0, 4, 9); text.Append(fr > 0 ? "," : "").Append("{\"u\":[" + string.Join(",", u) + "],\"a\":[],\"f\":" + Packed(fx1.Shape) + ",\"d\":" + Packed(fx1.Mist) + "}");
+                fx1.Draw(0, 4, 9);
+                if (Environment.GetEnvironmentVariable("MARK") is string mk) // x:z:type:Ok|Bad|Erase[:fx/fz/r;...] the ring under the finger, and the foes against him
+                {
+                    var q = mk.Split(':'); double V(string v) => double.Parse(v, CultureInfo.InvariantCulture); if (Environment.GetEnvironmentVariable("FIELD") is string mf) Battle.Map = fields0()[mf]; var d = data.Unit(q[2]); mark.Point(V(q[0]), V(q[1]), d.Radius, (Marker.Is)Enum.Parse(typeof(Marker.Is), q[3]), Battle.Reach(d, V(q[0]), V(q[1])), 0, 0x3b7be8); mark.Step(1.0 / rate);
+                    mark.Draw(Battle.Map.Zones[0], 0x5b8cf0, q.Length > 4 ? q[4].Split(';').Select(w => w.Split('/')).Select(w => (V(w[0]), V(w[1]), V(w[2]))).ToList() : null); var ms = mark.Shape; int from = fx1.Mist.Count; fx1.Mist.Pos.AddRange(ms.Pos); fx1.Mist.Normal.AddRange(ms.Normal); fx1.Mist.Colour.AddRange(ms.Colour); fx1.Mist.Kind.AddRange(ms.Kind); fx1.Mist.Index.AddRange(ms.Index.Select(i => i + from));
+                }
+                text.Append(fr > 0 ? "," : "").Append("{\"u\":[" + string.Join(",", u) + "],\"a\":[],\"f\":" + Packed(fx1.Shape) + ",\"d\":" + Packed(fx1.Mist) + "}");
             }
             File.WriteAllText(a[0], text.Append("]}").ToString()); return;
         }

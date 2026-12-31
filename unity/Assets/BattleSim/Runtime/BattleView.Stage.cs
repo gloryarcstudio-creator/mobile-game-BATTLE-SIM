@@ -18,7 +18,7 @@ namespace BattleSim
 
         void ToMenu()
         {
-            ClearBattle(); mode = Mode.Menu; toastFor = 0; ghost.gameObject.SetActive(false); zoneMark.gameObject.SetActive(false);
+            ClearBattle(); mode = Mode.Menu; toastFor = 0; zoneMark.gameObject.SetActive(false);
             int i = NextLevel(); if (i < 0) { i = DateTime.Now.DayOfYear % levels.Length; if (levels[i].IsSandbox) i = 0; } // everything is won: another place every day
             SetLook(levels[i].Theme); SetField(GameDataLoader.Fields.TryGetValue("island", out var f) ? f : Field.Island, true);
             scene = Diorama.Of(GameDataLoader.Data, Level.Cards(levels, i, GameDataLoader.Data).Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray(), levels[i].Enemy);

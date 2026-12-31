@@ -35,6 +35,7 @@ static class Screens
             else if (what == "call") { int b = arg.IndexOf('('); if (b < 0) Call(arg); else Call(arg.Substring(0, b), int.Parse(arg.Substring(b + 1).TrimEnd(')'))); }
             else if (what == "set") { int c = arg.IndexOf(':'); var f = typeof(BattleView).GetField(arg.Substring(0, c), Any); string v = arg.Substring(c + 1); f.SetValue(view, f.FieldType.IsEnum ? Enum.Parse(f.FieldType, v) : Convert.ChangeType(v, f.FieldType, CultureInfo.InvariantCulture)); }
             else if (what == "tap") { var p = P(n()[0], n()[1]); Gui(EventType.MouseDown, p); Gui(EventType.MouseUp, p); }
+            else if (what == "press") { var p = P(n()[0], n()[1]); Gui(EventType.MouseDown, p); for (int i = 0; i < 20; i++) { Frame(); Gui(EventType.MouseDrag, p); } }
             else if (what == "drag") { var q = n(); Gui(EventType.MouseDown, P(q[0], q[1])); for (int i = 1; i <= 8; i++) { Gui(EventType.MouseDrag, P(q[0] + (q[2] - q[0]) * i / 8, q[1] + (q[3] - q[1]) * i / 8)); Frame(); } Gui(EventType.MouseUp, P(q[2], q[3])); }
             else if (what == "place") { var q = arg.Split(':'); var army = (Army)Get("army"); int side = q.Length > 2 ? int.Parse(q[2]) : 0, left = int.Parse(q[1]); var z = Battle.Map.Zones[side]; for (double y = side == 0 ? z.Z0 + .7 : z.Z1 - .7; left > 0 && y > z.Z0 && y < z.Z1; y += side == 0 ? 1.2 : -1.2) for (int i = 0; i < 13 && left > 0; i++) { double x = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 1.35; if (army.Place(side, q[0], x, y) == PlaceCheck.Ok) left--; } }
             else if (what == "wait") for (double t = 0; t < D(arg); t += 1 / 60.0) Frame();
@@ -59,12 +60,16 @@ static class Screens
         for (int i = 0; i < 40; i++) Gui(EventType.Repaint, new Vector2(-9, -9)); // the portraits are painted a few in a frame
         var cam = Camera.main; var p = cam.transform.position; var f = p + cam.transform.forward * 10; var who = new StringBuilder(); var battle = (Battle)Get("battle"); string mode = Get("mode").ToString();
         if (mode is "Battle" or "Codex" && battle != null) who.Append(string.Join(",", battle.Fighters.Where(u => !u.Removed && !u.Dead).Select(u => $"[\"{u.Def.Id}\",{u.Team},{u.X:f3},{u.Y:f3},{u.Z:f3},{u.Face:f3}]"))); else if (mode != "Battle" && battle == null) who.Append(string.Join(",", (mode == "Place" ? ((Army)Get("army")).Units : (List<Placement>)Get("scene")).Select(u => $"[\"{u.Type}\",{u.Team},{u.X:f3},0,{u.Z:f3},{(u.Team == 0 ? Math.PI : 0):f3}]")));
-        return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"gui\":" + Json(GUI.Drawn) + "}";
+        return $"{{\"name\":\"{name}\",\"mode\":\"{mode}\",\"field\":\"{Battle.Map.Id}\",\"look\":\"{((Look)Get("look")).Id}\",\"cam\":{{\"at\":[{p.x:f4},{p.y:f4},{p.z:f4}],\"to\":[{f.x:f4},{f.y:f4},{f.z:f4}],\"fov\":{cam.fieldOfView:f3}}},\"who\":[{who}],\"air\":{Air()},\"marks\":{Pack(((Marker)Get("marker")).Shape)},\"gui\":" + Json(GUI.Drawn) + "}";
     }
     /// <summary>What drifts in the air, as the preview's page takes it.</summary>
     static string Air()
     {
         var all = new Shape(); foreach (var name in new[] { "weather", "party" }) { var w = Get(name); var q = (Shape)w.GetType().GetField("air", Any).GetValue(w).GetType().GetField("Shape").GetValue(w.GetType().GetField("air", Any).GetValue(w)); int from = all.Count; all.Pos.AddRange(q.Pos); all.Normal.AddRange(q.Normal); all.Colour.AddRange(q.Colour); all.Kind.AddRange(q.Kind); all.Index.AddRange(q.Index.Select(k => k + from)); }
+        return Pack(all);
+    }
+    static string Pack(Shape all)
+    {
         string B(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); } return $"{{\"p\":\"{B(all.Pos.ToArray())}\",\"n\":\"{B(all.Normal.ToArray())}\",\"c\":\"{B(all.Colour.ToArray())}\",\"k\":\"{B(all.Kind.ToArray())}\",\"i\":\"{B(all.Index.ToArray())}\"}}";
     }
     static string Json(object o)

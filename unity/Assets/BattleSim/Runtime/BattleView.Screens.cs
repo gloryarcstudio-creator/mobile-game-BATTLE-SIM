@@ -136,13 +136,13 @@ namespace BattleSim
 
             // a touch on the field between them places fighters (or takes them away); one on an enemy asks about him
             var e = Event.current; var p = Ui.At; bool field = p.y > under && p.y < high && !note.Contains(p);
-            if (!field) { if (e.type == EventType.MouseUp) { if (stroke != null) coach.Lift(); EndPaint(); } return; }
+            if (!field) { marker.Lift(); if (e.type == EventType.MouseUp) { if (stroke != null) coach.Lift(); EndPaint(); } return; }
             if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseMove) && Ground(e.mousePosition, out var g))
             {
                 if (e.type == EventType.MouseDown && !level.IsSandbox && !army.InZone(0, g.x, g.y)) { var foe = army.Units.Where(u => u.Team == 1 && Sq(u, g) < 2.2).OrderBy(u => Sq(u, g)).Take(1).ToList(); if (foe.Count > 0) { asked = foe[0].Type; folded = false; e.Use(); return; } }
                 ShowGhost(g); if (e.type == EventType.MouseDown) { PaintAt(g, true); e.Use(); } else if (e.type == EventType.MouseDrag && stroke != null) { PaintAt(g, false); e.Use(); }
             }
-            if (e.type == EventType.MouseUp) { coach.Lift(); EndPaint(); ghost.gameObject.SetActive(false); }
+            if (e.type == EventType.MouseUp) { coach.Lift(); EndPaint(); marker.Lift(); }
         }
         static double Sq(Placement u, Vector2 g) => (u.X - g.x) * (u.X - g.x) + (u.Z - .5 - g.y) * (u.Z - .5 - g.y);
         int cheap; string[] cheapOf; int Cheapest() { if (cheapOf != cards) { cheapOf = cards; cheap = cards.Min(k => GameDataLoader.Data.Unit(k).Cost); } return cheap; }

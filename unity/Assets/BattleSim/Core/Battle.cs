@@ -156,6 +156,12 @@ namespace BattleSim.Core
         public static HashSet<int> ThinHoles;
         public static bool DrawOpen;
         public static bool OnGround(double x, double z) => Map.OnGround(x, z);
+        /// <summary>How far this one would strike from there: less in the fog, more from a hill (as Fighter.FogR has it in the battle).</summary>
+        public static double Reach(UnitDef d, double x, double z)
+        {
+            double r = Map.Fog && d.Range > 3 ? Math.Min(d.Range, Field.FogSee) : d.Range; if (d.Range <= 3 || d.Has("fly")) return r;
+            foreach (var q in Map.Hills) if (Sq(x - q.x, z - q.z) < (q.rm + .05) * (q.rm + .05)) return r * Field.HillK; return r;
+        }
         /// <summary>How deep the water is at a place now, and how high its face: for the drawing.</summary>
         internal double WaterAt(double x, double z, out double top) => Map.Water(x, z, Time, out top);
 

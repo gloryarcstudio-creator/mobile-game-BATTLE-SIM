@@ -18,7 +18,6 @@ namespace BattleSim
         public uint seed = 1;
 
         static ArmyColours Blue = new ArmyColours(0x3d6fd6, 0x274a9a, 0x8fb0f0); static readonly ArmyColours Red = new ArmyColours(0xd6463d, 0x9a2f28, 0xf09a8f);
-        static readonly Color GhostOk = Hex(0x3fae5a), GhostBad = Hex(0xd6463d), GhostErase = Hex(0xf2b632);
 
         enum Mode { Menu, Place, Battle, RacePick, Medals, Codex, Shop, Options }
         Mode mode;
@@ -81,7 +80,7 @@ namespace BattleSim
         readonly List<FighterFigure> leaving = new List<FighterFigure>(); // taken off the field a moment ago
         readonly List<(string type, int team, double x, double z)> stood = new List<(string, int, double, double)>(); // for whom the placed ones stand
         int placedFor = -1; List<Placement> placedList;
-        Transform root, ghost, zoneMark;
+        Transform root, zoneMark; readonly Marker marker = new Marker(); readonly LiveMesh marks = new LiveMesh("Marks", soft: true); readonly List<(double x, double z, double r)> facing = new List<(double, double, double)>();
 
         void Start()
         {
@@ -317,13 +316,19 @@ namespace BattleSim
 
         void ShowGhost(Vector2 at)
         {
-            var why = erase ? (army.InZone(editTeam, at.x, at.y) ? PlaceCheck.Ok : PlaceCheck.Zone) : army.Check(editTeam, selected, at.x, at.y);
-            float s = erase ? .7f : (float)GameDataLoader.Data.Unit(selected).Radius * 1.3f;
-            ghost.gameObject.SetActive(true);
-            ghost.position = new Vector3(at.x, .09f, at.y);
-            ghost.localScale = new Vector3(s * 2, .02f, s * 2);
-            ghost.GetComponent<Renderer>().sharedMaterial = Materials.Get(erase ? GhostErase : why == PlaceCheck.Ok ? GhostOk : GhostBad);
+            var why = erase ? (army.InZone(editTeam, at.x, at.y) ? PlaceCheck.Ok : PlaceCheck.Zone) : army.Check(editTeam, selected, at.x, at.y); var d = GameDataLoader.Data.Unit(selected);
+            if (why == PlaceCheck.Busy && stroke != null && lastPaint.HasValue && Vector2.Distance(lastPaint.Value, at) < army.PaintGap(selected)) why = PlaceCheck.Ok; // the one who was put here just now
+            marker.Point(at.x, at.y, d.Radius, why != PlaceCheck.Ok ? Marker.Is.Bad : erase ? Marker.Is.Erase : Marker.Is.Ok, Battle.Reach(d, at.x, at.y), editTeam, editTeam == 0 ? Blue.Rgb[0] : Red.Rgb[0]);
         }
+
+        /// <summary>The ring under the finger, the reach of the one who is put there, the edge of the zone.</summary>
+        void StepMarks(float dt)
+        {
+            if (mode != Mode.Place) { if (marked) { marker.Clear(); marks.Show(marker.Shape); marked = false; } return; }
+            marked = true; facing.Clear(); if (marker.On) foreach (var u in army.Units) if (u.Team != editTeam) facing.Add((u.X, u.Z, GameDataLoader.Data.Unit(u.Type).Radius));
+            marker.Step(dt); marker.Draw(Battle.Map.Zones[editTeam], editTeam == 0 ? 0x1f6dff : 0xff3d2e, facing); marks.Show(marker.Shape);
+        }
+        bool marked;
 
         void Toast(string text, float time = 1.6f) { toast = text; toastFor = time; }
         float chimeAt; // a new medal or a new star rings a moment after the win
@@ -412,7 +417,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); critters.Destroy(); party.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); critters.Destroy(); party.Destroy(); marks.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f, bool stage = false)
@@ -428,10 +433,6 @@ namespace BattleSim
         {
             SetLook("meadow"); SetField(Battle.Map);
 
-            ghost = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
-            ghost.name = "Ghost";
-            Destroy(ghost.GetComponent<Collider>());
-            ghost.gameObject.SetActive(false);
 
             zoneMark = new GameObject("Zone").transform; zoneMark.gameObject.AddComponent<MeshFilter>(); // the set-up zone's edge
             var zr = zoneMark.gameObject.AddComponent<MeshRenderer>(); zr.sharedMaterial = Materials.Body(); zr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -465,6 +466,7 @@ namespace BattleSim
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
             critters.Step(look, Battle.Map, scenery.Scenery, weather.On, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
+            StepMarks(dt);
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects, mode == Mode.Codex ? null : muster, Blue.Rgb); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else { fxs.Rest(dt, cam.transform.position); if (mode == Mode.Place) rig.Shake((float)fxs.Effects.Jolt); } // sparks, dust, flames
