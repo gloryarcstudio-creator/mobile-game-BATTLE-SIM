@@ -26,5 +26,28 @@ namespace BattleSim.Tests
             finally { Battle.Map = before; }
             TestContext.WriteLine($"{all} fields, spread {closer / all:0.00} of what it was"); Assert.That(all, Is.GreaterThan(30)); Assert.That(closer / all, Is.LessThan(.8), "they do not come together"); Assert.That(bad, Is.Empty);
         }
+
+        /// <summary>The victors get one banner, the beaten a torn flag; a draw leaves two torn flags. They stand on dry ground and fall from the sky without a hole in the mesh.</summary>
+        [Test]
+        public void FlagsMarkTheEndOfABattle()
+        {
+            var bad = new System.Collections.Generic.List<string>(); var before = Battle.Map; var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kit = PropData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); int banners = 0, rags = 0, all = 0;
+            try
+            {
+                foreach (var map in Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")).Values)
+                {
+                    Battle.Map = map; var b = new Battle(data, 3); for (int i = 0; i < 6; i++) { if (Battle.OnGround(i * 1.2 - 3, 9)) b.Add(new Placement("brawler", 0, i * 1.2 - 3, 9)); if (Battle.OnGround(i * 1.2 - 3, 7)) b.Add(new Placement("archer", 1, i * 1.2 - 3, 7)); }
+                    for (int i = 0; i < 60 * 60 && (i < 5 || !b.Over); i++) b.Tick(); int won = b.Verdict(); all++;
+                    foreach (int side in new[] { won, -1 })
+                    {
+                        var m = new Muster(b, side, 12, 20); if (m.Flags.Count(f => !f.Torn) > (side < 0 ? 0 : 1)) bad.Add($"{map.Id}: too many banners"); if (side >= 0) { banners += m.Flags.Count(f => !f.Torn); rags += m.Flags.Count(f => f.Torn); }
+                        foreach (var f in m.Flags) { if (!Battle.OnGround(f.X, f.Z)) bad.Add($"{map.Id}: a flag in the water"); if (f.Torn && f.Team == side) bad.Add($"{map.Id}: the victors' flag is torn"); }
+                        var draw = new Conjured(kit) { End = m }; for (int i = 0; i < 200; i++) { m.Step(1 / 60.0); if (i % 20 == 0) { draw.Draw(b, i / 60.0, 12, 9, 20); draw.End = m; if (draw.Solid.Pos.Any(float.IsNaN) || draw.Solid.Normal.Any(float.IsNaN)) bad.Add($"{map.Id}: a hole at {i}"); } }
+                    }
+                }
+            }
+            finally { Battle.Map = before; }
+            TestContext.WriteLine($"{all} fields: {banners} banners, {rags} torn flags"); Assert.That(bad, Is.Empty); Assert.That(banners, Is.GreaterThan(all * .9)); Assert.That(rags, Is.GreaterThan(all / 2));
+        }
     }
 }

@@ -10,6 +10,8 @@ namespace BattleSim
         public Color32 Main, Dark, Light;
         public ArmyColours(uint main, uint dark, uint light) { Main = Of(main); Dark = Of(dark); Light = Of(light); }
         static Color32 Of(uint c) => new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
+        /// <summary>Main, dark and light as plain numbers.</summary>
+        public int[] Rgb => new[] { Key, Dark.r << 16 | Dark.g << 8 | Dark.b, Light.r << 16 | Light.g << 8 | Light.b };
         public int Key => Main.r << 16 | Main.g << 8 | Main.b;
     }
 

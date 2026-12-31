@@ -17,10 +17,21 @@ namespace BattleSim.Core
 
         static bool Free(Fighter f) => !(f.Dead || f.Removed || f.Under || f.Hidden || f.Inside != null || f.RideH != null || f.Arc != null || f.SegP != null || f.IceT > 0 || f.StoneT > 0 || f.FrogT > 0 || f.SleepT > 0 || f.PlgT > 0 || f.GumT > 0) && f.Def.Speed > .4 && f.Y > -.2;
 
-        /// <summary>The victors of a side, and where they will stand as seen from (eyeX, eyeZ); tall: on a screen held upright the rows are shorter.</summary>
+        /// <summary>A banner behind the victors, or a torn flag where the beaten lie.</summary>
+        public struct Flag { public double X, Z, Yaw; public int Team; public bool Torn; }
+        public readonly List<Flag> Flags = new List<Flag>();
+        /// <summary>Seconds since it was all decided.</summary>
+        public double Time => t;
+
+        /// <summary>The victors of a side (-1: nobody has won), and where they will stand as seen from (eyeX, eyeZ); tall: on a screen held upright the rows are shorter.</summary>
         public Muster(Battle b, int team, double eyeX, double eyeZ, bool tall = false)
         {
-            var all = b.Alive(team).Where(Free).ToList(); if (all.Count < 2) return;
+            if (team >= 0) Gather(b, team, eyeX, eyeZ, tall); for (int side = 0; side < 2; side++) if (side != team) Beaten(b, side, eyeX, eyeZ);
+        }
+
+        void Gather(Battle b, int team, double eyeX, double eyeZ, bool tall)
+        {
+            var all = b.Alive(team).Where(Free).ToList(); if (all.Count == 0) return;
             var mid = all.OrderBy(f => all.Sum(g => Math.Sqrt((f.X - g.X) * (f.X - g.X) + (f.Z - g.Z) * (f.Z - g.Z)))).First(); double cx = mid.X, cz = mid.Z; // where most of them are already
             double ex = eyeX - cx, ez = eyeZ - cz, l = Math.Sqrt(ex * ex + ez * ez); if (l < 1e-6) { ez = 1; l = 1; } ex /= l; ez /= l; double sx = ez, sz = -ex; // toward the eye, and to its side
             double Side(Fighter f) => (f.X - cx) * sx + (f.Z - cz) * sz; double Room(Fighter f) => 2 * f.R + .42;
@@ -30,6 +41,7 @@ namespace BattleSim.Core
                 var row = new List<Fighter>(); double w = 0; while (left.Count > 0 && (row.Count == 0 || w + Room(left.Peek()) <= wide)) { var f = left.Dequeue(); row.Add(f); w += Room(f); }
                 double deep = row.Max(f => f.R); if (rows.Count > 0) back += before + deep + .45; before = deep; rows.Add((back, row));
             }
+            foreach (var (o, d) in new[] { (0.0, 1.05), (0.0, 1.7), (wide / 2 + .9, 0.0), (-wide / 2 - .9, 0.0) }) { double go = -back / 2 - (o == 0 ? before : 0) - d, x = cx + ex * go + sx * o, z = cz + ez * go + sz * o; if (!Dry(x, z)) continue; Flags.Add(new Flag { X = x, Z = z, Yaw = Math.Atan2(ex, ez), Team = team }); break; } // the banner behind the last row, or beside it
             for (int i = 0; i < rows.Count; i++)
             {
                 var (at, row) = rows[i]; double w = row.Sum(Room), x = -w / 2 + (i % 2 == 1 && row.Count > 1 ? .3 : 0); foreach (var f in row.OrderBy(Side))
@@ -40,6 +52,20 @@ namespace BattleSim.Core
                 }
             }
         }
+
+        /// <summary>Their flag, among the fallen but not where the victors will stand.</summary>
+        void Beaten(Battle b, int side, double eyeX, double eyeZ)
+        {
+            var low = b.Fighters.Where(f => f.Team == side && f.Dead && !f.Removed && f.Y > -.3 && Dry(f.X, f.Z)).ToList(); if (low.Count == 0) return;
+            foreach (var f in low.OrderBy(f => low.Sum(g => Math.Sqrt((f.X - g.X) * (f.X - g.X) + (f.Z - g.Z) * (f.Z - g.Z)))))
+            {
+                double x = f.X + .5, z = f.Z; if (ways.Any(w => Near(w.X, w.Z, x, z, 1.5)) || b.Fighters.Any(g => !g.Dead && !g.Removed && ways.All(w => w.F != g) && Near(g.X, g.Z, x, z, 1.2)) || Flags.Any(g => Near(g.X, g.Z, x, z, 1.8)) || !Dry(x, z)) continue;
+                Flags.Add(new Flag { X = x, Z = z, Yaw = Math.Atan2(eyeX - x, eyeZ - z) + .3, Team = side, Torn = true }); return;
+            }
+        }
+        static bool Near(double x, double z, double x1, double z1, double r) => (x - x1) * (x - x1) + (z - z1) * (z - z1) < r * r;
+        /// <summary>Ground for a pole: no water, nothing else standing there.</summary>
+        static bool Dry(double x, double z) => Battle.OnGround(x, z) && Battle.OnGround(x + .4, z) && Battle.OnGround(x - .4, z) && Battle.OnGround(x, z + .4) && Battle.OnGround(x, z - .4) && (Battle.Map == null || Battle.Map.Tall().All(q => !Near(q.x, q.z, x, z, q.r + .3)));
 
         /// <summary>Is there firm ground all the way, and nothing standing in it? A place in the water is moved toward the middle.</summary>
         static bool Clear(Fighter f, ref double x, ref double z, double cx, double cz)

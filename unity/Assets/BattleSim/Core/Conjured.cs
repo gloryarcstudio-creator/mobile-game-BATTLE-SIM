@@ -18,13 +18,13 @@ namespace BattleSim.Core
         public Conjured(PropData pieces) { kit = pieces.All; }
         /// <summary>Takes what is soft: spores that hang in the air.</summary>
         public Effects Fx;
-        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); b = null; }
+        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); b = null; End = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
             Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ;
-            Flying(); Ground(); Sky(); Holding(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
+            Flying(); Ground(); Sky(); Holding(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
         /* ---- helpers ---- */
