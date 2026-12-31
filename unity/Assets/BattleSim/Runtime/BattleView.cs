@@ -208,9 +208,10 @@ namespace BattleSim
 
         void ClearBattle()
         {
+            foreach (var f in figures.Values) if (f != null) f.Retire(); Unplace(true);
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
-            figures.Clear(); Unplace(false); // the placed ones stood in it too
+            figures.Clear();
             battle = null; follow = null; bare = false; party.Clear();
             Battle.FieldClock = -1; // the crumbling rings stand whole again for placing
         }
@@ -244,7 +245,7 @@ namespace BattleSim
                     fig.Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0, Battle.Map.Water(u.X, u.Z, -1, out _) * .8); now.Add(fig);
                     if (known && put) fig.Land(data.Unit(u.Type), gap * fresh++); // many at once come down one after another
                 }
-                foreach (var f in free) if (known) { f.Leave(); leaving.Add(f); } else Destroy(f.gameObject);
+                foreach (var f in free) if (known) { f.Leave(); leaving.Add(f); } else f.Retire();
                 placed.Clear(); placed.AddRange(now); stood.Clear(); foreach (var u in who) stood.Add((u.Type, u.Team, u.X, u.Z));
                 if (!known) Dismiss();
             }
@@ -258,19 +259,19 @@ namespace BattleSim
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
                 var f = leaving[i]; f.Idle(Time.deltaTime); if (!f.Left) continue;
-                var p = f.transform.position; var d = data.Unit(f.Type); fxs.Effects.Unset(p.x, p.z, d.Radius, f.Tall); Destroy(f.gameObject); leaving.RemoveAt(i);
+                var p = f.transform.position; var d = data.Unit(f.Type); fxs.Effects.Unset(p.x, p.z, d.Radius, f.Tall); f.Retire(); leaving.RemoveAt(i);
             }
         }
         /// <summary>Whoever is still on his way off the field is gone now.</summary>
-        void Dismiss() { foreach (var f in leaving) if (f != null) Destroy(f.gameObject); leaving.Clear(); }
+        void Dismiss() { foreach (var f in leaving) if (f != null) f.Retire(); leaving.Clear(); }
         /// <summary>No figure stands for anyone any more.</summary>
-        void Unplace(bool destroy) { if (destroy) { foreach (var f in placed) Destroy(f.gameObject); Dismiss(); } placed.Clear(); leaving.Clear(); stood.Clear(); placedFor = -1; placedList = null; }
+        void Unplace(bool retire) { if (retire) { foreach (var f in placed) f.Retire(); Dismiss(); } placed.Clear(); leaving.Clear(); stood.Clear(); placedFor = -1; placedList = null; }
 
         /// <summary>The player's army in the colour worn in the shop.</summary>
         void Dress(Shop.Colour tried = null)
         {
             var c = tried ?? shop.Wearing; var now = new ArmyColours(c.Main, c.Dark, c.Light);
-            if (now.Key != Blue.Key) { Unplace(true); FighterModels.Forget(Blue); Ui.Forget(Blue); }
+            if (now.Key != Blue.Key) { Unplace(true); FighterFigure.Forget(Blue.Key); FighterModels.Forget(Blue); Ui.Forget(Blue); }
             Blue = now;
         }
 
@@ -357,7 +358,7 @@ namespace BattleSim
             }
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {
-                Destroy(figures[gone].gameObject);
+                figures[gone].Retire();
                 figures.Remove(gone);
             }
         }

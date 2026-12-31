@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using BattleSim.Core;
@@ -33,13 +34,41 @@ namespace BattleSim
         /// <summary>A figure for a fighter in a battle, or one that is only placed before it.</summary>
         public static FighterFigure Make(UnitDef def, Transform parent, ArmyColours army)
         {
+            if (resting.TryGetValue((def.Id, army.Key), out var idle)) while (idle.Count > 0) { var old = idle.Pop(); rest--; if (old != null) { old.Wake(parent); return old; } } // the scene he rested in may be gone
             var go = new GameObject(def.Name);
             go.transform.SetParent(parent, false);
             var fig = go.AddComponent<FighterFigure>();
-            fig.type = def.Id; fig.race = def.Race; fig.turn = turns++; fig.Army = army.Key;
+            fig.type = def.Id; fig.race = def.Race; fig.turn = turns++; built++; fig.Army = army.Key;
             fig.Build(army);
             return fig;
         }
+
+        /// <summary>Those who have left the field wait behind the scenes to be called again: a figure is half a hundred objects, and an army built anew in one frame is a jerk on a phone.</summary>
+        static readonly Dictionary<(string, int), Stack<FighterFigure>> resting = new Dictionary<(string, int), Stack<FighterFigure>>(); static Transform wings; static int rest; const int MostAtRest = 160;
+
+        /// <summary>He leaves the field: behind the scenes, or for good if enough wait there.</summary>
+        public void Retire()
+        {
+            if (kit == null || rest >= MostAtRest) { Destroy(gameObject); return; }
+            if (wings == null) { wings = new GameObject("Behind the scenes").transform; wings.gameObject.SetActive(false); }
+            transform.SetParent(wings, false); if (!resting.TryGetValue((type, Army), out var idle)) resting[(type, Army)] = idle = new Stack<FighterFigure>(); idle.Push(this); rest++;
+        }
+
+        /// <summary>He is called again, as good as new.</summary>
+        void Wake(Transform parent)
+        {
+            transform.SetParent(parent, false); transform.localPosition = Vector3.zero; transform.localRotation = Quaternion.identity; turn = turns++; late = 0; placedOnce = false; seed = 0; kin = Kin.Plain;
+            rig.gameObject.SetActive(true); rig.localScale = Vector3.one * kit.Data.Scale; if (bubble != null) bubble.gameObject.SetActive(false); skin.SetPropertyBlock(null);
+            skin.sharedMesh = Crowd > CrowdSize ? kit.Plain : kit.Fine; skin.sharedMaterial = Materials.Body(); motion = new FighterMotion(kit.Data, type, turn) { Race = race }; motion.Step(null, 0); Pose();
+        }
+
+        /// <summary>An army has changed its colour: those who wait in the old one are not wanted any more.</summary>
+        public static void Forget(int army)
+        {
+            foreach (var q in resting) if (q.Key.Item2 == army) while (q.Value.Count > 0) { var old = q.Value.Pop(); rest--; if (old != null) Destroy(old.gameObject); }
+        }
+        /// <summary>How many have been built in all, and how many wait.</summary>
+        public static (int built, int waiting) Census => (built, rest); static int built;
 
         Kin kin = Kin.Plain; int seed;
         static MaterialPropertyBlock tint;
