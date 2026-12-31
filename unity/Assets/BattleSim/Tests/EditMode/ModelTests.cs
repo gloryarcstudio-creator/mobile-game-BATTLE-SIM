@@ -476,6 +476,25 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch too.</summary>
+        [Test]
+        public void OrcsSetTheirJawsAndPlaitsSwing()
+        {
+            foreach (var k in new[] { "brute", "shaman", "axer", "heaver", "duelist" })
+            {
+                var m = models[k]; int j = m.Find("jaw"); Assert.That(j > 0 && m.Find("mouth") > 0 && m.Find("earL") > 0 && m.Find("earR") > 0, Is.True, k); var calm = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                for (int i = 0; i < 1200; i++) { calm.Step(null, 1 / 60.0); double q = calm.Bones[j].RX; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                TestContext.WriteLine($"{k}: jaw {lo:0.000} to {hi:0.000}, {step:0.000} a frame"); Assert.That(lo, Is.GreaterThan(-.01), k); Assert.That(hi, Is.InRange(.02, .3), k); Assert.That(step, Is.LessThan(.05), k);
+            }
+            foreach (var k in new[] { "brute", "shaman", "heaver", "sharper", "icewitch" })
+            {
+                var m = models[k]; int a = m.Find("hair0"), b = m.Find("hair1"); Assert.That(a > 0 && b > 0, Is.True, k);
+                var battle = new Battle(data, 7); battle.Add(new Placement(k, 0, 0, 14)); battle.Add(new Placement("shield", 0, 4, 12)); battle.Add(new Placement("brawler", 1, 0, -12)); battle.Tick(); var f = battle.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                for (int i = 0; i < 480 && !battle.Over && !f.Dead; i++) { battle.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[a].RX; if (i > 0) step = Math.Max(step, Math.Abs(q - was)); was = q; lo = Math.Min(lo, q); hi = Math.Max(hi, q); }
+                TestContext.WriteLine($"{k}: hair {lo:0.00} to {hi:0.00}, {step:0.000} a frame"); Assert.That(lo, Is.GreaterThan(-.05), k); Assert.That(hi, Is.InRange(.1, 1.11), k); Assert.That(step, Is.LessThan(.15), k);
+            }
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()

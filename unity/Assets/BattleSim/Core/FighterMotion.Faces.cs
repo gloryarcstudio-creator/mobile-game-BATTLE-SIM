@@ -5,7 +5,7 @@ namespace BattleSim.Core
     /// <summary>What a face says: the mouth on its bone `mouth` (made open in the model, shut to nothing here while he is calm; the calm mouth is drawn on the face), or the lower half of a muzzle on its bone `jaw`.</summary>
     public sealed partial class FighterMotion
     {
-        Pose mouth, jaw, smile, beard; double swing, swingV, sideways, sidewaysV, yawn, cry = -1, ran, talk; bool loud; int heard = -1;
+        Pose mouth, jaw, smile, beard; double swing, swingV, sideways, sidewaysV, yawn, cry = -1, ran, talk; bool loud; int heard = -1, tusked; double grit;
         /// <summary>How far his mouth is open, 0 to 1.</summary>
         public float Gape { get; private set; }
 
@@ -26,7 +26,10 @@ namespace BattleSim.Core
             else if (m > .6) { ran += dt; if (ran > cry && ran < cry + 1.3) { to = .8 + .2 * Sin(talk * 17); wide = 1.05; } } // a war cry, once
             if (k == "hound" && !dead && (f == null || f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0) && to < .3) { to = Sin(talk * .55) > -.2 || m > .3 ? .34 + .2 * Sin(talk * 13) : .02; rate = 24; } // he pants with his tongue out
             yawn = 0; Gape = (float)To(Gape, Clamp(to), dt, rate);
-            jaw.RX += .62f * Gape; smile.SY *= 1 + .75f * Gape; smile.SX *= (float)(1 + .1 * Gape * (wide > 1 ? 1 : -1));
+            if (tusked == 0) tusked = jaw != none && mouth != none && (k == "brute" || k == "shaman" || k == "axer" || k == "heaver" || k == "duelist") ? 1 : -1;
+            if (tusked > 0) { double set = dead || f != null && (f.IceT > 0 || f.StoneT > 0 || f.SleepT > 0) ? 0 : 1 - Clamp(Gape * 3); grit = To(grit, set * Math.Max(guard, wind), dt, 6); jaw.RX += (float)(.24 * Gape - .07 * grit + .035 * set * (1 - grit) * Math.Max(0, Sin(talk * 3.1)) * Clamp(Sin(talk * .6) * 3)); jaw.Z += (float)(.022 * grit); jaw.X += (float)(.006 * set * (1 - grit) * Sin(talk * 3.1) * Clamp(Sin(talk * .6) * 3)); } // he chews as he waits, and sets his jaw before a fight
+            else jaw.RX += .62f * Gape;
+            smile.SY *= 1 + .75f * Gape; smile.SX *= (float)(1 + .1 * Gape * (wide > 1 ? 1 : -1));
             if (beard != none) Beard(f, dt);
             head.RX -= .1f * Math.Max(0, Gape - .4f); // the chin goes up with a shout
             if (Gape < .05f) { mouth.SX = mouth.SY = mouth.SZ = .001f; return; }
