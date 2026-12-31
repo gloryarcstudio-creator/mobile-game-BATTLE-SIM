@@ -46,6 +46,22 @@ namespace BattleSim.Core
         readonly List<(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt)> fans = new List<(double, double, double, double, double, double, int, double, bool)>();
         /// <summary>A sector of the ground glows (or lies burnt) in this frame, soft at its rims: to be said anew for each. a: its middle, span: to either side.</summary>
         public void Fan(double x, double z, double a, double r0, double r1, double span, int rgb, double thick, bool burnt = false) { if (fans.Count < 8) fans.Add((x, z, a, r0, r1, span, rgb, thick, burnt)); }
+        const int MostGlares = 40; readonly List<(double x, double z, double r, int rgb, double thick)> glares = new List<(double, double, double, int, double)>();
+        /// <summary>A fire or a flash near the ground throws its light on it in this frame, soft and strongest in the middle: to be said anew for each.</summary>
+        public void Shine(double x, double z, double r, int rgb, double thick) { if (glares.Count < MostGlares && r > .1 && thick > .02) glares.Add((x, z, r, rgb, Math.Min(1, thick))); }
+        /// <summary>The same for a flash that goes out by itself.</summary>
+        public void Glare(double x, double z, double r, double life, int from, int to) => Put(Form.Glare, x, .05, z, 0, 0, 0, life, r * .7, r, from, to);
+        static readonly double[] reach = { 0, .22, .48, .75, 1 }, light = { 1, .8, .42, .13, 0 };
+        void Glares()
+        {
+            const int n = 18; var s = Mist; double y = Floor + .031;
+            foreach (var g in glares)
+            {
+                int m = reach.Length, at = s.Count; for (int i = 0; i < n; i++) { double c = Math.Cos(i * 2 * Math.PI / n), e = Math.Sin(i * 2 * Math.PI / n); for (int j = 0; j < m; j++) s.Vertex(g.x + c * g.r * reach[j], y, g.z + e * g.r * reach[j], 0, 1, 0, g.rgb, light[j] * g.thick, 8); }
+                for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j, b = at + (i + 1) % n * m + j; if (j > 0) s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
+            }
+            glares.Clear();
+        }
         readonly List<(double x, double z, double r, double w, int rgb, double thick, int beats, double turn)> glows = new List<(double, double, double, double, int, double, int, double)>();
         readonly List<(double x0, double z0, double x1, double z1, double w, int rgb, double thick)> rays = new List<(double, double, double, double, double, int, double)>();
         /// <summary>A ring of soft light on the ground in this frame, w wide, with a faint veil inside it; beats: so many bright spots run round it. To be said anew for each frame, as Ray.</summary>

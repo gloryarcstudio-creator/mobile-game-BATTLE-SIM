@@ -69,15 +69,17 @@ namespace BattleSim.Tests
         [Test]
         public void DustIsSoftAndLaidFarFirst()
         {
-            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 3, new[] { "bomber", "bomber", "hammer", "catapult" }, new[] { "troll", "heaver", "axer", "axer" }); var fx = new Effects(); int puffs = 0, stains = 0; // no one here whose rage or roar runs out as a ring of light
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = Fight(data, 3, new[] { "bomber", "bomber", "hammer", "catapult" }, new[] { "troll", "heaver", "axer", "axer" }); var fx = new Effects(); int puffs = 0, stains = 0, flashes = 0; // no one here whose rage or roar runs out as a ring of light
             for (int i = 0; i < 60 * 8 && !(b.Over && b.Time > .1); i++)
             {
                 b.Tick(); fx.Step(b, Battle.Step); fx.Draw(3, 9, 16); var m = fx.Mist; Assert.That(fx.Shape.Kind.All(k => k < 7)); Assert.That(m.Kind.All(k => k >= 7 && k <= 9)); if (m.Count == 0) continue;
                 int first = m.Kind.FindIndex(k => k != 8); if (first < 0) first = m.Count; Assert.That(m.Kind.LastIndexOf(8), Is.LessThan(first), "stains lie under the puffs"); stains += first; puffs += m.Count - first;
-                for (int k = 0; k < first; k += 61) for (int e = k + 41; e < k + 61; e++) Assert.That(m.Colour[e * 4 + 3], Is.Zero);
+                int lit = 0; while (lit < first && m.Colour[lit * 4] < 255) lit += 61; // after the stains comes the light the flashes throw on the ground, five places to a ray, the last one without any
+                for (int k = 0; k < lit; k += 61) for (int e = k + 41; e < k + 61; e++) Assert.That(m.Colour[e * 4 + 3], Is.Zero);
+                for (int k = lit; k < first; k += 5) { Assert.That(m.Colour[(k + 4) * 4 + 3], Is.Zero); Assert.That(m.Colour[k * 4 + 3], Is.GreaterThanOrEqualTo(m.Colour[(k + 2) * 4 + 3])); } flashes += first > lit ? 1 : 0;
                 Assert.That(Enumerable.Range(0, m.Count).All(v => Math.Abs(m.Normal[v * 3] * m.Normal[v * 3] + m.Normal[v * 3 + 1] * m.Normal[v * 3 + 1] + m.Normal[v * 3 + 2] * m.Normal[v * 3 + 2] - 1) < .01));
             }
-            Assert.That(puffs, Is.GreaterThan(2000)); Assert.That(stains, Is.GreaterThan(500));
+            Assert.That(puffs, Is.GreaterThan(2000)); Assert.That(stains, Is.GreaterThan(500)); Assert.That(flashes, Is.GreaterThan(5), "bombs light up the ground");
         }
 
         /// <summary>The whirlwinds of the windy field turn before the battle too; each stands where it throws people about, grows wider upwards, and is gone when nobody says it is there.</summary>

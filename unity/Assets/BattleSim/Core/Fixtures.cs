@@ -415,7 +415,7 @@ namespace BattleSim.Core
         /// <summary>A fire: one tongue in the middle, smaller ones licking up round it, each bright at the foot and darker towards the tip.</summary>
         void Flame(double x, double y, double z, double size, int outer, int inner)
         {
-            int id = (int)(x * 13 + z * 7); Tongue(x, y, z, .62 * size, 1.75 * size * (1 + .1 * Math.Sin(now * 9 + id)), outer, inner, id);
+            int id = (int)(x * 13 + z * 7); if (y < 3) Fx?.Shine(x, z, (2.3 + .14 * Math.Sin(now * 11 + id) + .1 * Math.Sin(now * 17 + id * 2)) * (.6 + size) + y * .6, Look.Mix(inner, outer, .3), (.85 + .08 * Math.Sin(now * 13 + id)) * (1 - y / 6)); Tongue(x, y, z, .62 * size, 1.75 * size * (1 + .1 * Math.Sin(now * 9 + id)), outer, inner, id);
             for (int i = 0; i < 4; i++) { double a = i * Tau / 4 + .5 + id, u = Frac(now * 1.5 + i * .29), r = .4 * size; Tongue(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r, .34 * size * (1.1 - u * .5), size * (.5 + .6 * u), outer, inner, id + i * 2 + 1); }
         }
         void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id) => Sketch.Tongue(Air, now, x, y, z, r, h, outer, inner, id);
@@ -585,7 +585,7 @@ namespace BattleSim.Core
                     moves.Add((b, t) =>
                     {
                         gun.At(x, .14, z); if (b == null) { gun.Yaw = -rest; hoop.Tint = 0xb0aca4; was = -9; return; } var c = b.Cannons.ElementAt(n); hoop.Tint = c.own < 0 ? 0xb0aca4 : Side(c.own); double cos = Math.Cos(c.aim), sin = Math.Sin(c.aim), k = Math.Max(0, 1 - (t - c.fired) / .35), d = Math.IEEERemainder(-c.aim - gun.Yaw, Tau); gun.Yaw += d * Math.Min(1, dt * 10); gun.X -= cos * k * .4; gun.Z -= sin * k * .4;
-                        if (c.fired > was && c.fired > 0) { double mx = x + cos * 1.8, mz = z + sin * 1.8; Fx?.Spark(mx, 1.6, mz, .9, 0xfff6c0, 0xffb040); for (int j = 0; j < 9; j++) Fx?.Smoke(mx, 1.6, mz, cos * (1 + H(j) * 3) + (H(j, 1) - .5), .4 + H(j, 2), sin * (1 + H(j) * 3) + (H(j, 3) - .5), .7 + H(j, 4) * .5, .2, .5, 0xffffff, 0xcfcac2, -.5, 2.5); Fx?.Shock(.25); } was = c.fired;
+                        if (c.fired > was && c.fired > 0) { double mx = x + cos * 1.8, mz = z + sin * 1.8; Fx?.Glare(mx + cos, mz + sin, 3.4, .3, 0xffe08a, 0xff8a30); Fx?.Spark(mx, 1.6, mz, .9, 0xfff6c0, 0xffb040); for (int j = 0; j < 9; j++) Fx?.Smoke(mx, 1.6, mz, cos * (1 + H(j) * 3) + (H(j, 1) - .5), .4 + H(j, 2), sin * (1 + H(j) * 3) + (H(j, 3) - .5), .7 + H(j, 4) * .5, .2, .5, 0xffffff, 0xcfcac2, -.5, 2.5); Fx?.Shock(.25); } was = c.fired;
                     });
                 }
             if (f.Cannon)
@@ -702,7 +702,7 @@ namespace BattleSim.Core
                 {
                     for (int k = 0; k < 260; k++) { double sp = 1.5 + .5 * H(k, 2), u = Frac(now * sp + H(k)), n = Math.Floor(now * sp + H(k)) % 997, x = -24 + 48 * H((int)n, k), z = -24 + 48 * H((int)n, k + 300), y = 13 * (1 - u); if (y < .7) { if (k % 4 == 0) Arc(Air, x, .05, z, .2, .27, 0, Tau, 9, 0xdfe8f4); continue; } Streak(x + u * 2.8, y, z, .22, -1, 0, .55, .022, 0xc9d8ec); }
                     if (b == null) return; var next = b.LightningNext; if (next != null && !next.Dead) { double r = next.R + .45, q = now * 9; Arc(Air, next.X, .07, next.Z, r, r + .13, 0, Tau, 26, 0xffe066, 2); for (int k = 0; k < 3; k++) { double a = q + k * 2.1; Bolt(next.X + Math.Cos(a) * r, .3, next.Z + Math.Sin(a) * r, next.X + Math.Cos(a + 1) * r * .7, Fighter.HeadH(next) * 1.1, next.Z + Math.Sin(a + 1) * r * .7, 4, .25, .03, (int)(now * 18) + k); } }
-                    var (hit, at) = b.LightningLast; double e = t - at; if (hit == null || e < 0 || e > .34) return; double top = hit.Y + Fighter.HeadH(hit); int seed = (int)(at * 100); Bolt(hit.X + 2.2, top + 17, hit.Z - 4, hit.X, top, hit.Z, 10, 1.3, .17 * (1 - e / .34) + .03, seed); Bolt(hit.X + 1.4, top + 10, hit.Z - 2.3, hit.X - 3, top + 4, hit.Z - 3.4, 5, .8, .08 * (1 - e / .34) + .02, seed + 3); if (e < dt * 1.5) { Fx?.Spark(hit.X, top, hit.Z, 1.4, 0xffffff, 0xfff0a0); Fx?.Wave(hit.X, .08, hit.Z, .4, hit.R + 1.8, .4, 0xfff6c8, 0xffe066); Fx?.Shock(.45); }
+                    var (hit, at) = b.LightningLast; double e = t - at; if (hit == null || e < 0 || e > .34) return; Fx?.Shine(hit.X, hit.Z, 5, 0xe4f0ff, .95 * (1 - e / .34)); double top = hit.Y + Fighter.HeadH(hit); int seed = (int)(at * 100); Bolt(hit.X + 2.2, top + 17, hit.Z - 4, hit.X, top, hit.Z, 10, 1.3, .17 * (1 - e / .34) + .03, seed); Bolt(hit.X + 1.4, top + 10, hit.Z - 2.3, hit.X - 3, top + 4, hit.Z - 3.4, 5, .8, .08 * (1 - e / .34) + .02, seed + 3); if (e < dt * 1.5) { Fx?.Spark(hit.X, top, hit.Z, 1.4, 0xffffff, 0xfff0a0); Fx?.Wave(hit.X, .08, hit.Z, .4, hit.R + 1.8, .4, 0xfff6c8, 0xffe066); Fx?.Shock(.45); }
                 });
             }
             foreach (var p in f.Poppies) // red poppies as far as the patch goes, on deeper green

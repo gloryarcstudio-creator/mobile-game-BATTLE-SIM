@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon }
+        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
@@ -61,7 +61,8 @@ namespace BattleSim.Core
         internal void Blast(double x, double y, double z, double r, int hot, int cold, bool fire)
         {
             Put(Form.Ring, x, .06, z, 0, 0, 0, .32, r * .3, r * 1.15, Look.Mix(Dust, 0xffffff, .25), Dust);
-            if (fire) { Put(Form.Star, x, y + .5, z, 0, 0, 0, .14, r * .9, r * 1.4, 0xfff2b0, 0xffc040, kind: 2, turn: R(0, 1)); for (int i = 0; i < 9; i++) { double a = R(0, 6.283), v = r * R(.8, 2.1); Tongue(x, y + .2, z, Math.Cos(a) * v, R(1.2, 3.4), Math.Sin(a) * v, R(.28, .55), r * R(.13, .21), r * .09, hot, 0xe0401a, -.6, 3); } }
+            if (fire && y < 2) Glare(x, z, r * 3, .6, 0xffdc8a, 0xff7a2a);
+            if (fire) { Put(Form.Cloud, x, y + r * .3, z, 0, .6, 0, .19, r * .36, r * .68, 0xfffbe2, 0xffa63a, 0, 0, 2, R(0, 6.283)); Put(Form.Star, x, y + .6, z, 0, 0, 0, .12, r * .75, r * 1.1, 0xffffff, 0xffe080, kind: 2, turn: R(0, 1)); for (int i = 0; i < 9; i++) { double a = R(0, 6.283), v = r * R(.8, 2.1); Tongue(x, y + .2, z, Math.Cos(a) * v, R(1.2, 3.4), Math.Sin(a) * v, R(.28, .55), r * R(.13, .21), r * .09, hot, 0xe0401a, -.6, 3); } }
             bool land = y < .5; if (land) { Leave(fire ? Trace.Scorch : Trace.Crater, x, z, r * (fire ? .68 : .52), fire ? 7 : 6, R(0, 6.283)); Clods(x, z, fire ? 6 : 10, r, .1 + .035 * r, Look.Mix(Dust, 0x5a4028, fire ? .75 : .6)); }
             int smoke = Look.Mix(cold, 0x8a7458, fire ? .1 : .22); if (fire) Billow(x, y, z, 6, r * .95, Look.Mix(hot, 0xffe890, .35), Look.Mix(cold, 0x4a403c, .8), .9, .75, 2); else Billow(x, y, z, 6, r, smoke, Look.Mix(cold, 0xffffff, .25), .7, .9); if (fire) Billow(x, y + r * .35, z, 3, r * .75, 0x6a605a, 0xb0a8a0, 2.6, 1.35); // the smoke climbs, the dust rolls out
             jolt = Math.Max(jolt, Math.Min(1, .25 + r * .14));
@@ -200,7 +201,7 @@ namespace BattleSim.Core
                     break;
                 }
                 case "shot": case "bolt": case "boulder":
-                    if (f.Def.Kind == "shot") Put(Form.Star, fx + sin * .4, f.Y + .95, fz + cos * .4, 0, 0, 0, .1, .5, .75, 0xfff6c0, 0xffb040, kind: 2, turn: R(0, 1));
+                    if (f.Def.Kind == "shot") { if (f.Y < 1) Glare(fx + sin, fz + cos, 1.7, .16, 0xffe08a, 0xffb040); Put(Form.Star, fx + sin * .4, f.Y + .95, fz + cos * .4, 0, 0, 0, .1, .5, .75, 0xfff6c0, 0xffb040, kind: 2, turn: R(0, 1)); }
                     for (int i = 0; i < 4; i++) Put(Form.Cloud, fx + sin * .4, f.Y + .95, fz + cos * .4, sin * R(.6, 2.4) + R(-.4, .4), R(.2, .8), cos * R(.6, 2.4) + R(-.4, .4), R(.5, .9), .1, R(.22, .34), 0xe8e4dc, 0xffffff, -.5, 2.6, 0, R(0, 6.283)); break;
             }
         }
@@ -227,7 +228,7 @@ namespace BattleSim.Core
         /// <summary>Puts them all into Shape, stars and crosses turned to the eye.</summary>
         public void Draw(double ex, double ey, double ez)
         {
-            var s = Shape; s.Clear(); Mist.Clear(); puffs.Clear(); int fine = 0; Traces(s);
+            var s = Shape; s.Clear(); Mist.Clear(); puffs.Clear(); int fine = 0; Traces(s); // light thrown on the ground comes after what lies there
             foreach (var q in bits)
             {
                 if (q.Age < 0) continue; double k = q.Age / q.Life, ease = 1 - (1 - k) * (1 - k), size = q.S0 + (q.S1 - q.S0) * ease; int col = Look.Mix(q.C0, q.C1, k);
@@ -245,6 +246,7 @@ namespace BattleSim.Core
                         }
                     case Form.Thrust: { double t = Math.Min(1, .7 + k * 1.6), back = Math.Max(0, k * 1.5 - .5), a = q.S0 * back, b = q.S0 * t, sx = Math.Sin(q.Turn), sz = Math.Cos(q.Turn), h = (b - a) * .5; if (h > .02) for (int i = -1; i <= 1; i++) { double o = i * q.S1 * 2.6, c = i == 0 ? 1 : .7; Dart(s, q.X + sx * (a + h * (i == 0 ? 1 : .8)) + sz * o, q.Y - i * i * .05, q.Z + sz * (a + h * (i == 0 ? 1 : .8)) - sx * o, sx, 0, sz, h * c, q.S1 * c * (1 - k * .6), col, q.Kind); } break; }
                     case Form.Ribbon: Ribbons(s, q, k, col); break;
+                    case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
                     case Form.Chip: { double l = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, w = size * Math.Min(1, (1 - k) * 2.2); Dart(s, q.X, q.Y, q.Z, q.VX / l, q.VY / l, q.VZ / l, w * (q.Kind == 2 ? 1.9 : 1), w * (q.Kind == 2 ? .32 : .6), col, q.Kind); break; }
@@ -260,7 +262,7 @@ namespace BattleSim.Core
                         }
                 }
             }
-            Whirls(ex, ey, ez); Mists();
+            Glares(); Whirls(ex, ey, ez); Mists();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
@@ -304,7 +306,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
