@@ -1092,7 +1092,7 @@ namespace BattleSim.Tests
             foreach (var k in data.Order)
             {
                 var m = models[k]; if (m.Find("legL") < 0 || data.Unit(k).Has("fly") || new[] { "ghost", "genie", "siren", "boa" }.Contains(k)) continue;
-                var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("leg") || n.StartsWith("knee") || k == "bear" && n.StartsWith("wrist") /* he runs on all fours */; }).ToArray();
+                var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("leg") || n.StartsWith("knee") || new[] { "bear", "wolverine", "skunk", "were" }.Contains(k) && n.StartsWith("wrist") /* they run on all fours */; }).ToArray();
                 double Low(FighterMotion mo) { var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); double low = 9; foreach (int i in feet) { double y = 0, w = fine.Share[i]; for (int e = 0; e < 2; e++) { var q = at[e == 0 ? fine.Bone0[i] : fine.Bone1[i]]; y += (e == 0 ? w : 1 - w) * (q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]); } low = Math.Min(low, y); } return low; }
                 var still = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; double a = 0; for (int i = 0; i < 240; i++) { still.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(still); if (Math.Abs(l) > Math.Abs(a)) a = l; } }
                 var posted = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race, Ordered = true }; for (int i = 0; i < 90; i++) { posted.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(posted); if (l < -.03 || l > .06) { bad.Add($"{k}: {l:0.00} on guard"); break; } } } // «Стоять»
@@ -1100,24 +1100,27 @@ namespace BattleSim.Tests
                 {
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double hi = -9, lo = 9;
                 for (int i = 0; i < 140; i++) { b.Tick(); if (hurt) f.Hp = f.MaxHp * .14; mo.Step(f, Battle.Step); if (f.StoneT > 0 || f.Dead) break; if (i > 30 && i % 2 == 0 && f.Y < .01) { double l = Low(mo); hi = Math.Max(hi, l); lo = Math.Min(lo, l); } }
-                if (a < -.03 || a > .12 /* he may hop on his toes while he waits */ || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk{(hurt ? ", hurt" : "")}");
+                if (a < -.03 || a > .12 /* he may hop on his toes while he waits */ || lo < -.03 || hi > (k == "were" && hurt ? .2 : .1) /* hurt, he turns into a wolf and goes in great leaps */) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk{(hurt ? ", hurt" : "")}");
                 }
             }
             Assert.That(bad, Is.Empty);
         }
 
-        /// <summary>The bear runs on all fours, his back level, paws and hind feet on the ground in turn, and rears up before the foe.</summary>
-        [Test]
-        public void TheBearRunsOnAllFours()
+        /// <summary>Bear, wolverine, skunk and the turned werewolf run on all fours, the back level, paws and hind feet on the ground in turn, and rear up before the foe; the hunter who has not turned runs like a man.</summary>
+        [TestCase("bear")]
+        [TestCase("wolverine")]
+        [TestCase("skunk")]
+        [TestCase("were")]
+        public void BeastFolkRunOnAllFours(string who)
         {
-            var m = models["bear"]; var b = new Battle(data, 5); b.Add(new Placement("bear", 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == "bear"); var mo = new FighterMotion(m, "bear", 3);
+            var m = models[who]; var b = new Battle(data, 5); b.Add(new Placement(who, 0, 0, 14)); b.Add(new Placement(who == "were" ? "archer" : "brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == who); var mo = new FighterMotion(m, who, 3); bool man = who != "were";
             int body = m.Find("body"), paw = m.Find("wristL"), foot = m.Find("kneeL"), head = m.Find("headB"); int fore = 0, hind = 0, down = 0; double most = 0, up = 9; bool struck = false;
             for (int i = 0; i < 900 && !f.Dead && !struck; i++)
             {
-                b.Tick(); mo.Step(f, Battle.Step); if (mo.Fours > .99) { down++; most = Math.Max(most, mo.Bones[body].RX); var at = Places(m, mo); if (at[paw][7] < .15) fore++; if (at[foot][7] < .37) hind++; Assert.That(at[head][7], Is.InRange(.3, 1.3)); }
+                b.Tick(); mo.Step(f, Battle.Step); if (!f.Shifted && who == "were") { man = mo.Fours < .01; if (!man) break; continue; } if (mo.Fours > .95) { down++; most = Math.Max(most, mo.Bones[body].RX); var at = Places(m, mo); if (at[paw][7] < .15) fore++; if (at[foot][7] < .37) hind++; Assert.That(at[head][7], Is.InRange(.3, 1.3)); }
                 if (f.Attacking > 0) { struck = true; up = mo.Fours; }
             }
-            Assert.That(down, Is.GreaterThan(60)); Assert.That(most, Is.InRange(1.3, 1.8)); Assert.That(fore, Is.GreaterThan(down / 5)); Assert.That(hind, Is.GreaterThan(down / 5)); Assert.That(struck); Assert.That(up, Is.LessThan(.35));
+            Assert.That(man); Assert.That(down, Is.GreaterThan(who == "were" ? 15 : 60)); Assert.That(most, Is.InRange(1.3, 1.8)); Assert.That(fore, Is.GreaterThan(down / 5)); Assert.That(hind, Is.GreaterThan(down / 5)); Assert.That(struck); Assert.That(up, Is.LessThan(.35));
         }
 
         /// <summary>Struck down, the cicada leaps out of her skin: the empty one stays where she stood, her wings fill out in under a second, and in time the skin is gone.</summary>
