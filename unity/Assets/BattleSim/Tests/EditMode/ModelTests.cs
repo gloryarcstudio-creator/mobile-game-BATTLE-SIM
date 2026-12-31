@@ -527,6 +527,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The fairy people's wings open and close while they stand, flutter on the run and hang when they fall; ears are on bones of their own, long hair swings.</summary>
+        [Test]
+        public void FairyWingsFlutter()
+        {
+            foreach (var k in new[] { "enchant", "shrinker", "gatekeeper", "whisper" })
+            {
+                var m = models[k]; int l = m.Find("hook"), r = m.Find("maul"); Assert.That(l > 0 && r > 0 && m.Find("earL") > 0 && m.Find("earR") > 0 && m.Find("hair0") > 0, Is.True, k);
+                var calm = new FighterMotion(m, k, 3); double lo = 9, hi = -9; for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); double q = calm.Bones[r].RY; lo = Math.Min(lo, q); hi = Math.Max(hi, q); Assert.That(calm.Bones[l].RY, Is.EqualTo(-q).Within(1e-4), k); }
+                var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double was = 0, step = 0, way = 0; int n = 0;
+                for (int i = 0; i < 600 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[r].RY; if (i > 0) { way += Math.Abs(q - was); step = Math.Max(step, Math.Abs(q - was)); n++; } was = q; }
+                TestContext.WriteLine($"{k}: calm {lo:0.00} to {hi:0.00}, {way / n * 60:0.0} a second in battle, {step:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.35, .6), k); Assert.That(way / n * 60, Is.GreaterThan(.6), k); Assert.That(step, Is.LessThan(.2), k);
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[r].RY, Is.InRange(.95, 1.15), k);
+            }
+        }
+
         /// <summary>Orcs chew as they wait and set their jaws before a fight; their ears listen; plaits and locks swing on springs, those of the sharper and the ice witch, the brawler's scarf, the healer's plait and kerchiefs too.</summary>
         [Test]
         public void OrcsSetTheirJawsAndPlaitsSwing()
