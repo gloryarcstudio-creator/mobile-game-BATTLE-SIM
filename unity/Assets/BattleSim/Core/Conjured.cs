@@ -8,7 +8,7 @@ namespace BattleSim.Core
     /// burning ground, beds of flowers, walls of ice, lightning, a kraken's tentacles, a charmed one's heart. It only reads the battle and draws everything
     /// anew each frame into two shapes. The pieces come from tools/unity/export-fixtures.js (those whose names begin with x).
     /// </summary>
-    public sealed class Conjured
+    public sealed partial class Conjured
     {
         /// <summary>Solid things (they cast shadows), and what glows or lies flat (it does not).</summary>
         public readonly Shape Solid = new Shape(), Light = new Shape();
@@ -18,13 +18,13 @@ namespace BattleSim.Core
         public Conjured(PropData pieces) { kit = pieces.All; }
         /// <summary>Takes what is soft: spores that hang in the air.</summary>
         public Effects Fx;
-        public void Clear() { Solid.Clear(); Light.Clear(); b = null; }
+        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); b = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
-            Solid.Clear(); Light.Clear(); b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ;
-            Flying(); Ground(); Sky(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
+            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ;
+            Flying(); Ground(); Sky(); Holding(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
         /* ---- helpers ---- */
@@ -246,7 +246,6 @@ namespace BattleSim.Core
             if (u.LagT > 0) { double r = u.R + .45; for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); } double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow
             if (u.Rooted) Put("xroots", x, u.Y, z, own, 0, 0, u.R + .55);
             if (u.Net > 0) Net(u, Clamp(u.Net / .5));
-            if (u.RootT > 0 && !(u.GrabT > 0) && u.BcBy == null && !u.Def.Has("fly")) Sketch.Hoop(Light, x, u.Y + .08, z, u.R + .12, .05, 0x6f8f3a, 14, 0); // held where he stands
         }
         /// <summary>The ropes of a net over a tangled fighter.</summary>
         void Net(Fighter u, double k)

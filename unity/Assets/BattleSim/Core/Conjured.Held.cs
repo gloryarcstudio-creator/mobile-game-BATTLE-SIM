@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+
+namespace BattleSim.Core
+{
+    /// <summary>What holds a fighter where he stands: crystals of ice round one who is frozen, roots that climb the legs of one who is rooted, a trap shut on his shins. All of it grows out of the ground and goes back into it.</summary>
+    public sealed partial class Conjured
+    {
+        sealed class Grip { public double Ice, Roots, Trap; public bool Snared; }
+        readonly Dictionary<Fighter, Grip> grips = new Dictionary<Fighter, Grip>(); double last = double.NaN, tick;
+
+        void Holding()
+        {
+            tick = double.IsNaN(last) ? 0 : Math.Max(0, Math.Min(.1, now - last)); last = now;
+            foreach (var u in b.Fighters)
+            {
+                bool gone = u.Dead || u.Removed || u.Under || u.Inside != null || u.Hidden || u.FrogT > 0; if (gone) { grips.Remove(u); continue; }
+                bool ice = u.IceT > 0, held = u.RootT > 0 && !(u.GrabT > 0) && u.BcBy == null && !u.Def.Has("fly");
+                if (!grips.TryGetValue(u, out var g)) { if (!ice && !held) continue; grips[u] = g = new Grip(); }
+                if (held) g.Snared = b.Time < u.SnaredTill; bool bare = u.Y > .3; // thrown into the air he leaves it behind
+                g.Ice = Go(g.Ice, ice, 6, 14); g.Roots = Go(g.Roots, held && !g.Snared && !bare, 3.6, 4); g.Trap = Go(g.Trap, held && g.Snared && !bare, 14, 5);
+                if (g.Ice <= 0 && g.Roots <= 0 && g.Trap <= 0) { grips.Remove(u); continue; }
+                if (g.Ice > 0) Frozen(u, Soft(g.Ice)); if (g.Roots > 0) Rooted(u, Soft(g.Roots)); if (g.Trap > 0) Trapped(u, Soft(g.Trap));
+            }
+        }
+        double Go(double k, bool on, double rise, double fall) => Clamp(k + tick * (on ? rise : -fall));
+        static double Soft(double k) => k * k * (3 - 2 * k);
+
+        /// <summary>One crystal: five flat sides and a slanted tip, from (x, y, z) along (dx, dy, dz).</summary>
+        void Crystal(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb, double turn)
+        {
+            double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; dx /= l; dy /= l; dz /= l; double rx = dy, ry = -dx, rz = 0, q = Math.Sqrt(rx * rx + ry * ry); if (q < 1e-3) { rx = 1; ry = 0; q = 1; } rx /= q; ry /= q; double ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx; const int n = 5;
+            (double x, double y, double z) At(int i, double up, double r) { double a = turn + i * Tau / n, c = Math.Cos(a) * r, s = Math.Sin(a) * r; return (x + dx * up + rx * c + ux * s, y + dy * up + ry * c + uy * s, z + dz * up + rz * c + uz * s); }
+            void Face((double x, double y, double z) p, (double x, double y, double z) a, (double x, double y, double z) c, int col, double shade)
+            {
+                double ax = a.x - p.x, ay = a.y - p.y, az = a.z - p.z, bx = c.x - p.x, by = c.y - p.y, bz = c.z - p.z, nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, m = Math.Sqrt(nx * nx + ny * ny + nz * nz) + 1e-12; nx /= m; ny /= m; nz /= m;
+                double mx = (p.x + a.x + c.x) / 3 - x, my = (p.y + a.y + c.y) / 3 - y, mz = (p.z + a.z + c.z) / 3 - z, d = mx * dx + my * dy + mz * dz; bool turned = nx * (mx - d * dx) + ny * (my - d * dy) + nz * (mz - d * dz) < 0; if (turned) { nx = -nx; ny = -ny; nz = -nz; }
+                int i = Solid.Vertex(p.x, p.y, p.z, nx, ny, nz, col, shade, 6), j = Solid.Vertex(a.x, a.y, a.z, nx, ny, nz, col, 1, 6), k = Solid.Vertex(c.x, c.y, c.z, nx, ny, nz, col, 1, 6); if (turned) Solid.Tri(i, k, j); else Solid.Tri(i, j, k);
+            }
+            var tip = (x + dx * len + rx * w * .35, y + dy * len + ry * w * .35, z + dz * len + rz * w * .35); double cut = len * .68;
+            for (int i = 0; i < n; i++) { var a = At(i, 0, w * .8); var c = At(i + 1, 0, w * .8); var e = At(i, cut, w); var f = At(i + 1, cut, w); Face(a, c, f, rgb, .7); Face(a, f, e, rgb, .7); Face(e, f, tip, Look.Mix(rgb, 0xffffff, .45), 1); }
+        }
+
+        void Frozen(Fighter u, double k)
+        {
+            double r = u.R * .95 + .05, tall = Fighter.HeadH(u), own = Own(u) * 6; int n = u.R > .8 ? 11 : 8; if (u.Y > .3 || u.Def.Has("fly")) return; // no ground to grow from
+            int from = Solid.Count, m = 11; Solid.Vertex(u.X, u.Y + .05, u.Z, 0, 1, 0, 0xb4dcee, 1); // a sheet of ice under him, frayed at the edge
+            for (int i = 0; i < m; i++) { double a = i * Tau / m, q = (r + .16 + .26 * H(i, (int)(own * 50))) * k; Solid.Vertex(u.X + Math.Cos(a) * q, u.Y + .018, u.Z + Math.Sin(a) * q, 0, 1, 0, 0x93c6de, 1); } for (int i = 0; i < m; i++) Solid.Tri(from, from + 1 + (i + 1) % m, from + 1 + i);
+            for (int i = 0; i < n; i++)
+            {
+                double a = own + i * Tau / n + .5 * (H(i, 3) - .5), big = i % 3 == 0 ? 1 : .45 + .35 * H(i, 5), len = tall * (.2 + .22 * big) * k, lean = .28 + .5 * H(i, 7), far = r * (.92 + .16 * H(i, 9));
+                Crystal(u.X + Math.Cos(a) * far, u.Y - .04, u.Z + Math.Sin(a) * far, Math.Cos(a) * lean, 1, Math.Sin(a) * lean, len, (.055 + .055 * big) * (.7 + .3 * tall), i % 2 == 0 ? 0xa9dcf5 : 0xcdeefc, a);
+            }
+        }
+
+        void Rooted(Fighter u, double k)
+        {
+            double r = u.R * .68 + .07, h = Fighter.HeadH(u) * .46 * k, own = Own(u) * 6, thick = .035 + .03 * u.R; const int vines = 4;
+            for (int j = 0; j < vines; j++)
+            {
+                double a0 = own + j * Tau / vines + .4 * H(j, 11), way = j % 2 == 0 ? 1 : -1, top = h * (.7 + .3 * H(j, 13)), round = (1.9 + 1.3 * H(j, 17)) * way; int bark = j % 2 == 0 ? 0x74562e : 0x8a6a3a;
+                (double x, double y, double z) At(double t)
+                {
+                    if (t < .28) { double q = t / .28, far = r + (.42 + .15 * H(j, 19)) * k * (1 - q), a = a0 - .5 * way * (1 - q); return (u.X + Math.Cos(a) * far, u.Y - .05 + .13 * Math.Sin(q * Math.PI) + .06 * q, u.Z + Math.Sin(a) * far); } // out of the earth and over to his foot
+                    double c = (t - .28) / .72, b0 = a0 + round * c, wide = r * (.98 + .08 * Math.Sin(c * 9 + j) - .3 * c * (1 - c * .6)); return (u.X + Math.Cos(b0) * wide, u.Y + .01 + top * Math.Pow(c, .85), u.Z + Math.Sin(b0) * wide);
+                }
+                Sketch.Cord(Solid, At, 13, t => thick * (.9 - .72 * t) * (.35 + .65 * k), bark, 0, 5);
+                for (int i = 0; i < 3; i++) // small leaves along it
+                {
+                    double t = .45 + i * .24, open = Clamp(k * 3 - 1 - i * .5); if (open <= 0) continue; var p = At(Math.Min(1, t)); double ox = p.x - u.X, oz = p.z - u.Z, l = Math.Sqrt(ox * ox + oz * oz) + 1e-9, s = (.075 + .03 * H(i, j)) * open; ox /= l; oz /= l;
+                    Leaf(p.x, p.y, p.z, ox, .75, oz, s, i % 2 == 0 ? 0x6f9f3a : 0x88b84a);
+                }
+            }
+            for (int i = 0; i < 6; i++) { double a = own + i * Tau / 6 + .3, far = r + .3 + .2 * H(i, 23); Effects.Ball(Solid, u.X + Math.Cos(a) * far, u.Y + .01, u.Z + Math.Sin(a) * far, (.05 + .04 * H(i, 29)) * k, 0x7a5c3c, 0); } // earth thrown up
+        }
+        /// <summary>A leaf folded along its middle, growing from (x, y, z) along (dx, dy, dz).</summary>
+        void Leaf(double x, double y, double z, double dx, double dy, double dz, double s, int rgb)
+        {
+            double sx = -dz, sz = dx, l = Math.Sqrt(sx * sx + sz * sz) + 1e-9; sx /= l; sz /= l; int a = Solid.Vertex(x, y, z, 0, 1, 0, rgb, .8), t = Solid.Vertex(x + dx * s * 2.2, y + dy * s * 1.5, z + dz * s * 2.2, 0, 1, 0, Look.Mix(rgb, 0xffffff, .15)), m = Solid.Vertex(x + dx * s, y + dy * s * 1.1 - s * .2, z + dz * s, 0, 1, 0, Look.Times(rgb, .85));
+            int p = Solid.Vertex(x + dx * s + sx * s * .7, y + dy * s * 1.1, z + dz * s + sz * s * .7, sx * -.4, .9, sz * -.4, rgb), q = Solid.Vertex(x + dx * s - sx * s * .7, y + dy * s * 1.1, z + dz * s - sz * s * .7, sx * .4, .9, sz * .4, rgb);
+            Solid.Tri(a, m, p); Solid.Tri(p, m, t); Solid.Tri(a, q, m); Solid.Tri(m, q, t);
+        }
+
+        void Trapped(Fighter u, double k)
+        {
+            double r = u.R * .55 + .1, own = Own(u) * 6, c = Math.Cos(own), s = Math.Sin(own), open = 1.25 * (1 - k) + .12; int iron = 0x8e949e;
+            (double x, double y, double z) To(double px, double py, double pz) => (u.X + px * c + pz * s, u.Y + py, u.Z - px * s + pz * c);
+            Sketch.Hoop(Solid, u.X, u.Y + .03, u.Z, r + .05, .028, 0x6c717a, 16, 1);
+            for (int side = -1; side < 2; side += 2) // two jaws on one hinge, shut round his shins
+            {
+                double up = Math.Cos(open), over = Math.Sin(open) * side; (double x, double y, double z) Jaw(double t) { double a = t * Math.PI, d = Math.Sin(a) * r * .62; return To(Math.Cos(a) * (r + .03), .04 + d * up, d * over + side * .03); }
+                Sketch.Cord(Solid, Jaw, 10, t => .032, iron, 1, 4);
+                for (int i = 0; i < 6; i++) { double t = .16 + i * .136; var p = Jaw(t); double dx = (u.X - p.x), dz = (u.Z - p.z); Effects.Dart(Solid, p.x + dx * .1, p.y + .05, p.z + dz * .1, dx * .5, .8, dz * .5, .075, .024, 0xc4c9d1, 1); }
+            }
+            for (int i = 0; i < 6; i++) { var p = To(r + .14 + i * .1, .03, .04 * Math.Sin(i * 1.9)); Solid.Box(p.x, p.y, p.z, .1, i % 2 == 0 ? .02 : .05, i % 2 == 0 ? .05 : .02, 0x7a8089, own, kind: 1); } // the chain and its peg
+            var e = To(r + .78, .06, 0); Solid.Box(e.x, e.y, e.z, .06, .2, .06, 0x6b4a2c, own, .2);
+        }
+    }
+}

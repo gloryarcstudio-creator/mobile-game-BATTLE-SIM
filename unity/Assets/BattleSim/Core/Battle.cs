@@ -1659,7 +1659,7 @@ namespace BattleSim.Core
                     if (u.Dead || u.Def.Has("fly") || u.Def.Has("ethereal") || u.Under || u.Y > .3 || Sq(u.X - tr.X, u.Z - tr.Z) > (.45 + u.R) * (.45 + u.R)) continue;
                     var d = tr.Src.Def; Cue("clank");
                     u.Hurt(d.Stat("trapDmg") * Rand(.85, 1.15), .01, 0, 0, 0, false, tr.Src);
-                    if (u.Def.Mass < 5) { u.RootT = Math.Max(u.RootT, d.Stat("trapHold")); if (u.Def.Id == "rider") u.LoseRunUp(); }
+                    if (u.Def.Mass < 5) { u.RootT = Math.Max(u.RootT, d.Stat("trapHold")); u.SnaredTill = Time + u.RootT; if (u.Def.Id == "rider") u.LoseRunUp(); }
                     Traps.RemoveAt(i);
                     break;
                 }
@@ -2802,6 +2802,8 @@ namespace BattleSim.Core
         internal double? RvT;
         /// <summary>Asleep (no step, no blow; a blow or a shot wakes him and lands twice as hard); held by roots.</summary>
         public double SleepT, RootT;
+        /// <summary>Till when it is a trap that holds him, not roots (only drawn).</summary>
+        public double SnaredTill = -9;
         /// <summary>Sand folk: a mirage's life left; a whirl turning; a sandworm's captive (and the one he holds); a genie's wish; a dust veil; a sun priest's heat and a faint.</summary>
         public double Life, SpinT, InT, WishT, VeilT, SunT;
         public Fighter Inside, Gulp, Hot;

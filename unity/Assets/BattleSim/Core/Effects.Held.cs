@@ -1,0 +1,43 @@
+using System;
+
+namespace BattleSim.Core
+{
+    /// <summary>What comes off a fighter who burns, freezes, thaws or turns to stone and back.</summary>
+    public sealed partial class Effects
+    {
+        /// <summary>One lick of the fire on him: it starts at his skin, goes along with him, leans back as he runs and leaves smoke and sparks behind.</summary>
+        void Alight(Fighter f, double head, double wide, double vx, double vz)
+        {
+            double a = R(0, 6.283), up = R(0, 1), y = head * (.12 + .8 * up), q = Math.Max(Math.Min(wide, .3 + wide * .4), wide * .95) * (1.05 - .4 * up), size = (.13 + .05 * Math.Min(3, wide)) * R(.75, 1.25), c = Math.Cos(a), s = Math.Sin(a);
+            Tongue(f.X + c * q, f.Y + y, f.Z + s * q, vx * .72 + c * .12, R(.9, 1.6), vz * .72 + s * .12, R(.28, .48), size, size * .35, 0xffd24a, 0xf0401a);
+            double what = R(0, 1); if (what < .15) Smoke(f.X + c * q * .5, f.Y + head * .95, f.Z + s * q * .5, vx * .35, R(.9, 1.4), vz * .35, R(.6, 1), .1, R(.2, .32), 0x6e665f, 0xa79f98, -.4, 1.2);
+            else if (what < .3) Put(Form.Chip, f.X + c * q, f.Y + y, f.Z + s * q, vx * .5 + c * R(.3, .9), R(1.4, 2.6), vz * .5 + s * R(.3, .9), R(.4, .8), .035, .01, 0xffe27a, 0xff6a1a, -.6, 1.4, 2); // a spark
+        }
+
+        void Held(Fighter f, Seen s, double dt, double head, double wide, bool here)
+        {
+            bool ice = f.IceT > 0, stone = f.StoneT > 0; double size = .8 + .35 * Math.Min(2.5, wide);
+            if (here && ice != s.Ice)
+            {
+                if (ice) { for (int i = 0; i < 6; i++) { double a = i * 1.05 + R(0, .5); Smoke(f.X + Math.Cos(a) * wide * .6, f.Y + head * R(.1, .8), f.Z + Math.Sin(a) * wide * .6, Math.Cos(a) * .7, R(-.2, .3), Math.Sin(a) * .7, R(.45, .8), .12 * size, .34 * size, 0xf2fbff, 0xd4ecf8, 0, 2.4); } }
+                else { Burst(f, head, wide, 16, .13 * size, 0xc4ebfb, 0xeefaff, 6); for (int i = 0; i < 4; i++) { double a = i * 1.57 + R(0, 1); Smoke(f.X + Math.Cos(a) * wide * .5, f.Y + head * R(.1, .6), f.Z + Math.Sin(a) * wide * .5, Math.Cos(a) * .9, R(.1, .5), Math.Sin(a) * .9, R(.4, .7), .1 * size, .3 * size, 0xf4fbff, 0xdceff8, 0, 2.4); } }
+            }
+            if (here && stone != s.Stone)
+            {
+                Puff(f.X, f.Y + .1, f.Z, stone ? 5 : 8, 1.1 + wide, .13 * size, 0xa9abb2);
+                if (!stone) Burst(f, head, wide, 14, .12 * size, 0x9da0a8, 0xb9bbc2, 0);
+            }
+            s.Ice = ice; s.Stone = stone; if (!here || f.Dead) return;
+            if ((ice || f.FrostT > 0) && (s.Cold -= dt) <= 0) // cold comes off him: a breath of mist that sinks, now and then a flake
+            {
+                s.Cold = ice ? .16 : .22; double a = R(0, 6.283), q = wide * R(.5, 1); Smoke(f.X + Math.Cos(a) * q, f.Y + head * R(.1, .5), f.Z + Math.Sin(a) * q, Math.Cos(a) * .15, -R(.35, .6), Math.Sin(a) * .15, R(.45, .7), .03, R(.07, .12) * size, 0xf2faff, 0xd8ecf8, 0, .6);
+                if (R(0, 1) < .5) Put(Form.Star, f.X + Math.Cos(a) * q * 1.2, f.Y + head * R(.3, 1), f.Z + Math.Sin(a) * q * 1.2, 0, -.2, 0, .35, .02, .1, 0xffffff, 0xbfe8ff, kind: 2, turn: R(0, 1.5));
+            }
+        }
+        /// <summary>His shell breaks: pieces of it fly from all over him.</summary>
+        void Burst(Fighter f, double head, double wide, int n, double size, int c0, int c1, int kind)
+        {
+            for (int i = 0; i < n; i++) { double a = i * 2.4 + R(0, .6), y = (i + .5) / n, v = R(1.2, 2.8), c = Math.Cos(a), s = Math.Sin(a); Put(Form.Chip, f.X + c * wide * .75, f.Y + .1 + head * .9 * y, f.Z + s * wide * .75, c * v + f.KX * .3, R(.6, 2.8), s * v + f.KZ * .3, R(.4, .75), size * R(.6, 1.3), size * .4, c0, c1, 9, .5, kind); }
+        }
+    }
+}

@@ -49,5 +49,24 @@ namespace BattleSim.Tests
             Assert.That(flown, Is.SubsetOf(known), "something flies that has no look of its own"); Assert.That(flown.Count, Is.GreaterThan(9)); Assert.That(most, Is.LessThan(30000), where);
             draw.Clear(); Assert.That(draw.Solid.Count + draw.Light.Count, Is.Zero);
         }
+
+        /// <summary>Ice, roots and a trap grow round him who is held, each in its own way, and are gone when he is free.</summary>
+        [Test]
+        public void WhatHoldsAFighterGrowsAndGoes()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); var full = new List<int>();
+            foreach (string what in new[] { "ice", "roots", "trap" })
+            {
+                var draw = new Conjured(kit); var b = new Battle(data, 3); b.Add(new Placement("shield", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var f = b.Fighters[0]; int none = 0, first = 0, most = 0, late = 0;
+                for (int i = 0; i < 120; i++)
+                {
+                    if (i == 20) { if (what == "ice") f.IceT = .8; else f.RootT = .8; if (what == "trap") f.SnaredTill = b.Time + .8; }
+                    b.Tick(); draw.Draw(b, 20 + b.Time, 3, 9, 20); int n = draw.Solid.Triangles + draw.Light.Triangles; Sound(draw.Solid, what); if (i == 18) none = n; if (i == 21) first = n; if (i > 40 && i < 60) most = Math.Max(most, n); if (i == 119) late = n;
+                    for (int v = 0; v < draw.Solid.Count && i > 20 && i < 60; v++) { double dx = draw.Solid.Pos[v * 3] - f.X, dz = draw.Solid.Pos[v * 3 + 2] - f.Z; Assert.That(Math.Sqrt(dx * dx + dz * dz), Is.LessThan(1.8), what + " lies far from him"); }
+                }
+                Assert.That(first, Is.GreaterThan(none), what); Assert.That(most, Is.InRange(none + 60, none + 1500), what); Assert.That(late, Is.EqualTo(none), what + ": left behind"); full.Add(most);
+            }
+            Assert.That(full.Distinct().Count(), Is.EqualTo(3));
+        }
     }
 }
