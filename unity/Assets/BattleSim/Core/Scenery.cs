@@ -371,7 +371,7 @@ namespace BattleSim.Core
                 double m = .52, mx = px + ca * lean * .3, mz = pz + sa * lean * .3, my = y + h * m; int half = Shape.Bent(h * m * m / .8, 4);
                 int p = Cover.Vertex(px - dx, y, pz - dz, 0, 1, 0, foot, .85, Shape.Rooted + 4), q = Cover.Vertex(px + dx, y, pz + dz, 0, 1, 0, foot, .85, Shape.Rooted + 4), u = Cover.Vertex(mx - dx * .8, my, mz - dz * .8, 0, 1, 0, mid, .95, half), v = Cover.Vertex(mx + dx * .8, my, mz + dz * .8, 0, 1, 0, mid, .95, half), t = Cover.Vertex(px + ca * lean, y + h, pz + sa * lean, 0, 1, 0, tip, 1, Shape.Bent(h / .8, 4));
                 Cover.Tri(p, q, u); Cover.Tri(q, v, u); Cover.Tri(u, v, t);
-                if (k == tone % n && Dew.TryGetValue(look.Id, out int dew)) // where there is magic in the ground, a drop of light hangs on some blades
+                if (tone % 2 == 0 && k == tone % n && Dew.TryGetValue(look.Id, out int dew)) // where there is magic in the ground, a drop of light hangs on some blades
                 {
                     double X = px + ca * lean, Y = y + h, Z = pz + sa * lean, b = Rnd(.035, .06), bx = dx / w * b, bz = dz / w * b; int bent = Shape.Bent(h / .8, 2), c0 = Cover.Vertex(X, Y - b * 1.3, Z, 0, 1, 0, dew, 1, bent), c1 = Cover.Vertex(X + bx, Y, Z + bz, 0, 1, 0, dew, 1, bent), c2 = Cover.Vertex(X, Y + b * 1.7, Z, 0, 1, 0, 0xffffff, 1, bent), c3 = Cover.Vertex(X - bx, Y, Z - bz, 0, 1, 0, dew, 1, bent); Cover.Tri(c0, c1, c2); Cover.Tri(c0, c2, c3);
                 }
