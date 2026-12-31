@@ -6,6 +6,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene { public GameObject[] GetRootGameObjects() => new GameObject[0]; } public static class SceneManager { public static Scene GetActiveScene() => default; }
+}
 namespace UnityEngine.Rendering
 {
     public enum IndexFormat { UInt16, UInt32 } public enum BlendMode { Zero, One, SrcAlpha = 5, OneMinusSrcAlpha = 10 } public enum RenderQueue { Transparent = 3000 } public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly } public enum LightProbeUsage { Off } public enum ReflectionProbeUsage { Off }
@@ -13,7 +17,7 @@ namespace UnityEngine.Rendering
 namespace UnityEngine
 {
     using UnityEngine.Rendering;
-    public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad } public enum LightType { Spot, Directional, Point } public enum LightShadows { None, Hard, Soft } public enum CameraClearFlags { Skybox = 1, SolidColor = 2 } public enum FindObjectsSortMode { None, InstanceID }
+    public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad } public enum LightType { Spot, Directional, Point } public enum LightShadows { None, Hard, Soft } public enum CameraClearFlags { Skybox = 1, SolidColor = 2 }
     public enum SkinQuality { Auto, Bone1, Bone2, Bone4 } public enum TextureFormat { RGBA32 = 4, RGB24 = 3 } public enum FilterMode { Point, Bilinear, Trilinear } public enum TextureWrapMode { Repeat, Clamp } public enum HideFlags { None, DontSave = 52, HideAndDontSave = 61 } public enum ScaleMode { StretchToFill, ScaleAndCrop, ScaleToFit }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight } public enum FontStyle { Normal, Bold, Italic, BoldAndItalic } public enum TextClipping { Overflow, Clip }
     public enum EventType { MouseDown, MouseUp, MouseMove, MouseDrag, KeyDown, KeyUp, ScrollWheel, Repaint, Layout, Used = 12 } public enum TouchPhase { Began, Moved, Stationary, Ended, Canceled }
@@ -73,7 +77,7 @@ namespace UnityEngine
     public class Object
     {
         public string name; public HideFlags hideFlags; internal bool gone; public static void Destroy(Object o) { if (o is object) { o.gone = true; if (o is GameObject g && g.transform.parent != null) g.transform.Leave(); } } public static void Destroy(Object o, float t) => Destroy(o); public static void DestroyImmediate(Object o) => Destroy(o); public static void DontDestroyOnLoad(Object o) { } public static T Instantiate<T>(T o) => o;
-        public static bool operator ==(Object a, Object b) { bool x = a is null || a.gone, y = b is null || b.gone; return x || y ? x == y : ReferenceEquals(a, b); } public static bool operator !=(Object a, Object b) => !(a == b); public static implicit operator bool(Object o) => o != null; public static T[] FindObjectsByType<T>(FindObjectsSortMode m) => new T[0];
+        public static bool operator ==(Object a, Object b) { bool x = a is null || a.gone, y = b is null || b.gone; return x || y ? x == y : ReferenceEquals(a, b); } public static bool operator !=(Object a, Object b) => !(a == b); public static implicit operator bool(Object o) => o != null;
     }
     public class Component : Object { public GameObject gameObject; public Transform transform => gameObject.transform; public T GetComponent<T>() where T : Component => gameObject.GetComponent<T>(); }
     public class Behaviour : Component { public bool enabled = true; } public class MonoBehaviour : Behaviour { public bool useGUILayout = true; } public class Collider : Component { }
@@ -87,7 +91,7 @@ namespace UnityEngine
     public sealed class GameObject : Object
     {
         public readonly Transform transform; public string tag; public bool activeSelf { get; private set; } = true; public int layer; readonly List<Component> parts = new List<Component>(); public GameObject(string name = "") { this.name = name; transform = new Transform { gameObject = this }; } public void SetActive(bool on) { activeSelf = on; }
-        public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this, name = name }; parts.Add(c); if (c is Camera k) Camera.main ??= k; return c; } public T GetComponent<T>() where T : Component => parts.OfType<T>().FirstOrDefault(); public static GameObject CreatePrimitive(PrimitiveType t) { var g = new GameObject(t.ToString()); g.AddComponent<MeshFilter>(); g.AddComponent<MeshRenderer>(); g.AddComponent<Collider>(); return g; }
+        public T[] GetComponentsInChildren<T>() where T : Component => parts.OfType<T>().ToArray(); public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this, name = name }; parts.Add(c); if (c is Camera k) Camera.main ??= k; return c; } public T GetComponent<T>() where T : Component => parts.OfType<T>().FirstOrDefault(); public static GameObject CreatePrimitive(PrimitiveType t) { var g = new GameObject(t.ToString()); g.AddComponent<MeshFilter>(); g.AddComponent<MeshRenderer>(); g.AddComponent<Collider>(); return g; }
     }
     public class Mesh : Object
     {

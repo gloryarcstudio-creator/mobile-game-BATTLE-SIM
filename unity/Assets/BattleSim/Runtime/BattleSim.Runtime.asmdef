@@ -3,6 +3,7 @@
     "rootNamespace": "BattleSim",
     "references": [
         "BattleSim.Core",
+        "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],

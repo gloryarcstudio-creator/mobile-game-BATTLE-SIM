@@ -99,6 +99,9 @@ namespace BattleSim
             shop = Shop.Load(PlayerPrefs.GetString(ShopKey, "")); ads = Ads.Load(PlayerPrefs.GetString(AdsKey, "")); iap = Iap.Load(PlayerPrefs.GetString(IapKey, ""));
             ads.Off = iap.AdsOff; Dress(); shoutsOn = PlayerPrefs.GetString(ShoutsKey, "on") != "off";
             SaveShop();
+#if !ENABLE_LEGACY_INPUT_MANAGER
+            Debug.LogError("BattleSim: кнопки не нажимаются, пока Project Settings → Player → Active Input Handling не равно Both (меню BattleSim → Подготовить проект).");
+#endif
             BuildWorld(); sounds.Begin(Camera.main); sounds.Tune("calm");
             LoadLevel(0); ToMenu();
         }
@@ -379,6 +382,13 @@ namespace BattleSim
             QualitySettings.shadowDistance = far;
         }
 
+        /// <summary>All of a kind that work in the open scene (FindObjectsByType is told in another way from version to version of Unity).</summary>
+        public static IEnumerable<T> InScene<T>() where T : Component
+        {
+            foreach (var top in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (var one in top.GetComponentsInChildren<T>()) yield return one;
+        }
+
         void OnDestroy()
         {
             if (shadowsWere >= 0) FarShadows(shadowsWere);
@@ -411,7 +421,7 @@ namespace BattleSim
             ShowZone();
 
             Light sun = null;
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
+            foreach (var l in InScene<Light>()) if (l.type == LightType.Directional) { sun = l; break; }
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
             this.sun = sun; ShadowsOn = PlayerPrefs.GetString(ShadowsKey, "on") != "off"; sun.intensity = 1; sun.color = Color.white; sun.shadowStrength = 1;
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(.45f, -.8f, -.42f)); // behind the player's left shoulder, on the side the camera walks round to: every face turned to it is lit, shadows fall away

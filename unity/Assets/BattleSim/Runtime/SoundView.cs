@@ -30,7 +30,7 @@ namespace BattleSim
         public void Begin(Camera ear)
         {
             soundOn = PlayerPrefs.GetString(SoundKey, "on") != "off"; musicOn = PlayerPrefs.GetString(MusicKey, "on") != "off";
-            if (UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 0) ear.gameObject.AddComponent<AudioListener>();
+            if (!System.Linq.Enumerable.Any(BattleView.InScene<AudioListener>())) ear.gameObject.AddComponent<AudioListener>();
             home = new GameObject("Sound"); AudioSource Source() { var s = home.AddComponent<AudioSource>(); s.playOnAwake = false; s.spatialBlend = 0; return s; }
             pool = new AudioSource[SoundDesk.Most + 2]; for (int i = 0; i < pool.Length; i++) pool[i] = Source();
             music = Source(); music.loop = true; music.priority = 0;

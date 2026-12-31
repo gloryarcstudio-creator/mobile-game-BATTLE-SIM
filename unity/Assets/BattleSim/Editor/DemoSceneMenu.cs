@@ -12,6 +12,7 @@ namespace BattleSim.EditorTools
         [MenuItem("BattleSim/Играть")]
         static void Open()
         {
+            if (!ProjectSetup.Ready()) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Path) != null) EditorSceneManager.OpenScene(Path);
             else
