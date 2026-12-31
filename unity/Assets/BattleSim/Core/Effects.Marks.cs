@@ -23,7 +23,7 @@ namespace BattleSim.Core
         {
             if (!Battle.OnGround(x, z) || Battle.Map.Wading(x, z)) return;
             if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
-            if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) Meadow?.Burn(x, z, r, .7); else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
+            if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) { Meadow?.Burn(x, z, r, .7); Bury(x, z, r); } else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
             marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
         }
         /// <summary>Lumps of earth or stone thrown up: they fall, bounce and lie a moment.</summary>
@@ -112,7 +112,7 @@ namespace BattleSim.Core
                 double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
                 switch (m.What)
                 {
-                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Stain(m, m.R * 1.12, lie, Look.Times(earth, .5), Look.Times(earth, .8), .9 * k); Rim(s, m, m.R * k, earth); } break;
+                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Pit(m, m.R * (.6 + .4 * grow), lie, earth, k); Rim(s, m, m.R * grow, left, earth); } break;
                     case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
                     case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
                     case Trace.Cracks: Rifts(s, m, m.R * grow, left, lie, Look.Times(Dust, .42)); break;
@@ -152,16 +152,47 @@ namespace BattleSim.Core
                 for (int j = 1; j <= 3; j++) foreach (int side in new[] { -1, 1 }) Needle(m.X + c * len * j * .23, m.Z + e * len * j * .23, a + side * (.85 + .2 * Rough(m.Seed, i * 7 + j)), len * (.4 - .08 * j), r * .028, 0x8fd2f4, 0xf4fcff);
             }
         }
-        /// <summary>The lip of a crater: a low wall of earth, uneven all the way round.</summary>
-        static void Rim(Shape s, Mark m, double r, int col)
+        /// <summary>A hole torn in the ground: it is only painted, but its wall towards the sun lies in shadow and the one across is lit, so it looks deep. Tongues of thrown earth run out from it.</summary>
+        void Pit(Mark m, double r, double y, int earth, double thick)
         {
-            const int n = 18; int at = s.Count;
+            const int n = 20; var s = Mist; int deep = Look.Times(earth, .46), mid = s.Vertex(m.X, y, m.Z, 0, 1, 0, deep, thick, 8), at = s.Count;
+            for (int ring = 0; ring < 4; ring++) for (int i = 0; i < n; i++)
+            {
+                double a = m.Turn + i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), lit = (c - e) * .707, f = (ring == 0 ? .34 : ring == 1 ? .6 : ring == 2 ? .86 : 1.28) + (.03 + .035 * ring) * (2 * Rough(m.Seed, i + ring * 20) - 1);
+                s.Vertex(m.X + c * r * f, y, m.Z + e * r * f, 0, 1, 0, ring == 3 ? Look.Mix(earth, Dust, .5) : Look.Times(earth, ring == 0 ? .54 + .16 * lit : ring == 1 ? .7 + .34 * lit : .86), ring == 3 ? 0 : ring == 2 ? thick * .85 : thick, 8);
+            }
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); for (int k = 0; k < 3 * n; k += n) { s.Tri(at + k + i, at + k + j, at + k + n + i); s.Tri(at + k + j, at + k + n + j, at + k + n + i); } }
+            for (int i = 0; i < 9; i++)
+            {
+                double a = m.Turn + (i + .7 * Rough(m.Seed, i + 90)) * 2 * Math.PI / 9, c = Math.Cos(a), e = Math.Sin(a), far = r * (1.35 + .75 * Rough(m.Seed, i + 100)), w = r * (.07 + .07 * Rough(m.Seed, i + 110)); int v = s.Count;
+                for (int j = 0; j < 3; j++) { double d = j == 0 ? r * .6 : j == 1 ? r : far, h = j == 0 ? w * .7 : w; if (j == 2) { s.Vertex(m.X + c * d, y + .0004, m.Z + e * d, 0, 1, 0, earth, 0, 8); break; } for (int q = -1; q < 2; q++) s.Vertex(m.X + c * d - e * h * q, y + .0004, m.Z + e * d + c * h * q, 0, 1, 0, earth, q == 0 && j == 1 ? thick * .7 : 0, 8); }
+                for (int q = 0; q < 2; q++) { s.Tri(v + q, v + q + 3, v + q + 1); s.Tri(v + q + 3, v + q + 4, v + q + 1); s.Tri(v + q + 3, v + 6, v + q + 4); }
+            }
+        }
+        /// <summary>The lip of a crater: broken lumps of earth, large and small, with gaps between them; at the end they sink away.</summary>
+        static void Rim(Shape s, Mark m, double r, double left, int col)
+        {
+            const int n = 13;
             for (int i = 0; i < n; i++)
             {
-                double a = m.Turn + i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), high = r * (.1 + .13 * Rough(m.Seed, i)), f = .84 + .12 * Rough(m.Seed, i + 60);
-                s.Vertex(m.X + c * r * f * .8, .01, m.Z + e * r * f * .8, -c * .7, .7, -e * .7, col, .66); s.Vertex(m.X + c * r * f, high, m.Z + e * r * f, 0, 1, 0, col, 1); s.Vertex(m.X + c * r * f * 1.2, 0, m.Z + e * r * f * 1.2, c * .7, .7, e * .7, col, .84);
+                double big = Rough(m.Seed, i); if (big < .16) continue; double a = m.Turn + (i + .6 * Rough(m.Seed, i + 30)) * 2 * Math.PI / n, far = r * (.86 + .2 * Rough(m.Seed, i + 60)), w = r * (.09 + .13 * big), h = w * (.75 + .5 * Rough(m.Seed, i + 45));
+                Lump(s, m.X + Math.Cos(a) * far, -h * 1.1 * (1 - left), m.Z + Math.Sin(a) * far, w, h, a, m.Seed + i * 3, Look.Times(col, .85 + .4 * Rough(m.Seed, i + 75)));
+                if (i % 3 == 0) { double b = a + .3, away = r * (1.3 + .45 * Rough(m.Seed, i + 15)); Lump(s, m.X + Math.Cos(b) * away, -h * (1 - left), m.Z + Math.Sin(b) * away, w * .5, h * .5, b * 3, m.Seed + i, col); }
             }
-            for (int i = 0; i < n; i++) { int a = at + i * 3, b = at + (i + 1) % n * 3; for (int k = 0; k < 2; k++) { s.Tri(a + k, b + k, a + k + 1); s.Tri(b + k, b + k + 1, a + k + 1); } }
+        }
+        /// <summary>One lump of earth that lies on the ground: four crooked sides and a slanting top.</summary>
+        static void Lump(Shape s, double x, double y, double z, double r, double h, double turn, int seed, int col)
+        {
+            double Px(int i, bool top) => x + Math.Cos(turn + (i & 3) * 1.571 + .5 * Rough(seed, i & 3)) * r * (top ? .58 : 1.05);
+            double Pz(int i, bool top) => z + Math.Sin(turn + (i & 3) * 1.571 + .5 * Rough(seed, i & 3)) * r * (top ? .58 : 1.05);
+            double Py(int i) => y + h * (.65 + .45 * Rough(seed, (i & 3) + 8)); double low = y - .02, mid = y + h * .3;
+            for (int i = 0; i < 4; i++)
+            {
+                s.Facet(Px(i, false), low, Pz(i, false), Px(i + 1, false), low, Pz(i + 1, false), Px(i, true), Py(i), Pz(i, true), col, .7, .7, 1, x, mid, z);
+                s.Facet(Px(i + 1, false), low, Pz(i + 1, false), Px(i + 1, true), Py(i + 1), Pz(i + 1, true), Px(i, true), Py(i), Pz(i, true), col, .7, 1, 1, x, mid, z);
+            }
+            s.Facet(Px(0, true), Py(0), Pz(0, true), Px(1, true), Py(1), Pz(1, true), Px(2, true), Py(2), Pz(2, true), col, 1.08, 1.08, 1.08, x, low, z);
+            s.Facet(Px(0, true), Py(0), Pz(0, true), Px(2, true), Py(2), Pz(2, true), Px(3, true), Py(3), Pz(3, true), col, 1.08, 1.08, 1.08, x, low, z);
         }
         /// <summary>Cracks that run out from where a hammer or a giant's foot came down.</summary>
         static void Rifts(Shape s, Mark m, double r, double left, double y, int col)

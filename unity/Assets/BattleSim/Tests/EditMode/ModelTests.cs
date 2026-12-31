@@ -1106,6 +1106,19 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>In a line of archers some shoot from one knee and some standing; to walk everyone gets up.</summary>
+        [Test]
+        public void SomeArchersKneelToShoot()
+        {
+            var m = models["archer"]; int knee = m.Find("kneeR"), leg = m.Find("legL"), root = m.Find("body"); var b = new Battle(data, 5); b.Add(new Placement("archer", 0, 0, 7)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick();
+            var f = b.Fighters.First(u => u.Def.Id == "archer"); var line = Enumerable.Range(20, 24).Select(i => new FighterMotion(m, "archer", i)).ToList(); var down = new bool[line.Count]; int walking = 0;
+            for (int i = 0; i < 260 && !f.Dead; i++)
+            {
+                b.Tick(); f.Hp = f.MaxHp; bool still = f.Target != null && i > 200; for (int n = 0; n < line.Count; n++) { line[n].Step(f, Battle.Step); bool low = line[n].Bones[knee].RX > 1.4f && line[n].Bones[leg].RX < -.7f; if (still && low) down[n] = true; if (i < 20 && low) walking++; }
+            }
+            int many = down.Count(q => q); Assert.That(walking, Is.EqualTo(0)); Assert.That(many, Is.InRange(5, 16), many + " of 24 kneel"); double Height(int n) => line[n].Bones[root].Y; double low0 = Enumerable.Range(0, 24).Where(n => down[n]).Average(Height), high = Enumerable.Range(0, 24).Where(n => !down[n]).Average(Height); Assert.That(high - low0, Is.GreaterThan(.12));
+        }
+
         /// <summary>Put on the field he falls, touches the ground once and then stands as if he had always stood there; taken away he goes.</summary>
         [Test]
         public void WhoIsPutOnTheFieldDropsAndSteadies()

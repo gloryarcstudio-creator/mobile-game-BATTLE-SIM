@@ -42,9 +42,12 @@ namespace BattleSim.Core
 
         void Dig(double x, double z, double c, double s, double l, double w, double thick, bool sole = false)
         {
-            if (!Sinks(x, z)) return; var d = new Dent { X = x, Z = z, C = c, S = s, L = l, W = w, Thick = thick, Sole = sole }; trodden = true;
+            if (!Sinks(x, z) || InPit(x, z)) return; var d = new Dent { X = x, Z = z, C = c, S = s, L = l, W = w, Thick = thick, Sole = sole }; trodden = true;
             if (dents.Count < MostPrints) dents.Add(d); else { dents[oldest] = d; oldest = (oldest + 1) % MostPrints; }
         }
+        bool InPit(double x, double z) { for (int i = 0; i < marks.Count; i++) { var m = marks[i]; if (m.What == Trace.Crater && Battle.Sq(m.X - x, m.Z - z) < m.R * m.R) return true; } return false; }
+        /// <summary>The ground is torn open here: the tracks in it are gone.</summary>
+        void Bury(double x, double z, double r) { for (int i = 0; i < dents.Count; i++) { var d = dents[i]; if (Battle.Sq(d.X - x, d.Z - z) < r * r) { d.Age = 1e6; dents[i] = d; trodden = true; } } }
         /// <summary>Only the soft ground of the islands takes tracks: no bridge, no ice, no hill, no water.</summary>
         static bool Sinks(double x, double z)
         {

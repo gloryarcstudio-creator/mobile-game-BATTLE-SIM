@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BattleSim.Core
 {
@@ -40,6 +41,20 @@ namespace BattleSim.Core
             hum += dt; grip = To(grip, has ? 1 : 0, dt, 14); nock.Off = !has; double buzz = hum < .5 ? Math.Exp(-hum * 11) * Sin(hum * 95) * .06 : 0, x = 0, y = 0, z = -Brace;
             if (grip > .001) { double[] ex = Bow(1, 0, 0), ey = Bow(0, 1, 0), ez = Bow(0, 0, 1); double Along(double[] e) => (grasp[0] - held[0]) * e[0] + (grasp[1] - held[1]) * e[1] + (grasp[2] - held[2]) * e[2]; x = Clamp(Along(ex), -.12, .12); y = Clamp(Along(ey), -.12, .12); z = Clamp(Along(ez), -Brace - .42, -Brace); }
             cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(-Brace + (z + Brace) * grip + buzz); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z);
+        }
+
+        static readonly HashSet<string> Marksmen = new HashSet<string> { "archer", "ranger", "hawkeye", "darter" };
+        double low; int knee = -1, astride; // how far he is down on one knee; whether he is one who shoots so; how wide he stands
+
+        /// <summary>In a line of bowmen some go down on one knee to shoot and the others stand each in his own way, or the line looks as if it had been copied. He gets up to walk and when a foe comes close.</summary>
+        void Kneel(Fighter f, double dt)
+        {
+            if (!Marksmen.Contains(k) || wolf || soles[0] == null) return; if (knee < 0) { uint lot = unchecked((uint)rnd.Next() * 2654435761u); lot = unchecked((lot ^ lot >> 15) * 2246822519u); lot ^= lot >> 13; knee = lot % 100 < 42 ? 1 : 0; astride = (int)(lot / 100 % 3); } // neighbours are made with numbers next to one another: well shaken, or they all do the same
+            var t = f?.Target; bool far = t != null && !t.Dead && Battle.Sq(t.X - f.X, t.Z - f.Z) > 20;
+            low = To(low, knee == 1 && far && aim > .6 && m < .12 && !dead && Fit(f) ? 1 : 0, dt, m > .2 ? 9 : 4.5); double wide = aim * (1 - m) * (1 - low) * (.05 + .1 * astride);
+            legL.RX -= (float)(1.1 * wide); legR.RX += (float)(1.0 * wide); kneeR.RX += (float)(.2 * wide);
+            if (low < .005) return; double thigh = Math.Abs(kneeL.Y), a = Math.Acos(Clamp((thigh + .07 + soles[0][0]) / thigh, -.2, .95)), q = Ease(low);
+            legL.RX = Toward(legL.RX, -a - body.RX, q); kneeL.RX = Toward(kneeL.RX, a, q); legR.RX = Toward(legR.RX, .12 - body.RX, q); kneeR.RX = Toward(kneeR.RX, 1.6, q); legL.RZ = Toward(legL.RZ, 0, q); legR.RZ = Toward(legR.RZ, .1, q);
         }
 
         /// <summary>A way in the space of the bow, as the trunk sees it.</summary>

@@ -303,7 +303,7 @@ namespace BattleSim.Core
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
-            Wary(f, dt); Weapons(f, dt, s, sw, u, z, br, fight);
+            Wary(f, dt); Weapons(f, dt, s, sw, u, z, br, fight); Kneel(f, dt);
             if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
             body.Y += (float)(held.Hop * (1 - Hit * .5));

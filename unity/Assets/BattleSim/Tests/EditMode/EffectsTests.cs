@@ -74,9 +74,11 @@ namespace BattleSim.Tests
             {
                 b.Tick(); fx.Step(b, Battle.Step); fx.Draw(3, 9, 16); var m = fx.Mist; Assert.That(fx.Shape.Kind.All(k => k < 7)); Assert.That(m.Kind.All(k => k >= 7 && k <= 9)); if (m.Count == 0) continue;
                 int first = m.Kind.FindIndex(k => k != 8); if (first < 0) first = m.Count; Assert.That(m.Kind.LastIndexOf(8), Is.LessThan(first), "stains lie under the puffs"); stains += first; puffs += m.Count - first;
-                int lit = 0; while (lit < first && m.Colour[lit * 4] < 255) lit += 61; // after the stains comes the light the flashes throw on the ground, five places to a ray, the last one without any
-                for (int k = 0; k < lit; k += 61) for (int e = k + 41; e < k + 61; e++) Assert.That(m.Colour[e * 4 + 3], Is.Zero);
-                for (int k = lit; k < first; k += 5) { Assert.That(m.Colour[(k + 4) * 4 + 3], Is.Zero); Assert.That(m.Colour[k * 4 + 3], Is.GreaterThanOrEqualTo(m.Colour[(k + 2) * 4 + 3])); } flashes += first > lit ? 1 : 0;
+                // whatever lies on the ground, a stain, a pit or the light of a flash, is gone at its rim: a side that only one triangle has
+                var spots = new Dictionary<(float, float, float), int>(); var same = new int[first]; for (int k = 0; k < first; k++) { var at = (m.Pos[k * 3], m.Pos[k * 3 + 1], m.Pos[k * 3 + 2]); if (!spots.TryGetValue(at, out same[k])) spots[at] = same[k] = k; }
+                var sides = new Dictionary<long, int>(); for (int t = 0; t < m.Index.Count; t += 3) if (m.Index[t] < first) for (int e = 0; e < 3; e++) { int p = same[m.Index[t + e]], q = same[m.Index[t + (e + 1) % 3]]; long key = Math.Min(p, q) * 1000000L + Math.Max(p, q); sides.TryGetValue(key, out int n); sides[key] = n + 1; }
+                foreach (var side in sides) if (side.Value == 1) Assert.That(m.Colour[(int)(side.Key / 1000000) * 4 + 3] + m.Colour[(int)(side.Key % 1000000) * 4 + 3], Is.Zero, "a hard edge");
+                for (int k = 0; k < first; k++) if (m.Colour[k * 4] == 255) { flashes++; break; }
                 Assert.That(Enumerable.Range(0, m.Count).All(v => Math.Abs(m.Normal[v * 3] * m.Normal[v * 3] + m.Normal[v * 3 + 1] * m.Normal[v * 3 + 1] + m.Normal[v * 3 + 2] * m.Normal[v * 3 + 2] - 1) < .01));
             }
             Assert.That(puffs, Is.GreaterThan(2000)); Assert.That(stains, Is.GreaterThan(500)); Assert.That(flashes, Is.GreaterThan(5), "bombs light up the ground");
