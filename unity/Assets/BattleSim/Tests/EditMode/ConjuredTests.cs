@@ -52,6 +52,19 @@ namespace BattleSim.Tests
 
         /// <summary>Ice, roots and a trap grow round him who is held, each in its own way, and are gone when he is free.</summary>
         [Test]
+        public void AMirroredThingFacesOutwards()
+        {
+            // the falcon's other wing is its first one mirrored: as wide, on the other side, and not inside out
+            var wing = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))).All["xfalconwing"]; var a = new Shape(); var b = new Shape(); a.Put(wing, 0, 0, 0, 0, 0, 0, 1, 1, 1); b.Put(wing, 0, 0, 0, 0, 0, 0, -1, 1, 1); Assert.That(b.Triangles, Is.EqualTo(a.Triangles)); Assert.That(a.Pos.Where((v, i) => i % 3 == 0).Max(), Is.GreaterThan(.6)); Assert.That(b.Pos.Where((v, i) => i % 3 == 0).Min(), Is.LessThan(-.6));
+            foreach (var s in new[] { a, b })
+            {
+                int good = 0; for (int i = 0; i < s.Index.Count; i += 3) { double[] P(int k) => new double[] { s.Pos[s.Index[i + k] * 3], s.Pos[s.Index[i + k] * 3 + 1], s.Pos[s.Index[i + k] * 3 + 2] }; double[] p = P(0), q = P(1), r = P(2), u = { q[0] - p[0], q[1] - p[1], q[2] - p[2] }, v = { r[0] - p[0], r[1] - p[1], r[2] - p[2] }; int n = s.Index[i] * 3; if ((u[1] * v[2] - u[2] * v[1]) * s.Normal[n] + (u[2] * v[0] - u[0] * v[2]) * s.Normal[n + 1] + (u[0] * v[1] - u[1] * v[0]) * s.Normal[n + 2] > 0) good++; }
+                Assert.That(good, Is.GreaterThan(s.Triangles * .95).Or.LessThan(s.Triangles * .05)); if (s == a) side = good > s.Triangles / 2; else Assert.That(good > s.Triangles / 2, Is.EqualTo(side), "inside out");
+            }
+        }
+        bool side;
+
+        [Test]
         public void WhatHoldsAFighterGrowsAndGoes()
         {
             var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); var full = new List<int>();

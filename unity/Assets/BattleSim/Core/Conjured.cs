@@ -103,7 +103,7 @@ namespace BattleSim.Core
             {
                 double dx = p.Target.X - p.X0, dz = p.Target.Z - p.Z0, l = Math.Max(1, Math.Sqrt(dx * dx + dz * dz)); (double x, double y, double z) At(double k) { double arc = Math.Sin(k * Math.PI) * Math.Min(3, l * .25) * p.Side; return (p.X0 + dx * k - dz / l * arc, p.Y0 + (1.6 - p.Y0) * k + Math.Sin(k * Math.PI) * 2.5, p.Z0 + dz * k + dx / l * arc); }
                 double t = p.Progress; var a = At(t); var q = At(Math.Min(1, t + .03)); double vx = q.x - a.x, vy = q.y - a.y, vz = q.z - a.z, yaw = Math.Atan2(vx, vz), tilt = -Math.Atan2(vy, Math.Sqrt(vx * vx + vz * vz) + 1e-9), flap = t > .7 ? -.75 : .55 * Math.Sin(now * 22), bank = -.35 * p.Side; Put("xfalcon", a.x, a.y, a.z, yaw, tilt, bank, 1.25);
-                foreach (int s in new[] { 1, -1 }) { double r = bank + s * flap, c = Math.Cos(yaw), n = Math.Sin(yaw), o = .12 * s; Put("xfalconwing", a.x + c * o, a.y + .04, a.z - n * o, yaw, tilt, r, 1.35 * s, 1.35, 1.35); }
+                foreach (int s in new[] { 1, -1 }) { double r = bank + s * flap, c = Math.Cos(yaw), n = Math.Sin(yaw), o = .12 * s; Solid.Put(kit["xfalconwing"], a.x + c * o, a.y + .04, a.z - n * o, yaw, tilt, r, 1.35 * s, 1.35, 1.35); }
             }
             foreach (var p in b.Planes) { double y = 1.55 + .06 * Math.Sin(now * 5 + p.HX); Put("xplane", p.X, y, p.Z, Math.Atan2(p.UX, p.UZ), .06 * Math.Sin(now * 4), p.Ph == 1 ? -.6 * p.Side : .1 * Math.Sin(now * 6), 1.25); Wake(p.X - p.UX * .5, y, p.Z - p.UZ * .5, p.UX, p.UZ, 1.6, .025, 0xffffff); }
             foreach (var g in b.Gums) { double r = .16 + .2 * Clamp(g.T * 2.2), w = .03 * Math.Sin(now * 11 + g.X); Put("xball", g.X, g.Y, g.Z, Facing(g.X, g.Z), 0, 0, r + w, r - w, r + w, Pink); }

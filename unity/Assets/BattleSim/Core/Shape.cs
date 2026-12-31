@@ -90,7 +90,7 @@ namespace BattleSim.Core
                 double u = m.Normal[i * 3] / sx, v = m.Normal[i * 3 + 1] / sy, w = m.Normal[i * 3 + 2] / sz, l = 1 / Math.Sqrt(u * u + v * v + w * w + 1e-12), u1 = (u * cr - v * sr) * l, v1 = (u * sr + v * cr) * l, v2 = v1 * ct - w * l * st, w2 = v1 * st + w * l * ct; var p = m.Palette[m.Colour[i]];
                 Vertex(x + x1 * cy + z2 * sn, y + y2, z - x1 * sn + z2 * cy, u1 * cy + w2 * sn, v2, -u1 * sn + w2 * cy, paint == 0xffffff ? p[0] << 16 | p[1] << 8 | p[2] : p[0] * pr / 255 << 16 | p[1] * pg / 255 << 8 | p[2] * pb / 255, m.Shade[i], p[4]);
             }
-            foreach (var i in m.Index) Index.Add(from + i);
+            if (sx * sy * sz >= 0) foreach (var i in m.Index) Index.Add(from + i); else for (int i = 0; i < m.Index.Length; i += 3) { Index.Add(from + m.Index[i]); Index.Add(from + m.Index[i + 2]); Index.Add(from + m.Index[i + 1]); } // a mirrored one is turned inside out again
         }
     }
 
