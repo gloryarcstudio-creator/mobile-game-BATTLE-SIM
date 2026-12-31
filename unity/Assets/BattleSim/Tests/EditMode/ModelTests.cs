@@ -162,6 +162,36 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>From behind and from the front, seen from above as in a battle, everyone shows his army's colour: the part of what is seen that wears it.</summary>
+        [Test]
+        public void EverybodyShowsHisColours()
+        {
+            const int n = 64; var bad = new List<string>();
+            foreach (var id in data.Order)
+            {
+                var m = models[id].Fine; var part = new double[2]; double cp = Math.Cos(.66), sp = Math.Sin(.66);
+                for (int side = 0; side < 2; side++)
+                {
+                    int sg = side == 0 ? 1 : -1, count = m.Count; var u = new double[count]; var v = new double[count]; var w = new double[count]; double u0 = 99, v0 = 99, u1 = -99, v1 = -99;
+                    for (int i = 0; i < count; i++) { double x = m.Pos[i * 3] * sg, y = m.Pos[i * 3 + 1], z = m.Pos[i * 3 + 2] * sg; u[i] = x; v[i] = y * cp - z * sp; w[i] = y * sp + z * cp; u0 = Math.Min(u0, u[i]); u1 = Math.Max(u1, u[i]); v0 = Math.Min(v0, v[i]); v1 = Math.Max(v1, v[i]); }
+                    double k = (n - 2) / Math.Max(u1 - u0, v1 - v0); var near = new double[n * n]; var what = new byte[n * n];
+                    for (int t = 0; t < m.Index.Length; t += 3)
+                    {
+                        int a = m.Index[t], b = m.Index[t + 1], c = m.Index[t + 2]; double ax = (u[a] - u0) * k, ay = (v[a] - v0) * k, bx = (u[b] - u0) * k - ax, by = (v[b] - v0) * k - ay, cx = (u[c] - u0) * k - ax, cy = (v[c] - v0) * k - ay, det = bx * cy - cx * by; if (Math.Abs(det) < 1e-9) continue;
+                        int own = new[] { a, b, c }.Count(i => { int q = m.Palette[m.Colour[i]][3]; return q > 0 && q < 4; });
+                        for (int y = (int)Math.Ceiling(ay + Math.Min(0, Math.Min(by, cy))); y <= ay + Math.Max(0, Math.Max(by, cy)); y++) for (int x = (int)Math.Ceiling(ax + Math.Min(0, Math.Min(bx, cx))); x <= ax + Math.Max(0, Math.Max(bx, cx)); x++)
+                        {
+                            double p = ((x - ax) * cy - cx * (y - ay)) / det, r = (bx * (y - ay) - (x - ax) * by) / det; if (p < 0 || r < 0 || p + r > 1) continue;
+                            double depth = 100 + w[a] * (1 - p - r) + w[b] * p + w[c] * r; if (depth <= near[y * n + x]) continue; near[y * n + x] = depth; what[y * n + x] = (byte)(own >= 2 ? 2 : 1);
+                        }
+                    }
+                    part[side] = what.Count(q => q == 2) / (double)Math.Max(1, what.Count(q => q > 0));
+                }
+                if (Math.Min(part[0], part[1]) < .025) bad.Add($"{id}: {part[0]:0.000} before, {part[1]:0.000} behind");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         /// <summary>Between two blows he holds his weapon up before him, not through the foe, and shrinks from the blow he sees coming.</summary>
         [Test]
         public void HeGuardsHimselfBetweenTheBlows()
