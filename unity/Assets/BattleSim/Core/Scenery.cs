@@ -354,6 +354,12 @@ namespace BattleSim.Core
             }
         }
         bool lush;
+        static readonly Dictionary<string, int> Dew = new Dictionary<string, int> { { "starfall", 0x8fe6ff }, { "crystal", 0xd9a6ff }, { "fae", 0xfff08a }, { "gloom", 0x9dffcf } };
+        /// <summary>A blade's colour: the leaves' of this place, but where these are blossoms and the ground is green, a fresher green (pink on green made grey grass).</summary>
+        static int Blade(int leaf, int ground)
+        {
+            bool Green(int c) => (c >> 8 & 255) > Math.Max(c >> 16 & 255, c & 255) + 6; return Green(ground) && !Green(leaf) ? Look.Mix(ground, 0xe2f59a, .3) : Look.Mix(leaf, ground, .2);
+        }
         /// <summary>A tuft of curved blades that bend in the wind: dark at the foot as the ground, pale at the tip; on sand, ash and snow, dry stalks.</summary>
         void Grass(double x, double z, double s, int n, int tone)
         {
@@ -361,10 +367,14 @@ namespace BattleSim.Core
             for (int k = 0; k < n; k++)
             {
                 double a = k * 6.283 / n + Rnd(-.7, .7), h = Rnd(.3, .62) * s, lean = Rnd(.12, .34) * (.5 + .5 * s), out_ = Rnd(.02, .15) * s, w = Rnd(.042, .062) * (.6 + .4 * s), ca = Math.Cos(a), sa = Math.Sin(a), px = x + ca * out_, pz = z + sa * out_, dx = -sa * w, dz = ca * w;
-                int leaf = Look.Mix(L[(tone + k) % L.Length], g, .2), foot = Look.Times(g, lush ? .86 : .74), mid = lush ? Look.Mix(Look.Times(g, 1.02), leaf, .3) : leaf, tip = lush ? Look.Mix(Look.Mix(Look.Times(g, 1.16), leaf, k % 3 == 0 ? .35 : .1), 0xfff6c0, k % 2 == 0 ? .26 : .12) : Look.Mix(Look.Times(leaf, .95), 0xfff6c0, k % 3 == 0 ? .3 : .08);
-                double m = .52, mx = px + ca * lean * .3, mz = pz + sa * lean * .3, my = y + h * m; int half = Shape.Bent(h * m * m / .8);
-                int p = Cover.Vertex(px - dx, y, pz - dz, 0, 1, 0, foot, .85, Shape.Rooted), q = Cover.Vertex(px + dx, y, pz + dz, 0, 1, 0, foot, .85, Shape.Rooted), u = Cover.Vertex(mx - dx * .8, my, mz - dz * .8, 0, 1, 0, mid, .95, half), v = Cover.Vertex(mx + dx * .8, my, mz + dz * .8, 0, 1, 0, mid, .95, half), t = Cover.Vertex(px + ca * lean, y + h, pz + sa * lean, 0, 1, 0, tip, 1, Shape.Bent(h / .8));
+                int leaf = Blade(L[(tone + k) % L.Length], g), foot = Look.Times(g, lush ? .86 : .74), mid = lush ? Look.Mix(Look.Times(g, 1.02), leaf, .3) : leaf, tip = lush ? Look.Mix(Look.Mix(Look.Times(g, 1.16), leaf, k % 3 == 0 ? .35 : .1), 0xfff6c0, k % 2 == 0 ? .26 : .12) : Look.Mix(Look.Times(leaf, .95), 0xfff6c0, k % 3 == 0 ? .3 : .08);
+                double m = .52, mx = px + ca * lean * .3, mz = pz + sa * lean * .3, my = y + h * m; int half = Shape.Bent(h * m * m / .8, 4);
+                int p = Cover.Vertex(px - dx, y, pz - dz, 0, 1, 0, foot, .85, Shape.Rooted + 4), q = Cover.Vertex(px + dx, y, pz + dz, 0, 1, 0, foot, .85, Shape.Rooted + 4), u = Cover.Vertex(mx - dx * .8, my, mz - dz * .8, 0, 1, 0, mid, .95, half), v = Cover.Vertex(mx + dx * .8, my, mz + dz * .8, 0, 1, 0, mid, .95, half), t = Cover.Vertex(px + ca * lean, y + h, pz + sa * lean, 0, 1, 0, tip, 1, Shape.Bent(h / .8, 4));
                 Cover.Tri(p, q, u); Cover.Tri(q, v, u); Cover.Tri(u, v, t);
+                if (k == tone % n && Dew.TryGetValue(look.Id, out int dew)) // where there is magic in the ground, a drop of light hangs on some blades
+                {
+                    double X = px + ca * lean, Y = y + h, Z = pz + sa * lean, b = Rnd(.035, .06), bx = dx / w * b, bz = dz / w * b; int bent = Shape.Bent(h / .8, 2), c0 = Cover.Vertex(X, Y - b * 1.3, Z, 0, 1, 0, dew, 1, bent), c1 = Cover.Vertex(X + bx, Y, Z + bz, 0, 1, 0, dew, 1, bent), c2 = Cover.Vertex(X, Y + b * 1.7, Z, 0, 1, 0, 0xffffff, 1, bent), c3 = Cover.Vertex(X - bx, Y, Z - bz, 0, 1, 0, dew, 1, bent); Cover.Tri(c0, c1, c2); Cover.Tri(c0, c2, c3);
+                }
             }
         }
         /// <summary>Taller grass at the foot of a tree or a stone, where nobody treads.</summary>
@@ -387,7 +397,7 @@ namespace BattleSim.Core
         }
         void Flower(double x, double y, double z, int col, int leaf)
         {
-            double h = Rnd(.16, .34), a0 = Rnd(0, 6.283), r = Rnd(.095, .145), tx = Rnd(-.3, .3), tz = Rnd(-.3, .3); var s = Cover; int q = s.Vertex(x - .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted), w = s.Vertex(x + .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted), sway = Shape.Bent(h * 1.1), t = s.Vertex(x, y + h, z, 0, 1, 0, leaf, 1, sway); s.Tri(q, w, t);
+            double h = Rnd(.16, .34), a0 = Rnd(0, 6.283), r = Rnd(.095, .145), tx = Rnd(-.3, .3), tz = Rnd(-.3, .3); var s = Cover; int q = s.Vertex(x - .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted + 4), w = s.Vertex(x + .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted + 4), sway = Shape.Bent(h * 1.1), t = s.Vertex(x, y + h, z, 0, 1, 0, leaf, 1, Shape.Bent(h * 1.1, 4)); s.Tri(q, w, t);
             for (int k = 0; k < 5; k++)
             {
                 double a = a0 + k * 1.2566, b = a - .5, c = a + .5; double[] P(double g, double d, double u) => new[] { x + Math.Cos(g) * d, y + h + u + (Math.Cos(g) * tx + Math.Sin(g) * tz) * d, z + Math.Sin(g) * d }; double[] m = P(a, 0, 0), e = P(b, r, .02), i = P(c, r, .02);

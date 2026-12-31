@@ -105,7 +105,7 @@ float3 BsTurf(float3 a, float2 p, float eye)
 // the shadows of clouds that drift over the field: how much of the sun is left
 float BsClouds(float2 p, float t) { float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }
 
-// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf (laid by BsTurf), 5 jelly, 6 ice and crystal: light goes through both; n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
+// a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf and grass (laid by BsTurf; grass is lit as the ground it grows from, whichever way a blade faces), 5 jelly, 6 ice and crystal: light goes through both; n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
 // a face seen from behind, like the inside of a robe, is lit as if it were the front. The face itself is asked, not its smoothed normal: that leans away at the rim of every round thing, and the rim went dark.
 float3 BsTurn(float3 n, float3 v, float3 world)
 {

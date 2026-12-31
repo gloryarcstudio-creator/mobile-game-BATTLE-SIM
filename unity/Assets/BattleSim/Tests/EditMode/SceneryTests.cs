@@ -86,6 +86,17 @@ namespace BattleSim.Tests
             for (int i = 0; i < 40; i++) { b.Tick(); t.Step(b.Fighters, on, Battle.Step, x0, z0); } var g = b.Fighters.First(f => f.Def.Id == "griffin"); if (g.Y > 1) Assert.That(At(g.X, g.Z), Is.LessThan(.2), "he flies over it");
         }
 
+        /// <summary>Where the trees bear blossoms the grass is still green, and every blade is lit as the turf it grows from.</summary>
+        [Test]
+        public void GrassIsGreenUnderBlossoms()
+        {
+            foreach (var look in new[] { "bloom", "candy", "meadow" })
+            {
+                var c = Build("island", look).Cover; int blades = 0, green = 0; for (int i = 0; i < c.Count; i++) if (c.Kind[i] > 15 && c.Kind[i] % 16 == 4) { blades++; if (c.Colour[i * 4 + 1] >= Math.Max(c.Colour[i * 4], c.Colour[i * 4 + 2])) green++; }
+                Assert.That(blades, Is.GreaterThan(3000), look); Assert.That(green, Is.GreaterThan(blades * .97), look);
+            }
+        }
+
         [Test]
         public void TheGroundOfALookIsSoundAndLow()
         {
