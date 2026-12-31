@@ -264,6 +264,29 @@ namespace BattleSim.Tests
             Assert.That(gulped, Is.GreaterThan(30)); Assert.That(flying, Is.GreaterThan(5)); Assert.That(leap, Is.LessThan(.6), "he jumps on his way into the jaws"); Assert.That(gap, Is.LessThan(.3), "the head comes off its neck"); Assert.That(lump, Is.GreaterThan(1.2), "no lump in its throat");
         }
 
+        /// <summary>In a boa's rings or a kraken's arm he struggles, thrown by a bouncer he turns over; it all comes on and passes off without a jerk.</summary>
+        [Test]
+        public void TheSeizedStruggleAndTheHurledTurnOver()
+        {
+            var bad = new List<string>();
+            foreach (var by in new[] { "boa", "kraken", "bouncer" }) foreach (var id in new[] { "brawler", "archer", "hound" })
+                {
+                    var b = new Battle(data, 5); b.Add(new Placement(by, 0, 0, 4)); for (int i = 0; i < 2; i++) b.Add(new Placement(id, 1, i * 2 - 1, -4)); var m = models[id]; int root = m.Find("root"); int seized = 0; double jerk = 0, most = 0;
+                    var folk = b.Fighters.Skip(1).ToDictionary(f => f, f => new FighterMotion(m, id, 2)); var was = new Dictionary<Fighter, float>();
+                    for (int i = 0; i < 900 && (i < 5 || !b.Over); i++)
+                    {
+                        b.Tick(); foreach (var q in folk)
+                        {
+                            var f = q.Key; if (f.Dead || f.Removed) continue; q.Value.Step(f, Battle.Step); if (f.BcBy != null || f.GrabT > 0 || f.VY > 6.4) seized++; float rx = q.Value.Bones[root].RX; most = Math.Max(most, Math.Abs(rx));
+                            if (was.TryGetValue(f, out var o)) jerk = Math.Max(jerk, Math.Abs(Math.IEEERemainder(rx - o, Math.PI * 2))); was[f] = rx;
+                        }
+                    }
+                    TestContext.WriteLine($"{by} {id}: seized {seized}, leans {most:0.00}, at once {jerk:0.00}");
+                    if (seized == 0 && id == "archer") bad.Add($"{by} never seizes a {id}"); if (seized > 0 && (jerk > .7 || most < (by == "bouncer" ? 3 : .05))) bad.Add($"{by} {id}: leans {most:0.00}, at once {jerk:0.00}");
+                }
+            Assert.That(bad, Is.Empty);
+        }
+
         [Test]
         public void WaitingTheyKeepThemselvesBusy()
         {

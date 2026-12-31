@@ -198,14 +198,11 @@ namespace BattleSim.Core
                 }
                 if (u.GrabT > 0 && u.GrabBy != null && !u.GrabBy.Dead && !u.GrabBy.Removed) // a kraken's tentacle, coiled round his middle
                 {
-                    var g = u.GrabBy; double k = Clamp(u.GrabT / .3), dx = u.X - g.X, dz = u.Z - g.Z, l = Math.Sqrt(dx * dx + dz * dz) + 1e-6, y = u.Y + .85, r = u.R + .12, own = Own(u) * 6; dx /= l; dz /= l; double x0 = g.X + dx * g.R * .6, z0 = g.Z + dz * g.R * .6, x1 = u.X - dx * r, z1 = u.Z - dz * r, a0 = Math.Atan2(-dz, -dx);
-                    Sketch.Cord(Solid, t => t < .62 ? (x0 + (x1 - x0) * t / .62 - dz * .22 * Math.Sin(t * 9 + now * 5 + own), .35 + (y - .35) * t / .62 + (.5 + .15 * l) * Math.Sin(t / .62 * Math.PI), z0 + (z1 - z0) * t / .62 + dx * .22 * Math.Sin(t * 9 + now * 5 + own)) : (u.X + Math.Cos(a0 + (t - .62) * 26) * r, y + (t - .62) * 1.1, u.Z + Math.Sin(a0 + (t - .62) * 26) * r), 26, t => (.19 - .13 * t) * k, 0xa04a86, 0, 6);
-                    for (int j = 1; j < 6; j++) { double t = j / 6.0; Blob(x0 + (x1 - x0) * t, .35 + (y - .35) * t + (.5 + .15 * l) * Math.Sin(t * Math.PI) - .1, z0 + (z1 - z0) * t, .055 * k, 0xf0b4d8); }
+                    Coil(u, u.GrabBy, now);
                 }
                 if (u.BcV != null && !u.BcV.Dead && !u.BcV.Removed) // the boa's rings round his captive
                 {
-                    var v = u.BcV; double q = 1 - .07 * Math.Sin(now * 9), r = (v.R + .16) * q, dx = u.X - v.X, dz = u.Z - v.Z, a0 = Math.Atan2(dz, dx); Sketch.Cord(Solid, t => t < .3 ? (u.X + (v.X + Math.Cos(a0) * r - u.X) * t / .3, u.Y + .4 - .15 * Math.Sin(t / .3 * Math.PI), u.Z + (v.Z + Math.Sin(a0) * r - u.Z) * t / .3) : (v.X + Math.Cos(a0 + (t - .3) * 27) * r, v.Y + .38 + (t - .3) * 1.35, v.Z + Math.Sin(a0 + (t - .3) * 27) * r), 34, t => .15 - .05 * t, 0xa3924c, 0, 6);
-                    for (int j = 0; j < 8; j++) { double t = .34 + j * .08, a = a0 + (t - .3) * 27; Blob(v.X + Math.Cos(a) * (r + .1), v.Y + .42 + (t - .3) * 1.35, v.Z + Math.Sin(a) * (r + .1), .07, 0x4f3519); }
+                    Constrict(u, u.BcV, now);
                 }
                 if (u.Arc != null && u.Arc.Resc && u.Arc.By != null && !u.Arc.By.Dead) // the winchman's chain
                 {

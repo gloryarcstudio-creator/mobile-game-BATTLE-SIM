@@ -126,7 +126,7 @@ namespace BattleSim.Core
             if (soft >= 1 && struck <= 0 && atk > 0 && drawn < .5 && rig == "human") soft = 0; // a blow he had no time to draw back for: the arm goes there, it does not jump there
             if (soft < 1) { soft = Math.Min(1, soft + dt / .1); Loosen(Ease(soft)); }
             if (entered < 1) Enter(f, dt);
-            Maw(f, dt);
+            Maw(f, dt); Grasp(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
             Look(f, dt, won);
         }

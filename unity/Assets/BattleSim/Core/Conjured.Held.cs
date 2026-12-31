@@ -148,5 +148,38 @@ namespace BattleSim.Core
             for (int i = 0; i < 6; i++) { var p = To(r + .14 + i * .1, .03, .04 * Math.Sin(i * 1.9)); Solid.Box(p.x, p.y, p.z, .1, i % 2 == 0 ? .02 : .05, i % 2 == 0 ? .05 : .02, 0x7a8089, own, kind: 1); } // the chain and its peg
             var e = To(r + .78, .06, 0); Solid.Box(e.x, e.y, e.z, .06, .2, .06, 0x6b4a2c, own, .2);
         }
+
+        /// <summary>A kraken's arm: over the ground in a wave, twice round the middle of him it holds, the tip curling up behind; pale suckers along the inner side. It breathes as it squeezes.</summary>
+        void Coil(Fighter u, Fighter g, double now)
+        {
+            double k = Clamp(u.GrabT / .3), dx = u.X - g.X, dz = u.Z - g.Z, l = Math.Sqrt(dx * dx + dz * dz) + 1e-6, own = Own(u) * 6, tall = Fighter.HeadH(u), hold = .5 + .5 * Math.Sin(now * 8.5), thick = .1 + .035 * u.R, r = (u.R * .62 + thick * .8) * (1.05 - .07 * hold), low = u.Y + tall * .3; dx /= l; dz /= l;
+            double x0 = g.X + dx * g.R * .55, z0 = g.Z + dz * g.R * .55, a0 = Math.Atan2(-dz, -dx) - .5, xa = u.X + Math.Cos(a0) * r, za = u.Z + Math.Sin(a0) * r, arch = .35 + .14 * l; const double reach = .36, turns = 2.15 * 2 * Math.PI;
+            (double x, double y, double z) At(double t)
+            {
+                if (t < reach) { double s = t / reach, wave = .16 * Math.Sin(s * 7 + now * 5 + own) * Math.Sin(s * Math.PI); return (x0 + (xa - x0) * s - dz * wave, .4 + (low - .4) * s + arch * Math.Sin(s * Math.PI), z0 + (za - z0) * s + dx * wave); }
+                double w = (t - reach) / (1 - reach), a = a0 + turns * w, end = Math.Max(0, (w - .84) / .16), wide = r + .12 * end * (1 + .5 * Math.Sin(now * 6 + own)); return (u.X + Math.Cos(a) * wide, low + thick * 3.7 * w + .26 * end * end, u.Z + Math.Sin(a) * wide);
+            }
+            double Thick(double t) => (t < reach ? .2 + (thick - .2) * t / reach : thick * (1 - .72 * Math.Pow((t - reach) / (1 - reach), 2.2))) * k;
+            Sketch.Cord(Solid, At, 54, Thick, 0x8a2f68, 0, 7);
+            for (int j = 1; j < 16; j++)
+            {
+                double t = j / 16.0 * .9, th = Thick(t); var p = At(t); if (t < reach) { Blob(p.x, p.y - th * .85, p.z, th * .42, 0xf0b4d8); continue; }
+                double ox = p.x - u.X, oz = p.z - u.Z, ol = Math.Sqrt(ox * ox + oz * oz) + 1e-6; Blob(p.x + ox / ol * th * .72, p.y - th * .62, p.z + oz / ol * th * .72, th * .36, 0xf0b4d8);
+            }
+        }
+
+        /// <summary>The boa's tail, thrown three times round his captive from the knees to the chest: thick rings that lie on each other, dark blotches on the back, and they tighten with every breath.</summary>
+        void Constrict(Fighter u, Fighter v, double now)
+        {
+            double tall = Fighter.HeadH(v), hold = .5 + .5 * Math.Sin(now * 9), thick = .115 + .05 * v.R, r = (v.R * .64 + thick * .75) * (1.05 - .08 * hold), low = v.Y + tall * .13, a0 = Math.Atan2(u.Z - v.Z, u.X - v.X), xa = v.X + Math.Cos(a0) * r, za = v.Z + Math.Sin(a0) * r, own = Own(u) * 6; const double reach = .12, turns = 3.1 * 2 * Math.PI;
+            (double x, double y, double z) At(double t)
+            {
+                if (t < reach) { double s = t / reach; return (u.X + (xa - u.X) * s, u.Y + .22 + (low - u.Y - .22) * s, u.Z + (za - u.Z) * s); }
+                double w = (t - reach) / (1 - reach), a = a0 + turns * w, end = Math.Max(0, (w - .9) / .1), wide = r + .1 * end; return (v.X + Math.Cos(a) * wide, low + thick * 5.4 * w + .1 * end * Math.Sin(now * 5 + own), v.Z + Math.Sin(a) * wide);
+            }
+            double Thick(double t) => thick * (t < reach ? 1.15 - .15 * t / reach : 1 - .78 * Math.Pow((t - reach) / (1 - reach), 3)) * (1 + .05 * hold);
+            Sketch.Cord(Solid, At, 60, Thick, 0x8d8a45, 0, 7);
+            for (int j = 0; j < 17; j++) { double t = reach + .02 + j * .05, th = Thick(t); var p = At(t); double ox = p.x - v.X, oz = p.z - v.Z, ol = Math.Sqrt(ox * ox + oz * oz) + 1e-6; Blob(p.x + ox / ol * th * .55, p.y + th * .3, p.z + oz / ol * th * .55, th * .62, 0x4a3a1c); }
+        }
     }
 }
