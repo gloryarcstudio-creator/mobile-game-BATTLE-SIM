@@ -30,7 +30,7 @@ namespace BattleSim.Tests
                 }
                 Assert.That(b.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp)).SequenceEqual(a.Fighters.Select(f => (f.Def.Id, f.X, f.Z, f.Hp))), Is.True, "the battle went another way");
             }
-            Assert.That(tris, Is.LessThan(16000)); Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
+            TestContext.WriteLine(tris + " triangles, " + most + " bits"); Assert.That(tris, Is.LessThan(16000)); Assert.That(most, Is.InRange(60, Effects.Most)); Assert.That(seen, Is.GreaterThan(5000));
         }
 
         [Test]
@@ -256,6 +256,21 @@ namespace BattleSim.Tests
                 Look(out high, .15, 4); for (int i = 0; i < 60; i++) { b.Tick(); fx.Step(b, Battle.Step); } Look(out low, 0, .1);
                 Assert.That(high, Is.GreaterThan(30)); Assert.That(low, Is.GreaterThan(30)); Assert.That(SceneryTests.InsideOut(fx.Shape).against, Is.EqualTo(0));
             }
+        }
+
+        /// <summary>Feathers from the winged, cogs from clockwork, bones from skeletons: whoever is struck, something of his own flies off, lands and is gone.</summary>
+        [Test]
+        public void WhatHeIsMadeOfFliesOff()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kinds = new HashSet<string>();
+            foreach (var id in data.Order)
+            {
+                var b = new Battle(data, 4); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -11)); var f = b.Fighters[0]; var fx = new Effects(); fx.Step(b, Battle.Step); f.Hp -= f.MaxHp * .3; fx.Step(b, Battle.Step); fx.Step(b, Battle.Step);
+                fx.Draw(0, 6, 14); int bits = fx.Shape.Triangles + fx.Mist.Triangles; Assert.That(bits, Is.InRange(20, 1600), id); Assert.That(fx.Shape.Pos.Concat(fx.Mist.Pos).All(v => !float.IsNaN(v)), Is.True, id);
+                kinds.Add(string.Join(",", Enumerable.Range(0, fx.Shape.Count).Select(i => fx.Shape.Colour[i * 4] << 16 | fx.Shape.Colour[i * 4 + 1] << 8 | fx.Shape.Colour[i * 4 + 2]).Distinct().OrderBy(c => c).Take(4)));
+                f.Hp = f.MaxHp; b.Fighters[1].Hp = 0; for (int i = 0; i < 110; i++) fx.Fly(Battle.Step * 2); Assert.That(fx.Count, Is.EqualTo(0), id + ": it never goes away");
+            }
+            TestContext.WriteLine(kinds.Count + " ways"); Assert.That(kinds.Count, Is.GreaterThan(25));
         }
 
         /// <summary>Whoever falls off the island lands in the sea of that world: fire where it is lava, cloud where it is cloud, drops elsewhere.</summary>

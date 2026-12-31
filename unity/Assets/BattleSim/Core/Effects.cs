@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob }
+        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob, Scrap }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod, Sear; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
@@ -167,12 +167,12 @@ namespace BattleSim.Core
                 double lost = s.Hp - f.Hp, dx = f.X - s.X, dz = f.Z - s.Z, far = Math.Sqrt(dx * dx + dz * dz); s.Hp = f.Hp; s.Heal -= dt;
                 if (lost > f.MaxHp * .012 && lost > .8 && here && !s.Dead)
                 {
-                    double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.58, .88); int col = ChipOf(f, out int kind); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
-                    if (Runny(f)) Gobs(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 3 + (int)(hard * 7), 2.2 + hard * 2.4, .1 + .08 * hard, Goo(f)); else Chips(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 4 + (int)(hard * 8), 2.8 + hard * 2.4, .12 + .07 * hard, col, kind); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
+                    double l = Math.Sqrt(f.KX * f.KX + f.KZ * f.KZ), kx = l > .1 ? f.KX / l : -sin, kz = l > .1 ? f.KZ / l : -cos, y = f.Y + head * R(.58, .88); double hard = Math.Min(1, lost / f.MaxHp * 2.5);
+                    if (Runny(f)) Gobs(f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, 3 + (int)(hard * 7), 2.2 + hard * 2.4, .1 + .08 * hard, Goo(f)); else Shed(f, f.X - kx * wide * .7, y, f.Z - kz * wide * .7, kx, kz, hard); if (hard > .12) Put(Form.Star, f.X - kx * wide * .9, y, f.Z - kz * wide * .9, 0, 0, 0, .14, .3 + .3 * hard, .55 + .5 * hard, 0xffffff, 0xffe9a0, kind: 2, turn: R(0, 1.5));
                 }
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
                 double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05; molten = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.LavaHere; if (molten) { wet = true; top = .045; if (!f.Dead && (s.Sear -= dt) <= 0) { s.Sear = R(.06, .1); Sear(f, wide, dt > 0 && far < 2 ? dx / dt : 0, dt > 0 && far < 2 ? dz / dt : 0); } if (!f.Dead) Shine(f.X, f.Z, wide + .75, 0xffd070, .5); } mired = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.MireHere > 0; if (mired) { wet = true; top = .045; }
-                if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); int col = ChipOf(f, out _); if (Runny(f)) Gobs(f.X, f.Y + head * .5, f.Z, 0, 0, 10 + (int)(big * 3), 2 + wide, .1 + .05 * big, Goo(f)); else { Chips(f.X, f.Y + head * .5, f.Z, 0, 1, 4, 2, .09, col, 0); Chips(f.X, f.Y + head * .5, f.Z, 0, -1, 4, 2, .09, col, 0); } }
+                if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); if (Runny(f)) Gobs(f.X, f.Y + head * .5, f.Z, 0, 0, 10 + (int)(big * 3), 2 + wide, .1 + .05 * big, Goo(f)); else Shed(f, f.X, f.Y + head * .5, f.Z, 0, 0, .4); }
                 s.Dead = f.Dead;
                 if ((s.Beat -= dt) <= 0 && here && !f.Dead && Cheers.TryGetValue(f.Def.Id, out var cheer) && (f.Def.Id == "banner" || f.Attacking > s.Attacking + .05)) { s.Beat = 1.1; if (Cheer(b, f, cheer.near, cheer.far) && f.Def.Id == "banner") s.Beat = 2.1; }
                 if (f.Attacking > s.Attacking + .05 && !f.Dead && here) Blow(f, head, wide, big, sin, cos); s.Attacking = f.Attacking;
@@ -205,7 +205,7 @@ namespace BattleSim.Core
             {
                 var q = bits[i]; q.Age += dt; if (q.Age < 0) { bits[i] = q; continue; } if (q.Age >= q.Life) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; }
                 double k = Math.Exp(-q.Drag * dt); q.VX *= k; q.VZ *= k; q.VY = q.VY * k - q.Pull * dt; q.X += q.VX * dt; q.Y += q.VY * dt; q.Z += q.VZ * dt;
-                if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } if (q.Form == Form.Gob && q.Kind == 0 && q.VY < 0 && q.Y < .05 && q.Y > -.4 && Battle.OnGround(q.X, q.Z)) { q.Kind = 1; q.Y = Floor + .015; q.VX = q.VY = q.VZ = q.Pull = 0; q.S0 *= 1.7; q.Age = 0; q.Life = R(1.3, 2.2); } bits[i] = q;
+                if ((q.Form == Form.Chip || q.Form == Form.Clod) && q.Y < .04 && q.Y > -1 && q.VY < 0) { q.Y = .04; q.VY *= -.4; q.VX *= .6; q.VZ *= .6; } if (q.Form == Form.Scrap) Fall(ref q, dt); else if (q.Form == Form.Gob && q.Kind == 0 && q.VY < 0 && q.Y < .05 && q.Y > -.4 && Battle.OnGround(q.X, q.Z)) { q.Kind = 1; q.Y = Floor + .015; q.VX = q.VY = q.VZ = q.Pull = 0; q.S0 *= 1.7; q.Age = 0; q.Life = R(1.3, 2.2); } bits[i] = q;
             }
         }
 
@@ -303,6 +303,7 @@ namespace BattleSim.Core
                         }
                     case Form.Thrust: { double X = q.X - ex, Y = q.Y - ey, Z = q.Z - ez; fronts.Add((q, k, 0)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = X * X + Y * Y + Z * Z }); break; }
                     case Form.Gob: Gob(s, q, k); break;
+                    case Form.Scrap: Scrap(s, q, k); break;
                     case Form.Ribbon: Ribbons(q, k, col); break;
                     case Form.Glare: if (glares.Count < MostGlares) glares.Add((q.X, q.Z, size, col, .85 * (1 - k) * (1 - k * .5))); break;
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
