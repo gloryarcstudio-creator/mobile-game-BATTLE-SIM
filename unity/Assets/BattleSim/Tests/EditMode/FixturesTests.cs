@@ -22,13 +22,13 @@ namespace BattleSim.Tests
         public void EveryFieldsThingsStandMoveAndLeaveTheBattleAlone()
         {
             var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/maps.json"))); var looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json")));
-            PropData Kit(string id) => PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + id + ".bytes"))); var kit = Kit("fixtures"); int dressed = 0; var still = new List<string>(); var keep = Battle.Map;
+            PropData Kit(string id) => PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + id + ".bytes"))); var kit = Kit("fixtures"); int dressed = 0; var still = new List<string>(); var reversed = new List<string>(); var keep = Battle.Map;
             try
             {
                 foreach (var f in fields.Values)
                 {
                     Battle.Map = f; var x = new Fixtures(f, looks[f.Theme], kit, new Scenery(f, looks[f.Theme], Kit(f.Theme)).GroundAt) { Fx = new Effects() }; Battle.FieldClock = -1; x.Pose(null, 1, .03); string first = Places(x);
-                    Sound(x.Stand, f.Id); Sound(x.Flat, f.Id); foreach (var p in x.Pools) Sound(p.shape, f.Id + " pool"); foreach (var p in x.Parts) Sound(p.Shape, f.Id + " " + p.Name); if (x.Stand.Count + x.Flat.Count + x.Parts.Count + x.Pools.Count > 0) dressed++;
+                    Sound(x.Stand, f.Id); Sound(x.Flat, f.Id); foreach (var (s, name) in x.Parts.Select(p => (p.Shape, p.Name)).Concat(new[] { (x.Stand, "stand"), (x.Flat, "flat") })) { var (against, all) = SceneryTests.InsideOut(s); if (against > all * .02 + 1) reversed.Add($"{f.Id} {name}: {against} of {all}"); } foreach (var p in x.Pools) Sound(p.shape, f.Id + " pool"); foreach (var p in x.Parts) Sound(p.Shape, f.Id + " " + p.Name); if (x.Stand.Count + x.Flat.Count + x.Parts.Count + x.Pools.Count > 0) dressed++;
                     Assert.That(x.Stand.Triangles + x.Flat.Triangles + x.Parts.Sum(p => p.Shape.Triangles), Is.LessThan(45000), f.Id + " is too heavy for a phone");
                     foreach (var p in x.Parts) Assert.That(p.On == null || x.Parts.IndexOf(p.On) < x.Parts.IndexOf(p), Is.True, f.Id + ": " + p.Name + " hangs on something made later");
                     var way = new List<(string, double, double, double)>[2]; bool stirred = false;
@@ -48,7 +48,7 @@ namespace BattleSim.Tests
                 }
             }
             finally { Battle.Map = keep; Battle.FieldClock = -1; }
-            Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
+            Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
         static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
     }

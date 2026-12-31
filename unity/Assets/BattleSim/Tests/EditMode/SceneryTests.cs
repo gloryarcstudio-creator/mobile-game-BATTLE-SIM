@@ -14,9 +14,9 @@ namespace BattleSim.Tests
         static Dictionary<string, Look> Looks => looks ?? (looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json"))));
         static Scenery Build(string field, string look) { Battle.Map = Fields[field]; try { return new Scenery(Fields[field], Looks[look], PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + look + ".bytes")))); } finally { Battle.Map = Field.Island; } }
 
-        static void Sound(Shape s, string what)
+        /// <summary>How many faces are wound against the way their corners say they look, and how many there are.</summary>
+        internal static (int against, int all) InsideOut(Shape s)
         {
-            Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what);
             int against = 0, all = 0;
             for (int k = 0; k < s.Index.Count; k += 3)
             {
@@ -24,6 +24,12 @@ namespace BattleSim.Tests
                 double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l2 = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (l2 < 1e-6) continue;
                 all++; if ((nx * n[0] + ny * n[1] + nz * n[2]) / l2 < -.35) against++;
             }
+            return (against, all);
+        }
+        static void Sound(Shape s, string what)
+        {
+            Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what);
+            var (against, all) = InsideOut(s);
             Assert.That(against, Is.LessThan(all * .02 + 1), what + ": faces turned inside out");
         }
 

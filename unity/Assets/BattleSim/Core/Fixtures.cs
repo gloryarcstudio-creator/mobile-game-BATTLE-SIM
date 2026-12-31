@@ -92,7 +92,7 @@ namespace BattleSim.Core
                 void At(double q, double y, int rgb) { double r = c.R + q, px = c.X + dx * r, pz = c.Z + dz * r; Flat.Vertex(px, y, pz, 0, 1, 0, rgb < 0 ? ground(px, pz) : rgb); }
                 At(-.15 - 1.5 * w, .008, -1); At(-.1 - .75 * w, .02, dry); At(.4, .018, Look.Mix(dry, wet, .25)); At(.42 + .5 * e, -.08, Look.Mix(dry, wet, .7)); At(.45 + 1.1 * e, -.2, wet);
             }
-            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < rows; k++) { int p = at + i * rows + k, q = p + rows; if (to < 0) { Flat.Tri(p, p + 1, q); Flat.Tri(q, p + 1, q + 1); } else { Flat.Tri(p, q, p + 1); Flat.Tri(q, q + 1, p + 1); } }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < rows; k++) { int p = at + i * rows + k, q = p + rows; if (to > 0) { Flat.Tri(p, p + 1, q); Flat.Tri(q, p + 1, q + 1); } else { Flat.Tri(p, q, p + 1); Flat.Tri(q, q + 1, p + 1); } }
             for (int k = 0; k < 9; k++) { double x = mid + R(-.8, .8) * half, dx = (x - c.X) / c.R, dz = to * Math.Sqrt(1 - dx * dx), r = c.R + R(-.2, .7); Set("reeds" + k % 3, c.X + dx * r, c.Z + dz * r, R(0, 6), R(.55, .95), 1, 1, r > c.R + .3 ? -.12 : 0); }
         }
         /// <summary>A strip along x, wide in its own colour, then fading into the ground on both sides.</summary>
@@ -106,6 +106,35 @@ namespace BattleSim.Core
                 foreach (var (o, k) in new[] { (-u - soft, 0), (-u, 1), (-u * .55, 2), (0.0, 3), (d * .55, 2), (d, 1), (d + soft, 0) }) Flat.Vertex(x, k == 0 ? .008 : y, z + o, 0, 1, 0, k == 0 ? ground(x, z + o) : Look.Times(rgb, (k == 1 ? 1 : k == 2 ? .93 : .97) * (.97 + .06 * H(i, k))), 1, Shape.Turf);
             }
             for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+        }
+        /// <summary>The broken edge of the sea ice: columns of ice, deeper blue the further down, a bank of blown snow that hangs over the edge, icicles under it.</summary>
+        void Brink(double x, double z, double half, int s)
+        {
+            double[] P(double o, double y, double t) => new[] { x + s * o, y, t };
+            void Side(double[] a, double[] b, double[] c, int rgb, double sa, double sb, double sc, double dx, double dy, double dz) => Stand.Facet(a, b, c, rgb, sa, sb, sc, a[0] - dx * 99, a[1] - dy * 99, a[2] - dz * 99);
+            void Plate(double[] a, double[] b, double[] c, double[] d, int rgb, double top, double low, double ox, double oy, double oz) { Side(a, b, c, rgb, top, top, low, ox, oy, oz); Side(a, c, d, rgb, top, low, low, ox, oy, oz); }
+            for (double t = z - half; t < z + half;)
+            {
+                double w = R(.7, 1.6), o = R(.1, .55), y = R(-.5, -.2), cut = R(.2, .4), foot = o + R(.05, .4), low = R(-5.2, -2.6), t1 = t + w, mid = t + w * R(.3, .7); int[] blue = { 0xcdeaf8, 0x9fd0ec, 0x78b4dc }; int hue = Look.Mix(blue[(int)R(0, 2.99)], 0xa9d8f0, .45), deep = Look.Mix(hue, 0x4a86b8, .55);
+                foreach (var (ya, yb, oa, ob, rgb) in new[] { (y, low, o, foot, hue), (low, -14.0, foot + .25, foot + .5, deep) })
+                {
+                    Plate(P(oa - cut, ya, t), P(oa, ya, mid), P(ob, yb, mid), P(ob - cut, yb, t), rgb, 1, .72, s, 0, -.4); Plate(P(oa, ya, mid), P(oa - cut, ya, t1), P(ob - cut, yb, t1), P(ob, yb, mid), Look.Times(rgb, .92), 1, .72, s, 0, .4);
+                    Side(P(oa - cut, ya, t), P(oa, ya, mid), P(oa - cut, ya, t1), Look.Mix(rgb, 0xffffff, .5), 1, 1, 1, 0, 1, 0); foreach (var (e, side) in new[] { (t, -1), (t1, 1) }) Plate(P(-.2, ya, e), P(oa - cut, ya, e), P(ob - cut, yb, e), P(-.2, yb, e), Look.Times(rgb, .85), 1, .72, 0, 0, side);
+                }
+                t = t1;
+            }
+            int n = (int)(half * 2 / .3), at = Stand.Count, white = Look.Mix(ground(x, z - half), 0xffffff, .3), blueish = 0x9dbbe0; double p = R(0, 6), q = R(0, 6); var lip = new double[n + 1]; const int m = 8;
+            for (int i = 0; i <= n; i++)
+            {
+                double t = z - half + half * 2 * i / n, end = Math.Min(1, Math.Min(i, n - i) / 4.0), h = (.17 + .07 * Math.Sin(t * 1.3 + p) + .04 * Math.Sin(t * 3.1 + q)) * end, o = lip[i] = .42 + .16 * Math.Sin(t * 1.7 + q) + .08 * Math.Sin(t * 4.3 + p), w = (1.1 + .4 * Math.Sin(t * .9 + p) + .15 * Math.Sin(t * 2.9)) * end + .2;
+                foreach (var (oo, y, nx, ny, rgb) in new[] { (-w, -.092, -.1, 1.0, 0xd4e9f4), (-w * .55, h * .35 - .06, -.3, 1, Look.Mix(white, 0xb9d3ea, .35)), (-.1, h, -.12, 1, white), (o * .6, h * .92, .25, 1, white), (o, h * .5 - .03, 1, .35, 0xe2edf8), (o * .97, h * .5 - .2, 1, -.4, blueish), (o * .7, h * .4 - .3, .3, -1, 0x7fa4d0), (-.1, -.3, 0, -1.0, 0x7fa4d0) }) { double l = Math.Sqrt(nx * nx + ny * ny); Stand.Vertex(x + s * oo, y, t, s * nx / l, ny / l, 0, ny > .3 ? Look.Mix(rgb, ground(x + s * oo, t), 1 - end * .8) : rgb, 1, ny > .3 ? Shape.Turf : 0); }
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; if (s > 0) { Stand.Tri(a, b, a + 1); Stand.Tri(b, b + 1, a + 1); } else { Stand.Tri(a, a + 1, b); Stand.Tri(b, a + 1, b + 1); } }
+            for (int k = 0; k < 26; k++) // icicles, in bunches
+            {
+                int i = Math.Max(1, Math.Min(n - 1, (int)(n * Frac(k / 26.0 + .03 * Math.Sin(k * 2.1))))); double t = z - half + half * 2 * i / n + R(-.1, .1), o = lip[i] * .86, l = (.3 + .75 * Math.Abs(Math.Sin(k * .7 + p))) * R(.7, 1.2), r = .05 + .045 * l, y = -.16; var tip = P(o, y - l, t); double[] C(int j) => P(o + r * Math.Cos(j * 1.571 + .4), y, t + r * Math.Sin(j * 1.571 + .4));
+                for (int j = 0; j < 4; j++) Side(C(j), C(j + 1), tip, 0xc4e6f7, .95, .95, 1.1, s * Math.Cos((j + .5) * 1.571 + .4), 0, Math.Sin((j + .5) * 1.571 + .4));
+            }
         }
         static readonly double[][] ico = Scenery.Ico();
         /// <summary>A small rough stone half sunk in the ground.</summary>
@@ -313,7 +342,7 @@ namespace BattleSim.Core
             }
             foreach (var a in f.Ice) // sea ice between the islands
             {
-                double cz = (a.Z0 + a.Z1) / 2; Stand.Box((a.X0 + a.X1) / 2, -7.1, cz, a.X1 - a.X0, 13.9, a.Z1 - a.Z0, 0x9fcfe8, low: .55); Pools.Add((Slab(a.X0, a.X1, a.Z0, a.Z1, -.1), 0xa9dcf0, false)); Lay("floeice", 0, cz, 0, 1, 0xffffff, -.09); foreach (int s in new[] { -1, 1 }) Stand.Add(Kit("icicles"), s > 0 ? a.X1 + .1 : a.X0 - .1, -.05, cz, Math.PI / 2, 1);
+                double cz = (a.Z0 + a.Z1) / 2; Stand.Box((a.X0 + a.X1) / 2, -7.1, cz, a.X1 - a.X0, 13.9, a.Z1 - a.Z0, 0x9fcfe8, low: .55); Pools.Add((Slab(a.X0, a.X1, a.Z0, a.Z1, -.1), 0xa9dcf0, false)); Lay("floeice", 0, cz, 0, 1, 0xffffff, -.09); foreach (int s in new[] { -1, 1 }) Brink(s > 0 ? a.X1 : a.X0, cz, 5.9, s);
                 for (int k = 0; k < 14; k++) { int s = k % 2 == 0 ? -1 : 1; double w = R(.7, 1.8); Stand.Box(s * (a.X1 + R(1.4, 7)), Battle.WaterY + .1, R(-7, 7), w, .4, w * R(.6, 1.1), 0xe6f5fb, R(0, 3)); }
             }
             foreach (var g in f.Geysers)
@@ -612,7 +641,7 @@ namespace BattleSim.Core
             for (int i = 0; i < 16; i++) // tufts of the same grass as on the core
             {
                 var p = P(.06 + .88 * H(i, id + 3), .12 + .76 * H(i, id + 4), 0); int g = ground(p[0] + cx, p[2] + cz), leaf = look.Leaves[i % look.Leaves.Length];
-                for (int k = 0; k < 5; k++) { double q = (k + H(i, k + 20)) * Tau / 5, h = .24 + .26 * H(i, k + 30), w = .045, lean = .12 + .16 * H(i, k + 40), co = Math.Cos(q), si = Math.Sin(q); int foot = Look.Times(g, .8), tip = Look.Mix(Look.Mix(g, leaf, .45), 0xfff6c0, .22), v = s.Vertex(p[0] - si * w, 0, p[2] + co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + si * w, 0, p[2] - co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + co * lean * .35 - si * w * .7, h * .55, p[2] + si * lean * .35 + co * w * .7, 0, 1, 0, Look.Mix(foot, tip, .6), .95); s.Vertex(p[0] + co * lean, h, p[2] + si * lean, 0, 1, 0, tip); s.Tri(v, v + 1, v + 2); s.Tri(v + 1, v + 3, v + 2); }
+                for (int k = 0; k < 5; k++) { double q = (k + H(i, k + 20)) * Tau / 5, h = .24 + .26 * H(i, k + 30), w = .045, lean = .12 + .16 * H(i, k + 40), co = Math.Cos(q), si = Math.Sin(q); int foot = Look.Times(g, .8), tip = Look.Mix(Look.Mix(g, leaf, .45), 0xfff6c0, .22), v = s.Vertex(p[0] - si * w, 0, p[2] + co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + si * w, 0, p[2] - co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + co * lean * .35 - si * w * .7, h * .55, p[2] + si * lean * .35 + co * w * .7, 0, 1, 0, Look.Mix(foot, tip, .6), .95); s.Vertex(p[0] + co * lean, h, p[2] + si * lean, 0, 1, 0, tip); s.Tri(v, v + 2, v + 1); s.Tri(v + 1, v + 2, v + 3); }
             }
             return s;
         }
@@ -653,7 +682,6 @@ namespace BattleSim.Core
                 }
             if (f.Blizzard)
             {
-                for (int k = 0; k < 40; k++) { double a = R(0, Tau), d = R(4, 23), x = Math.Cos(a) * d, z = Math.Sin(a) * d; if (Math.Abs(z) > 2.6 && Math.Abs(z) < 15.5 && Math.Abs(x) < 12.6) continue; int at = Stand.Count; double s = R(.7, 1.5); Effects.Ball(Stand, x, 0, z, s, k % 3 == 0 ? 0xe6eef6 : 0xf8fbfe, 0); for (int i = at; i < Stand.Count; i++) { Stand.Pos[i * 3] = (float)(x + (Stand.Pos[i * 3] - x) * 1.7); Stand.Pos[i * 3 + 1] *= .28f; } }
                 moves.Add((b, t) =>
                 {
                     for (int k = 0; k < 230; k++) { double sp = .3 + .2 * H(k, 2), u = Frac(now * sp + H(k)), n = Math.Floor(now * sp + H(k)), x = -28 + 56 * u, z = -24 + 48 * H((int)n % 997, k) + 9 * u, y = 9 * Frac(H(k, 3) - u * .8); Streak(x, y, z, 1, -.25, .35, .35 + .5 * H(k, 4), .035 + .02 * H(k, 5), k % 4 == 0 ? 0xc4d6ea : 0xffffff); }

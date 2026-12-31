@@ -17,6 +17,7 @@ namespace BattleSim.Core
             if (look.Id == "volcano") { for (int i = 0; i < 34 * area + 1; i++) { var (x, z) = Spot(1.5); Crack(x, z, Rnd(0, 6.283), Rnd(.09, .16), 6 + (int)(Rnd() * 4), true, 2); } return; }
             if (look.Id == "crags") for (int i = 0; i < 14 * area + 1; i++) { var (x, z) = Spot(1.5); Crack(x, z, Rnd(0, 6.283), Rnd(.04, .07), 5 + (int)(Rnd() * 4), false, 2); }
             if (look.Id == "frost" || look.Id == "glacier") for (int i = 0; i < (look.Id == "frost" ? 32 : 10) * area + 1; i++) { var (x, z) = Spot(1.6); Drift(x, z, Rnd(.7, 1.7)); }
+            if (f.Blizzard) for (int i = 0; i < 22; i++) { var (x, z) = Spot(3); if (Math.Abs(z) > 14 || Math.Abs(z) < 2 || Math.Abs(x) > 11) Drift(x, z, Rnd(1.8, 2.8)); } // high drifts where nobody is placed
             if (props.Patches.Count == 0) return;
             for (int i = 0; i < 26 * area + 1; i++) // a look's own ground cover
             {
@@ -114,22 +115,21 @@ namespace BattleSim.Core
             for (int k = 0; k < forks; k++) { var o = path[1 + (int)(Rnd() * (path.Count - 2))]; Crack(o.x, o.z, way + (k % 2 == 0 ? 1 : -1) * Rnd(.7, 1.3), o.w * .7, 3 + (int)(Rnd() * 3), hot, 0); }
         }
 
-        /// <summary>A low drift of snow, long across the wind, steeper on its lee side.</summary>
+        /// <summary>A low drift of snow, long across the wind and bent by it: a gentle back that comes out of the ground, a crisp brow, a short steep lee side in blue shade; often with a smaller one behind it.</summary>
         void Drift(double x, double z, double r)
         {
-            double turn = Wind + Rnd(-.3, .3), co = Math.Cos(turn), si = Math.Sin(turn), h = .05 + .06 * r, p = Rnd(0, 6.283); for (int k = 0; k < 8; k++) if (!Plain(x + Math.Cos(k * .785) * r * 1.2, z + Math.Sin(k * .785) * r * 1.2) || f.HillY(x + Math.Cos(k * .785) * r, z + Math.Sin(k * .785) * r) > 0) return;
-            const int n = 16; var s = Cover; double[] rings = { .3, .58, .82, 1 }, tall = { .93, .66, .27, 0 }; int white = Look.Times(0xffffff, .93), m = s.Vertex(x + si * r * .1, h, z - co * r * .1, 0, 1, 0, white), prev = 0;
-            for (int j = 0; j < 4; j++)
+            double turn = Wind + Rnd(-.3, .3), co = Math.Cos(turn), si = Math.Sin(turn), p = Rnd(0, 6.283), bow = Rnd(.16, .34); for (int k = 0; k < 8; k++) if (!Plain(x + Math.Cos(k * .785) * r * 1.2, z + Math.Sin(k * .785) * r * 1.2) || f.HillY(x + Math.Cos(k * .785) * r, z + Math.Sin(k * .785) * r) > 0) return;
+            void Lay(double half, double off, double side, int m)
             {
-                int row = s.Count;
-                for (int i = 0; i < n; i++)
+                var path = new List<(double, double, double)>(); int g = GroundAt(x, z), brow = Look.Mix(g, 0xffffff, .75), back = Look.Mix(g, 0xffffff, .3), lee = Look.Mix(g, 0x93aed4, .5), foot = Look.Mix(g, 0xa8bedc, .28);
+                for (int i = 0; i <= m; i++)
                 {
-                    double a = i * 2 * Math.PI / n, k = rings[j] * (1 + .1 * Math.Sin(2 * a + p) + .07 * Math.Sin(3 * a - p)), u = Math.Cos(a) * r * 1.15 * k, v = Math.Sin(a) * r * .55 * k - r * .1 * (1 - rings[j]), px = x + u * co - v * si, pz = z + u * si + v * co, slope = .5 * Math.Sin(Math.PI * Math.Min(1, rings[j] + .1)), nx = Math.Cos(a) * co * .5 - Math.Sin(a) * si, nz = Math.Cos(a) * si * .5 + Math.Sin(a) * co, l = Math.Sqrt(1 + slope * slope * (nx * nx + nz * nz));
-                    s.Vertex(px, .008 + h * tall[j], pz, nx * slope / l, 1 / l, nz * slope / l, j == 3 ? GroundAt(px, pz) : Look.Mix(white, GroundAt(px, pz), j * .18), 1);
+                    double t = i / (double)m * 2 - 1, u = side + t * half, v = off + bow * half * t * t - .3 * r + .05 * half * Math.Sin(t * 4 + p); // the ends run ahead with the wind
+                    path.Add((x + u * co - v * si, z + u * si + v * co, .006 + .5 * half * Math.Pow(1 - t * t, .8) * (1 + .12 * Math.Sin(t * 5 + p * 2))));
                 }
-                for (int i = 0; i < n; i++) { int k = (i + 1) % n; if (j == 0) s.Tri(m, row + k, row + i); else { s.Tri(prev + i, prev + k, row + i); s.Tri(prev + k, row + k, row + i); } }
-                prev = row;
+                Strip(path, new[] { (-.85, 0, -1, 0), (-.46, .006, foot, -.2), (-.24, .06, lee, -.75), (-.05, .22, lee, -.8), (0, .235, brow, -.05), (.2, .2, brow, .2), (.62, .09, back, .16), (1.15, 0.0, -1, .04) }, 0, .012);
             }
+            Lay(r * 1.15, 0, 0, 12); if (Rnd() < .6) Lay(r * Rnd(.4, .6), r * Rnd(.55, .75), r * Rnd(-.7, .7), 8);
         }
     }
 }
