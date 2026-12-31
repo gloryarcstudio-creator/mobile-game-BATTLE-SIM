@@ -187,13 +187,14 @@ namespace BattleSim
         Material Cover(Fighter f)
         {
             float hit = motion.Flash;
-            if (f.Dead) return Materials.Body(f.Paper ? Coat.Paper : Coat.Ash, f.Paper ? 1 : motion.Fallen, motion.Fallen < .4f ? hit : 0);
+            if (f.Dead) return Materials.Body(f.Paper ? Coat.Paper : Coat.Ash, f.Paper ? 1 : Mathf.Max(.5f, motion.Fallen), motion.Fallen < .4f ? hit : 0);
             if (f.StoneT > 0) return Materials.Body(Coat.Stone);
             if (f.IceT > 0) return Materials.Body(Coat.Ice, 1, hit);
             if (f.Def.Has("decoy")) return Materials.Body(Coat.Gold, 1, hit, .55f); // a mirage shimmers
             if (f.BurnT > 0) return Materials.Body(Coat.Fire, .35f + .65f * Mathf.PerlinNoise(Time.time * 9, turn * 3.7f), hit);
             if (f.Paper) return Materials.Body(Coat.Paper, 1, hit);
             if (f.VenomT > 0) return Materials.Body(Coat.Venom, 1, hit); // green about the gills
+            double worn = f.MoonT > 0 || type == "ghost" ? 0 : FighterMotion.Worn(f); if (worn > .05) return Materials.Body(Coat.Worn, (float)worn, hit); // dust and soot of the fight
             return Materials.Body(Coat.None, 1, hit, f.MoonT > 0 ? .8f : type == "ghost" ? .8f : 1);
         }
 

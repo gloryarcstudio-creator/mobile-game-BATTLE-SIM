@@ -13,7 +13,7 @@ namespace BattleSim.Core
     {
         enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
-        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember; public bool Dead, Gone, Left, Ice, Stone, Hole; }
+        sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip; public bool Dead, Gone, Left, Ice, Stone, Hole; }
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
@@ -88,6 +88,16 @@ namespace BattleSim.Core
             if (f.Def.Id == "treant") return 0x8fcf5a; kind = 2; return 0xffe08a; // steel on steel
         }
 
+        /// <summary>What comes off a fighter near his end: sweat, smoke from an engine, crumbs of what he is made of.</summary>
+        void Drip(Fighter f, double head, double wide, double big)
+        {
+            double a = R(0, 6.283), c = Math.Cos(a), s = Math.Sin(a); int col = ChipOf(f, out int kind);
+            if (f.Def.Race == "gear" || Engines.Contains(f.Def.Id)) { for (int i = 0; i < 2; i++) Smoke(f.X + c * wide * .3, f.Y + head * .75, f.Z + s * wide * .3, R(-.15, .15), R(.7, 1.2), R(-.15, .15), R(.7, 1.1), .1 * big, .3 * big, 0x57504a, 0x9a928a, -.3, 1.2); return; }
+            if (kind == 0) { Put(Form.Chip, f.X + c * wide * .6, f.Y + head * R(.45, .8), f.Z + s * wide * .6, c * .6, R(.4, 1), s * .6, .6, .07 * big, .05 * big, col, col, 7, .4); return; }
+            for (int i = 0; i < 2; i++) { double q = a + i * 2.4; Put(Form.Ball, f.X + Math.Cos(q) * wide * .45, f.Y + head * .93, f.Z + Math.Sin(q) * wide * .45, Math.Cos(q) * R(.7, 1.1), R(1.1, 1.7), Math.Sin(q) * R(.7, 1.1), .5, .04 * big, .026 * big, 0xd8f2ff, 0x8fd0ff, 6, .3); }
+        }
+        static readonly HashSet<string> Engines = new HashSet<string> { "catapult", "ballista", "iron", "walker" };
+
         /* ---- watching the battle ---- */
         public void Step(Battle b, double dt)
         {
@@ -117,6 +127,7 @@ namespace BattleSim.Core
                 if (f.BurnT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .055; Alight(f, head, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0); }
                 else if (f.VenomT > 0 && !f.Dead && here && (s.Burn -= dt) <= 0) { s.Burn = .13; Bilious(f, head, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0); }
                 Held(f, s, dt, head, wide, here);
+                if (!f.Dead && here && f.IceT <= 0 && f.StoneT <= 0 && FighterMotion.Worn(f) is double worn && worn > .3 && (s.Drip -= dt * worn) <= 0) { s.Drip = R(.35, .8); Drip(f, head, wide, big); }
                 if (f.Def.Id == "dragon" && !f.Dead && here && f.IceT <= 0 && f.StoneT <= 0 && (s.Snort -= dt) <= 0) { s.Snort = R(0, 1) < .72 ? .13 : R(1.1, 2.2); for (int i = -1; i < 2; i += 2) Put(Form.Cloud, f.X + sin * 1.95 + cos * .13 * i, f.Y + 2.55, f.Z + cos * 1.95 - sin * .13 * i, sin * .3 + cos * .25 * i + dx / dt * .5, R(.25, .5), cos * .3 - sin * .25 * i + dz / dt * .5, R(.6, .95), .06, R(.17, .25), 0x5c5450, 0xb8b0aa, -.5, 1.6, 0, R(0, 6.283)); } // smoke from the old dragon's nostrils, in short snorts
                 s.X = f.X; s.Y = f.Y; s.Z = f.Z;
             }

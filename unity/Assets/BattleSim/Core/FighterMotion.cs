@@ -122,6 +122,7 @@ namespace BattleSim.Core
             Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9); // in an ice hole he stands to the waist
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
+            worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
@@ -156,7 +157,7 @@ namespace BattleSim.Core
                 else if (Hit > .3f) { to = .3; rate = 34; }
                 else if (f.FearT > 0) to = 1.22;
                 else if (won) to = .62;
-                else if (atk > 0) to = .78;
+                else if (atk > 0) to = .78; else to = 1 - .34 * worn; // heavy lids
             }
             else if (drowsy > .05) { to = 1 - .92 * drowsy; rate = 9; }
             Open = (float)To(Open, to, dt, rate);
@@ -261,7 +262,7 @@ namespace BattleSim.Core
             if (rig == "human") Human(f, dt);
             else if (rig == "rider") Rider(f, dt);
             else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f, dt); }
-            else { Beast(f, dt); if (watch > .01 && atk <= 0) Couch(.2 * watch * (1 - m)); } // crouched to spring
+            else { Beast(f, dt); Spent(); if (watch > .01 && atk <= 0) Couch(.2 * watch * (1 - m)); } // crouched to spring
             drowsy = 0; if (f == null) Wait(dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
         }
@@ -276,6 +277,7 @@ namespace BattleSim.Core
             kneeL.RX = (float)(m * (.14 + 1.15 * way.Knee * run * Math.Pow(Math.Max(0, -Math.Cos(go + .35)), .8))); kneeR.RX = (float)(m * (.14 + 1.15 * way.Knee * (way.Limp ? .4 : 1) * run * Math.Pow(Math.Max(0, Math.Cos(go + .35)), .8)));
             body.Y += (float)(m * (Math.Abs(c) * .075 * way.Bob - .055 * Math.Min(1, way.Bob)) + (1 - m) * br * .008);
             body.RX = (float)(m * (.08 + .045 * v)); body.RY = (float)(m * .16 * s); body.RZ = (float)(m * .045 * c);
+            if (worn > .01) { double q = 1 - .5 * z; body.RX += (float)(.27 * worn * q); body.RZ += (float)(worn * .075 * m * s); body.RY += (float)(.05 * worn * m * c); legR.RX *= (float)(1 - .35 * worn); kneeR.RX *= (float)(1 - .3 * worn); head.RX += (float)(.3 * worn * q); body.Y += (float)(worn * (1 - m) * .012 * Sin(idle * 5.4)); body.SX *= (float)(1 + .018 * worn * Sin(idle * 5.4)); body.SZ *= (float)(1 + .035 * worn * Sin(idle * 5.4)); } // spent: he stoops, breathes hard, spares a leg
             if (heavy) // a giant rolls from side to side and comes down hard on every step
             {
                 double land = Math.Pow(Math.Abs(s), 3); body.RZ += (float)(m * .085 * c); body.X += (float)(m * .05 * c); body.Y -= (float)(m * .045 * land); body.RX += (float)(m * .05 * land); body.RY += (float)(m * .1 * s);

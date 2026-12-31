@@ -78,6 +78,15 @@ namespace BattleSim.Core
                 body.SZ *= (float)(1 + breath * .03 * q);
             }
         }
+        double worn;
+        /// <summary>How worn a fighter is by his wounds: 0 above half his health, 1 at a seventh of it. Read by his pose, his coat and the drops that fall from him.</summary>
+        public static double Worn(Fighter f) => f == null || f.Dead || f.MaxHp <= 0 || f.Def.Has("decoy") ? 0 : Clamp((.5 - f.Hp / f.MaxHp) / .36);
+        /// <summary>A worn beast hangs its head, sinks a little and spares a paw.</summary>
+        void Spent()
+        {
+            if (worn < .01) return; double q = worn * (1 - .6 * (atk > 0 ? 1 : wind)), pant = Sin(idle * 7) * worn; body.SX *= (float)(1 + .02 * pant); body.SY *= (float)(1 + .015 * pant); (headP != none ? headP : head).RX += (float)(.3 * q); tail.RX -= (float)(.35 * q);
+            if (shin[0] == none || leg[0] == none) return; leg[0].RX *= (float)(1 - .5 * worn * m); shin[0].RX -= (float)(.35 * worn * m); if (atk <= 0) Couch(.1 * q * (1 - m));
+        }
         /// <summary>A beast lies down on its belly, its legs folded under it.</summary>
         void Couch(double q)
         {

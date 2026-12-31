@@ -1011,9 +1011,12 @@ namespace BattleSim.Tests
                 double Low(FighterMotion mo) { var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); double low = 9; foreach (int i in feet) { double y = 0, w = fine.Share[i]; for (int e = 0; e < 2; e++) { var q = at[e == 0 ? fine.Bone0[i] : fine.Bone1[i]]; y += (e == 0 ? w : 1 - w) * (q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]); } low = Math.Min(low, y); } return low; }
                 var still = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; double a = 0; for (int i = 0; i < 240; i++) { still.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(still); if (Math.Abs(l) > Math.Abs(a)) a = l; } }
                 var posted = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race, Ordered = true }; for (int i = 0; i < 90; i++) { posted.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(posted); if (l < -.03 || l > .06) { bad.Add($"{k}: {l:0.00} on guard"); break; } } } // «Стоять»
+                foreach (bool hurt in new[] { false, true }) // fresh, and near his end
+                {
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double hi = -9, lo = 9;
-                for (int i = 0; i < 140; i++) { b.Tick(); mo.Step(f, Battle.Step); if (i > 30 && i % 2 == 0 && f.Y < .01) { double l = Low(mo); hi = Math.Max(hi, l); lo = Math.Min(lo, l); } }
-                if (a < -.03 || a > .12 /* he may hop on his toes while he waits */ || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk");
+                for (int i = 0; i < 140; i++) { b.Tick(); if (hurt) f.Hp = f.MaxHp * .14; mo.Step(f, Battle.Step); if (f.StoneT > 0 || f.Dead) break; if (i > 30 && i % 2 == 0 && f.Y < .01) { double l = Low(mo); hi = Math.Max(hi, l); lo = Math.Min(lo, l); } }
+                if (a < -.03 || a > .12 /* he may hop on his toes while he waits */ || lo < -.03 || hi > .1) bad.Add($"{k}: {a:0.00} at rest, {lo:0.00} to {hi:0.00} at a walk{(hurt ? ", hurt" : "")}");
+                }
             }
             Assert.That(bad, Is.Empty);
         }
@@ -1051,6 +1054,18 @@ namespace BattleSim.Tests
                 if (most > .25) bad.Add($"{k}: {where} by {most:0.00}");
             }
             Assert.That(bad, Is.Empty);
+        }
+
+        /// <summary>Who is near his end stoops and hangs his head; above half his health nobody does.</summary>
+        [Test]
+        public void TheWornStoop()
+        {
+            double Stoop(string k, double share)
+            {
+                var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("brawler", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); f.Hold = true; var mo = new FighterMotion(models[k], k, 3) { Race = f.Def.Race }; double sum = 0;
+                for (int i = 0; i < 120; i++) { f.Hp = f.MaxHp * share; mo.Step(f, 1 / 60.0); if (i >= 60) sum += mo.Bones[models[k].Find("body")].RX / 60; } return sum;
+            }
+            foreach (var k in new[] { "shield", "archer", "knight", "axer" }) { Assert.That(Stoop(k, .55), Is.EqualTo(Stoop(k, 1)).Within(1e-6), k); Assert.That(Stoop(k, .14), Is.GreaterThan(Stoop(k, 1) + .15), k); }
         }
 
         /// <summary>When the army changes, whoever still stands where he stood keeps his figure, and only the new ones have none.</summary>
