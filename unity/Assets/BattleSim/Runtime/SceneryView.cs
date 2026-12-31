@@ -25,7 +25,7 @@ namespace BattleSim
             clouds = Part("Clouds", s.Clouds, own, false, false); dome = Part("Sky", s.Dome, own, false, false);
             sea = GameObject.CreatePrimitive(PrimitiveType.Plane).transform; sea.name = "Sea"; Object.Destroy(sea.GetComponent<Collider>()); sea.SetParent(root);
             sea.localScale = new Vector3(60, 1, 60); sea.position = new Vector3(0, (float)Battle.WaterY, 0);
-            var r = sea.GetComponent<Renderer>(); r.sharedMaterial = Materials.Water(BattleView.Hex(look.Water), Materials.Wet.Sea); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            var r = sea.GetComponent<Renderer>(); r.sharedMaterial = Materials.Water(BattleView.Hex(look.Water), (Materials.Wet)look.Sea); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             Materials.Shores(f.Circles.Select(c => new Vector4((float)c.X, (float)c.Z, (float)(c.R * Core.Scenery.Foot), 0)).ToArray());
             foreach (var q in new[] { s.Ground, s.Cover, s.Stand, s.Far, s.Clouds, s.Dome }) q.Free();
         }

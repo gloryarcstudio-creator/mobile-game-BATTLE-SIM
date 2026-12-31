@@ -117,40 +117,98 @@ float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHa
 
 float BsRipple(float2 p, float t) { return sin(p.x * 0.8 + t * 0.9 + sin(p.y * 0.5 + t * 0.3) * 1.6) * 0.5 + sin(p.y * 1.1 - t * 0.7 + sin(p.x * 0.6 - t * 0.4) * 1.4) * 0.5; }
 
+// crooked plates: how far q is from the crack between the two nearest ones; tint: a number of its own for each plate
+float BsPlates(float2 q, out float tint)
+{
+    float2 cell = floor(q - 0.5); float near = 9.0, next = 9.0; tint = 0.0;
+    for (int i = 0; i < 4; i++)
+    {
+        float2 o = cell + float2(i & 1, i >> 1); float h = frac(sin(dot(o, float2(12.9898, 78.233))) * 43758.5), g = frac(h * 57.3), d = length(o + 0.5 + (float2(h, g) - 0.5) * 0.7 - q);
+        next = min(next, max(d, near)); tint = d < near ? h : tint; near = min(near, d);
+    }
+    return next - near;
+}
+
+// heaped cloud: round tops, small ones on the big, 0 to 1
+float BsHeap(float2 q)
+{
+    float h = 0.0, k = 0.6;
+    for (int n = 0; n < 2; n++)
+    {
+        float2 cell = floor(q - 0.5); float near = 9.0; for (int i = 0; i < 4; i++) { float2 o = cell + float2(i & 1, i >> 1); float r = frac(sin(dot(o, float2(12.9898, 78.233))) * 43758.5), g = frac(r * 57.3); float2 e = o + 0.5 + (float2(r, g) - 0.5) * 0.6 - q; near = min(near, dot(e, e) * (0.8 + 0.7 * g)); }
+        h += k * smoothstep(0.0, 0.9, 1.0 - near * 1.15); q = q * 2.7 + 3.1; k = 0.4;
+    }
+    return h;
+}
+
+// a sea of clouds; d: how far the nearest island is
+float3 BsCloudSea(float2 p, float2 sun, float d, float t)
+{
+    float2 q = p * 0.115 + float2(t * 0.03, sin(p.x * 0.05 + t * 0.03) * 0.5); float h = BsHeap(q), up = h - BsHeap(q + sun * 0.14), wide = 0.5 + 0.5 * sin(p.x * 0.07 + sin(p.y * 0.09)) * sin(p.y * 0.08 - t * 0.02);
+    float3 c = lerp(float3(0.42, 0.53, 0.76), float3(0.97, 0.97, 1.0), saturate(h * 0.85 + up * 1.1 + wide * 0.55 - 0.32));
+    return c * lerp(0.7, 1.0, smoothstep(-1.0, 5.0, d + h * 3.0));
+}
+
+// what floats on the sea of this world. kind: 5 ice, 6 mirrored stars, 7 duckweed, 8 cream; a, b: the ripples here
+float3 BsAfloat(float3 c, float2 p, float kind, float d, float a, float b, float t)
+{
+    float tint, away = smoothstep(0.8, 1.6, d);
+    if (kind < 5.5)
+    {
+        float2 q = p * 0.15 + float2(t * 0.012, t * 0.005) + float2(b, a) * 0.012; float gap = BsPlates(q, tint), on = step(0.38, tint) * away, small; float gap2 = BsPlates(q * 2.6 + 4.0, small), on2 = step(0.55, small) * away * (1.0 - on);
+        float body = max(on * smoothstep(0.10, 0.12, gap), on2 * smoothstep(0.14, 0.18, gap2)), top = max(on * smoothstep(0.15, 0.18, gap), on2 * smoothstep(0.24, 0.30, gap2));
+        c *= 1.0 - 0.35 * max(on * smoothstep(0.02, 0.10, gap), 0.6 * on2 * smoothstep(0.04, 0.14, gap2)); // it darkens the water round it
+        return lerp(lerp(c, float3(0.22, 0.50, 0.66), body), float3(0.74, 0.86, 0.93) * (0.9 + 0.16 * tint), top);
+    }
+    if (kind < 6.5)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float2 q = p * (i == 0 ? 0.32 : 0.75) + float2(b, a) * 0.05 + float(i) * 7.3, o = floor(q); float h = frac(sin(dot(o, float2(12.9898, 78.233))) * 43758.5), g = frac(h * 57.3); float2 e = abs(q - o - 0.5 - (float2(h, g) - 0.5) * 0.6);
+            float lit = step(0.58, h) * (0.55 + 0.45 * sin(t * (0.8 + g) + h * 40.0)); c += lit * (exp(-dot(e, e) * 160.0) + 0.6 * exp(-e.x * 60.0 - e.y * 9.0) + 0.6 * exp(-e.y * 60.0 - e.x * 9.0)) * lerp(float3(0.65, 0.8, 1.3), float3(1.2, 1.0, 0.7), g); // a star with four points
+        }
+        return c + float3(0.10, 0.05, 0.22) * smoothstep(-0.2, 1.1, sin(p.x * 0.09 + p.y * 0.13 + a * 0.4) + 0.4 * b);
+    }
+    if (kind < 7.5)
+    {
+        float m = BsRipple(p * 0.33 + 2.0, t * 0.06) * 0.6 + BsRipple(p * 1.1 + 5.0, t * 0.04) * 0.25 + 0.12 * sin(p.x * 5.0 + b) * sin(p.y * 5.3 - a), leaf = smoothstep(0.02, 0.2, BsPlates(p * 1.5, tint));
+        c *= 1.0 - 0.35 * smoothstep(0.02, 0.2, m); return lerp(c, float3(0.13, 0.27, 0.035) * (0.45 + 0.5 * leaf + 0.45 * tint), smoothstep(0.20, 0.25, m));
+    }
+    float s = abs(sin(p.x * 0.13 + p.y * 0.09 + a * 1.1 + 0.7 * sin(p.y * 0.17)));
+    return lerp(c, float3(1.0, 0.80, 0.84), (1.0 - smoothstep(0.06, 0.42, s)) * 0.75);
+}
+
 // water seen from above: ripples, the sky in it, paler shallows and foam where it meets an island. deep: its colour, linear; pool: 1 for a small one inland
 // molten rock: glowing cells that drift along x and pour down over the edge, dark crust floating on them
-float3 BsLava(float3 world, float t)
+// cold: how much more of it is crusted over
+float3 BsLava(float3 world, float t, float cold)
 {
     float2 p = float2((world.x - world.y * 2.4) * 0.55 - t * 0.55, world.z * 0.9);
     float a = BsRipple(p * 1.3 + float2(0, t * 0.1), 0), b = BsRipple(p * 2.9 + 5.0, 0), cells = sin(p.x * 2.1 + a * 1.7) * sin(p.y * 2.6 + b * 1.5 + a);
-    float hot = smoothstep(-0.55, 0.85, a * 0.55 + b * 0.35 + cells * 0.5), skin = sin(p.x * 1.7 + b * 0.8 + 2.0) * sin(p.y * 1.9 - a * 1.2) + 0.18 * b + 0.05 * sin(p.x * 11.0 + p.y * 4.0) * sin(p.y * 13.0 - p.x * 3.0), crust = smoothstep(0.47, 0.53, skin);
-    float2 q = p * float2(1.9, 2.1) + float2(b, a) * 0.12, cell = floor(q - 0.5); float near = 9.0, next = 9.0, tint = 0.0; // the crust is broken into crooked plates; the fire shows between them
-    for (int i = 0; i < 4; i++)
-    {
-        float2 o = cell + float2(i & 1, i >> 1); float h = frac(sin(dot(o, float2(12.9898, 78.233))) * 43758.5), g = frac(h * 57.3); float2 to = o + 0.5 + (float2(h, g) - 0.5) * 0.7 - q; float d = length(to);
-        next = min(next, max(d, near)); tint = d < near ? h : tint; near = min(near, d);
-    }
-    float gap = next - near, crack = 1.0 - smoothstep(0.02, 0.12, gap);
+    float hot = smoothstep(-0.55, 0.85, a * 0.55 + b * 0.35 + cells * 0.5), skin = sin(p.x * 1.7 + b * 0.8 + 2.0) * sin(p.y * 1.9 - a * 1.2) + 0.18 * b + cold + 0.05 * sin(p.x * 11.0 + p.y * 4.0) * sin(p.y * 13.0 - p.x * 3.0), crust = smoothstep(0.47, 0.53, skin);
+    float tint, gap = BsPlates(p * float2(1.9, 2.1) + float2(b, a) * 0.12, tint), crack = 1.0 - smoothstep(0.02, 0.12, gap);
     float3 c = lerp(float3(0.86, 0.10, 0.012), float3(1.25, 0.46, 0.05), hot); c = lerp(c, float3(1.5, 1.05, 0.32), smoothstep(0.72, 1.0, hot));
     c = lerp(c, float3(1.45, 0.80, 0.16), smoothstep(0.30, 0.48, skin) * 0.8); // white-hot where it gapes round a floe
     float3 plate = float3(0.075, 0.040, 0.038) * (0.75 + 0.8 * tint) * (0.75 + 0.5 * smoothstep(0.12, 0.5, gap));
     return lerp(c, lerp(plate, float3(1.0, 0.24, 0.03), crack * (1.0 - 0.75 * smoothstep(0.62, 1.0, skin))), crust);
 }
 
-// pool: 0 the open sea, 1 a pool inland, 2 lava; rim: how far a pool's shore is, 1 from 2.5 m on
+// pool: 0 the open sea, 1 a pool inland, 2 lava; a sea of its own: 3 lava, 4 clouds, 5 ice, 6 stars, 7 duckweed, 8 cream; rim: how far a pool's shore is, 1 from 2.5 m on
 float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float pool, float rim)
 {
-    if (pool > 1.5) return BsLava(world, t);
-    float2 p = world.xz * (1.0 + 1.4 * pool); float d = 1000.0;
+    if (pool > 1.5 && pool < 2.5) return BsLava(world, t, 0.0);
+    float kind = pool; pool = step(0.5, pool) * step(pool, 1.5); float2 p = world.xz * (1.0 + 1.4 * pool); float d = 1000.0;
     for (int i = 0; i < 16; i++) d = min(d, i < (int)_BsIsleCount ? length(world.xz - _BsIsles[i].xy) - _BsIsles[i].z : 1000.0);
-    d = lerp(d, 1000.0, pool);
+    d = lerp(d, 1000.0, pool); if (kind > 3.5 && kind < 4.5) return BsCloudSea(p, l.xz, d, t);
     float a = BsRipple(p, t), b = BsRipple(p * 2.3 + 7.0, t);
+    if (kind > 2.5 && kind < 3.5) return lerp(BsLava(float3(p.x * 0.4, 0.0, p.y * 0.4), t * 0.3, 0.42) * 0.62, float3(1.4, 0.75, 0.16), (1.0 - smoothstep(0.1, 1.9, d + a * 0.35 + b * 0.2)) * 0.8);
     float3 n = normalize(float3(-(BsRipple(p + float2(0.3, 0), t) - a) * 0.22 - (BsRipple((p + float2(0.13, 0)) * 2.3 + 7.0, t) - b) * 0.16, 1.0, -(BsRipple(p + float2(0, 0.3), t) - a) * 0.22 - (BsRipple((p + float2(0, 0.13)) * 2.3 + 7.0, t) - b) * 0.16));
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn);
     float shallow = 1.0 - smoothstep(0.0, 11.0, d);
     float3 c = deep * lerp(0.62, 0.9, smoothstep(-1.0, 1.0, a * 0.6 + b * 0.4)) * (0.55 + 0.5 * saturate(dot(n, l)));
     c = lerp(c, deep * 0.7 + float3(0.10, 0.24, 0.20), max(shallow * 0.75, pool * 0.2));
     c += smoothstep(0.62, 0.80, sin(p.x * 0.55 + b * 1.1 + t * 0.25) * sin(p.y * 0.62 + a * 1.3 - t * 0.2)) * 0.065 * (skyC + 0.2) * (1.0 - shallow * 0.5);
+    if (kind > 4.5) c = BsAfloat(c, p, kind, d, a, b, t);
     float w = d + a * 0.35 + b * 0.2, ring = frac((w - t * 0.55) / 3.4);
     float foam = max(1.0 - smoothstep(0.35, 0.6, w), smoothstep(0.0, 0.05, ring) * (1.0 - smoothstep(0.10, 0.16, ring)) * (1.0 - smoothstep(2.0, 8.5, d)) * step(-0.35, b + a * 0.4) * 0.7);
     float lap = rim * 2.5 + a * 0.07 + b * 0.05 + 0.07 * sin(t * 0.9), wave = frac(rim * 1.9 + t * 0.16 + a * 0.05); // a pool's edge: foam that comes and goes, faint rings running in

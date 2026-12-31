@@ -242,5 +242,18 @@ namespace BattleSim.Tests
             for (int i = 0; i < 40; i++) { b.Tick(); fx.Step(b, Battle.Step); w.Step(f, Battle.Step); wide = System.Math.Max(wide, -w.Bones[arm].RZ); red = System.Math.Max(red, w.Flush); fx.Draw(0, 8, 20); fire = System.Math.Max(fire, fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2)); }
             Assert.That(f.Raged); Assert.That(wide, Is.GreaterThan(1)); Assert.That(red, Is.GreaterThan(.8)); Assert.That(fire, Is.GreaterThan(60)); for (int i = 0; i < 30; i++) { b.Tick(); w.Step(f, Battle.Step); } Assert.That(-w.Bones[arm].RZ, Is.LessThan(.8));
         }
+
+        /// <summary>Whoever falls off the island lands in the sea of that world: fire where it is lava, cloud where it is cloud, drops elsewhere.</summary>
+        [Test]
+        public void TheSeaOfEachWorldSplashesInItsOwnWay()
+        {
+            var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); Assert.That(looks.Values.Select(l => l.Sea).Distinct().Count(), Is.EqualTo(7)); Assert.That(looks.Values.All(l => l.Sea == 0 || l.Sea > 2 && l.Sea < 9));
+            (int fire, int cloud, int solid) Fall(string look)
+            {
+                var b = new Battle(data, 4); b.Add(new Placement("brawler", 0, 0, 5)); b.Add(new Placement("brawler", 1, 0, -5)); var f = b.Fighters[0]; var fx = new Effects(); fx.Ground(looks[look], null); b.Tick(); fx.Step(b, Battle.Step); f.X = 60; f.Y = Battle.WaterY + 2; fx.Step(b, Battle.Step); f.Y = Battle.WaterY + .3; fx.Step(b, Battle.Step); fx.Step(b, .1); fx.Draw(60, -5, 12);
+                return (fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2), fx.Mist.Kind.Take(fx.Mist.Count).Count(k => k == 7), fx.Shape.Count);
+            }
+            var lava = Fall("volcano"); var sky = Fall("peaks"); var water = Fall("meadow"); Assert.That(lava.fire, Is.GreaterThan(100)); Assert.That(sky.fire, Is.EqualTo(0)); Assert.That(sky.cloud, Is.GreaterThan(100)); Assert.That(sky.solid, Is.LessThan(water.solid)); Assert.That(water.cloud, Is.EqualTo(0)); Assert.That(water.solid, Is.GreaterThan(100));
+        }
     }
 }

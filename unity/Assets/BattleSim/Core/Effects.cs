@@ -69,10 +69,19 @@ namespace BattleSim.Core
             int smoke = Look.Mix(cold, 0x8a7458, fire ? .1 : .22); if (fire) Billow(x, y, z, 6, r * .95, Look.Mix(hot, 0xffe890, .35), Look.Mix(cold, 0x4a403c, .8), .9, .75, 2); else Billow(x, y, z, 6, r, smoke, Look.Mix(cold, 0xffffff, .25), .7, .9); if (fire) Billow(x, y + r * .35, z, 3, r * .75, 0x6a605a, 0xb0a8a0, 2.6, 1.35); // the smoke climbs, the dust rolls out
             jolt = Math.Max(jolt, Math.Min(1, .25 + r * .14));
         }
+        int sea; // what lies round the islands: see Look.Sea
+        /// <summary>Someone falls into the sea of this world: water, lava, cloud or cream.</summary>
         void Splash(double x, double z)
         {
-            double y = Battle.WaterY; Put(Form.Ring, x, y + .15, z, 0, 0, 0, .8, .4, 2.6, 0xffffff, 0xcfeaf2, arc: -4); Put(Form.Ring, x, y + .12, z, 0, 0, 0, 1.1, .2, 1.5, 0xe6f6fa, 0xbfe2ec, arc: -3);
-            for (int i = 0; i < 14; i++) { double a = R(0, 6.283), v = R(.4, 2.2); Put(Form.Ball, x, y + .1, z, Math.Cos(a) * v, R(3, 7.5), Math.Sin(a) * v, R(.6, 1.1), R(.12, .28), .08, 0xf4fcff, 0xbfe6f2, 11); }
+            double y = Battle.WaterY;
+            if (sea == 3)
+            {
+                Put(Form.Ring, x, y + .15, z, 0, 0, 0, 1, .4, 2.6, 0xfff0a0, 0xff7a1a, kind: 2);
+                for (int i = 0; i < 16; i++) { double a = R(0, 6.283), v = R(.4, 2), c = Math.Cos(a), s = Math.Sin(a); if (i % 3 == 0) Tongue(x + c * .5, y + .2, z + s * .5, c * v * .4, R(2, 5), s * v * .4, R(.5, .9), R(.4, .7), .1, 0xffd24a, 0xe8401a); else Put(Form.Ball, x, y + .1, z, c * v, R(3, 7), s * v, R(.7, 1.2), R(.14, .3), .08, 0xffe27a, 0xf0501a, 11, 0, 2); }
+                Billow(x, y + .5, z, 5, 1.2, 0x5c544e, 0xa0968e, 2.4, 1.6); return;
+            }
+            if (sea == 4) { Billow(x, y - .2, z, 9, 1.6, 0xffffff, 0xf2f6ff, 1.6, 1.8); return; } // into the clouds without a sound Put(Form.Ring, x, y + .15, z, 0, 0, 0, .8, .4, 2.6, 0xffffff, 0xcfeaf2, arc: -4); Put(Form.Ring, x, y + .12, z, 0, 0, 0, 1.1, .2, 1.5, 0xe6f6fa, 0xbfe2ec, arc: -3);
+            for (int i = 0; i < 14; i++) { double a = R(0, 6.283), v = R(.4, 2.2); Put(Form.Ball, x, y + .1, z, Math.Cos(a) * v, R(3, 7.5), Math.Sin(a) * v, R(.6, 1.1), R(.12, .28), .08, sea == 8 ? 0xffe8f0 : 0xf4fcff, sea == 8 ? 0xff9ac4 : 0xbfe6f2, 11); }
         }
         /// <summary>Water thrown up where one treads, lands or falls in it: rings running out over it, and drops. k: how much, 1 a man's step.</summary>
         void Wash(double x, double z, double top, double k, int drops, double dx = 0, double dz = 0)

@@ -62,7 +62,7 @@ namespace BattleSim
             return dust;
         }
 
-        public enum Wet { Sea, Pool, Lava }
+        public enum Wet { Sea, Pool, Lava, LavaSea, Clouds, Ice, Stars, Duckweed, Cream } // as Look.Sea counts them
         static readonly Dictionary<(Color, int), Material> waters = new Dictionary<(Color, int), Material>();
         /// <summary>Moving water in this colour: the sea with foam at the shores (see Shores), a pool, calmer and without it, or molten rock.</summary>
         public static Material Water(Color c, Wet pool)

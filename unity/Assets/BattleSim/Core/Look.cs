@@ -11,6 +11,8 @@ namespace BattleSim.Core
         public string Id;
         public int SkyTop, SkyBot, Grass, Grass2, Cliff, Water, Rock, Trunk;
         public int[] Leaves;
+        /// <summary>What lies round the islands of this world: 0 water; 3 lava, 4 clouds, 5 water with ice, 6 with stars mirrored in it, 7 with duckweed, 8 cream (the shader's _Pool).</summary>
+        public int Sea => Id == "volcano" ? 3 : Id == "peaks" ? 4 : Id == "frost" || Id == "glacier" ? 5 : Id == "starfall" ? 6 : Id == "bog" ? 7 : Id == "candy" ? 8 : 0;
 
         public static Dictionary<string, Look> ReadAll(string json)
         {

@@ -30,15 +30,77 @@ void main(){vec3 n=normalize(vn),v=normalize(cameraPosition-vw);vec3 a=lin(vc)*l
  c=mix(c,haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));if(abs(k-3.)<.5)c=a;
  gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),seen);}`;
 /* the sea: ripples, the sky in it, foam at the shores */
-const WS=`varying vec3 vw;varying vec4 wc;uniform vec3 L,skyC,deep0,haze;uniform vec2 span;uniform float t;uniform vec3 isles[16];uniform int count;uniform float pool;
+const WS=`varying vec3 vw;varying vec4 wc;uniform vec3 L,skyC,deep0,haze;uniform vec2 span;uniform float t;uniform vec3 isles[16];uniform int count;uniform float pool_;
 float rip(vec2 p){return sin(p.x*.8+t*.9+sin(p.y*.5+t*.3)*1.6)*.5+sin(p.y*1.1-t*.7+sin(p.x*.6-t*.4)*1.4)*.5;}
-vec3 lava(){vec2 p=vec2((vw.x-vw.y*2.4)*.55-t*.55,vw.z*.9);float a=rip(p*1.3+vec2(0.,t*.1)),b=rip(p*2.9+5.),c=sin(p.x*2.1+a*1.7)*sin(p.y*2.6+b*1.5+a),hot=smoothstep(-.55,.85,a*.55+b*.35+c*.5),skin=sin(p.x*1.7+b*.8+2.)*sin(p.y*1.9-a*1.2)+.18*b+.05*sin(p.x*11.+p.y*4.)*sin(p.y*13.-p.x*3.),crust=smoothstep(.47,.53,skin);vec2 cq=p*vec2(1.9,2.1)+vec2(b,a)*.12,cl=floor(cq-.5);float near=9.,next=9.,tint=0.;for(int i=0;i<4;i++){vec2 o=cl+vec2(float(i%2),float(i/2));float h=fract(sin(dot(o,vec2(12.9898,78.233)))*43758.5),g=fract(h*57.3);vec2 to=o+.5+(vec2(h,g)-.5)*.7-cq;float d=length(to);next=min(next,max(d,near));tint=d<near?h:tint;near=min(near,d);}float gap=next-near,crack=1.-smoothstep(.02,.12,gap);
+float sat(float x){return clamp(x,0.,1.);}
+float rip2(vec2 p,float t){return sin(p.x*.8+t*.9+sin(p.y*.5+t*.3)*1.6)*.5+sin(p.y*1.1-t*.7+sin(p.x*.6-t*.4)*1.4)*.5;}
+// crooked plates: how far q is from the crack between the two nearest ones; tint: a number of its own for each plate
+float bsPlates(vec2 q, out float tint)
+{
+    vec2 cell = floor(q - 0.5); float near = 9.0, next = 9.0; tint = 0.0;
+    for (int i = 0; i < 4; i++)
+    {
+        vec2 o = cell + vec2(i & 1, i >> 1); float h = fract(sin(dot(o, vec2(12.9898, 78.233))) * 43758.5), g = fract(h * 57.3), d = length(o + 0.5 + (vec2(h, g) - 0.5) * 0.7 - q);
+        next = min(next, max(d, near)); tint = d < near ? h : tint; near = min(near, d);
+    }
+    return next - near;
+}
+
+// heaped cloud: round tops, small ones on the big, 0 to 1
+float bsHeap(vec2 q)
+{
+    float h = 0.0, k = 0.6;
+    for (int n = 0; n < 2; n++)
+    {
+        vec2 cell = floor(q - 0.5); float near = 9.0; for (int i = 0; i < 4; i++) { vec2 o = cell + vec2(i & 1, i >> 1); float r = fract(sin(dot(o, vec2(12.9898, 78.233))) * 43758.5), g = fract(r * 57.3); vec2 e = o + 0.5 + (vec2(r, g) - 0.5) * 0.6 - q; near = min(near, dot(e, e) * (0.8 + 0.7 * g)); }
+        h += k * smoothstep(0.0, 0.9, 1.0 - near * 1.15); q = q * 2.7 + 3.1; k = 0.4;
+    }
+    return h;
+}
+
+// a sea of clouds; d: how far the nearest island is
+vec3 bsCloudSea(vec2 p, vec2 sun, float d, float t)
+{
+    vec2 q = p * 0.115 + vec2(t * 0.03, sin(p.x * 0.05 + t * 0.03) * 0.5); float h = bsHeap(q), up = h - bsHeap(q + sun * 0.14), wide = 0.5 + 0.5 * sin(p.x * 0.07 + sin(p.y * 0.09)) * sin(p.y * 0.08 - t * 0.02);
+    vec3 c = mix(vec3(0.42, 0.53, 0.76), vec3(0.97, 0.97, 1.0), sat(h * 0.85 + up * 1.1 + wide * 0.55 - 0.32));
+    return c * mix(0.7, 1.0, smoothstep(-1.0, 5.0, d + h * 3.0));
+}
+
+// what floats on the sea of this world. kind: 5 ice, 6 mirrored stars, 7 duckweed, 8 cream; a, b: the ripples here
+vec3 bsAfloat(vec3 c, vec2 p, float kind, float d, float a, float b, float t)
+{
+    float tint, away = smoothstep(0.8, 1.6, d);
+    if (kind < 5.5)
+    {
+        vec2 q = p * 0.15 + vec2(t * 0.012, t * 0.005) + vec2(b, a) * 0.012; float gap = bsPlates(q, tint), on = step(0.38, tint) * away, small; float gap2 = bsPlates(q * 2.6 + 4.0, small), on2 = step(0.55, small) * away * (1.0 - on);
+        float body = max(on * smoothstep(0.10, 0.12, gap), on2 * smoothstep(0.14, 0.18, gap2)), top = max(on * smoothstep(0.15, 0.18, gap), on2 * smoothstep(0.24, 0.30, gap2));
+        c *= 1.0 - 0.35 * max(on * smoothstep(0.02, 0.10, gap), 0.6 * on2 * smoothstep(0.04, 0.14, gap2)); // it darkens the water round it
+        return mix(mix(c, vec3(0.22, 0.50, 0.66), body), vec3(0.74, 0.86, 0.93) * (0.9 + 0.16 * tint), top);
+    }
+    if (kind < 6.5)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            vec2 q = p * (i == 0 ? 0.32 : 0.75) + vec2(b, a) * 0.05 + float(i) * 7.3, o = floor(q); float h = fract(sin(dot(o, vec2(12.9898, 78.233))) * 43758.5), g = fract(h * 57.3); vec2 e = abs(q - o - 0.5 - (vec2(h, g) - 0.5) * 0.6);
+            float lit = step(0.58, h) * (0.55 + 0.45 * sin(t * (0.8 + g) + h * 40.0)); c += lit * (exp(-dot(e, e) * 160.0) + 0.6 * exp(-e.x * 60.0 - e.y * 9.0) + 0.6 * exp(-e.y * 60.0 - e.x * 9.0)) * mix(vec3(0.65, 0.8, 1.3), vec3(1.2, 1.0, 0.7), g); // a star with four points
+        }
+        return c + vec3(0.10, 0.05, 0.22) * smoothstep(-0.2, 1.1, sin(p.x * 0.09 + p.y * 0.13 + a * 0.4) + 0.4 * b);
+    }
+    if (kind < 7.5)
+    {
+        float m = rip2(p * 0.33 + 2.0, t * 0.06) * 0.6 + rip2(p * 1.1 + 5.0, t * 0.04) * 0.25 + 0.12 * sin(p.x * 5.0 + b) * sin(p.y * 5.3 - a), leaf = smoothstep(0.02, 0.2, bsPlates(p * 1.5, tint));
+        c *= 1.0 - 0.35 * smoothstep(0.02, 0.2, m); return mix(c, vec3(0.13, 0.27, 0.035) * (0.45 + 0.5 * leaf + 0.45 * tint), smoothstep(0.20, 0.25, m));
+    }
+    float s = abs(sin(p.x * 0.13 + p.y * 0.09 + a * 1.1 + 0.7 * sin(p.y * 0.17)));
+    return mix(c, vec3(1.0, 0.80, 0.84), (1.0 - smoothstep(0.06, 0.42, s)) * 0.75);
+}
+vec3 lava(vec3 vw,float t,float cold){vec2 p=vec2((vw.x-vw.y*2.4)*.55-t*.55,vw.z*.9);float a=rip(p*1.3+vec2(0.,t*.1)),b=rip(p*2.9+5.),c=sin(p.x*2.1+a*1.7)*sin(p.y*2.6+b*1.5+a),hot=smoothstep(-.55,.85,a*.55+b*.35+c*.5),skin=sin(p.x*1.7+b*.8+2.)*sin(p.y*1.9-a*1.2)+.18*b+cold+.05*sin(p.x*11.+p.y*4.)*sin(p.y*13.-p.x*3.),crust=smoothstep(.47,.53,skin);float tint,gap=bsPlates(p*vec2(1.9,2.1)+vec2(b,a)*.12,tint),crack=1.-smoothstep(.02,.12,gap);
  vec3 q=mix(vec3(.86,.10,.012),vec3(1.25,.46,.05),hot);q=mix(q,vec3(1.5,1.05,.32),smoothstep(.72,1.,hot));q=mix(q,vec3(1.45,.8,.16),smoothstep(.3,.48,skin)*.8);vec3 plate=vec3(.075,.04,.038)*(.75+.8*tint)*(.75+.5*smoothstep(.12,.5,gap));return mix(q,mix(plate,vec3(1.,.24,.03),crack*(1.-.75*smoothstep(.62,1.,skin))),crust);}
-void main(){vec3 v=normalize(cameraPosition-vw);if(pool>1.5){vec3 c=mix(lava(),haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),1.);return;}vec2 p=vw.xz*(1.+1.4*pool);float d=1e3;for(int i=0;i<16;i++){if(i>=count)break;d=min(d,length(vw.xz-isles[i].xy)-isles[i].z);}d=mix(d,1e3,pool);vec3 deep=deep0*mix(vec3(1.),wc.rgb,step(.5,pool));
+void main(){vec3 v=normalize(cameraPosition-vw);float kind=pool_,pool=step(.5,kind)*step(kind,1.5);if(kind>1.5&&kind<2.5){vec3 c=mix(lava(vw,t,0.),haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),1.);return;}vec2 p=vw.xz*(1.+1.4*pool);float d=1e3;for(int i=0;i<16;i++){if(i>=count)break;d=min(d,length(vw.xz-isles[i].xy)-isles[i].z);}d=mix(d,1e3,pool);if(kind>2.5&&kind<4.5){float a=rip(p),b=rip(p*2.3+7.);vec3 c=kind>3.5?bsCloudSea(p,L.xz,d,t):mix(lava(vec3(p.x*.4,0.,p.y*.4),t*.3,.42)*.62,vec3(1.4,.75,.16),(1.-smoothstep(.1,1.9,d+a*.35+b*.2))*.8);c=mix(c,haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),1.);return;}vec3 deep=deep0*mix(vec3(1.),wc.rgb,step(.5,pool));
  float a=rip(p),b=rip(p*2.3+7.);vec3 n=normalize(vec3(-(rip(p+vec2(.3,0.))-a)*.22-(rip((p+vec2(.13,0.))*2.3+7.)-b)*.16,1.,-(rip(p+vec2(0.,.3))-a)*.22-(rip((p+vec2(0.,.13))*2.3+7.)-b)*.16));
  float near=1.-smoothstep(0.,11.,d);vec3 c=deep*mix(.62,.9,smoothstep(-1.,1.,a*.6+b*.4))*(.55+.5*max(dot(n,L),0.));c=mix(c,(deep*.7+vec3(.10,.24,.20)),max(near*.75,pool*.2));
  float crest=smoothstep(.62,.80,sin(p.x*.55+b*1.1+t*.25)*sin(p.y*.62+a*1.3-t*.2));c+=crest*.065*(skyC+.2)*(1.-near*.5);
- float w=d+a*.35+b*.2,ring=fract((w-t*.55)/3.4);float foam=1.-smoothstep(.35,.6,w);foam=max(foam,smoothstep(0.,.05,ring)*(1.-smoothstep(.10,.16,ring))*(1.-smoothstep(2.,8.5,d))*step(-.35,b+a*.4)*.7);
+ if(kind>4.5)c=bsAfloat(c,p,kind,d,a,b,t); float w=d+a*.35+b*.2,ring=fract((w-t*.55)/3.4);float foam=1.-smoothstep(.35,.6,w);foam=max(foam,smoothstep(0.,.05,ring)*(1.-smoothstep(.10,.16,ring))*(1.-smoothstep(2.,8.5,d))*step(-.35,b+a*.4)*.7);
  float lap=wc.a*2.5+a*.07+b*.05+.07*sin(t*.9),wave=fract(wc.a*1.9+t*.16+a*.05);foam=max(foam,pool*max(1.-smoothstep(.10,.17,lap),smoothstep(0.,.03,wave)*(1.-smoothstep(.07,.11,wave))*(1.-smoothstep(.35,.8,wc.a))*step(-.25,b+a*.5)*.4));
  float fr=pow(1.-max(dot(n,v),0.),4.);c=mix(c,skyC*1.05,fr*.65);c+=pow(max(dot(n,normalize(L+v)),0.),180.)*vec3(1.,.95,.85)*.9;c=mix(c,vec3(.86,.93,.95),foam*.88);
  c=mix(c,haze,clamp((distance(cameraPosition,vw)-span.x)*span.y,0.,1.));gl_FragColor=vec4(pow(c/(1.+max(max(c.r,c.g),c.b)*.12),vec3(1./2.2)),1.);}`;
@@ -51,8 +113,8 @@ let dustMat=null,fxMesh=null,conj=[];
 window.place=S=>{Ld.x=-Math.abs(Ld.x);sun.position.copy(Ld).multiplyScalar(40);const L=S.look,ls=(a,b,t)=>linv(mixv(a,rgb(b),t));U.skyC.value=ls([.75,.81,.90],L.skyTop,.25);U.gndC.value=ls([.58,.55,.53],L.grass,.3);U.sunC.value=linv([.95,.91,.85]).multiplyScalar(1.25);{const h=L.haze||[L.skyBot,95,210];U.haze.value=lin(h[0]);U.span.value.set(h[1],1/(h[2]-h[1]));}U.deep0.value=lin(L.water);U.count.value=S.isles.length;S.isles.forEach((q,i)=>U.isles.value[i].set(...q));
  disc.visible=false;const mat=mkMat();S.pools=S.pools||[];for(const k of ['ground','cover','stand','fixed','flat','far','clouds','dome']){const q=S[k],g=q&&q.k?geo(q):null;if(!g)continue;
   const m=new THREE.Mesh(g,mat);m.receiveShadow=k==='ground'||k==='cover'||k==='stand'||k==='fixed'||k==='flat';m.castShadow=k==='stand'||k==='fixed';if(k==='dome'){dome=m;m.frustumCulled=false;}scene.add(m);if(k==='clouds')drift=m;}
- const sea=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.ShaderMaterial({vertexShader:'attribute vec3 col;attribute vec2 dat;varying vec3 vw;varying vec4 wc;void main(){wc=vec4(pow(col,vec3(2.2)),dat.x);vec4 w=modelMatrix*vec4(position,1.);vw=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:WS,uniforms:Object.assign({L:{value:Ld},pool:{value:0}},U)}));sea.material.uniforms=Object.assign({},sea.material.uniforms);sea.rotation.x=-Math.PI/2;sea.position.y=-14;scene.add(sea);
- poolMs=S.pools.map(([q,c,hot])=>{const m=new THREE.Mesh(geo(q),new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:sea.material.vertexShader,fragmentShader:WS,uniforms:Object.assign({},U,{L:{value:Ld},pool:{value:hot?2:1},deep0:{value:lin(c)}})}));m.frustumCulled=false;scene.add(m);return m;});partG=(S.parts||[]).map(q=>q.k?geo(q):null);
+ const sea=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.ShaderMaterial({vertexShader:'attribute vec3 col;attribute vec2 dat;varying vec3 vw;varying vec4 wc;void main(){wc=vec4(pow(col,vec3(2.2)),dat.x);vec4 w=modelMatrix*vec4(position,1.);vw=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:WS,uniforms:Object.assign({L:{value:Ld},pool_:{value:S.look.sea||0}},U)}));sea.material.uniforms=Object.assign({},sea.material.uniforms);sea.rotation.x=-Math.PI/2;sea.position.y=-14;scene.add(sea);
+ poolMs=S.pools.map(([q,c,hot])=>{const m=new THREE.Mesh(geo(q),new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:sea.material.vertexShader,fragmentShader:WS,uniforms:Object.assign({},U,{L:{value:Ld},pool_:{value:hot?2:1},deep0:{value:lin(c)}})}));m.frustumCulled=false;scene.add(m);return m;});partG=(S.parts||[]).map(q=>q.k?geo(q):null);
  Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);};
 const TEAM=[[0x3d6fd6,0x274a9a,0x8fb0f0],[0xd6463d,0x9a2f28,0xf09a8f]],Ld=new THREE.Vector3(.45,.8,.42).normalize();
 const mkMat=()=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,lights:true,side:THREE.DoubleSide,uniforms:Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.lights,{L:{value:Ld},hit:{value:0},coat:{value:new THREE.Vector4(0,0,0,0)},tint:{value:new THREE.Vector3(1,1,1)}}]),U)});

@@ -122,7 +122,7 @@ static class Preview
                 foreach (var (x, dz) in new[] { (-30, 3.0), (30, 3.0), (30, -3.0), (-30, -3.0) }) ground.Vertex(x, 0, z + dz, 0, 1, 0, g); ground.Tri(from, from + 1, from + 2); ground.Tri(from, from + 2, from + 3);
                 for (int i = 0; i < trees.Count; i++) stand.Add(trees[i], (i - (trees.Count - 1) / 2.0) * 3.9, 0, z, .5, 1, sway: .55);
             }
-            var look = looks[ids[0]]; File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass}}},\"isles\":[],\"ground\":{Packed(ground)},\"cover\":{Packed(none)},\"stand\":{Packed(stand)}}}"); return;
+            var look = looks[ids[0]]; File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"sea\":{look.Sea},\"grass\":{look.Grass}}},\"isles\":[],\"ground\":{Packed(ground)},\"cover\":{Packed(none)},\"stand\":{Packed(stand)}}}"); return;
         }
         if (a[1] == "zoo") // <out> zoo look:form,... : the small folk, a row each: resting in three ways, strolling at two moments, running at two, coming up again; and <out>.ground, the floor they stand on
         {
@@ -143,7 +143,7 @@ static class Preview
         {
             var f = fields[a[2]]; string id = a.Length > 3 ? a[3] : f.Theme; var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))[id]; Battle.Map = f;
             var watch = System.Diagnostics.Stopwatch.StartNew(); var s = new Scenery(f, look, PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes"))), Environment.GetEnvironmentVariable("STAGE") != null ? Diorama.Open : (Func<double, double, bool>)null); long ms = watch.ElapsedMilliseconds; var x = Things(f, look, s); long ms2 = watch.ElapsedMilliseconds - ms;
-            File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"grass\":{look.Grass},\"haze\":[{look.Haze(f).rgb},{N(look.Haze(f).near)},{N(look.Haze(f).far)}]}},\"isles\":[{string.Join(",", f.Circles.Select(c => $"[{N(c.X)},{N(c.Z)},{N(c.R * Scenery.Foot)}]"))}],\"ground\":{Packed(s.Ground)},\"cover\":{Packed(s.Cover)},\"stand\":{Packed(s.Stand)},\"far\":{Packed(s.Far)},\"clouds\":{Packed(s.Clouds)},\"dome\":{Packed(s.Dome)}{Still(x)}}}");
+            File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"sea\":{look.Sea},\"grass\":{look.Grass},\"haze\":[{look.Haze(f).rgb},{N(look.Haze(f).near)},{N(look.Haze(f).far)}]}},\"isles\":[{string.Join(",", f.Circles.Select(c => $"[{N(c.X)},{N(c.Z)},{N(c.R * Scenery.Foot)}]"))}],\"ground\":{Packed(s.Ground)},\"cover\":{Packed(s.Cover)},\"stand\":{Packed(s.Stand)},\"far\":{Packed(s.Far)},\"clouds\":{Packed(s.Clouds)},\"dome\":{Packed(s.Dome)}{Still(x)}}}");
             Console.WriteLine($"{a[2]} {id}: ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, stand {s.Stand.Triangles} ({s.Trees} trees), far {s.Far.Triangles}, clouds {s.Clouds.Triangles} triangles, {ms} ms; things {x.Stand.Triangles} + {x.Flat.Triangles}, {x.Parts.Count} moving, {x.Pools.Count} pools, {ms2} ms"); return;
         }
         if (Environment.GetEnvironmentVariable("FIELD") is string on) Battle.Map = fields[on];

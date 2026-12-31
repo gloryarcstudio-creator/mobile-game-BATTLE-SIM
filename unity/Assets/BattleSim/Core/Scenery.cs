@@ -172,7 +172,7 @@ namespace BattleSim.Core
                     for (int k = 0; k < 3; k++)
                         for (int q = 0; q < 3; q++)
                         {
-                            double hy = (lay[k].y + lay[k + 1].y) / 2, tone = (1.1 + (hy * .4 + (top + foot) * .3) * .026) * v * (q == 1 ? 1 : .94) * (k == 0 ? 1.12 : k == 2 ? .97 : 1), low = k == 2 ? .72 : 1; int col = Look.Times(stone, tone); if (hy < -11) col = Look.Mix(col, Look.Times(look.Water, .55), .3); double sl = q == 0 ? .6 : 1, sr = q == 2 ? .6 : 1;
+                            double hy = (lay[k].y + lay[k + 1].y) / 2, tone = (1.1 + (hy * .4 + (top + foot) * .3) * .026) * v * (q == 1 ? 1 : .94) * (k == 0 ? 1.12 : k == 2 ? .97 : 1), low = k == 2 ? .72 : 1; int col = Look.Times(stone, tone); if (hy < -11) col = look.Sea == 3 ? Look.Mix(col, 0xff6a1a, .38) : look.Sea == 4 ? Look.Mix(col, 0xf4f7ff, .55) : Look.Mix(col, Look.Times(look.Water, .55), .3); /* wet, or lit by the lava, or in the mist */ double sl = q == 0 ? .6 : 1, sr = q == 2 ? .6 : 1;
                             Ground.Facet(P[k][q], P[k][q + 1], P[k + 1][q + 1], col, sl, sr, sr * low, mid[0], hy, mid[2], kind); Ground.Facet(P[k][q], P[k + 1][q + 1], P[k + 1][q], col, sl, sr * low, sl * low, mid[0], hy, mid[2], kind);
                         }
                     int cap = Look.Mix(look.Grass, look.Grass2, .3 + .5 * Hash(i, own + 16)); foreach (int q in new[] { 1, 2 }) Ground.Facet(P[0][0], P[0][q], P[0][q + 1], cap, .6, q == 1 ? .95 : .95, q == 1 ? .95 : .6, mid[0], top - 9, mid[2]);

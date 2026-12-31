@@ -10,7 +10,7 @@ Shader "BattleSim/LowPoly"
         _Skin ("Tint of the skin, linear", Vector) = (1, 1, 1, 1)
         _Hair ("Tint of the hair, linear", Vector) = (1, 1, 1, 1)
         _Fade ("Seen through", Range(0, 1)) = 1
-        _Pool ("Water: 0 the sea, 1 a pool, 2 lava", Range(0, 2)) = 0
+        _Pool ("Water: 0 the sea, 1 a pool, 2 lava, 3-8 seas of their own", Range(0, 8)) = 0
         [HideInInspector] _Src ("Blend: its own", Float) = 1
         [HideInInspector] _Dst ("Blend: what is behind", Float) = 0
         [HideInInspector] _Write ("Hides what is behind", Float) = 1
@@ -87,7 +87,7 @@ Shader "BattleSim/LowPoly"
             #endif
                 float3 v = normalize(GetWorldSpaceViewDir(i.world.xyz)); float seen = 1;
             #ifdef _WATER_ON
-                float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool)), i.world.xyz, v, GetMainLight().direction, _Time.y, _Pool, i.colour.a);
+                float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool) * step(_Pool, 2.5)), i.world.xyz, v, GetMainLight().direction, _Time.y, _Pool, i.colour.a);
             #else
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world.xyz));
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
@@ -218,7 +218,7 @@ Shader "BattleSim/LowPoly"
             #endif
                 float3 v = normalize(_WorldSpaceCameraPos - i.world.xyz), l = normalize(_WorldSpaceLightPos0.xyz); float seen = 1;
             #ifdef _WATER_ON
-                float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool)), i.world.xyz, v, l, _Time.y, _Pool, i.colour.a);
+                float3 c = BsWater(BsProp(_Color.rgb) * lerp(float3(1, 1, 1), i.colour.rgb, step(0.5, _Pool) * step(_Pool, 2.5)), i.world.xyz, v, l, _Time.y, _Pool, i.colour.a);
             #else
                 float3 a = i.colour.rgb * BsProp(_Color.rgb);
                 if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
