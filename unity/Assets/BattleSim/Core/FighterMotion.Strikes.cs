@@ -110,16 +110,16 @@ namespace BattleSim.Core
             if (cord == none) return; int at = Model.Find("string"); double rest = Model.Bones[at].Pos[2], cd = f?.Cd ?? 0, CD = f?.Def.Cooldown ?? 1, gone = (CD - cd) / CD; bool ready = f != null && !dead && !wolf && aim > .5 && (atk > 0 ? 1 - atk > .55 && CD < 1.1 : gone > (CD < 1.1 ? .3 : .6));
             if (atk > 0 && grip > .3 && !ready) { grip = 0; hum = 0; } hum += dt; grip = To(grip, ready ? 1 : 0, dt, 11); nock.Off = !ready;
             double hx = 0, hy = -.29, hz = .03; Carry(elbR, ref hx, ref hy, ref hz); Carry(armR, ref hx, ref hy, ref hz); // his hand, as the trunk sees it
-            double[] o = Off(0, 0, 0), ex = Off(1, 0, 0), ey = Off(0, 1, 0), ez = Off(0, 0, 1); double Along(double[] e) => (hx - o[0]) * (e[0] - o[0]) + (hy - o[1]) * (e[1] - o[1]) + (hz - o[2]) * (e[2] - o[2]);
+            (double x, double y, double z) o = Off(0, 0, 0), ex = Off(1, 0, 0), ey = Off(0, 1, 0), ez = Off(0, 0, 1); double Along((double x, double y, double z) e) => (hx - o.x) * (e.x - o.x) + (hy - o.y) * (e.y - o.y) + (hz - o.z) * (e.z - o.z);
             double x = Clamp(Along(ex), -.12, .12), y = Clamp(Along(ey), -.12, .12), z = Clamp(Along(ez), rest - .5, rest), buzzing = hum < .5 ? Math.Exp(-hum * 11) * Sin(hum * 95) * .06 : 0;
             cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(rest + (z - rest) * grip + buzzing); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z);
         }
 
         /// <summary>A point of the bow, as the trunk sees it.</summary>
-        double[] Off(double x, double y, double z)
+        (double x, double y, double z) Off(double x, double y, double z)
         {
             for (int i = Model.Find("bow"), b = Model.Find("body"); i > b && i >= 0; i = Model.Bones[i].Parent) Carry(Bones[i], ref x, ref y, ref z);
-            return new[] { x, y, z };
+            return (x, y, z);
         }
 
         /// <summary>Something thrown: the other hand points at the foe, the whole body goes after the arm.</summary>

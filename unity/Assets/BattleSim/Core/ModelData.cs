@@ -38,7 +38,7 @@ namespace BattleSim.Core
         public Bone[] Bones;
         public Mesh Fine, Plain;
 
-        public int Find(string name) => Array.FindIndex(Bones, b => b.Name == name);
+        public int Find(string name) { for (int i = 0; i < Bones.Length; i++) if (Bones[i].Name == name) return i; return -1; }
 
         public static ModelData Read(byte[] file)
         {

@@ -355,13 +355,17 @@ namespace BattleSim.Core
 
         static bool InCircle(double x, double z, double cx, double cz, double r) => (x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r;
         /// <summary>In the deep middle of a lake.</summary>
-        public bool InLake(double x, double z) => Lakes.Any(l => InCircle(x, z, l.x, l.z, l.deep));
+        public bool InLake(double x, double z) { foreach (var l in Lakes) if (InCircle(x, z, l.x, l.z, l.deep)) return true; return false; } // loops, not Any: they are asked thousands of times a second and must leave no garbage
         /// <summary>In the shallow water of a ford, not on an island.</summary>
-        public bool InFord(double x, double z) => Fords.Any(f => f.Contains(x, z)) && !Circles.Any(c => InCircle(x, z, c.X, c.Z, c.R));
+        public bool InFord(double x, double z)
+        {
+            bool wet = false; foreach (var f in Fords) if (f.Contains(x, z)) { wet = true; break; }
+            if (wet) foreach (var c in Circles) if (InCircle(x, z, c.X, c.Z, c.R)) return false; return wet;
+        }
         /// <summary>Wading at a lake's rim.</summary>
-        public bool InShallow(double x, double z) => Lakes.Any(l => InCircle(x, z, l.x, l.z, l.r) && !InCircle(x, z, l.x, l.z, l.deep));
-        public bool InMarsh(double x, double z) => Marsh.Any(p => InCircle(x, z, p.X, p.Z, p.R));
-        public bool InBush(double x, double z) => Bush.Any(p => InCircle(x, z, p.X, p.Z, p.R));
+        public bool InShallow(double x, double z) { foreach (var l in Lakes) if (InCircle(x, z, l.x, l.z, l.r) && !InCircle(x, z, l.x, l.z, l.deep)) return true; return false; }
+        public bool InMarsh(double x, double z) { foreach (var p in Marsh) if (InCircle(x, z, p.X, p.Z, p.R)) return true; return false; }
+        public bool InBush(double x, double z) { foreach (var p in Bush) if (InCircle(x, z, p.X, p.Z, p.R)) return true; return false; }
         /// <summary>Slow water underfoot: a ford, a lake's rim, a pool.</summary>
         public bool Wading(double x, double z) => (Fords.Length > 0 && InFord(x, z)) || (Lakes.Length > 0 && InShallow(x, z)) || (Marsh.Length > 0 && InMarsh(x, z)) || (Lava.Length > 0 && InLava(x, z));
 

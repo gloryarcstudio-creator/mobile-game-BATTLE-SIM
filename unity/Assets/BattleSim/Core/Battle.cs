@@ -719,6 +719,7 @@ namespace BattleSim.Core
         /// </summary>
         void Revives(double dt)
         {
+            if (!Fighters.Exists(u => u.Def.Stats.ContainsKey("revive"))) return;
             foreach (var rv in Fighters.ToList())
             {
                 if (!rv.Def.Stats.ContainsKey("revive") || rv.Dead || rv.Removed || rv.SleepT > 0 || rv.FrogT > 0 || rv.IceT > 0 || rv.StoneT > 0 || rv.SilT > 0 || rv.Net > 0 || rv.Team0 != null) continue;
@@ -2168,6 +2169,7 @@ namespace BattleSim.Core
 
         void ReleasePacks()
         {
+            if (!Fighters.Exists(u => u.Def.Stats.ContainsKey("pack") && !u.Slipped)) return;
             foreach (var u in Fighters.ToList())
             {
                 if (u.Dead || u.Removed || u.Slipped || !u.Def.Stats.ContainsKey("pack")) continue;
@@ -3935,7 +3937,7 @@ namespace BattleSim.Core
                 if (v != null) { b.Cue("song"); b.Show("charm", v); b.Charm(v, this); songT = d.Stat("charmCd"); } else songT = .3;
             }
             if (d.Stats.ContainsKey("rage") && !Raged && Hp < MaxHp * d.Stat("rage")) { Raged = true; b.Cue("rage"); b.Show("rage", this); }
-            if (d.Stats.ContainsKey("howl") && !Dead && !(Net > 0) && (howlT -= dt) <= 0 && b.Alive(1 - Team).Count(v => Fearable(v) && v.Def.Mass <= d.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("howlR") + v.R) * (d.Stat("howlR") + v.R)) >= 2) HowlAt(); // the pack leader howls
+            if (d.Stats.ContainsKey("howl") && !Dead && !(Net > 0) && (howlT -= dt) <= 0 && b.Alive(1 - Team).Count(v => Fearable(v) && v.Def.Mass <= Def.Stat("fearMass") && Battle.Sq(v.X - X, v.Z - Z) < (Def.Stat("howlR") + v.R) * (Def.Stat("howlR") + v.R)) >= 2) HowlAt(); // the pack leader howls
             if (d.Stats.ContainsKey("wind") && !Dead)
             {
                 // run down, the wind-up soldier stands and winds himself with his key (no step, no blow), then fights on at full speed
@@ -4227,7 +4229,7 @@ namespace BattleSim.Core
                 Cd = d.Cooldown * b.Rand(.9, 1.1);
                 Attack(t, tdx / dist, tdz / dist);
             }
-            if (moving && d.Kind == "spin" && !held && Cd <= 0 && !(DisarmT > 0) && !(Net > 0) && b.Alive(1 - Team).Any(v => !v.Dead && !v.Under && Battle.Sq(v.X - X, v.Z - Z) < (d.Stat("spinR") + v.R) * (d.Stat("spinR") + v.R)))
+            if (moving && d.Kind == "spin" && !held && Cd <= 0 && !(DisarmT > 0) && !(Net > 0) && b.Alive(1 - Team).Any(v => !v.Dead && !v.Under && Battle.Sq(v.X - X, v.Z - Z) < (Def.Stat("spinR") + v.R) * (Def.Stat("spinR") + v.R)))
             { Cd = d.Cooldown * b.Rand(.9, 1.1); SpinAt(); } // the whirl strikes on the move too
             if (!moving) rpx = null; // a rider that stops starts its run-up count afresh
         }
@@ -4561,6 +4563,7 @@ namespace BattleSim.Core
             }
         }
 
+        static bool Some(IReadOnlyList<Fighter> of, Func<Fighter, bool> so) { for (int i = 0; i < of.Count; i++) if (so(of[i])) return true; return false; }
         void PickTarget()
         {
             if (DuelW != null && DuelOk()) { Target = DuelW; return; } // in a duel there is no one else
@@ -4569,24 +4572,24 @@ namespace BattleSim.Core
             Fighter best = null; double bd = 1e9;
             IReadOnlyList<Fighter> foes = b.Alive(1 - Team);
             // the rest of the field leaves two in a duel be; a blade does not go for one in the air
-            if (foes.Any(f => f.DuelW != null) && foes.Any(f => f.DuelW == null)) foes = foes.Where(f => f.DuelW == null).ToList();
+            if (Some(foes, f => f.DuelW != null) && Some(foes, f => f.DuelW == null)) foes = foes.Where(f => f.DuelW == null).ToList();
             if (Def.Range > 3)
             {
                 // a shooter does not see a veiled foe farther than VeilSee m while there is anyone else to aim at
                 double vS2 = VeilSee * VeilSee;
-                if (foes.Any(f => f.VeilT > 0 && Battle.Sq(f.X - X, f.Z - Z) > vS2) && foes.Any(f => !(f.VeilT > 0))) foes = foes.Where(f => !(f.VeilT > 0) || Battle.Sq(f.X - X, f.Z - Z) <= vS2).ToList();
+                if (Some(foes, f => f.VeilT > 0 && Battle.Sq(f.X - X, f.Z - Z) > vS2) && Some(foes, f => !(f.VeilT > 0))) foes = foes.Where(f => !(f.VeilT > 0) || Battle.Sq(f.X - X, f.Z - Z) <= vS2).ToList();
             }
             if (Battle.Map.Fog && Def.Range > 3)
             {
                 // in the fog a shooter aims at those he can see while there are any
                 double fS2 = (Field.FogSee + 1.5) * (Field.FogSee + 1.5);
-                if (foes.Any(f => Battle.Sq(f.X - X, f.Z - Z) <= fS2) && foes.Any(f => Battle.Sq(f.X - X, f.Z - Z) > fS2)) foes = foes.Where(f => Battle.Sq(f.X - X, f.Z - Z) <= fS2).ToList();
+                if (Some(foes, f => Battle.Sq(f.X - X, f.Z - Z) <= fS2) && Some(foes, f => Battle.Sq(f.X - X, f.Z - Z) > fS2)) foes = foes.Where(f => Battle.Sq(f.X - X, f.Z - Z) <= fS2).ToList();
             }
-            if (foes.Any(f => f.Hidden) && foes.Any(f => !f.Hidden)) foes = foes.Where(f => !f.Hidden).ToList(); // the hidden are looked past while anyone else is in sight
-            if (Def.Kind == "melee" && foes.Any(f => f.Aloft) && foes.Any(f => !f.Aloft)) foes = foes.Where(f => !f.Aloft).ToList();
-            var rd = ClungBy(); if (rd != null) foes = foes.Where(f => f != rd).ToList(); // not the toffee on his own back
+            if (Some(foes, f => f.Hidden) && Some(foes, f => !f.Hidden)) foes = foes.Where(f => !f.Hidden).ToList(); // the hidden are looked past while anyone else is in sight
+            if (Def.Kind == "melee" && Some(foes, f => f.Aloft) && Some(foes, f => !f.Aloft)) foes = foes.Where(f => !f.Aloft).ToList();
+            var rd = ClungBy(); if (rd != null) { var on = rd; foes = foes.Where(f => f != on).ToList(); } // not the toffee on his own back
             // shooters whose shots pass through a ghost aim at someone else while they can
-            if (ThruKind.Contains(Def.Kind) && foes.Any(f => f.Def.Has("ethereal")) && foes.Any(f => !f.Def.Has("ethereal"))) foes = foes.Where(f => !f.Def.Has("ethereal")).ToList();
+            if (ThruKind.Contains(Def.Kind) && Some(foes, f => f.Def.Has("ethereal")) && Some(foes, f => !f.Def.Has("ethereal"))) foes = foes.Where(f => !f.Def.Has("ethereal")).ToList();
             if (Def.Kind == "heal" || Def.Kind == "aura")
             {
                 // a herbalist: the most wounded friend near her; a drummer or a banner: the friend with the most friends round him
