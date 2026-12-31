@@ -16,6 +16,8 @@ namespace BattleSim.Core
         const double Tau = Math.PI * 2; const int Gold = 0xffd23f, Pink = 0xff8fc8, Violet = 0xb98cff;
 
         public Conjured(PropData pieces) { kit = pieces.All; }
+        /// <summary>Takes what is soft: spores that hang in the air.</summary>
+        public Effects Fx;
         public void Clear() { Solid.Clear(); Light.Clear(); b = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
@@ -114,7 +116,8 @@ namespace BattleSim.Core
             }
             foreach (var c in b.Clouds) // low puffs of spores rolling round and round
             {
-                double k = Clamp(c.T * 2); Ring(c.X, c.Z, c.R * k, .1, 0xd9c48a, .05, 30, 0); int id = (int)(c.X * 9 + c.Z * 5); for (int j = 0; j < 15; j++) { double a = j * 2.4 + now * (.35 + .1 * (j % 3)), r = c.R * k * (.3 + .62 * Math.Sqrt((j + .5) / 15)), z = .28 + .2 * H(j, id) + .06 * Math.Sin(now * 2 + j); Blob(c.X + Math.Cos(a) * r, z, c.Z + Math.Sin(a) * r, (.2 + .2 * H(j, 3)) * k, j % 3 == 0 ? 0xcdb67c : 0xeadfb8); }
+                double k = Clamp(c.T * 2); Sketch.Rim(Light, c.X, .055, c.Z, c.R * k, .05, 0xe6d49a, now * .3); int id = (int)(c.X * 9 + c.Z * 5); for (int j = 0; j < 14; j++) { double a = j * 2.4 + now * (.35 + .1 * (j % 3)), r = c.R * k * (.3 + .62 * Math.Sqrt((j + .5) / 14)), y = .32 + .35 * H(j, id) + .08 * Math.Sin(now * 2 + j); Fx?.Wisp(c.X + Math.Cos(a) * r, y, c.Z + Math.Sin(a) * r, (.45 + .35 * H(j, 3)) * k, j % 3 == 0 ? 0xc9ad68 : 0xeadfb8, .55 * k); }
+                for (int j = 0; j < 12; j++) { double u = Frac(now * .35 + H(j, id)), a = H(j, id + 1) * Tau + now * .5, r = c.R * k * Math.Sqrt(H(j, id + 2)); Blob(c.X + Math.Cos(a) * r, .15 + u * 1.5, c.Z + Math.Sin(a) * r, .045 * Math.Sin(u * Math.PI) * k, j % 2 == 0 ? 0xb98a3e : 0xfff2c4); } // single spores rise out of it
             }
             foreach (var f in b.Flames) // a trail of many fires has fewer, larger tongues in each
             {
@@ -123,9 +126,16 @@ namespace BattleSim.Core
             }
             foreach (var c in b.Comets)
             {
-                double k = Clamp(1 - c.T / c.Total), f = Clamp(1 - c.T / .55); Sketch.Rim(Light, c.X, .055, c.Z, c.R * (1 + .02 * Math.Sin(now * 12)), .12, 0xffd84a, now * .9); Sketch.Disc(Light, c.X, .045, c.Z, c.R * k, 26, 0xfff0a0, 0xf2a62e, 2); for (int j = 0; j < 5; j++) { double a = j * Tau / 5 + now; Put("xstar", c.X + Math.Cos(a) * c.R, .1, c.Z + Math.Sin(a) * c.R, 0, -Math.PI / 2, a, .16, 0xfff6c0, true); }
+                double k = Clamp(1 - c.T / c.Total), f = Clamp(1 - c.T / .55); Sketch.Rim(Light, c.X, .055, c.Z, c.R * (1 + .02 * Math.Sin(now * 12)), .12, 0xffd84a, now * .9); Sketch.Rim(Light, c.X, .06, c.Z, c.R * (1 - .82 * k), .1 + .1 * k, 0xffa63a, -now * 1.6);
+                for (int j = 0; j < 5; j++) // a star is drawn on the ground, line by line; its rim closes in as the comet nears
+                {
+                    double a = j * Tau / 5 + now * .5, e = a + 2 * Tau / 5, x0 = c.X + Math.Cos(a) * c.R, z0 = c.Z + Math.Sin(a) * c.R, dx = c.X + Math.Cos(e) * c.R - x0, dz = c.Z + Math.Sin(e) * c.R - z0, l0 = Math.Sqrt(dx * dx + dz * dz) + 1e-6, u = Clamp(k * 2.2 - j * .16); if (u > .02) Streak(x0 + dx * u / 2, .06, z0 + dz * u / 2, dx / l0, 0, dz / l0, l0 * u / 2, .05, 0xffe07a);
+                    Put("xstar", x0, .1, z0, 0, -Math.PI / 2, a, .16, 0xfff6c0, true);
+                }
                 if (c.T >= .55) continue; double ux = c.X - (c.Src?.X ?? c.X), uz = c.Z - (c.Src?.Z ?? c.Z), l = Math.Sqrt(ux * ux + uz * uz) + 1e-6; ux /= l; uz /= l; double x = c.X - ux * 5 * (1 - f), y = 11 * (1 - f) + .3, z = c.Z - uz * 5 * (1 - f); Put("xstar", x, y, z, Facing(x, z), 0, now * 9, .55, 0xffe98a, true);
-                for (int j = 0; j < 7; j++) { double q = (j + 1) * .42; Blob(x - ux * q * .45, y + q, z - uz * q * .45, .36 * (1 - j / 8.0), Look.Mix(0xfff2b0, 0xff9a4a, j / 6.0), 2); }
+                foreach (var (len, wide, turn, rgb) in new[] { (4.6, .3, 0.0, 0xff9a3a), (3.7, .17, 2.1, 0xffc85a), (3.9, .15, 4.2, 0xff7a3a), (2.6, .24, 0.0, 0xfff4c0) }) // three tongues wound about each other, white hot at the head
+                    Sketch.Cord(Light, q => { double d = q * len, w = turn == 0 ? .06 * Math.Sin(now * 21 + q * 7) : .26 * (1 - .4 * q) * Math.Min(1, q * 5), a = turn + now * 14 - q * 5; return (x - ux * d * .45 + Math.Cos(a) * w, y + d, z - uz * d * .45 + Math.Sin(a) * w); }, 9, q => wide * Math.Pow(1 - q, .8) * (.75 + .25 * Math.Sin(q * 9 - now * 25)) + .004, rgb, 2, 6);
+                for (int j = 0; j < 8; j++) { double q = Frac(H(j) + now * 2.4), s = (H(j, 2) - .5) * 1.1 * q; Blob(x - ux * q * 2 + s, y + q * 4.6, z - uz * q * 2 + (H(j, 4) - .5) * 1.1 * q, .07 * (1 - q), 0xffe9a0, 2); }
             }
             foreach (var e in b.Past) // a pale dial where her shadow will thrust again, its hand running out
             {

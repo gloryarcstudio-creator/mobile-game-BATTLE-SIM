@@ -437,7 +437,7 @@ namespace BattleSim
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
-            if (fight) spells.Step(battle, flow, cam.transform.position); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
+            if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else fxs.Rest(cam.transform.position); // sparks, dust, flames
             if (fight) { var eye = cam.transform.position; var on = cam.transform.forward; float ahead = Mathf.Min(40, eye.y / Mathf.Max(.2f, -on.y)); tread.Step(battle.Fighters, Battle.Map, flow, eye.x + on.x * ahead, eye.z + on.z * ahead); Materials.Feet(tread); } // the grass parts before them
             else if (tread.Count > 0) { tread.Clear(); Materials.Feet(tread); }
