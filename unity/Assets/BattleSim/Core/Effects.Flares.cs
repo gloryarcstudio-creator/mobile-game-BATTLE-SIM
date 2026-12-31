@@ -52,7 +52,7 @@ namespace BattleSim.Core
                     for (int i = 0; i < 4; i++) { double d = r * (i + .7) / 4.2, X = x + sin * d, Z = z + cos * d; if (!Battle.OnGround(X, Z)) break; Billow(X, 0, Z, 5, 1.5, Look.Mix(Dust, 0x8a7458, .2), Look.Mix(Dust, 0xffffff, .2), .8, 1.1); Clods(X, Z, 4, 1.4, .17, Look.Mix(Dust, 0x5a4028, .6)); if (i % 2 == 1) Leave(Trace.Cracks, X, Z, 1.7, 6, R(0, 6.283)); } jolt = 1; break;
                 case "roar": Rings(x, y + h * .7, z, r, 3, 0xfff4d8, 0xff9a3a, arc: 3); if (land) { Rings(x, .06, z, r, 1, Look.Mix(Dust, 0xffffff, .4), Dust, 0); Billow(x, 0, z, 8, r * .5, Dust, Look.Mix(Dust, 0xffffff, .3), .4, .8); } jolt = Math.Max(jolt, .5); break;
                 case "dare": Rings(x, y + h * .8, z, r, 2, 0xfff0c0, 0xff7a4a, arc: 4); Put(Form.Star, x + sin * .5, y + h, z + cos * .5, 0, 0, 0, .2, .4, .8, 0xffffff, 0xff9a4a, kind: 2, turn: R(0, 1)); break;
-                case "howl": Rings(x, y + h * .75, z, r, 3, 0xe6e0ff, 0x7a6ad0, 2, .7, 2); break;
+                case "howl": for (int i = 0; i < 3; i++) { wait = .16 * i; Put(Form.Ring, x, y + h * .9, z, 0, 0, 0, .7 + .13 * i, r * .12, r * (1 - .2 * i), 0xe6e0ff, 0x7a6ad0, kind: 2, arc: 2); } wait = 0; break;
                 case "chime": Rings(x, y + h * .6, z, r, 3, 0xfff6c0, 0xf2c94c, 2, .55, -4); Motes(x, y, z, .5, h, 5, 0xfff6c0, 0xffd23f); break;
                 case "moon": Rings(x, .08, z, r, 2, 0xffffff, 0x7090ff, 2, .8, -5); Motes(x, y, z, r * .5, h, 12, 0xffffff, 0xc8d4ff, 1.1); break;
                 case "hush": Rings(x, y + h * .7, z, r, 2, 0xd8d0ff, 0x8a7ac8, 2, .5); Poof(x, y + h * .4, z, .4, h * .5, 0xc8c0e8, 0xe8e4f8, 4); break;

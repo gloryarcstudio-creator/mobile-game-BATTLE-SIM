@@ -245,6 +245,25 @@ namespace BattleSim.Tests
             TestContext.WriteLine(seen + " entrances"); Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>Who is swallowed flies into the jaws and is not simply gone; the worm's neck holds together when it lunges.</summary>
+        [Test]
+        public void TheWormSwallowsForAllToSee()
+        {
+            var b = new Battle(data, 5); b.Add(new Placement("sandworm", 0, 0, 5)); for (int i = 0; i < 3; i++) b.Add(new Placement("headsman", 1, i - 1, -5)); var worm = b.Fighters[0]; var m = models["sandworm"]; var jaws = new FighterMotion(m, "sandworm", 1); int head = m.Find("headP"), neck = m.Find("leg3"), throat = m.Find("leg1");
+            var folk = b.Fighters.Skip(1).ToDictionary(f => f, f => new FighterMotion(models["headsman"], "headsman", 2)); var at = new Dictionary<Fighter, (double x, double z)>(); double leap = 0, gap = 0, lump = 0; int gulped = 0, flying = 0, spat = 0; double rest = m.Bones[head].Pos[2] - m.Bones[neck].Pos[2];
+            for (int i = 0; i < 1200 && (i < 5 || !b.Over); i++)
+            {
+                b.Tick(); if (worm.Dead) break; jaws.Step(worm, Battle.Step); gap = Math.Max(gap, jaws.Bones[head].Z - jaws.Bones[neck].Z - rest); lump = Math.Max(lump, jaws.Bones[throat].SX);
+                foreach (var q in folk)
+                {
+                    var f = q.Key; if (f.Dead || f.Removed) continue; q.Value.Place(f, out var x, out _, out var z); bool inside = f.Inside != null; if (inside && at.TryGetValue(f, out var o)) { leap = Math.Max(leap, Math.Sqrt((x - o.x) * (x - o.x) + (z - o.z) * (z - o.z))); if (!q.Value.Swallowed(f)) flying++; else gulped++; }
+                    if (!inside && gulped > 0 && at.ContainsKey(f)) spat++; at[f] = (x, z); q.Value.Step(f, Battle.Step);
+                }
+            }
+            TestContext.WriteLine($"leap {leap:0.00}, gap {gap:0.00}, lump {lump:0.00}, in the air {flying}, inside {gulped}, after {spat}");
+            Assert.That(gulped, Is.GreaterThan(30)); Assert.That(flying, Is.GreaterThan(5)); Assert.That(leap, Is.LessThan(.6), "he jumps on his way into the jaws"); Assert.That(gap, Is.LessThan(.3), "the head comes off its neck"); Assert.That(lump, Is.GreaterThan(1.2), "no lump in its throat");
+        }
+
         [Test]
         public void WaitingTheyKeepThemselvesBusy()
         {
@@ -809,7 +828,7 @@ namespace BattleSim.Tests
                 var calm = new FighterMotion(m, k, 3); for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); double y = calm.Bones[feel].RX; lo = Math.Min(lo, y); hi = Math.Max(hi, y); if (i > 0) jump = Math.Max(jump, Math.Abs(y - was)); was = y; }
                 Assert.That(hi - lo, Is.InRange(.15, 1.2), k + " feels"); Assert.That(jump, Is.LessThan(.12), k);
                 if (man < 0) continue; var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 8)); b.Add(new Placement("shield", 1, 0, -8)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, k, 3);
-                for (int i = 0; i < 1200 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[man].RY; open = Math.Max(open, y); shut = Math.Min(shut, y); if (i > 0) snap = Math.Max(snap, Math.Abs(y - jaw)); jaw = y; }
+                for (int i = 0; i < 1200 && (i < 5 || !b.Over); i++) { b.Tick(); mo.Step(f, Battle.Step); double y = mo.Bones[man].RY; open = Math.Max(open, y); shut = Math.Min(shut, y); if (i > 0) snap = Math.Max(snap, Math.Abs(y - jaw)); jaw = y; }
                 TestContext.WriteLine($"{k}: feelers {lo:0.00} to {hi:0.00}, jaws {shut:0.00} to {open:0.00}, snap {snap:0.00}"); Assert.That(open - shut, Is.InRange(.2, .8), k + " bites"); Assert.That(snap, Is.LessThan(.45), k);
             }
         }

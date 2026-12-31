@@ -136,7 +136,7 @@ namespace BattleSim
         public void Sync(Fighter f, float dt, bool won)
         {
             // the battle runs in steps of its own: glide between them, but jump where he was sent or blinked away
-            var to = new Vector3((float)f.X, (float)f.Y - (motion == null ? 0 : motion.Sunk), (float)f.Z); double looks = f.Face; if (motion != null) { var eye = won && Camera.main != null ? Camera.main.transform.position : Vector3.zero; looks = motion.Facing(f, dt, won, eye.x, eye.z); }
+            double px = f.X, py = f.Y, pz = f.Z; motion?.Place(f, out px, out py, out pz); var to = new Vector3((float)px, (float)py - (motion == null ? 0 : motion.Sunk), (float)pz); double looks = f.Face; if (motion != null) { var eye = won && Camera.main != null ? Camera.main.transform.position : Vector3.zero; looks = motion.Facing(f, dt, won, eye.x, eye.z); }
             var face = Quaternion.Euler(0, (float)looks * Mathf.Rad2Deg, 0); float glide = 1 - Mathf.Exp(-dt * 34);
             bool jump = !placedOnce || (to - transform.position).sqrMagnitude > 4; placedOnce = true;
             transform.position = jump ? to : Vector3.Lerp(transform.position, to, glide);
@@ -147,7 +147,7 @@ namespace BattleSim
             if (!frozen || f.Dead) Move(f, dt, won); // else the pose is held
             float k = kit.Data.Scale * Size(f);
             rig.localScale = new Vector3(k * kin.Broad, k * kin.Tall, k * kin.Broad * (f.Paper ? .45f : 1)); // a paper copy is a flat cut-out
-            bool seen = f.Dead || !(f.Under || f.Hidden || f.FrogT > 0 || f.TortBy != null || f.Inside != null); // underground, in hiding, a frog, in a cake, swallowed
+            bool seen = f.Dead || !(f.Under && f.Inside == null || f.Hidden || f.FrogT > 0 || f.TortBy != null || motion.Swallowed(f)); // underground, in hiding, a frog, in a cake, swallowed
             if (rig.gameObject.activeSelf != seen) rig.gameObject.SetActive(seen);
             skin.sharedMaterial = Cover(f);
             Afloat(f);

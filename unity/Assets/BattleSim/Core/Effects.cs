@@ -217,7 +217,7 @@ namespace BattleSim.Core
                     case Form.Clod: { double w = size * Math.Min(1, (1 - k) * 3.5), a = q.Turn + Math.Min(q.Age, .9) * 9; Dart(s, q.X, q.Y, q.Z, Math.Cos(a), Math.Sin(a) * .7, Math.Sin(q.Turn * 3), w, w * .8, col, 0); break; }
                     case Form.Flame: Flame(s, q, k, size * Math.Min(Math.Min(1, .35 + k * 6), (1 - k) * 2.2)); break;
                     case Form.Chip: { double l = Math.Sqrt(q.VX * q.VX + q.VY * q.VY + q.VZ * q.VZ) + 1e-6, w = size * Math.Min(1, (1 - k) * 2.2); Dart(s, q.X, q.Y, q.Z, q.VX / l, q.VY / l, q.VZ / l, w * (q.Kind == 2 ? 1.9 : 1), w * (q.Kind == 2 ? .32 : .6), col, q.Kind); break; }
-                    case Form.Ring: Ring(s, ex, ey, ez, q, k, size, (q.Kind == 2 || q.Arc != 0 ? Math.Min(.32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col); break;
+                    case Form.Ring: Ring(s, ex, ey, ez, q, k, size, (q.Kind == 2 || q.Arc != 0 ? Math.Min(q.Arc == 2 ? .11 : .32, (q.S1 - q.S0) * .16) : (q.S1 - q.S0) * .3) * (1 - k) + .01, col); break;
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it

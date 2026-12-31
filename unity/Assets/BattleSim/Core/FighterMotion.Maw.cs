@@ -1,0 +1,52 @@
+using System;
+
+namespace BattleSim.Core
+{
+    /// <summary>A gulp that can be seen: the foe flies head first into the sandworm's jaws, goes down its throat as a lump, wriggles there and comes tumbling out. And the hunter who swells into a werewolf.</summary>
+    public partial class FighterMotion
+    {
+        static readonly double[] Along = { 0, .16, .48, .86 }, Stoop = { 0, .1, .3, .56 };
+        double ate, spat = 1, wasX, wasZ, grown;
+        double lump, meal, down = 4.6, jaws, jawsAt; // the worm's: how thick the lump is, how long it has been there, at which ring
+
+        /// <summary>He has gone down the throat: nothing of him is to be seen.</summary>
+        public bool Swallowed(Fighter f) => f.Inside != null && ate >= 1;
+
+        /// <summary>Where to draw him: where the battle has him, or, while he is being swallowed, on his way into the jaws.</summary>
+        public void Place(Fighter f, out double x, out double y, out double z)
+        {
+            x = f.X; y = f.Y; z = f.Z; var w = f.Inside; if (w == null || dead) return;
+            double u = Ease(ate), far = 1.25 * w.R; x = wasX + (w.X + Math.Sin(w.Face) * far - wasX) * u; z = wasZ + (w.Z + Math.Cos(w.Face) * far - wasZ) * u; y = 1.25 * u + .35 * Sin(ate * Math.PI);
+        }
+
+        void Maw(Fighter f, double dt)
+        {
+            if (f.Inside != null)
+            {
+                ate = Math.Min(1, ate + dt / .34); spat = 0; double u = Ease(ate), s = 1 - .5 * ate * ate; Tumble(1.35 * u, Fighter.HeadH(f) * .5 / Math.Max(.2, Model.Scale)); Swell(s, s);
+                if (rig == "human" && k != "bomber" && k != "hammer" && k != "banner") { armL.RX = Toward(armL.RX, -2.7 + .3 * Sin(idle * 26), u); armR.RX = Toward(armR.RX, -2.7 - .3 * Sin(idle * 26), u); legL.RX += (float)(.6 * Sin(idle * 24) * u); legR.RX -= (float)(.6 * Sin(idle * 24) * u); }
+                return;
+            }
+            ate = 0; wasX = f.X; wasZ = f.Z;
+            if (spat < 1) { spat = Math.Min(1, spat + dt / .5); double s = .45 + .55 * Ease(spat * 2); Tumble(Math.PI * 2 * (1 - Ease(spat)), Fighter.HeadH(f) * .5 / Math.Max(.2, Model.Scale)); Swell(s, s); }
+            if (k == "sandworm") Digest(f, dt);
+            if (k == "were" && wolf && grown < 1) { grown = Math.Min(1, grown + dt / .7); double s = .86 + .14 * Spring(grown), shiver = .05 * Sin(grown * 70) * (1 - grown); Swell(s * (1 + shiver), s * (1 - shiver)); head.RX -= (float)(.75 * Sin(Math.PI * Clamp(grown * 1.1))); } // he swells, shivering, and howls at the sky
+        }
+
+        /// <summary>Turns him forward about his middle, h above his feet.</summary>
+        void Tumble(double a, double h) { root.RX += (float)a; root.Y += (float)(h * (1 - Math.Cos(a))); root.Z -= (float)(h * Sin(a)); }
+
+        void Digest(Fighter f, double dt)
+        {
+            var v = f.Gulp; if (v != null && meal <= 0) { jaws = 1; double a = Math.IEEERemainder(Math.Atan2(v.X - f.X, v.Z - f.Z) - f.Face, Math.PI * 2); jawsAt = Clamp(a, -.6, .6); }
+            meal = v == null ? 0 : meal + dt; jaws = Math.Max(0, jaws - dt / .5); lump = To(lump, v != null && meal > .22 ? 1 : 0, dt, v != null ? 14 : 7);
+            double to = v == null ? 4.6 : Math.Min(4.6 - 3 * Ease((meal - .25) / 1.3), 4.6) + (v.InT < .5 ? 3 * Ease(1 - v.InT / .5) : 0); down = To(down, Math.Min(4.6, to), dt, v == null ? 30 : 16);
+            for (int i = 0; i < 5; i++)
+            {
+                var ring = i < 4 ? leg[i] : headP; double near = (i - down) * (i - down), swell = lump * (.36 * Math.Exp(-near / .7) - .05 * Math.Exp(-(i - down - 1.6) * (i - down - 1.6))); // the throat shuts behind him
+                ring.SX *= (float)(1 + swell + .03 * lump * Math.Exp(-near) * Sin(idle * 13)); ring.SY *= (float)(1 + swell - .03 * lump * Math.Exp(-near) * Sin(idle * 13)); ring.RZ += (float)(.07 * lump * Math.Exp(-near) * Sin(idle * 9 + i));
+            }
+            double up = Sin(Math.PI * jaws); headP.SX *= (float)(1 + .16 * up); headP.SY *= (float)(1 + .16 * up); headP.RX -= (float)(.3 * up); leg[3].RX -= (float)(.16 * up); // the jaws open wide, and up goes the head to let him slide down
+        }
+    }
+}
