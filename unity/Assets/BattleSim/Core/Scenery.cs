@@ -28,6 +28,8 @@ namespace BattleSim.Core
 
         /// <summary>How wide an island is at the sea, against its top: where the foam lies.</summary>
         public const double Foot = .95;
+        /// <summary>How many triangles of trees and houses a field may bear; from there on only the lightest are put up.</summary>
+        const int Weight = 42000;
 
         readonly Field f; readonly Look look; readonly PropData props; uint dice;
         readonly int lite, dark, soil;
@@ -130,42 +132,64 @@ namespace BattleSim.Core
             Cliff(c, me, y0);
         }
 
-        /* the rock below: pillars and ledges of flat facets, earth at the top, wet and dark at the sea */
+        /* the rock below: a dark wall with earth at the top, and slabs of rock that stand before it in two tiers, each with a ledge of its own */
         void Cliff(Circle c, int me, double y0)
         {
-            double r = c.R; int n = Math.Max(14, (int)Math.Round(r * 2.1));
-            var rows = new (double y, double k, double jut, double tone)[] { (-.25, .992, 0, 0), (-1.25, .985, 0, .0), (-1.3, .998, .15, 1.06), (-3.1, 1.0, .5, 1.06), (-3.6, .965, .6, .8), (-6.2, .972, .9, .98), (-6.8, .945, .7, .76), (-9.6, .955, 1, .92), (-10.2, .985, .9, .74), (-12.6, .965, 1, .84), (-14.6, 1.0, 1, .58) };
-            var P = new double[rows.Length][][]; var pillar = new double[n]; for (int i = 0; i < n; i++) pillar[i] = Hash(i, me * 31 + 7) * .9 + Hash(i / 3, me * 17 + 3) * 1.3 - 1.25;
-            for (int k = 0; k < rows.Length; k++)
-            {
-                P[k] = new double[n][];
-                for (int i = 0; i < n; i++)
-                {
-                    double a = (i + (Hash(i, me + 50) - .5) * .5) * 2 * Math.PI / n, d = r * rows[k].k + rows[k].jut * (pillar[i] + (Hash(i, k * 13 + me) - .5) * .8) * Math.Min(1.3, .45 + r * .035);
-                    P[k][i] = new[] { c.X + Math.Cos(a) * Math.Min(d, r + .1), rows[k].y + (k > 1 && k < rows.Length - 1 ? (Hash(i / 2, k + me * 5) - .5) * 1.1 : 0), c.Z + Math.Sin(a) * Math.Min(d, r + .1) };
-                }
-            }
+            double r = c.R, far = Math.Min(1.2, .45 + r * .035); int n = Math.Max(14, (int)Math.Round(r * 1.7));
+            var rows = new (double y, double d, double tone)[] { (-.25, -.12, 0), (-1.3, -.3, 0), (-1.35, -1.2 * far, .66), (-15, -1.3 * far, .5) };
+            double[] At(double a, double d, double y) => new[] { c.X + Math.Cos(a) * d, y, c.Z + Math.Sin(a) * d };
             for (int k = 0; k + 1 < rows.Length; k++)
                 for (int i = 0; i < n; i++)
                 {
-                    int j = (i + 1) % n; double[] a = P[k][i], b = P[k][j], d = P[k + 1][i], e = P[k + 1][j]; if (Covered(a[0], a[2], me, 1.2) && Covered(b[0], b[2], me, 1.2)) continue;
-                    double tone = rows[k + 1].tone, v = .92 + .16 * Hash(i + 11, k + me * 3), up = k == 0 ? .5 : k == 1 ? .7 : 1, dn = k == 0 ? .8 : 1; int col = tone == 0 ? Look.Times(soil, v) : Look.Times(look.Cliff, tone * v);
-                    if (k == 2 || k == 3) if (Hash(i, me + 70) > .74) col = Look.Mix(col, look.Grass2, .42); // moss on some ledges
-                    if (k >= 8) col = Look.Mix(col, Look.Times(look.Water, .55), .28);
-                    Ground.Facet(a, b, e, col, up, up, dn, c.X, (a[1] + d[1]) / 2, c.Z); Ground.Facet(a, e, d, col, up, dn, dn, c.X, (a[1] + d[1]) / 2, c.Z);
+                    double a0 = i * 2 * Math.PI / n, a1 = (i + 1) * 2 * Math.PI / n; double[] a = At(a0, r + rows[k].d, rows[k].y), b = At(a1, r + rows[k].d, rows[k].y), d = At(a0, r + rows[k + 1].d, rows[k + 1].y), e = At(a1, r + rows[k + 1].d, rows[k + 1].y);
+                    if (Covered(a[0], a[2], me, 1.2) && Covered(b[0], b[2], me, 1.2)) continue; double v = .92 + .16 * Hash(i + 11, k + me * 3), up = k == 0 ? .5 : .8, dn = k == 0 ? .8 : .7; bool fire = k > 1 && look.Id == "volcano" && Hash(i, me + 60) > .45; int col = k == 0 ? Look.Times(soil, v) : fire ? Look.Mix(0xff7a1e, 0xc8321a, Hash(i, k + 5)) : Look.Times(look.Cliff, rows[k + 1].tone * v); int lit = fire ? 2 : 0; // the fire shows between the slabs
+                    Ground.Facet(a, b, e, col, up, up, dn, c.X, (a[1] + d[1]) / 2, c.Z, lit); Ground.Facet(a, e, d, col, up, dn, dn, c.X, (a[1] + d[1]) / 2, c.Z, lit);
                 }
+            for (int tier = 0; tier < 2; tier++)
+            {
+                double wide = tier == 0 ? 3.3 : 4.9; int m = Math.Max(7, (int)Math.Round(2 * Math.PI * r / wide)), own = me * 97 + tier * 41;
+                for (int i = 0; i < m; i++)
+                {
+                    double A(int q) => (q + tier * .5 + (Hash((q + m) % m, own) - .5) * .55) * 2 * Math.PI / m; double a0 = A(i) - .02, a1 = A(i + 1) + .02, w = a1 - a0, p = Hash(i, own + 1), h = Hash(i, own + 2);
+                    double[] g0 = At(a0, r, 0), g1 = At(a1, r, 0); if (Covered(g0[0], g0[2], me, 1.2) && Covered(g1[0], g1[2], me, 1.2)) continue;
+                    double top = tier == 0 ? -1.25 - 1.9 * h * h : -4.6 - 4.4 * h, foot = tier == 0 ? -9.8 - 1.5 * p : -15, outer = tier == 0 ? r + .1 - p * .95 * far : r + .4 - p * 1.05 * far, inner = r - 1.9 * far, kink = top + (foot - top) * (.35 + .3 * Hash(i, own + 3));
+                    var lay = new (double y, double d)[] { (top, -.3 * far), (top - .42, 0), (kink, .16 * far * (Hash(i, own + 4) - .3)), (foot, (tier == 0 ? -.5 : .25) * far) }; var P = new double[4][][];
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double cut = .17 + .12 * Hash(i, own + 5 + k), cut2 = .17 + .12 * Hash(i, own + 9 + k), slant = (Hash(i, own + 13) - .5) * .5, tilt = k < 2 ? (Hash(i, own + 14) - .5) * .5 : 0, d = outer + lay[k].d, y = lay[k].y;
+                        P[k] = new[] { At(a0, inner, y - tilt), At(a0 + w * cut, d + slant * far, y - tilt * .5), At(a1 - w * cut2, d - slant * far, y + tilt * .5), At(a1, inner, y + tilt) };
+                    }
+                    double[] mid = At((a0 + a1) / 2, inner - 1, (top + foot) / 2); double v = .9 + .2 * Hash(i, own + 15), pick = Hash(i, own + 17); int stone = look.Cliff, kind = 0;
+                    switch (look.Id) // what the place is made of shows in its rock
+                    {
+                        case "candy": if (pick > .55) stone = pick > .78 ? 0xffb9d2 : 0xf3d9b0; break;
+                        case "crystal": if (pick > .6) { stone = pick > .8 ? 0xb892f0 : 0x8fb4f4; kind = 6; } break;
+                        case "glacier": if (pick > .35) { stone = pick > .7 ? 0xa8e0f8 : 0x7cc4ec; kind = 6; } break;
+                        case "frost": if (pick > .75) { stone = 0x9cd4f2; kind = 6; } break;
+                        case "jelly": kind = 5; if (pick > .5) stone = pick > .75 ? 0x8ee0b0 : 0xf0a0c8; break;
+                        case "paper": if (pick > .6) stone = pick > .8 ? 0xf2c0b4 : 0xc4dcec; break;
+                    }
+                    for (int k = 0; k < 3; k++)
+                        for (int q = 0; q < 3; q++)
+                        {
+                            double hy = (lay[k].y + lay[k + 1].y) / 2, tone = (1.1 + (hy * .4 + (top + foot) * .3) * .026) * v * (q == 1 ? 1 : .94) * (k == 0 ? 1.12 : k == 2 ? .97 : 1), low = k == 2 ? .72 : 1; int col = Look.Times(stone, tone); if (hy < -11) col = Look.Mix(col, Look.Times(look.Water, .55), .3); double sl = q == 0 ? .6 : 1, sr = q == 2 ? .6 : 1;
+                            Ground.Facet(P[k][q], P[k][q + 1], P[k + 1][q + 1], col, sl, sr, sr * low, mid[0], hy, mid[2], kind); Ground.Facet(P[k][q], P[k + 1][q + 1], P[k + 1][q], col, sl, sr * low, sl * low, mid[0], hy, mid[2], kind);
+                        }
+                    int cap = Look.Mix(look.Grass, look.Grass2, .3 + .5 * Hash(i, own + 16)); foreach (int q in new[] { 1, 2 }) Ground.Facet(P[0][0], P[0][q], P[0][q + 1], cap, .6, q == 1 ? .95 : .95, q == 1 ? .95 : .6, mid[0], top - 9, mid[2]);
+                }
+            }
             /* vines from the rim */
-            for (int i = 0, m = (int)Math.Round(r * 1.2); i < m; i++)
+            for (int i = 0, m = (int)Math.Round(r * 1.1); i < m; i++)
             {
                 double a = Rnd(0, 6.283), x = c.X + Math.Cos(a) * (r + .3), z = c.Z + Math.Sin(a) * (r + .3); if (Covered(x, z, me, -.4) || Crossed(x, z, 2)) continue;
                 double len = Rnd(1.2, 4), y = -.5; int leaf = look.Leaves[(int)(Rnd() * look.Leaves.Length)];
-                int bead = 0; for (double t = 0; t < len; t += .3) { double w = .24 * (1 - .6 * t / len), sw = Math.Sin(t * 1.7 + i) * .12 + (bead++ % 2 == 0 ? .09 : -.09); Tuft(Ground, x + Math.Cos(a) * .14 - Math.Sin(a) * sw, y - t, z + Math.Sin(a) * .14 + Math.Cos(a) * sw, w, w * .9, Look.Times(leaf, .8 + .25 * Rnd())); }
+                int bead = 0; for (double t = 0; t < len; t += .36) { double w = .26 * (1 - .6 * t / len), sw = Math.Sin(t * 1.7 + i) * .12 + (bead++ % 2 == 0 ? .09 : -.09); Tuft(Ground, x + Math.Cos(a) * .14 - Math.Sin(a) * sw, y - t, z + Math.Sin(a) * .14 + Math.Cos(a) * sw, w, w * .9, Look.Times(leaf, .8 + .25 * Rnd())); }
             }
             /* rocks standing in the sea round about */
             for (int i = 0, m = (int)Math.Max(2, Math.Round(r / 4)), tries = 0; i < m && tries < 40; tries++)
             {
                 double a = Rnd(0, 6.283), d = r + Rnd(1.2, 6), x = c.X + Math.Cos(a) * d, z = c.Z + Math.Sin(a) * d; if (Covered(x, z, me, -2.5) || Crossed(x, z, 3)) continue; i++;
-                double s = Rnd(.8, 2.2); Rock(Ground, x, Battle.WaterY + s * .1, z, s, s * Rnd(.8, 1.7), s * Rnd(.8, 1.1), Look.Times(look.Cliff, Rnd(.72, .95)), s > 1.5);
+                double s = Rnd(.8, 2.2); Rock(Ground, x, Battle.WaterY + s * .1, z, s, s * Rnd(.8, 1.7), s * Rnd(.8, 1.1), Look.Times(look.Cliff, Rnd(.72, .95)), s > 1.5, s < 1.4);
             }
         }
         bool Crossed(double x, double z, double pad) => f.Bridges.Any(b => Near(b, x, z, pad)) || f.Fords.Any(b => Near(b, x, z, pad)) || f.Ice.Any(b => Near(b, x, z, pad)) || f.Lava.Any(b => Near(b, x, z, pad + 2)) || f.Rings.Any(g => x * x + z * z < (g.r1 + pad) * (g.r1 + pad));
@@ -295,7 +319,7 @@ namespace BattleSim.Core
             int want = (int)Math.Max(6, 26 * area * (f.Fog ? .65 : 1)); var stand = new List<(double x, double z, double r)>();
             for (int tries = 0; want > 0 && tries < 900 && props.Trees.Count > 0; tries++)
             {
-                double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
+                double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; if (Stand.Triangles + prop.Index.Length / 3 > Weight) prop = props.Trees.OrderBy(t => t.Index.Length).First(); double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
                 want--; Trees++; stand.Add((x, z, s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
                 Pool(x, z, 1.1 * s); Skirt(x, z, .5 * s, 5); // the shade at its foot
             }
