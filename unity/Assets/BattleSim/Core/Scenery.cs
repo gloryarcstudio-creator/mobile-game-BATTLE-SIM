@@ -399,14 +399,39 @@ namespace BattleSim.Core
         /* ---- clouds: heaps of soft balls, flat below ---- */
         void Sky()
         {
-            const int around = 24, rows = 9; for (int j = 0; j <= rows; j++) for (int i = 0; i < around; i++)
+            var (lamp, glow, how, big, side, high) = Lamp(); double lx = Math.Sin(side) * Math.Cos(high), ly = Math.Sin(high), lz = -Math.Cos(side) * Math.Cos(high); bool lit = how > 0 && !f.Fog && !f.Blizzard && !f.Storm;
+            int At(double x, double y, double z) { int c = Look.Mix(look.SkyBot, look.SkyTop, Step(.0, .42, Math.Asin(y))); if (!lit) return c; double off = Math.Acos(Math.Max(-1, Math.Min(1, x * lx + y * ly + z * lz))); return Look.Mix(c, glow, how * (.55 * Math.Exp(-off * off * 14) + .45 * Math.Exp(-off * 2.6))); }
+            const int around = 60, rows = 18; for (int j = 0; j <= rows; j++) for (int i = 0; i < around; i++)
                 {
-                    double up = j == 0 ? -.5 : (j - 1) / (rows - 1.0), e = j == 0 ? -.35 : up * up * 1.5, a = i * 2 * Math.PI / around; // finer near the horizon
-                    Dome.Vertex(Math.Cos(a) * Math.Cos(e) * DomeR, Math.Sin(e) * DomeR, Math.Sin(a) * Math.Cos(e) * DomeR, 0, 1, 0, Look.Mix(look.SkyBot, look.SkyTop, Step(.0, .42, e)), 1, 3);
+                    double up = j == 0 ? -.5 : (j - 1) / (rows - 1.0), e = j == 0 ? -.35 : up * up * 1.5, a = i * 2 * Math.PI / around, x = Math.Cos(a) * Math.Cos(e), y = Math.Sin(e), z = Math.Sin(a) * Math.Cos(e); // finer near the horizon
+                    Dome.Vertex(x * DomeR, y * DomeR, z * DomeR, 0, 1, 0, At(x, y, z), 1, 3);
                 }
             for (int j = 0; j < rows; j++) for (int i = 0; i < around; i++) { int a = j * around + i, b = j * around + (i + 1) % around; Dome.Tri(a, a + around, b); Dome.Tri(b, a + around, b + around); }
-            int tint = Look.Mix(0xffffff, look.SkyBot, .2);
-            int low = Look.Mix(0xaebfe0, look.SkyBot, .45);
+            if (lit)
+            {
+                double R = DomeR - 6, rx = lz, rz = -lx, l = Math.Sqrt(rx * rx + rz * rz); rx /= l; rz /= l; double ux = ly * rz, uy = lz * rx - lx * rz, uz = -ly * rx; if (uy < 0) { ux = -ux; uy = -uy; uz = -uz; }
+                int Dot(double u, double v, double near, int rgb) => Dome.Vertex(lx * (R - near) + rx * u + ux * v, ly * (R - near) + uy * v, lz * (R - near) + rz * u + uz * v, 0, 1, 0, rgb, 1, 3);
+                void Round(double u, double v, double r, double near, int core, int edge) { const int n = 28; int m = Dot(u, v, near, core), at = Dome.Count; for (int k = 0; k < n; k++) Dot(u + Math.Cos(k * 2 * Math.PI / n) * r, v + Math.Sin(k * 2 * Math.PI / n) * r, near, edge); for (int k = 0; k < n; k++) Dome.Tri(m, at + k, at + (k + 1) % n); }
+                int about = At(lx, ly, lz); bool moon = big < 0; double size = Math.Abs(big);
+                if (!moon) { Round(0, 0, size * 1.28, 0, Look.Mix(about, lamp, .55), Look.Mix(about, lamp, .3)); Round(0, 0, size, 1, Look.Mix(lamp, 0xffffff, .5), lamp); }
+                else if (look.Id == "gloom" || look.Id == "shrooms") // full, with its seas
+                {
+                    Round(0, 0, size * 1.12, 0, about, Look.Mix(about, lamp, .25)); Round(0, 0, size, 1, lamp, Look.Mix(lamp, about, .12)); int sea = Look.Mix(lamp, about, .3); Round(-size * .3, size * .28, size * .27, 2, sea, sea); Round(size * .25, -size * .05, size * .2, 2, sea, sea); Round(-size * .12, -size * .42, size * .17, 2, sea, sea); Round(size * .42, size * .42, size * .1, 2, sea, sea);
+                }
+                else // a crescent
+                {
+                    const int n = 24; int at = Dome.Count; for (int k = 0; k <= n; k++) { double a = -1.9 + 3.8 * k / n + .5, w = Math.Cos((k / (double)n - .5) * Math.PI); double c = Math.Cos(a), e = Math.Sin(a); Dot(c * size, e * size, 1, lamp); Dot(c * size * (1 - .42 * w), e * size * (1 - .42 * w), 1, Look.Mix(lamp, 0xffffff, .4)); }
+                    for (int k = 0; k < n; k++) { int a = at + k * 2; Dome.Tri(a, a + 2, a + 1); Dome.Tri(a + 1, a + 2, a + 3); }
+                }
+            }
+            int stars = f.Fog || f.Blizzard || f.Storm ? 0 : look.Id == "starfall" ? 420 : look.Id == "glacier" ? 260 : look.Id == "gloom" || look.Id == "shrooms" || look.Id == "fae" || look.Id == "crystal" ? 160 : 0;
+            for (int i = 0; i < stars; i++)
+            {
+                double a = Hash(i, 71) * 2 * Math.PI, e = .16 + 1.2 * Math.Pow(Hash(i, 72), 1.5), x = Math.Cos(a) * Math.Cos(e), y = Math.Sin(e), z = Math.Sin(a) * Math.Cos(e); if (lit && x * lx + y * ly + z * lz > .975) continue; double R = DomeR - 5, r = .55 + 1.9 * Math.Pow(Hash(i, 73), 4), sx = -Math.Sin(a), sz = Math.Cos(a), tx = -Math.Cos(a) * Math.Sin(e), ty = Math.Cos(e), tz = -Math.Sin(a) * Math.Sin(e); int c = Look.Mix(At(x, y, z), Hash(i, 74) < .3 ? 0xffe6b8 : 0xffffff, .35 + .6 * Step(.15, .5, e)), at = Dome.Count;
+                for (int k = 0; k < 8; k++) { double q = k * Math.PI / 4, w = k % 2 == 0 ? r : r * .32, u = Math.Cos(q) * w, v = Math.Sin(q) * w; Dome.Vertex(x * R + sx * u + tx * v, y * R + ty * v, z * R + sz * u + tz * v, 0, 1, 0, c, 1, 3); }
+                int mid = Dome.Vertex(x * R, y * R, z * R, 0, 1, 0, c, 1, 3); for (int k = 0; k < 8; k++) Dome.Tri(mid, at + k, at + (k + 1) % 8);
+            }
+            var (tint, low) = Fleece();
             for (int i = 0; i < 9; i++) // a long low bank, two or three heads piled on it, a wisp trailing behind
             {
                 double a = Rnd(0, 6.283), r = Rnd(56, 92), x = Math.Cos(a) * r, y = Rnd(-2, 17), z = Math.Sin(a) * r, k = Rnd(.75, 1.3), ux = -Math.Sin(a), uz = Math.Cos(a); int n = 4 + (int)(Rnd() * 2);
@@ -414,6 +439,27 @@ namespace BattleSim.Core
                 for (int j = 0; j < n; j++) { double u = (j - (n - 1) / 2.0) / n * 2; Puff(u * n * 1.5, 0, Rnd(-.8, .8), 3.3 - 1.7 * Math.Abs(u) + Rnd(-.3, .3)); }
                 for (int j = 0; j < 3; j++) Puff((j - 1) * 2.5 + Rnd(-.6, .6), 1.5 + (j == 1 ? 1.2 : 0), Rnd(-.6, .6), j == 1 ? 2.9 : 2.1);
                 Puff(-n * 1.9, .1, 0, 1.1);
+            }
+        }
+        /// <summary>What shines in the sky here: its colour, the glow round it, how strong, how wide (a minus: a moon), where it stands (0 straight ahead, a minus to the left) and how high.</summary>
+        (int lamp, int glow, double how, double big, double side, double high) Lamp()
+        {
+            switch (look.Id)
+            {
+                case "dusk": return (0xfff0c0, 0xffb070, 1, 15, -.62, .15); case "junk": return (0xfff2c8, 0xffdc90, .9, 11, -.7, .27); case "volcano": return (0xffd08a, 0xff7a48, .85, 12, -.75, .16);
+                case "gloom": return (0xf2f0d8, 0xc8c4d8, .75, -14, -.66, .33); case "shrooms": return (0xfff4e0, 0xe0c4e8, .7, -12, -.72, .4); case "starfall": return (0xfff0c0, 0xc89ae8, .8, -14, -.6, .4); case "fae": return (0xfffbe0, 0xf4c8f4, .75, -11, -.66, .38);
+                case "glacier": case "crystal": return (0, 0, 0, 0, 0, 0); case "bog": return (0xfafbd8, 0xe6f0b8, .7, 8, -.7, .34); case "clockwork": case "crags": case "desert": return (0xfffbe0, 0xffecb0, .85, 9, -.7, .36);
+                case "frost": case "peaks": case "taiga": case "giants": return (0xffffff, 0xf4f8ff, .8, 7.5, -.7, .38); default: return (0xfffdf0, 0xfff6d2, .85, 8.5, -.7, .4);
+            }
+        }
+        /// <summary>The clouds of this sky: where the light falls on them, and below.</summary>
+        (int, int) Fleece()
+        {
+            switch (look.Id)
+            {
+                case "dusk": return (0xffe2cc, 0xd08e94); case "volcano": return (0xa08480, 0x5c4552); case "gloom": return (0xa8a2bc, 0x625e7c); case "starfall": return (0xdcccf6, 0x7a68b4); case "junk": return (0xf8e2b8, 0xc09464); case "bog": return (0xe2efe0, 0x86a898);
+                case "shrooms": return (0xeadff4, 0x9a8abf); case "crystal": return (0xf6e6fa, 0xa894d4); case "fae": return (0xfae8f8, 0xa898dc); case "crags": return (0xfcead6, 0xb8a0b0); case "clockwork": return (0xf4e6ce, 0xb0a294); case "glacier": return (0xe6f0fa, 0x7f9cc8);
+                default: return (Look.Mix(0xffffff, look.SkyBot, .2), Look.Mix(0xaebfe0, look.SkyBot, .45));
             }
         }
         void Ball(Shape s, double x, double y, double z, double w, double h, double d, int rgb, int low)

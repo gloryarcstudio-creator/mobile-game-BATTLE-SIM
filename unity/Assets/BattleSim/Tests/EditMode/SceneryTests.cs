@@ -50,6 +50,18 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void EachSkyHasItsSunItsMoonOrItsStars()
+        {
+            const int plain = 60 * 18 * 2; // the dome alone
+            foreach (var look in Looks.Keys)
+            {
+                var d = Build("island", look).Dome; int more = d.Triangles - plain; Assert.That(more, Is.InRange(40, 3600), look); Assert.That(d.Pos.All(v => !float.IsNaN(v)), Is.True, look);
+                for (int i = 60 * 19; i < d.Count; i++) { double x = d.Pos[i * 3], y = d.Pos[i * 3 + 1], z = d.Pos[i * 3 + 2]; Assert.That(y, Is.GreaterThan(5), look + ": it shines under the horizon"); Assert.That(Math.Sqrt(x * x + y * y + z * z), Is.InRange(200, Scenery.DomeR * Math.Cos(.09)), look + ": hidden behind the sky"); }
+            }
+            foreach (var f in Fields.Values.Where(f => f.Fog || f.Blizzard || f.Storm)) { var d = Build(f.Id, f.Theme).Dome; Assert.That(d.Triangles, Is.EqualTo(plain), f.Id + ": the sky is covered"); }
+        }
+
+        [Test]
         public void GrassAndCrownsBendInTheWind()
         {
             foreach (var look in new[] { "meadow", "frost", "autumn", "desert" })
