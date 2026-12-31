@@ -113,15 +113,15 @@ namespace BattleSim.Core
             dt = Clamp(dt, 0, .1); if (f != null && race == null) Race = f.Def.Race ?? "people";
             if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
             Rest();
-            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Look(null, dt, false); return; }
             Follow(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
-            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Look(f, dt, false); return; }
+            if (dead) { Fall(f, dt); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Look(f, dt, false); return; }
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             State(f, dt);
-            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won);
+            Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won);
             Look(f, dt, won);
         }
 
@@ -604,7 +604,7 @@ namespace BattleSim.Core
                 legL.RX = (float)(-.45 * e * (b < 0 ? 1 : -.3)); kneeL.RX = (float)(.75 * e); legR.RX = (float)(.08 * e); kneeR.RX = (float)(.2 * e); legL.RZ = (float)(-.16 * e); legR.RZ = (float)(.14 * e); head.RX = (float)(b < 0 ? .1 - .25 * e : .2 * e); head.RY = (float)(fallTwist * .8 * e);
                 if (kneltAt > 0) { double n = Ease(kneltAt) * (1 - Ease(e * 1.6)); body.Y -= (float)(.35 * n); kneeL.RX += (float)((1.55 - kneeL.RX) * n); kneeR.RX += (float)((1.55 - kneeR.RX) * n); legL.RX *= (float)(1 - n); legR.RX *= (float)(1 - n); body.RX += (float)((.22 + .06 * Sin(idle * 9)) * n); head.RX += (float)(.55 * n); Arm(armL, elbL, (armL.RX + elbL.RX) * (1 - n) - .1 * n, .25 * n); armL.RZ = (float)(armL.RZ * (1 - n) - .16 * n); armR.RZ = (float)(armR.RZ * (1 - n) + .16 * n); }
                 if (flung > 0) { double a = Sin(q * Math.PI) * (fallV >= 0 && q < 1 ? 1 : 0); root.Y += (float)(flung * a); legL.RX -= (float)(.7 * a); legR.RX -= (float)(.45 * a); }
-                if (k == "hammer") { maul.X = .35f * (float)e; maul.Rot(-3.4, 0, .5); } if (k == "reaper") { hook.Off = maul.Off = true; } if (k == "ghost" || k == "genie") thick = .3;
+                if (k == "hammer") { maul.X = .35f * (float)e; maul.Rot(-3.4, 0, .5); } if (k == "reaper") { hook.Off = maul.Off = true; } if (k == "ghost" || k == "genie") thick = .3; if (k == "siren") thick = .19;
             }
             else { double side = hitX >= 0 ? -1 : 1; root.RZ = (float)(side * fall); root.RX = (float)(fallRoll * .4 * e); for (int i = 0; i < 4; i++) { leg[i].RX = (float)((i % 2 == 0 ? .3 : -.2) * e - (i < 2 ? .35 : 0) * e); shin[i].RX = (float)((i < 2 ? .8 + .25 * i : -.35 - .12 * i) * e); } headP.RX = (float)(.3 * e); wingL.RZ -= (float)(.5 * e); wingR.RZ += (float)(.5 * e); lance.RX = -.06f; }
             if (f.FallX != 0 || f.FallZ != 0) Fell(Math.Atan2(f.FallX, f.FallZ) - f.Face, fall, e);

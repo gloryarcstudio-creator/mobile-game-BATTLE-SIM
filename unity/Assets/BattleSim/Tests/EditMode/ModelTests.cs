@@ -413,6 +413,21 @@ namespace BattleSim.Tests
             Assert.That(models["boa"].Find("rattle"), Is.GreaterThan(0));
         }
 
+        /// <summary>The sea folk have fins, not boots: fans for ears on all but the turtle, a crest on the triton that rises and sinks, a tail that the siren swims with, and each a skin of its own.</summary>
+        [Test]
+        public void TheSeaFolkHaveFinsAndTails()
+        {
+            foreach (var k in new[] { "siren", "triton", "tidepriest", "remora" }) Assert.That(models[k].Find("earL") > 0 && models[k].Find("earR") > 0, Is.True, k);
+            foreach (var k in new[] { "siren", "remora" }) for (int i = 0; i < 3; i++) Assert.That(models[k].Find("tl" + i), Is.GreaterThan(0), k);
+            Assert.That(models["tidepriest"].Find("beard"), Is.GreaterThan(0));
+            var m = models["triton"]; int c = m.Find("crest"); Assert.That(c, Is.GreaterThan(0)); var mo = new FighterMotion(m, "triton", 3); double lo = 9, hi = 0, jump = 0, was = 0;
+            for (int i = 0; i < 1200; i++) { mo.Step(null, 1 / 60.0); double q = mo.Bones[c].SY; Assert.That(mo.Bones[c].SZ, Is.EqualTo(mo.Bones[c].SY).Within(1e-5)); if (i > 60) { lo = Math.Min(lo, q); hi = Math.Max(hi, q); jump = Math.Max(jump, Math.Abs(q - was)); } was = q; }
+            TestContext.WriteLine($"crest {lo:0.00} to {hi:0.00}, {jump:0.000} a frame"); Assert.That(lo, Is.InRange(.7, .88)); Assert.That(hi, Is.InRange(.98, 1.1)); Assert.That(jump, Is.LessThan(.05));
+            var s = models["siren"]; int a = s.Find("tl0"), b = s.Find("tl2"); var si = new FighterMotion(s, "siren", 3); double near = 0, far = 0; jump = was = 0;
+            for (int i = 0; i < 900; i++) { si.Step(null, 1 / 60.0); near = Math.Max(near, Math.Abs(si.Bones[a].RX)); double q = si.Bones[b].RX; far = Math.Max(far, Math.Abs(q)); if (i > 0) jump = Math.Max(jump, Math.Abs(q - was)); was = q; }
+            TestContext.WriteLine($"tail waves {near:0.00} at the hips, {far:0.00} at the fluke, {jump:0.000} a frame"); Assert.That(far, Is.GreaterThan(near)); Assert.That(far, Is.InRange(.1, .5)); Assert.That(jump, Is.LessThan(.04));
+        }
+
         /// <summary>The paper folk each fold a hat of their own; the fortune-teller's opens now one way, now the other, and smoothly.</summary>
         [Test]
         public void ThePaperOracleOpens()
@@ -521,7 +536,7 @@ namespace BattleSim.Tests
             int n = 0;
             foreach (var k in data.Order)
             {
-                var m = models[k]; int at = m.Find("beard"); if (at < 0) continue; n++; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("brawler", 1, 0, -12)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
+                var m = models[k]; int at = m.Find("beard"); if (at < 0) continue; n++; var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 12)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("brawler", 1, 0, -12)); /* a comrade: those who do not fight have lost when they are alone */ b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, was = 0, step = 0;
                 for (int i = 0; i < 480 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[at].RX; if (i > 0) step = Math.Max(step, Math.Abs(a - was)); was = a; lo = Math.Min(lo, a); hi = Math.Max(hi, a); }
                 Assert.That(hi - lo, Is.InRange(.08, 1.3), k + "'s beard swings, but not over his head"); Assert.That(step, Is.LessThan(.3), k);
             }
