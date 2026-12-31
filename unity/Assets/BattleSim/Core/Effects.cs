@@ -226,7 +226,7 @@ namespace BattleSim.Core
                         }
                 }
             }
-            Mists();
+            Whirls(ex, ey, ez); Mists();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
@@ -266,12 +266,57 @@ namespace BattleSim.Core
         readonly List<Haze> puffs = new List<Haze>(); static readonly Comparison<Haze> farFirst = (a, b) => b.Far.CompareTo(a.Far);
         /// <summary>Notes one puff; Mists draws them when all are known. thick: 0 to 1, far: how far from the eye, squared.</summary>
         void Cloud(double[][] form, int[] faces, double x, double y, double z, double r, double turn, int col, double thick, double far, int kind = 7) => puffs.Add(new Haze { Form = form, Faces = faces, X = x, Y = y, Z = z, R = r, Turn = turn, Col = col, Thick = thick, Far = far, Kind = kind });
+        readonly List<(double x, double z, double t, int n, int rgb)> funnels = new List<(double, double, double, int, int)>();
+        /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
+        public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
+        /// <summary>Something here blows without a battle too.</summary>
+        public bool Blowing => funnels.Count + wisps.Count > 0;
+        readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
+        /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
+        public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
+        const double Tall = 7.6;
+        static (double x, double z, double r) Throat(double u, double t, int n) => (.5 * u * Math.Sin(t * 1.3 + n * 2 - u * 2.6), .5 * u * Math.Cos(t * 1.1 + n - u * 2.2), .34 + .7 * u + 2.1 * u * u * u + .1 * Math.Sin(u * 15 - t * 5));
+        /// <summary>Two shells of dust, one within the other, with bands that wind up them; at its foot the earth flies.</summary>
+        void Whirls(double ex, double ey, double ez)
+        {
+            foreach (var (x, z, t, n, rgb) in funnels)
+            {
+                int low = Look.Mix(rgb, 0xcbb48c, .55); double far = (ex - x) * (ex - x) + (ey - 3) * (ey - 3) + (ez - z) * (ez - z);
+                for (int shell = 0; shell < 2; shell++) puffs.Add(new Haze { X = x, Z = z, Turn = t, Y = shell, Kind = n, Col = low, Far = far - (shell == 0 ? 0 : 4) });
+                for (int k = 0; k < 22; k++)
+                {
+                    double u = t * (.5 + .25 * Sketch.H(k, n)) + Sketch.H(k, n + 7); u -= Math.Floor(u); double a = k * 2.4 - t * (3.4 - u), d = .5 + u * (1.4 + 1.2 * Sketch.H(k, n + 3)), y = .1 + u * u * 1.3, X = x + Math.Cos(a) * d, Z = z + Math.Sin(a) * d;
+                    Cloud(clouds[k % clouds.Length], smoothFaces, X, y, Z, .24 + .4 * u, a, Look.Mix(low, 0xffffff, .1 + .2 * Sketch.H(k, n + 5)), .8 * Math.Sin(Math.PI * u), (ex - X) * (ex - X) + (ey - y) * (ey - y) + (ez - Z) * (ez - Z));
+                }
+            }
+            funnels.Clear(); int own = 0;
+            foreach (var (x, y, z, r, rgb, thick) in wisps)
+            {
+                double far = (ex - x) * (ex - x) + (ey - y) * (ey - y) + (ez - z) * (ez - z); int kind = own++ % clouds.Length; bool near = r * r > 1.2e-3 * far && own < 12;
+                Cloud(near ? finer[kind] : clouds[kind], near ? finestFaces : smoothFaces, x, y, z, r, own * 2.4 + y * .3, rgb, thick, far);
+            }
+            wisps.Clear();
+        }
+        void Shell(Haze q)
+        {
+            const int rows = 15, n = 22; var s = Mist; int at = s.Count; double t = q.Turn, wide = q.Y > 0 ? 1.3 : .84, spin = q.Y > 0 ? 2.6 : 4.4;
+            for (int j = 0; j <= rows; j++)
+            {
+                double u = j / (double)rows; var (cx, cz, r) = Throat(u, t, q.Kind); double lean = -(.7 + 6.3 * u * u) / Tall, l = Math.Sqrt(1 + lean * lean), end = Math.Min(1, u * 9) * Math.Min(1, (1 - u) * 3.4); int col = Look.Mix(q.Col, 0xeef0f2, .15 + .7 * u);
+                for (int i = 0; i < n; i++)
+                {
+                    double a = i * 2 * Math.PI / n, band = .5 + .5 * Math.Sin(3 * a + u * 11 + t * spin + q.Kind * 2), fine = .5 + .5 * Math.Sin(2 * a - u * 23 + t * spin * 1.7), thick = (q.Y > 0 ? .14 + .6 * band * band : .55 + .42 * band * (.5 + .5 * fine)) * end;
+                    s.Vertex(q.X + cx + Math.Cos(a) * r * wide, .05 + u * Tall, q.Z + cz + Math.Sin(a) * r * wide, Math.Cos(a) / l, lean / l, Math.Sin(a) / l, Look.Mix(col, Look.Times(q.Col, .68), .62 * (1 - band)), thick, 7);
+                }
+            }
+            for (int j = 0; j < rows; j++) for (int i = 0; i < n; i++) { int a = at + j * n + i, b = at + j * n + (i + 1) % n; s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); }
+        }
         void Mists()
         {
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }

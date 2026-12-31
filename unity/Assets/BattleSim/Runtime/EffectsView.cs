@@ -14,6 +14,13 @@ namespace BattleSim
             if (dt > 0) Effects.Step(b, Mathf.Min(dt, .1f)); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); any = true;
         }
 
+        /// <summary>No battle: only what blows about the field by itself, if anything does.</summary>
+        public void Rest(Vector3 eye)
+        {
+            if (!Effects.Blowing) { Clear(); return; }
+            Effects.Clear(); Effects.Draw(eye.x, eye.y, eye.z); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); any = true;
+        }
+
         public void Clear() { if (!any) return; any = false; Effects.Clear(); mesh.Show(Effects.Shape); mist.Show(Effects.Mist); }
         public void Destroy() { mesh.Destroy(); mist.Destroy(); any = false; }
     }

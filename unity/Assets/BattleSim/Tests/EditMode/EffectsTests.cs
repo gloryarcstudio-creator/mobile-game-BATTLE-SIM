@@ -80,6 +80,15 @@ namespace BattleSim.Tests
             Assert.That(puffs, Is.GreaterThan(2000)); Assert.That(stains, Is.GreaterThan(500));
         }
 
+        /// <summary>The whirlwinds of the windy field turn before the battle too; each stands where it throws people about, grows wider upwards, and is gone when nobody says it is there.</summary>
+        [Test]
+        public void WhirlwindsAreFunnelsOfDust()
+        {
+            var fx = new Effects(); Assert.That(fx.Blowing, Is.False); fx.Funnel(5, -3, 2.5, 0, 0xc08a40); Assert.That(fx.Blowing); fx.Clear(); fx.Draw(0, 6, 20); var m = fx.Mist; Assert.That(fx.Blowing, Is.False); Assert.That(m.Triangles, Is.InRange(1500, 5000));
+            double Wide(double y0, double y1) { double w = 0; for (int i = 0; i < m.Count; i++) if (m.Pos[i * 3 + 1] >= y0 && m.Pos[i * 3 + 1] < y1) w = Math.Max(w, Math.Sqrt(Math.Pow(m.Pos[i * 3] - 5, 2) + Math.Pow(m.Pos[i * 3 + 2] + 3, 2))); return w; }
+            Assert.That(Wide(6.5, 8), Is.GreaterThan(Wide(2.6, 3.6) * 1.6)); Assert.That(Wide(0, 9), Is.LessThan(5.5)); fx.Draw(0, 6, 20); Assert.That(m.Count, Is.Zero);
+        }
+
         /// <summary>One sees who heals whom: green sparks fly from the herbalist's staff to the wounded, and only then the light winds up round him.</summary>
         [Test]
         public void HealingFliesFromTheHealer()

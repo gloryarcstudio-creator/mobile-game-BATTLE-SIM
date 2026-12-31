@@ -144,7 +144,7 @@ namespace BattleSim.Core
         /// <summary>Steam or smoke rising from a spot without end: n puffs, one after another.</summary>
         void Wisp(double x, double y, double z, int n, double high, double size, double secs, int c0, int c1, int id)
         {
-            for (int i = 0; i < n; i++) { double k = Frac(now / secs + (double)i / n + H(id)), a = H(id, i) * 6; Blob(x + Math.Sin(now * .8 + a) * .25 * k + (H(id, i + 9) - .5) * .5, y + high * k, z + Math.Cos(now * .7 + a) * .2 * k, size * (.5 + .8 * k) * Math.Min(1, (1 - k) * 3), Look.Mix(c0, c1, k)); }
+            for (int i = 0; i < n; i++) { double k = Frac(now / secs + (double)i / n + H(id)), a = H(id, i) * 6; Fx?.Wisp(x + Math.Sin(now * .8 + a) * .25 * k + (H(id, i + 9) - .5) * .5, y + high * k, z + Math.Cos(now * .7 + a) * .2 * k, size * (.8 + 1.5 * k), Look.Mix(c0, c1, k), .75 * Math.Min(1, k * 6) * Math.Min(1, (1 - k) * 1.8)); }
         }
         /// <summary>Foam along an edge (straight, from one point to another): a white ribbon that swells and thins as the waves come and go.</summary>
         void Froth(double x0, double z0, double x1, double z1, double y, double w)
@@ -219,11 +219,11 @@ namespace BattleSim.Core
                 {
                     Wisp(g.x, .15, g.z, 3, 1.8, .2, 2.6, 0xf4f8fa, 0xffffff, id); if (t < 0) { blew = false; return; }
                     double k = (t - g.ph) / Field.GeyserT, since = Frac(k) * Field.GeyserT, till = Field.GeyserT - since; bool past = t >= Field.GeyserT0 && t - since >= Field.GeyserT0 - 1e-6;
-                    if (t + till >= Field.GeyserT0 && till < 1.2) for (int i = 0; i < 7; i++) { double q = Frac(now * 2.2 + H(i, id)), a = H(i, id + 1) * 6, r = g.r * .5 * H(i, id + 2); Blob(g.x + Math.Cos(a) * r, .06 + q * .25, g.z + Math.Sin(a) * r, .2 * Math.Sin(q * Math.PI) * (1.6 - till), 0xeaf8fd); }
+                    if (t + till >= Field.GeyserT0 && till < 1.2) for (int i = 0; i < 7; i++) { double q = Frac(now * 2.2 + H(i, id)), a = H(i, id + 1) * 6, r = g.r * .5 * H(i, id + 2); Blob(g.x + Math.Cos(a) * r, .06 + q * .25, g.z + Math.Sin(a) * r, .13 * Math.Sin(q * Math.PI) * (1.6 - till), 0xbfe8f4); Fx?.Wisp(g.x, .3, g.z, g.r * .5, 0xffffff, .45 * (1.2 - till)); }
                     if (past && since < 1.5) // the column of hot water, steam at its head
                     {
-                        double up = Math.Min(1, since * 5) * Math.Min(1, (1.5 - since) * 2.2), high = 5.6 * up; for (int i = 0; i < 16; i++) { double q = Frac(now * 2.4 + i / 16.0); Blob(g.x + (H(i, 1) - .5) * .35 * (1 + q), high * q, g.z + (H(i, 2) - .5) * .35 * (1 + q), (.3 + .32 * q) * (.5 + .5 * up), i % 3 == 0 ? 0x9fdcf0 : 0xf4fcff); }
-                        for (int i = 0; i < 9; i++) { double a = i * .7 + now, q = Frac(now * 1.3 + H(i, 3)); Blob(g.x + Math.Cos(a) * (.3 + q * 1.5), high * (1 - q * q * .8), g.z + Math.Sin(a) * (.3 + q * 1.5), .3 * (1 - q) + .1, 0xffffff); }
+                        double up = Math.Min(1, since * 5) * Math.Min(1, (1.5 - since) * 2.2), high = 5.6 * up; for (int i = 0; i < 16; i++) { double q = Frac(now * 2.4 + i / 16.0); Fx?.Wisp(g.x + (H(i, 1) - .5) * .35 * (1 + q), high * q, g.z + (H(i, 2) - .5) * .35 * (1 + q), (.42 + .6 * q) * (.5 + .5 * up), i % 3 == 0 ? 0x9fdcf0 : 0xf4fcff, .95); }
+                        for (int i = 0; i < 9; i++) { double a = i * .7 + now, q = Frac(now * 1.3 + H(i, 3)); Fx?.Wisp(g.x + Math.Cos(a) * (.3 + q * 1.5), high * (1 - q * q * .8), g.z + Math.Sin(a) * (.3 + q * 1.5), .5 + .5 * q, 0xffffff, .8 * (1 - q)); }
                         if (!blew) { blew = true; Fx?.Wave(g.x, .08, g.z, g.r * .6, g.r * 1.7, .5, 0xffffff, 0xd6eef6); Fx?.Shock(.18); }
                     }
                     else blew = false;
@@ -329,6 +329,10 @@ namespace BattleSim.Core
             }
             if (f.Fog)
             {
+                moves.Add((b, t) => // banks of fog that crawl over the ground
+                {
+                    for (int k = 0; k < 20; k++) { double q = now * (.012 + .008 * H(k, 61)) + H(k, 62), u = Frac(q), n = Math.Floor(q), x = -25 + 50 * u, z = -22 + 44 * H((int)n % 97, k + 63), l = f.Circles[0].R - Math.Sqrt(x * x + z * z); Fx?.Wisp(x, .5 + .25 * Math.Sin(now * .3 + k), z, 2.1 + 1.6 * H(k, 64), 0xe6eef0, .27 * Math.Min(1, l * .35) * Math.Min(1, 6 * Math.Min(u, 1 - u))); }
+                });
                 (double x, double z, double cx, double cz) Rim(double deg, double m) { double a = deg * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a), r = 30; while (r > 5 && !f.Circles.Any(o => (r * c - o.X) * (r * c - o.X) + (r * s - o.Z) * (r * s - o.Z) < (o.R - m) * (o.R - m))) r -= .2; return (r * c, r * s, c, s); }
                 foreach (double d in new[] { 145.0, 180, 215, 250, 290, 325 }) { var (x, z, c, s) = Rim(d, 1.8); Set("lamp", x, z, Math.Atan2(s, -c), 1.15); double lx = x - c * .74, lz = z - s * .74; Patch(lx, lz, .3, Look.Mix(Dim(1), 0xffe0a0, .4), 2.2, .02); int id = (int)d; moves.Add((b, t) => { for (int k = 0; k < 4; k++) { double a = now * (.9 + .3 * k) * (k % 2 == 0 ? 1 : -1) + k * 1.6 + id, r = .5 + .25 * Math.Sin(now * 1.3 + k); Blob(lx + Math.Cos(a) * r, 2.05 + .3 * Math.Sin(a * 1.7), lz + Math.Sin(a) * r, .04, 0xfff0b0, 2); } }); }
                 for (double d = 8; d < 360; d += 15) { var (x, z, c, s) = Rim(d + R(-4, 4), .7); if (d > 40 && d < 125 && d % 2 < 1) Set("reeds1", x, z, R(0, 6)); else { Set("reeds" + (int)(d / 15) % 3, x, z, R(0, 6), 1.1); Set("reeds2", x + R(-.6, .6), z + R(-.6, .6), R(0, 6)); } }
@@ -526,11 +530,10 @@ namespace BattleSim.Core
             }
             if (f.Twister) for (int i = 0; i < 2; i++)
                 {
-                    int n = i; var body = Put("twist", 0, 0, 0); var bits = Put("twistbits", 0, 0, 0, 0, 1, 0xffffff, null, false);
+                    int n = i; var bits = Put("twistbits", 0, 0, 0, 0, 1, 0xffffff, null, false);
                     moves.Add((b, t) =>
                     {
-                        var (x, z) = Field.TwPos(n, Math.Max(0, t)); body.At(x, 0, z); bits.At(x, .3 + .25 * Math.Sin(now * 2.3), z); body.Yaw = -now * 5; bits.Yaw = -now * 3.6; double s = 1 + .04 * Math.Sin(now * 6 + n); body.SX = body.SZ = s; body.Tilt = .07 * Math.Cos(now * 1.3 + n); body.Roll = .07 * Math.Sin(now * 1.7 + n * 2);
-                        for (int k = 0; k < 15; k++) { double u = Frac(now * .9 + H(k, n)), a = k * 2.4 - now * 4, r = .7 + u * 1.7; Blob(x + Math.Cos(a) * r, .12 + u * .55, z + Math.Sin(a) * r, .34 * Math.Sin(u * Math.PI), 0xdccba6); }
+                        var (x, z) = Field.TwPos(n, Math.Max(0, t)); bits.At(x, .3 + .25 * Math.Sin(now * 2.3), z); bits.Yaw = -now * 3.6; Fx?.Funnel(x, z, now, n, ground(x, z));
                     });
                 }
             if (f.Blizzard)
