@@ -109,6 +109,8 @@ namespace BattleSim
 
         /// <summary>How hard the wind blows across (a minus: to the left): what grows leans with it.</summary>
         public static void Gale(float how) => Shader.SetGlobalFloat("_BsGale", how);
+        /// <summary>What the weather leaves on everything: snow on what faces up, wet, 0 to 1 each.</summary>
+        public static void Fallen(double snow, double wet) => Shader.SetGlobalVector("_BsFallen", new Vector4((float)snow, (float)wet, 0, 0));
         /// <summary>The light of the place: its sky from above, its ground from below, its sun.</summary>
         public static void Light(Color sky, Color ground, Color sun)
         {

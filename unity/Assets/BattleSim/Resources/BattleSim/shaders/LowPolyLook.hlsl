@@ -16,6 +16,8 @@ float4 _BsFeet[24];
 float _BsFeetCount;
 // how hard the wind blows across the field now, a minus: to the left (Core/Fixtures.cs); set by Materials.Gale
 float _BsGale;
+// what the weather leaves on everything: how thick the snow lies on what faces up, how wet it is, 0 to 1 each (Look.Fallen); set by Materials.Fallen
+float4 _BsFallen;
 // what the battle leaves on the ground (Core/Meadow.cs), and how to find a place on that map: one over its width, 1 where there is one; set by Materials.Worn
 Texture2D _BsWorn;
 SamplerState sampler_BsWorn;
@@ -116,6 +118,8 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     if (abs(kind - 3.0) < 0.5) return a;
     float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a), clear = step(4.5, kind) * (1.0 - coat.a);
     a = lerp(a * (1.0 - 0.16 * metal), BsProp(coat.rgb) * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
+    float solid = step(kind, 1.5) * (1.0 - step(0.2, kind) * step(kind, 0.3)), wet = _BsFallen.y * solid; // cloth, skin, wood, metal
+    a = lerp(a, float3(0.78, 0.85, 0.94), solid * saturate(_BsFallen.x * 3.0) * smoothstep(0.0, 0.32, n.y + (BsNoise(n.xz * 5.0 + 7.0) - 0.5) * 0.4 - lerp(1.0, 0.42, _BsFallen.x)) * (1.0 - 0.5 * metal)); a *= 1.0 - 0.24 * wet; // snow on heads and shoulders; what is wet is darker
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn), groundC = lerp(float3(0.30, 0.26, 0.24), BsLinear(_BsGround.rgb), _BsLookOn), sunC = lerp(float3(1.11, 1.02, 0.86), BsLinear(_BsSun.rgb) * 1.25, _BsLookOn);
     float up = n.y * 0.5 + 0.5, lam = smoothstep(-0.35, 0.95, dot(n, l)) * lerp(0.35, 1.0, sh);
     float3 c = a * (lerp(groundC, skyC, up) * lerp(0.35, 1.0, ao) + sunC * lam * lerp(0.6, 1.0, ao));
@@ -123,6 +127,7 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     c += rim * 0.22 * lerp(a, float3(0.75, 0.88, 1.0), 0.55) * ao;
     float hl = saturate(dot(n, normalize(l + v)));
     c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh + a * 0.25 * up * up) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
+    c += wet * (pow(hl, 42.0) * 0.5 * (0.3 + 0.7 * sh) + rim * 0.35 * up) * lerp(skyC, float3(1, 1, 1), 0.4); // and shines
     c = lerp(c, a * 1.5, glow * 0.85);
     float edge = 1.0 - saturate(abs(dot(n, v))), far = saturate(0.5 - 0.5 * dot(n, l)); // clear: deep in the middle, light at the thin edges and on the side away from the sun, where it comes out again; a wet glint
     float cut = step(5.5, kind), spark = 0.5 + 0.5 * sin(dot(n, v) * 13.0 + dot(n, float3(7.0, 11.0, 5.0))); // each face of a crystal shines in its own way and changes as he turns
@@ -135,7 +140,21 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
 float BsMist(inout float3 n, inout float thick, inout float kind, float3 v, float high)
 {
     float seen = thick * lerp(smoothstep(0.02, 0.8, dot(n, v)) * saturate(abs(high) * 7.0 + 0.15), 1.0, step(7.5, kind) * step(kind, 8.5));
-    n = normalize(n + float3(0, 0.75, 0)); thick = 0.94; kind = 2.0 * step(8.5, kind); return seen;
+    n = normalize(n + float3(0, 0.75, 0)); thick = 0.94; kind = 0.25 + 1.75 * step(8.5, kind); return seen; // 0.25: neither snow nor rain settles on it
+}
+
+// puddles where rain has gathered on flat ground: the sky in them, rings where drops fall
+float3 BsPuddles(float3 c, float3 world, float3 n, float3 v, float t)
+{
+    float2 p = world.xz; float high = BsNoise(p * 0.42 + 21.0) * 0.72 + BsNoise(p * 1.5 + 4.0) * 0.28, flat_ = step(world.y, 0.08) * smoothstep(0.96, 0.99, n.y) * _BsFallen.y, deep = smoothstep(0.645, 0.675, high) * flat_, rim = smoothstep(0.55, 0.66, high) * flat_;
+    float ring = 0.0;
+    for (int i = 0; i < 2; i++)
+    {
+        float2 q = p * (1.7 - 0.4 * i) + i * 5.3, cell = floor(q); float h = BsHash(cell + i * 17.0), at = t * 1.3 + h * 7.0, age = frac(at); float2 o = 0.3 + 0.4 * float2(BsHash(cell + floor(at) + 3.0), BsHash(cell - floor(at) + 8.0));
+        ring += saturate(1.0 - abs(length(q - cell - o) - age * 0.3) * 26.0) * (1.0 - age) * (1.0 - age);
+    }
+    float look = pow(1.0 - saturate(v.y), 2.0); float3 sky = lerp(BsLinear(_BsHaze.rgb), float3(0.3, 0.5, 0.74), 0.55);
+    c *= 1.0 - 0.34 * rim; return lerp(c, c * 0.25 + sky * (0.42 + 0.6 * look + 0.16 * BsNoise(p * 1.1 + t * 0.35)) + sky * ring * 0.8, deep * 0.9);
 }
 
 float3 BsFar(float3 c, float3 world, float3 eye) { return lerp(c, BsLinear(_BsHaze.rgb), saturate((distance(world, eye) - _BsSpan.x) * _BsSpan.y)); }

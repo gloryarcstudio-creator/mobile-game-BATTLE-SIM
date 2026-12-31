@@ -447,7 +447,7 @@ namespace BattleSim
             Battle.Map = f; fxs.Effects.Ground(look, f);
             scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
-            Lit(f, 0); var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
+            var (snow, wet) = look.Fallen(f); Materials.Fallen(snow, wet); Lit(f, 0); var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it
         }
 
         void BuildWorld()

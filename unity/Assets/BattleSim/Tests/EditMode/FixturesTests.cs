@@ -50,6 +50,15 @@ namespace BattleSim.Tests
             finally { Battle.Map = keep; Battle.FieldClock = -1; }
             Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
+        /// <summary>Snow settles on heads in the blizzard and a little where it snows anyway, all is wet in the storm, elsewhere dry and bare.</summary>
+        [Test]
+        public void SnowSettlesAndRainWets()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json"));
+            Assert.That(looks["frost"].Fallen(fields["blizzard"]).snow, Is.GreaterThan(looks["frost"].Fallen(fields["island"]).snow)); Assert.That(looks["frost"].Fallen(fields["island"]).snow, Is.GreaterThan(0));
+            foreach (var f in fields.Values) foreach (var l in looks.Values) { var (snow, wet) = l.Fallen(f); Assert.That(wet > 0, Is.EqualTo(f.Storm), f.Id); if (l.Id != "frost" && !f.Blizzard) Assert.That(snow, Is.EqualTo(0), f.Id + " " + l.Id); }
+        }
+
         /// <summary>The wind leans on the grass while it blows and carries leaves, snow drives across in the blizzard, rain fills the view in the storm and lightning lights the field up; elsewhere it is still.</summary>
         [Test]
         public void TheWeatherIsSeen()
