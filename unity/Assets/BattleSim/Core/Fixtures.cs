@@ -98,13 +98,63 @@ namespace BattleSim.Core
         /// <summary>A strip along x, wide in its own colour, then fading into the ground on both sides.</summary>
         void Strip(double x0, double x1, double z, double half, int rgb, double soft, double y = .02, bool round = false)
         {
-            int n = Math.Max(2, (int)((x1 - x0) / 1.2)), at = Flat.Count; double a0 = R(0, 6);
+            int n = Math.Max(2, (int)((x1 - x0) / .7)), at = Flat.Count; double a0 = R(0, 6), a1 = R(0, 6), way = Math.Min(.3, half * .16); const int m = 7;
             for (int i = 0; i <= n; i++)
             {
-                double x = x0 + (x1 - x0) * i / n, w = half * (1 + .04 * Math.Sin(x * .9 + a0)); if (round) { double lim = Math.Sqrt(Math.Max(0, 25.2 * 25.2 - (half + soft) * (half + soft))); x = Math.Max(-lim, Math.Min(lim, x)); }
-                foreach (var (d, soil) in new[] { (-w - soft, true), (-w, false), (w, false), (w + soft, true) }) Flat.Vertex(x, soil ? .008 : y, z + d, 0, 1, 0, soil ? ground(x, z + d) : rgb);
+                double x = x0 + (x1 - x0) * i / n; if (round) { double lim = Math.Sqrt(Math.Max(0, 25.2 * 25.2 - (half + soft) * (half + soft))); x = Math.Max(-lim, Math.Min(lim, x)); }
+                double Bank(double a) => way * (Math.Sin(x * .8 + a) + .6 * Math.Sin(x * 1.9 + a * 2) + .4 * Math.Sin(x * 4.3 + a * 3)); double u = half + Bank(a0), d = half + Bank(a1);
+                foreach (var (o, k) in new[] { (-u - soft, 0), (-u, 1), (-u * .55, 2), (0.0, 3), (d * .55, 2), (d, 1), (d + soft, 0) }) Flat.Vertex(x, k == 0 ? .008 : y, z + o, 0, 1, 0, k == 0 ? ground(x, z + o) : Look.Times(rgb, (k == 1 ? 1 : k == 2 ? .93 : .97) * (.97 + .06 * H(i, k))), 1, Shape.Turf);
             }
-            for (int i = 0; i < n; i++) for (int k = 0; k < 3; k++) { int a = at + i * 4 + k, b = a + 4; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+        }
+        static readonly double[][] ico = Scenery.Ico();
+        /// <summary>A small rough stone half sunk in the ground.</summary>
+        void Pebble(double x, double z, double r, double h, int rgb, int seed)
+        {
+            double[] P(int i) { var q = ico[i]; double k = .8 + .4 * H(i, seed), a = seed * 1.7, c = Math.Cos(a), e = Math.Sin(a), u = q[0] * k * r * 1.2, v = q[2] * k * r * .9; return new[] { x + u * c + v * e, Math.Max(-.03, h * .3 + q[1] * k * h), z - u * e + v * c }; }
+            var F = Scenery.IcoFaces; for (int i = 0; i < F.Length; i += 3) { var a = P(F[i]); var b = P(F[i + 1]); var c = P(F[i + 2]); if (a[1] + b[1] + c[1] < 0) continue; int col = Look.Times(rgb, .92 + .16 * H(i, seed + 5)); Stand.Facet(a, b, c, col, .7 + .3 * Clamp(a[1] / h), .7 + .3 * Clamp(b[1] / h), .7 + .3 * Clamp(c[1] / h), x, 0, z); }
+        }
+        /// <summary>A fissure torn open in the ground: a dark deep with ragged brims, earth thrown up at both sides, narrowing to a point at each end.</summary>
+        void Fissure(double x, double z, double way, int steps, double wide)
+        {
+            int at = Flat.Count, rows = 0, seed = (int)(x * 31 + z * 7); int deep = 0x1e1714, earth = Look.Times(Look.Mix(look.Cliff, 0x6b5238, .6), .8), wall = Look.Times(earth, .55); const int m = 7;
+            for (int k = 0; k <= steps * 2; k++)
+            {
+                double t = k / (steps * 2.0), turn = way + (H(k, seed) - .5) * 1.5, w = wide * Math.Pow(Math.Sin(Math.PI * Math.Min(1, .04 + t * .96)), .6) * (.65 + .7 * H(k, seed + 1)); if (t >= 1) w = .01; if (x * x + z * z > 24.6 * 24.6) break;
+                double nx = -Math.Sin(way), nz = Math.Cos(way), l = w * (.5 + .2 * H(k, seed + 2)), r = w * (.5 + .2 * H(k, seed + 3)), rim = .1 + w * .55;
+                foreach (var (o, y, c) in new[] { (-l - rim - .25, .008, -1), (-l - rim * .5, .05 * (w > .05 ? 1 : 0) + .012, earth), (-l, .02, wall), (-l + w * .3, .02, deep), (r, .02, deep), (r + rim * .5, .05 * (w > .05 ? 1 : 0) + .012, earth), (r + rim + .25, .008, -1) }) { double px = x + nx * o, pz = z + nz * o; Flat.Vertex(px, y, pz, 0, 1, 0, c < 0 ? ground(px, pz) : c == deep || c == wall ? c : Look.Times(c, .85 + .3 * H(k, seed + 4)), 1, c == deep ? 0 : Shape.Turf); }
+                rows++; if (k % 3 == 1 && w > .12) for (int j = 0; j < 2; j++) { double o = (j == 0 ? -1 : 1) * (w + .15 + .35 * H(k, seed + 6 + j)); Pebble(x + nx * o, z + nz * o, .1 + .16 * H(k, seed + 8 + j), .09 + .1 * H(k, seed + 9), Look.Mix(look.Rock, earth, .35 * j), seed + k * 3 + j); }
+                double step = .55 + .4 * H(k, seed + 5); x += Math.Cos(turn) * step; z += Math.Sin(turn) * step;
+            }
+            for (int i = 0; i + 1 < rows; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+        }
+        /* a pond's ice, broken into floes that fit each other: the corners of the game's square tiles are moved a little, and their sides are crooked */
+        static (double x, double z) Corner(int ix, int iz) => (Field.ThX0 + ix * Field.ThS + .86 * (H(ix * 31 + iz, 71) - .5), Field.ThZ0 + iz * Field.ThS + .86 * (H(ix * 31 + iz, 72) - .5));
+        static List<(double x, double z)> Floe(int i, double grow)
+        {
+            int ix = i % Field.ThNX, iz = i / Field.ThNX; var at = new[] { (ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1) }; var l = new List<(double x, double z)>();
+            for (int k = 0; k < 4; k++)
+            {
+                var a = at[k]; var b = at[(k + 1) % 4]; bool turned = a.Item1 > b.Item1 || a.Item2 > b.Item2; var p = turned ? b : a; var q = turned ? a : b; var (x0, z0) = Corner(p.Item1, p.Item2); var (x1, z1) = Corner(q.Item1, q.Item2); int id = p.Item1 * 40 + p.Item2 * 2 + (p.Item1 == q.Item1 ? 1 : 0); var side = new List<(double x, double z)>();
+                for (int j = 0; j < 3; j++) { double t = j / 3.0 + (turned ? 1 / 3.0 : 0), o = t < .1 || t > .9 ? 0 : .3 * (H(id, (int)Math.Round(t * 3) + 80) - .5); side.Add((x0 + (x1 - x0) * t - (z1 - z0) * o * .5, z0 + (z1 - z0) * t + (x1 - x0) * o * .5)); }
+                if (turned) side.Reverse(); l.AddRange(side);
+            }
+            double cx = l.Average(v => v.x), cz = l.Average(v => v.z); return l.Select(v => { double dx = v.x - cx, dz = v.z - cz, d = Math.Sqrt(dx * dx + dz * dz); return (v.x + dx / d * grow, v.z + dz / d * grow); }).ToList();
+        }
+        static void Slab(Shape s, List<(double x, double z)> p, double x, double y, double z, int rgb, int kind = 0)
+        {
+            int at = s.Vertex(p.Average(v => v.x) - x, y, p.Average(v => v.z) - z, 0, 1, 0, rgb, 1, kind); foreach (var v in p) s.Vertex(v.x - x, y, v.z - z, 0, 1, 0, rgb, 1, kind); int n = p.Count; for (int i = 0; i < n; i++) s.Tri(at, at + 1 + (i + 1) % n, at + 1 + i);
+        }
+        /// <summary>One floe about its tile's middle: a white brim, clear blue ice within, scratches of skates and bubbles caught in it.</summary>
+        static Shape Ice(int i, double x, double z)
+        {
+            var s = new Shape(); var p = Floe(i, -.022); int n = p.Count; double cx = p.Average(v => v.x) - x, cz = p.Average(v => v.z) - z; var rows = new (double k, double y, double up, int rgb)[] { (1, -.03, .1, 0x7fb4d0), (1, .045, .5, 0xe4f4fb), (.965, .075, 1, 0xeef8fc), (.9, .075, 1, 0xcfe6f0), (.5, .075, 1, 0xb2d8e8) };
+            foreach (var q in rows) for (int k = 0; k < n; k++) { double dx = p[k].x - x - cx, dz = p[k].z - z - cz, d = Math.Sqrt(dx * dx + dz * dz), w = Math.Sqrt(1 - q.up * q.up), f = q.k > .9 || q.k < .6 ? q.k : q.k - .16 * H(i * 13 + k, 90); s.Vertex(cx + dx * f, q.y, cz + dz * f, dx / d * w, q.up, dz / d * w, q.rgb); }
+            int mid = s.Vertex(cx, .075, cz, 0, 1, 0, 0xa4d0e4); for (int r = 0; r + 1 < rows.Length; r++) for (int k = 0; k < n; k++) { int a = r * n + k, b = r * n + (k + 1) % n; s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); }
+            for (int k = 0; k < n; k++) s.Tri(mid, (rows.Length - 1) * n + (k + 1) % n, (rows.Length - 1) * n + k);
+            for (int k = 0; k < 3; k++) { double a = H(i, k + 91) * 6, l = .2 + .4 * H(i, k + 94), ox = cx + (H(i, k + 97) - .5) * .9, oz = cz + (H(i, k + 100) - .5) * .9, c = Math.Cos(a), e = Math.Sin(a), w = .014 + .012 * H(i, k + 103); int v = s.Vertex(ox - c * l, .08, oz - e * l, 0, 1, 0, 0xf4fbff); s.Vertex(ox - e * w, .08, oz + c * w, 0, 1, 0, 0xffffff); s.Vertex(ox + e * w, .08, oz - c * w, 0, 1, 0, 0xffffff); s.Vertex(ox + c * l, .08, oz + e * l, 0, 1, 0, 0xf4fbff); s.Tri(v, v + 1, v + 2); s.Tri(v + 1, v + 3, v + 2); }
+            for (int k = 0; k < 4; k++) if (H(i, k + 110) > .4) { double r = .03 + .05 * H(i, k + 114), ox = cx + (H(i, 118) - .5) * .8 + (H(i, k + 119) - .5) * .4, oz = cz + (H(i, 123) - .5) * .8 + (H(i, k + 124) - .5) * .4; Arc(s, ox, .079, oz, r * .55, r, 0, Tau, 8, 0xe2f4fc); }
+            return s;
         }
         static Shape Round(double r, double x = 0, double z = 0, double y = 0, double tall = 1, int n = 44)
         {
@@ -278,24 +328,24 @@ namespace BattleSim.Core
             if (f.Tide)
             {
                 Strip(-24.9, 24.9, 0, Field.TdW - .2, Look.Mix(0xe9d6a4, Dim(1), .15), .9, .018, true); Lay("wrack", 0, 0); var sea = new Shape(); double w = Field.TdW + .1;
-                int tide = Look.Mix(look.Water, 0x5fd0dc, .35), pale = Look.Mix(tide, 0xd8f0dc, .34), deep = Look.Times(tide, .82); double[] off = { 0, .5, 1.3, w, w * 2 - 1.3, w * 2 - .5, w * 2 }; const int m = 7;
-                for (int i = 0; i <= 26; i++) { double x = -25.3 + 50.6 * i / 26; foreach (double o in off) { double z = o - w, lim = Math.Sqrt(25.4 * 25.4 - z * z), q = Math.Min(o, w * 2 - o); sea.Vertex(Math.Max(-lim, Math.Min(lim, x)), 0, z, 0, 1, 0, q < .1 ? pale : q < 1 ? Look.Mix(pale, tide, .5) : q < 1.6 ? tide : deep, Math.Min(1, q / Brim)); } }
-                for (int i = 0; i < 26; i++) for (int k = 0; k + 1 < m; k++) { int a = i * m + k, b = a + m; sea.Tri(a, a + 1, b); sea.Tri(b, a + 1, b + 1); }
+                int tide = Look.Mix(look.Water, 0x5fd0dc, .35), pale = Look.Mix(tide, 0xd8f0dc, .34), deep = Look.Times(tide, .82); double Edge(double x, int side) => w + .17 * Math.Sin(x * .7 + side) + .11 * Math.Sin(x * 1.7 + side * 2) + .05 * Math.Sin(x * 3.9); double[] off = { 0, .5, 1.3, w, w * 2 - 1.3, w * 2 - .5, w * 2 }; const int m = 7;
+                for (int i = 0; i <= 60; i++) { double x = -25.3 + 50.6 * i / 60; foreach (double o in off) { double z = (o - w) / w * Edge(x, o < w ? -1 : 1), lim = Math.Sqrt(25.4 * 25.4 - z * z), q = Math.Min(o, w * 2 - o); sea.Vertex(Math.Max(-lim, Math.Min(lim, x)), 0, z, 0, 1, 0, q < .1 ? pale : q < 1 ? Look.Mix(pale, tide, .5) : q < 1.6 ? tide : deep, Math.Min(1, q / Brim)); } }
+                for (int i = 0; i < 60; i++) for (int k = 0; k + 1 < m; k++) { int a = i * m + k, b = a + m; sea.Tri(a, a + 1, b); sea.Tri(b, a + 1, b + 1); }
                 Pools.Add((sea, 0xffffff, false)); int at = Pools.Count - 1; Level[at] = -.3;
                 moves.Add((b, t) =>
                 {
                     double lv = t < 0 ? 0 : Field.TideLv(t), y = -.06 + lv * .24; Level[at] = lv > .01 ? y : -.5; if (lv < .03) return;
-                    foreach (int s in new[] { -1, 1 }) Froth(-25, s * w, 25, s * w, y + .02, .26 * lv); // the foam along both its edges
+                    foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 20; k++) { double xa = -25 + 2.5 * k, xb = xa + 2.5; Froth(xa, s * Edge(xa, s), xb, s * Edge(xb, s), y + .02, .26 * lv); } // the foam along both its edges
                     for (int k = 0; k < 26; k++) { double u = Frac(now * .13 + H(k)), s = k % 2 == 0 ? 1 : -1, x = s * (24 - 22 * u), z = (H(k, 1) - .5) * 2 * (w - .6), q = (.35 + .5 * H(k, 2)) * Math.Sin(u * Math.PI) * lv; if (q > .05) Sketch.Sickle(Air, x + s * 1.5, y + .02, z, 1.5, .16 * Math.Min(1, q * 2), (s > 0 ? Math.PI : 0) - q, q * 2, 9, 0xf2fbfc, 0xbfe6ea, 0, .03, 0, 0, 0); } // crests running in from the sea
                 });
             }
             if (f.Thin)
             {
-                var under = new Shape(); foreach (int i in Field.ThTiles) { double x = Field.ThX0 + i % Field.ThNX * Field.ThS - .12, z = Field.ThZ0 + i / Field.ThNX * Field.ThS - .12, w = Field.ThS + .24; int v = under.Vertex(x, .015, z, 0, 1, 0, 0xffffff); under.Vertex(x + w, .015, z, 0, 1, 0, 0xffffff); under.Vertex(x, .015, z + w, 0, 1, 0, 0xffffff); under.Vertex(x + w, .015, z + w, 0, 1, 0, 0xffffff); under.Tri(v, v + 2, v + 1); under.Tri(v + 1, v + 2, v + 3); }
+                var under = new Shape(); foreach (int i in Field.ThTiles) { Slab(under, Floe(i, .1), 0, .018, 0, 0xffffff); Slab(Flat, Floe(i, .55), 0, .008, 0, Look.Mix(ground(0, 6), 0xffffff, .75), Shape.Turf); }
                 Pools.Add((under, Look.Times(look.Water, .6), false)); Set("pondrim", 0, 0);
                 foreach (int i in Field.ThTiles)
                 {
-                    double x = Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS, z = Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS; int col = Look.Mix(0xd4ebf6, 0xffffff, H(i) * .7); var floe = Put("floe", x, .02, z, (int)(H(i, 3) * 4) * Math.PI / 2, 1, col, null, false); var crack = Put("crack", x, .02, z, H(i, 1) * 6, 1, 0xffffff, null, false); var bits = Put("icebits", x, .03, z, H(i, 2) * 6, 1, 0xffffff, null, false); int was = 0;
+                    double x = Field.ThX0 + (i % Field.ThNX + .5) * Field.ThS, z = Field.ThZ0 + (i / Field.ThNX + .5) * Field.ThS; int col = Look.Mix(0xd4ebf6, 0xffffff, H(i) * .7); var floe = Put("floe", Ice(i, x, z), x, .02, z, 0, 1, col, null, false); var crack = Put("crack", x, .02, z, H(i, 1) * 6, 1, 0xffffff, null, false); var bits = Put("icebits", x, .03, z, H(i, 2) * 6, 1, 0xffffff, null, false); int was = 0;
                     moves.Add((b, t) =>
                     {
                         int st = b == null ? 0 : b.ThinState(i); floe.Shown = st < 2; crack.Shown = st == 1; bits.Shown = st == 2; floe.Tint = st == 1 ? 0xb4d2e0 : col; bits.Yaw = H(i, 2) * 6 + now * .15; bits.Y = .03 + .012 * Math.Sin(now * 2 + i);
@@ -624,7 +674,7 @@ namespace BattleSim.Core
                 }
             if (f.Quake)
             {
-                Set("cracks", 0, 0); double was = -9;
+                foreach (var (x, z, a, n) in new[] { (-21.0, -1.0, .1, 27), (-6.0, -16.0, 1.2, 8), (8.0, 15.0, -1.9, 7), (14.0, -12.0, 2.4, 6), (-15.0, 12.0, -.6, 6), (17.0, 5.0, 3.3, 5) }) Fissure(x, z, a, n, n > 20 ? .3 : .22); double was = -9;
                 moves.Add((b, t) =>
                 {
                     if (b == null) { was = -9; return; } double at = b.QuakeAt, next = at < 0 ? Field.QkOff + Field.QkWarn : at + Field.QkCd; if (dt > 0 && next - t < Field.QkWarn && next > t) { double a = H((int)(now * 60)) * 6.28, r = 22 * Math.Sqrt(H((int)(now * 60), 1)); Fx?.Smoke(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .7, 0, .5, .1, .24, Fx.Dust, Fx.Dust); Fx?.Shock(.12); }
