@@ -22,6 +22,7 @@ namespace BattleSim.Core
         void Leave(Trace what, double x, double z, double r, double life, double turn = 0, double dx = 0, double dz = 0, double tilt = 0, bool fire = false)
         {
             if (!Battle.OnGround(x, z) || Battle.Map.Wading(x, z)) return;
+            if (what == Trace.Cracks) for (int i = 0; i < marks.Count; i++) { var m = marks[i]; if (m.What == what && Battle.Sq(m.X - x, m.Z - z) < .2 * r * r) { m.Age = Math.Min(m.Age, .3); m.R = Math.Max(m.R, r); marks[i] = m; return; } } // broken already: it stays so for longer
             if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
             if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) { Meadow?.Burn(x, z, r, .7); Bury(x, z, r); } else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
             marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
@@ -115,7 +116,7 @@ namespace BattleSim.Core
                     case Trace.Crater: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Pit(m, m.R * (.6 + .4 * grow), lie, earth, k); Rim(s, m, m.R * grow, left, earth); } break;
                     case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
                     case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
-                    case Trace.Cracks: Rifts(s, m, m.R * grow, left, lie, Look.Times(Dust, .42)); break;
+                    case Trace.Cracks: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Rifts(s, m, m.R * grow, left, lie, Look.Times(earth, .4), Look.Mix(Turf, 0xffffff, .38)); Slabs(s, m, m.R, grow * left, Look.Mix(Turf, earth, .3), earth); } break;
                     case Trace.Arrow:
                         {
                             double shake = Math.Exp(-m.Age * 7) * Math.Sin(m.Age * 46) * .16, c = Math.Cos(m.Tilt + shake), e = Math.Sin(m.Tilt + shake), sink = (1 - left) * .5, len = .3, x = m.X - m.DX * c * len * .8, y = e * len * .8 - sink, z = m.Z - m.DZ * c * len * .8, dx = -m.DX * c, dy = e, dz = -m.DZ * c;
@@ -195,16 +196,28 @@ namespace BattleSim.Core
             s.Facet(Px(0, true), Py(0), Pz(0, true), Px(2, true), Py(2), Pz(2, true), Px(3, true), Py(3), Pz(3, true), col, 1.08, 1.08, 1.08, x, low, z);
         }
         /// <summary>Cracks that run out from where a hammer or a giant's foot came down.</summary>
-        static void Rifts(Shape s, Mark m, double r, double left, double y, int col)
+        static void Rifts(Shape s, Mark m, double r, double left, double y, int col, int lit)
+        {
+            for (int i = 0; i < 7; i++) for (int pass = 0; pass < 2; pass++) // the edge across from the sun catches its light
+            {
+                double a = m.Turn + (i + .7 * Rough(m.Seed, i)) * 2 * Math.PI / 7, len = r * (.65 + .5 * Rough(m.Seed, i + 9)) / 4, w = r * .066 * left, off = pass == 0 ? w * .55 : 0, x = m.X + off * .7, z = m.Z - off * .7; int at = s.Count;
+                for (int j = 0; j <= 4; j++)
+                {
+                    double q = a + (j % 2 == 0 ? .5 : -.5) * (.6 + .5 * Rough(m.Seed, i * 5 + j)), c = Math.Cos(a), e = Math.Sin(a), t = j == 4 ? 0 : w * (1.15 - j * .24); s.Vertex(x - e * t, y - (pass == 0 ? .004 : 0), z + c * t, 0, 1, 0, pass == 0 ? lit : col); s.Vertex(x + e * t, y - (pass == 0 ? .004 : 0), z - c * t, 0, 1, 0, pass == 0 ? lit : col); x += Math.Cos(q) * len; z += Math.Sin(q) * len;
+                    if (j > 0) { int p = at + j * 2; s.Tri(p - 2, p, p - 1); s.Tri(p - 1, p, p + 1); }
+                }
+            }
+        }
+        /// <summary>Plates of ground broken loose round the blow: their inner edge is driven in, the outer one stands up and shows the earth beneath.</summary>
+        static void Slabs(Shape s, Mark m, double r, double up, int top, int earth)
         {
             for (int i = 0; i < 7; i++)
             {
-                double a = m.Turn + (i + .7 * Rough(m.Seed, i)) * 2 * Math.PI / 7, x = m.X, z = m.Z, len = r * (.65 + .5 * Rough(m.Seed, i + 9)) / 4, w = r * .055 * left; int at = s.Count;
-                for (int j = 0; j <= 4; j++)
-                {
-                    double q = a + (j % 2 == 0 ? .5 : -.5) * (.6 + .5 * Rough(m.Seed, i * 5 + j)), c = Math.Cos(a), e = Math.Sin(a), t = j == 4 ? 0 : w * (1.15 - j * .24); s.Vertex(x - e * t, y, z + c * t, 0, 1, 0, col); s.Vertex(x + e * t, y, z - c * t, 0, 1, 0, col); x += Math.Cos(q) * len; z += Math.Sin(q) * len;
-                    if (j > 0) { int p = at + j * 2; s.Tri(p - 2, p, p - 1); s.Tri(p - 1, p, p + 1); }
-                }
+                double pick = Rough(m.Seed, i + 21); if (pick < .22) continue; double a = m.Turn + (i + .85) * 2 * Math.PI / 7, half = .2 + .12 * Rough(m.Seed, i + 31), r0 = r * (.2 + .1 * pick), r1 = r * (.46 + .22 * Rough(m.Seed, i + 41)), h = r * (.07 + .1 * pick) * up, skew = .12 * (pick - .6);
+                double ax = m.X + Math.Cos(a - half) * r0, az = m.Z + Math.Sin(a - half) * r0, bx = m.X + Math.Cos(a + half) * r0, bz = m.Z + Math.Sin(a + half) * r0, cx = m.X + Math.Cos(a + half * .9 + skew) * r1, cz = m.Z + Math.Sin(a + half * .9 + skew) * r1, dx = m.X + Math.Cos(a - half * .9 + skew) * r1 * .93, dz = m.Z + Math.Sin(a - half * .9 + skew) * r1 * .93, h1 = h * (.75 + .5 * Rough(m.Seed, i + 51)), mx = (ax + cx) / 2, mz = (az + cz) / 2;
+                s.Facet(ax, .012, az, bx, .012, bz, cx, h, cz, top, .8, .8, 1.06, mx, -1, mz); s.Facet(ax, .012, az, cx, h, cz, dx, h1, dz, top, .8, 1.06, 1.06, mx, -1, mz);
+                s.Facet(cx, h, cz, dx, h1, dz, cx, -.02, cz, earth, .95, .95, .6, m.X, 0, m.Z); s.Facet(dx, h1, dz, cx, -.02, cz, dx, -.02, dz, earth, .95, .6, .6, m.X, 0, m.Z);
+                s.Facet(bx, .012, bz, cx, h, cz, cx, -.02, cz, earth, .8, .9, .6, mx, 0, mz); s.Facet(ax, .012, az, dx, h1, dz, dx, -.02, dz, earth, .8, .9, .6, mx, 0, mz);
             }
         }
         /// <summary>Those whose mere presence helps their friends, and the colours of their help: the drummer's haste, the shaman's thirst for blood, the banner's guard.</summary>

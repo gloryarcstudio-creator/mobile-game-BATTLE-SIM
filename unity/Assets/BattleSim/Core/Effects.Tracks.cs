@@ -20,7 +20,7 @@ namespace BattleSim.Core
         public int PrintCount => dents.Count;
 
         /// <summary>Told once for each field: what its ground is like.</summary>
-        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Turf = Look.Times(look.Grass, .92); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
         public static int PrintOf(Look look, Field field = null)
         {
             if (field != null && field.Id == "arena") return 0xa9824a; // its floor is strewn with sand
@@ -89,7 +89,7 @@ namespace BattleSim.Core
                 for (int ring = 0; ring < 3; ring++) for (int j = 0; j < Sides; j++) // the hollow, its edge that the sun picks out on the side away from it, and nothing
                 {
                     double a = turn + j * 2 * Math.PI / Sides, ca = Math.Cos(a), wide = d.Sole ? 1 + .16 * ca - .2 * Math.Exp(-(ca + .3) * (ca + .3) * 14) : 1, more = ring * .028, u = ca * (d.L * (ring == 0 ? .84 : 1.06) + more), v = Math.Sin(a) * (d.W * wide * (ring == 0 ? .84 : 1.06) + more), ox = d.S * u + d.C * v, oz = d.C * u - d.S * v, o = Math.Sqrt(ox * ox + oz * oz) + 1e-6, sunny = (ox * .73 - oz * .68) / o;
-                    Prints.Vertex(d.X + ox, y, d.Z + oz, 0, 1, 0, ring == 0 ? Look.Times(Print, 1 + .2 * sunny) : lit, ring == 0 ? d.Thick * k : ring == 1 ? k * (.04 + .5 * Math.Max(0, sunny)) : 0, 8);
+                    Prints.Vertex(d.X + ox, y, d.Z + oz, 0, 1, 0, ring == 0 ? Look.Times(Print, 1 + .2 * sunny) : lit, ring == 0 ? d.Thick * k : ring == 1 ? k * (.04 + .38 * Math.Max(0, sunny)) : 0, 8);
                 }
                 for (int j = 1; j + 1 < Sides; j++) Prints.Tri(at, at + j, at + j + 1);
                 for (int ring = 0; ring < 2; ring++) for (int j = 0; j < Sides; j++) { int b = (j + 1) % Sides, p = at + ring * Sides; Prints.Tri(p + j, p + Sides + j, p + Sides + b); Prints.Tri(p + j, p + Sides + b, p + b); }

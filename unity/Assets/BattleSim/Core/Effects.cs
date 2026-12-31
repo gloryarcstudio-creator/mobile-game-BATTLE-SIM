@@ -20,7 +20,7 @@ namespace BattleSim.Core
         /// <summary>How many of them there may be now: fewer on a slow phone.</summary>
         public int Room = Most;
         /// <summary>The dust of this ground.</summary>
-        public int Dust = 0xd8cfae;
+        public int Dust = 0xd8cfae, Turf = 0x8fc04a; // Turf: the top of a clod turned up
         public static int DustOf(Look look) => Look.Times(Look.Mix(Look.Mix(look.Grass, look.Rock, .4), 0xe6d6b4, .62), .9);
         /// <summary>How hard the ground was shaken since it was last asked, 0 to 1.</summary>
         public double Jolt { get { double j = jolt; jolt = 0; return j; } }
