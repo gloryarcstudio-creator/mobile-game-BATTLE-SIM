@@ -81,6 +81,20 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < n; i++) { int a = at + i * 2, b = at + (i + 1) % n * 2; Flat.Tri(mid, b, a); Flat.Tri(a, b, a + 1); Flat.Tri(b, b + 1, a + 1); }
         }
+        /// <summary>A beach where an island meets the water of a ford: from the grass to wet sand under the water, narrowing to nothing at the brinks.</summary>
+        void Beach(Circle c, Area a)
+        {
+            double to = c.Z > (a.Z0 + a.Z1) / 2 ? -1 : 1, half = (a.X1 - a.X0) / 2, mid = (a.X0 + a.X1) / 2, a0 = R(0, 6); const int n = 44; int at = Flat.Count, rows = 5; int dry = 0xe6d3a0, wet = Look.Mix(0xc2a878, 0x35b4cc, .3);
+            for (int i = 0; i <= n; i++)
+            {
+                double x = a.X0 + (a.X1 - a.X0) * i / n, dx = Math.Max(-1, Math.Min(1, (x - c.X) / c.R)), dz = to * Math.Sqrt(1 - dx * dx), e = Clamp((half - Math.Abs(x - mid)) / 2.2); e = e * e * (3 - 2 * e);
+                double w = e * (1 + .35 * Math.Sin(x * .9 + a0) + .2 * Math.Sin(x * 2.3 + a0 * 2));
+                void At(double q, double y, int rgb) { double r = c.R + q, px = c.X + dx * r, pz = c.Z + dz * r; Flat.Vertex(px, y, pz, 0, 1, 0, rgb < 0 ? ground(px, pz) : rgb); }
+                At(-.15 - 1.5 * w, .008, -1); At(-.1 - .75 * w, .02, dry); At(.4, .018, Look.Mix(dry, wet, .25)); At(.42 + .5 * e, -.08, Look.Mix(dry, wet, .7)); At(.45 + 1.1 * e, -.2, wet);
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < rows; k++) { int p = at + i * rows + k, q = p + rows; if (to < 0) { Flat.Tri(p, p + 1, q); Flat.Tri(q, p + 1, q + 1); } else { Flat.Tri(p, q, p + 1); Flat.Tri(q, q + 1, p + 1); } }
+            for (int k = 0; k < 9; k++) { double x = mid + R(-.8, .8) * half, dx = (x - c.X) / c.R, dz = to * Math.Sqrt(1 - dx * dx), r = c.R + R(-.2, .7); Set("reeds" + k % 3, c.X + dx * r, c.Z + dz * r, R(0, 6), R(.55, .95), 1, 1, r > c.R + .3 ? -.12 : 0); }
+        }
         /// <summary>A strip along x, wide in its own colour, then fading into the ground on both sides.</summary>
         void Strip(double x0, double x1, double z, double half, int rgb, double soft, double y = .02, bool round = false)
         {
@@ -133,7 +147,28 @@ namespace BattleSim.Core
         /// <summary>A ring on the ground, whole or in dashes, white until it is tinted.</summary>
         static Shape Hoop(double r, double w, int dashes = 0, double part = .6, int kind = 0)
         {
-            var s = new Shape(); int n = dashes > 0 ? dashes : 1, m = dashes > 0 ? 3 : 64; for (int d = 0; d < n; d++) Arc(s, 0, 0, 0, r - w / 2, r + w / 2, d * Tau / n, (dashes > 0 ? part : 1) * Tau / n, m, 0xffffff, kind); return s;
+            var s = new Shape(); int n = dashes > 0 ? dashes : 1, m = dashes > 0 ? 3 : 64; for (int d = 0; d < n; d++) Arc(s, 0, 0, 0, r - w / 2, r + w / 2, d * Tau / n, (dashes > 0 ? part : 1) * Tau / n, m, 0xffffff, kind);
+            if (dashes > 0) return s; // a whole ring is a drawn circle: a bold line, a thin one inside it and beads between them
+            Arc(s, 0, 0, 0, r - .36, r - .31, 0, Tau, 64, 0xffffff, kind); int beads = 4 * (int)Math.Round(r * 1.5);
+            for (int i = 0; i < beads; i++)
+            {
+                double a = i * Tau / beads, l = i % (beads / 4) == 0 ? .3 : i % 2 == 0 ? .1 : .05, c = Math.Cos(a), n1 = Math.Sin(a), q = r - .19, side = l * .6; int at = s.Count;
+                foreach (var (u, v) in new[] { (l, 0.0), (0.0, side), (-l, 0.0), (0.0, -side) }) s.Vertex(c * (q + u) - n1 * v, .002, n1 * (q + u) + c * v, 0, 1, 0, 0xffffff, 1, kind);
+                s.Tri(at, at + 2, at + 1); s.Tri(at, at + 3, at + 2);
+            }
+            return s;
+        }
+        /// <summary>A rut trodden into the ground in a ring: bare earth in the middle, grass again at both sides.</summary>
+        void Rut(double r, double half, int rgb)
+        {
+            const int n = 96; int at = Flat.Count; double a0 = R(0, 6), a1 = R(0, 6);
+            for (int i = 0; i < n; i++)
+            {
+                double a = i * Tau / n, c = Math.Cos(a), s = Math.Sin(a), w = half * (1 + .22 * Math.Sin(a * 9 + a0) + .16 * Math.Sin(a * 17 + a1)), e = half * (1 + .22 * Math.Sin(a * 11 + a1) + .16 * Math.Sin(a * 19 + a0));
+                void At(double q, double y, int col) => Flat.Vertex(c * q, y, s * q, 0, 1, 0, col < 0 ? ground(c * q, s * q) : col);
+                At(r - w - .55, .008, -1); At(r - w, .018, rgb); At(r, .02, Look.Times(rgb, .86)); At(r + e, .018, rgb); At(r + e + .55, .008, -1);
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { int a = at + i * 5 + k, b = at + (i + 1) % n * 5 + k; Flat.Tri(a, b, a + 1); Flat.Tri(a + 1, b, b + 1); }
         }
         static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0) => Sketch.Arc(s, x, y, z, r0, r1, from, span, n, rgb, kind);
         Shape Named(string name, Func<Shape> make) { if (!shapes.TryGetValue(name, out var s)) shapes[name] = s = make(); return s; }
@@ -180,6 +215,7 @@ namespace BattleSim.Core
                         for (int k = 0; k < 9; k++) { double q = Frac(now * .5 + H(k, id + 7)); Blob(x + id * (.7 + q * 1.3), Battle.WaterY + .2 + q * 1.4, a.Z0 + 1 + (l - 2) * H(k, id + 8), .75 * Math.Sin(q * Math.PI), 0xf2fcff); }
                     });
                 }
+                foreach (var c in f.Circles) Beach(c, a);
                 for (int k = 0; k < 14; k++) { double x = R(a.X0 + .8, a.X1 - .8), z = R(-2.4, 2.4); Effects.Ball(Stand, x, -.12, z, R(.16, .34), Look.Mix(0xb9b3a6, look.Rock, .4), 0); } // stones one could step on
                 for (int k = 0; k < 8; k++) Set("reeds" + k % 3, (k % 2 == 0 ? -1 : 1) * R(5.4, 8.2), R(-3, 3), R(0, 6), 1, 1, 1, -.12);
             }
@@ -428,7 +464,7 @@ namespace BattleSim.Core
                 }
             if (f.Turn)
             {
-                Patch(0, 0, 2.2, Look.Mix(Dim(.8), 0x8d8a84, .4), 1, .02, .04); Set("hub", 0, 0); Lay("track", 0, 0, 0, 1, Dim(.72)); Lay("turnarrows", 0, 0); var beam = Put("beam", 0, 0, 0); moves.Add((b, t) => beam.Yaw = -Field.VtAng(Math.Max(0, t)));
+                Patch(0, 0, 2.2, Look.Mix(Dim(.8), 0x8d8a84, .4), 1, .02, .04); Set("hub", 0, 0); Rut(9, .42, Look.Mix(Dim(.7), 0x8a6a48, .6)); Lay("turnarrows", 0, 0); var beam = Put("beam", 0, 0, 0); moves.Add((b, t) => beam.Yaw = -Field.VtAng(Math.Max(0, t)));
             }
             if (f.Hglass)
             {

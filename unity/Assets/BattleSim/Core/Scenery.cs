@@ -252,7 +252,15 @@ namespace BattleSim.Core
                 if (f.Draw && Math.Abs(z + .3) < Field.DbGap + .2) continue; // no deck over a drawbridge's gap
                 Ground.Box(cx + Rnd(-.06, .06), -.066 + Rnd(-.012, .012), z + .3, w + Rnd(.2, .5), .17, .53, Look.Times(wood, Rnd(.86, 1.12)), Rnd(-.03, .03), 0, Rnd(-.004, .004));
             }
-            if (f.Draw) return;
+            if (f.Draw)
+            {
+                foreach (int s in new[] { -1, 1 }) // the landings: dark joists under the boards, a beam at each side and a stone sill where the grass begins
+                {
+                    double z0 = Field.DbGap - .05, z1 = b.Z1 + .1, z = s * (z0 + z1) / 2; Ground.Box(cx, -.1, z, w + .1, .2, z1 - z0, 0x4a3222); foreach (int q in new[] { -1, 1 }) Ground.Box(cx + q * (w / 2 + .12), .03, z, .24, .2, z1 - z0 + .1, 0x6b4630);
+                    for (int k = 0; k < 6; k++) { double l = (w + .7) / 6; Ground.Box(cx - (w + .7) / 2 + (k + .5) * l, .0, s * (z1 + .2), l - .05, .16 + Rnd(-.02, .03), .46, Look.Mix(0x9d9488, 0x7a7166, Rnd(0, 1)), Rnd(-.04, .04)); }
+                }
+                return;
+            }
             foreach (double x in new[] { b.X0 + .3, b.X1 - .3 }) Ground.Box(x, -.32, (b.Z0 + b.Z1) / 2, .26, .3, b.Z1 - b.Z0 + .6, 0x6b4630, 0, 0, 0, .8);
             foreach (double x in new[] { b.X0 - .12, b.X1 + .12 })
             {
