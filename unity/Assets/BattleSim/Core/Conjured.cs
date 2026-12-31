@@ -121,8 +121,13 @@ namespace BattleSim.Core
             }
             foreach (var f in b.Flames) // a trail of many fires has fewer, larger tongues in each
             {
-                double k = Clamp(f.T * 2), id = f.X * 3 + f.Z * 5; int n = Math.Max(2, (int)((4 + f.R * 3) * Math.Min(1, 14.0 / b.Flames.Count))); double big = n < 4 ? 1.35 : 1; Sketch.Disc(Light, f.X, .035, f.Z, f.R * .95 * k, 14, 0x2a1a16, 0x5c4430);
-                for (int j = 0; j < n; j++) { double a = j * 2.4 + id, r = f.R * .78 * Math.Sqrt((j + .3) / n); Sketch.Tongue(Light, now, f.X + Math.Cos(a) * r, .02, f.Z + Math.Sin(a) * r, .2 * big * k * (1 + .2 * Math.Sin(now * 11 + j)), big * (.5 + .45 * H(j, 7)) * k * (1 + .2 * Math.Sin(now * 9 + j * 2)), 0xf0481a, 0xffe06a, id + j); }
+                double k = Clamp(f.T * 2), id = f.X * 3 + f.Z * 5; int n = Math.Max(3, (int)((4 + f.R * 4) * Math.Min(1, 16.0 / b.Flames.Count))), key = (int)(f.X * 31 + f.Z * 17); double big = n < 4 ? 1.15 : 1; if (Fx != null) Fx.Char(f.X, f.Z, f.R * 1.12 * k, .85 * k); else Sketch.Disc(Light, f.X, .035, f.Z, f.R * .95 * k, 14, 0x2a1a16, 0x5c4430);
+                for (int j = 0; j < n; j++) // the highest in the middle, low ones creep along the rim
+                {
+                    double a = j * 2.4 + H(key, j) * 1.4 + id, out_ = Math.Sqrt((j + .2 + .5 * H(key, j + 30)) / n), r = f.R * .82 * out_, own = .55 + .75 * H(key, j + 60), wave = 1 + .22 * Math.Sin(now * (7 + 4 * H(j, key)) + j * 2); if (j == 0) own = 1.15;
+                    Sketch.Tongue(Light, now, f.X + Math.Cos(a) * r, .02, f.Z + Math.Sin(a) * r, (.11 + .11 * own) * big * k, big * (1.15 - .75 * out_) * own * k * wave, j % 3 == 1 ? 0xff7a1e : 0xf0481a, 0xffe06a, id + j * 1.7);
+                }
+                for (int j = 0; j < 4; j++) { double a = H(key, j + 90) * Tau, r = f.R * (.45 + .5 * H(key, j + 94)), g = .5 + .5 * Math.Sin(now * 3 + j * 1.9 + id); Blob(f.X + Math.Cos(a) * r, .025, f.Z + Math.Sin(a) * r, (.03 + .03 * H(key, j + 98)) * k, Look.Mix(0x8a2a12, 0xffa63a, g), 2); } // embers
             }
             foreach (var c in b.Comets)
             {

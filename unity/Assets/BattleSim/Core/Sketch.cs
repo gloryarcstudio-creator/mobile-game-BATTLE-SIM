@@ -59,16 +59,17 @@ namespace BattleSim.Core
         public static void Hoop(Shape s, double x, double y, double z, double r, double w, int rgb, int n = 14, int kind = 0, double tall = 0, double turn = 0) =>
             Cord(s, u => (x + Math.Cos(u * 2 * Math.PI) * r, y + tall * Math.Sin(u * 2 * Math.PI + turn), z + Math.Sin(u * 2 * Math.PI) * r), n, u => w, rgb, kind, 4);
 
-        static readonly double[] Lick = { .55, .92, 1, .84, .56, .27, 0 };
-        /// <summary>One tongue of flame, bright at the foot, darker towards the tip, never still.</summary>
+        static readonly double[] Lick = { .6, .96, 1, .78, .5, .24, 0 };
+        /// <summary>One tongue of flame, bright at the foot, darker towards the tip: it winds as it climbs, has edges like a blown leaf, and shreds tear off its tip.</summary>
         public static void Tongue(Shape s, double now, double x, double y, double z, double r, double h, int outer, int inner, double id)
         {
-            const int n = 7; int at = s.Count; for (int k = 0; k < Lick.Length; k++)
+            const int n = 6; int at = s.Count; double seed = Math.Abs(Math.Sin(id * 12.9898) * 437.585), far = Math.Min(.8, .3 + h * .4) * r, tx = 0, tz = 0; seed -= Math.Floor(seed); for (int k = 0; k < Lick.Length; k++)
             {
-                double u = k / (Lick.Length - 1.0), sx = Math.Sin(now * 6 - u * 4 + id) * .26 * u * r, sz = Math.Cos(now * 5 - u * 4 + id) * .26 * u * r, w = Lick[k] * r; int col = Look.Mix(inner, outer, Math.Max(0, Math.Min(1, u * 1.7 - .25)));
-                for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n + u * 1.2 + now * .6; s.Vertex(x + sx + Math.Cos(a) * w, y + h * u, z + sz + Math.Sin(a) * w, Math.Cos(a), .3, Math.Sin(a), col, 1, 2); }
+                double u = k / (Lick.Length - 1.0), v = u * Math.Sqrt(u), w = Lick[k] * r; tx = Math.Sin(now * 7 - u * 4.6 + id) * far * v + (seed - .5) * r * v; tz = Math.Cos(now * 6.1 - u * 4.2 + id * 1.7) * far * v; int col = Look.Mix(inner, outer, Math.Max(0, Math.Min(1, u * 1.7 - .25)));
+                for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n + u * 1.5 + now * .6 + id, e = w * (i % 3 == 0 ? 1.22 : .84); s.Vertex(x + tx + Math.Cos(a) * e, y + h * u, z + tz + Math.Sin(a) * e, Math.Cos(a), .3, Math.Sin(a), col, 1, 2); }
             }
             for (int k = 0; k + 1 < Lick.Length; k++) for (int i = 0; i < n; i++) { int a = at + k * n + i, b = at + k * n + (i + 1) % n; s.Tri(a, a + n, b); s.Tri(b, a + n, b + n); }
+            double t = now * (1.5 + seed) + seed * 7; t -= Math.Floor(t); if (h > .45) Effects.Dart(s, x + tx * (1 + t), y + h * (.9 + .5 * t), z + tz * (1 + t), tx * .3, 1, tz * .3, r * .62 * (1 - t), r * .3 * (1 - t), Look.Mix(outer, inner, .35 * (1 - t)), 2);
         }
 
         /// <summary>A jagged bolt from one place to another.</summary>

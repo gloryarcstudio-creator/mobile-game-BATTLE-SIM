@@ -391,7 +391,7 @@ namespace BattleSim
         {
             look = GameDataLoader.Looks.TryGetValue(id ?? "meadow", out var l) ? l : GameDataLoader.Looks["meadow"];
             Materials.Light(Color.Lerp(new Color(.75f, .81f, .90f), Hex(look.SkyTop), .25f), Color.Lerp(new Color(.58f, .55f, .53f), Hex(look.Grass), .3f), new Color(.95f, .91f, .85f));
-            fxs.Effects.Dust = Effects.DustOf(look); fxs.Effects.Print = Effects.PrintOf(look);
+            fxs.Effects.Ground(look, null);
             var cam = Camera.main; if (cam != null) cam.backgroundColor = Hex(look.SkyBot);
         }
 
@@ -435,7 +435,7 @@ namespace BattleSim
         void SetField(Field f, bool stage = false)
         {
             if (look == null) SetLook("meadow");
-            Battle.Map = f;
+            Battle.Map = f; fxs.Effects.Ground(look, f);
             scenery.Show(f, look, stage); // islands, bridges, hills, ruins, trees, the sea and the sky; what follows is the field's own things
             things.Show(f, look, scenery.Scenery, fxs.Effects); // towers, cages, the dragon, rivers of lava, rain
             var (haze, near, far) = look.Haze(f); Materials.Haze(Hex(haze), (float)near, (float)far); RenderSettings.fog = false; // the game's own haze stands in for it

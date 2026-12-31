@@ -73,11 +73,11 @@ namespace BattleSim.Core
         /// <summary>A patch on the ground: its colour out to r, then over soft metres into the ground's own.</summary>
         void Patch(double x, double z, double r, int rgb, double soft, double y = .02, double rough = .03, int inner = -1)
         {
-            const int n = 40; int mid = Flat.Vertex(x, y, z, 0, 1, 0, inner >= 0 ? inner : rgb), at = Flat.Count; double a0 = R(0, 6);
+            const int n = 40; int mid = Flat.Vertex(x, y, z, 0, 1, 0, inner >= 0 ? inner : rgb, 1, Shape.Turf), at = Flat.Count; double a0 = R(0, 6);
             for (int i = 0; i < n; i++)
             {
-                double a = i * Tau / n, w = 1 + rough * (Math.Sin(a * 3 + a0) + .7 * Math.Sin(a * 5 + a0 * 2)), c = Math.Cos(a), s = Math.Sin(a), o = r * w + soft; Flat.Vertex(x + c * r * w, y, z + s * r * w, 0, 1, 0, rgb);
-                double ox = x + c * o, oz = z + s * o; Flat.Vertex(ox, soft > 0 ? .008 : y, oz, 0, 1, 0, soft > 0 ? ground(ox, oz) : rgb);
+                double a = i * Tau / n, w = 1 + rough * (Math.Sin(a * 3 + a0) + .7 * Math.Sin(a * 5 + a0 * 2)), c = Math.Cos(a), s = Math.Sin(a), o = r * w + soft; Flat.Vertex(x + c * r * w, y, z + s * r * w, 0, 1, 0, rgb, 1, Shape.Turf);
+                double ox = x + c * o, oz = z + s * o; Flat.Vertex(ox, soft > 0 ? .008 : y, oz, 0, 1, 0, soft > 0 ? ground(ox, oz) : rgb, 1, Shape.Turf);
             }
             for (int i = 0; i < n; i++) { int a = at + i * 2, b = at + (i + 1) % n * 2; Flat.Tri(mid, b, a); Flat.Tri(a, b, a + 1); Flat.Tri(b, b + 1, a + 1); }
         }
@@ -437,7 +437,12 @@ namespace BattleSim.Core
                 moves.Add((b, t) =>
                 {
                     var (p, own) = b == null ? (0, -1) : b.AltarState; int lit = own < 0 ? 0xffe08a : own == 0 ? 0x5b93ff : 0xff6a55; Flame(0, 2.25, 0, own < 0 ? .8 : 1.15, own < 0 ? 0xffa83a : lit, own < 0 ? 0xfff6c8 : Look.Mix(lit, 0xffffff, .75)); runes.Tint = lit; hoop.Tint = own < 0 ? 0xfff0c0 : lit;
-                    if (Math.Abs(p) > .02) Arc(Air, 0, .06, 0, Field.AltR - .32, Field.AltR + .32, -Math.PI / 2, Tau * Math.Abs(p) * (p > 0 ? 1 : -1), 40, p > 0 ? 0x5b93ff : 0xff6a55, 2); // how far round its side has filled it
+                    if (Math.Abs(p) > .02) // stones of light, lit one after another as its side fills the ring; a flame runs ahead
+                    {
+                        const int parts = 40; int side = p > 0 ? 1 : -1, c = p > 0 ? 0x4a86ff : 0xff5a45; double full = Math.Min(1, Math.Abs(p)) * parts, at = -Math.PI / 2 + side * full * Tau / parts; bool done = own >= 0 && full > parts - .5;
+                        for (int k = 0; k < full; k++) { double q = Clamp(full - k), glow = .5 + .5 * Math.Sin(now * 3 - k * .5), r = Field.AltR; Arc(Air, 0, .06, 0, r - .17 * q, r + .17 * q, -Math.PI / 2 + side * (k + .12) * Tau / parts, side * .76 * Tau / parts, 2, Look.Mix(c, 0xffffff, .12 + .3 * glow * glow), 2); }
+                        if (!done) Flame(Math.Cos(at) * Field.AltR, .06, Math.Sin(at) * Field.AltR, .3, c, Look.Mix(c, 0xffffff, .75));
+                    }
                     if (own >= 0 && own != was) { Fx?.Wave(0, .1, 0, 1, Field.AltR, .6, Look.Mix(lit, 0xffffff, .4), lit); Fx?.Spark(0, 2.9, 0, 1.3, 0xffffff, lit); } was = own;
                     if (own >= 0) foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && u.Team == own && !u.Under && u.Inside == null) { double q = Frac(now * .8 + H(u.GetHashCode() & 1023)); Blob(u.X + Math.Sin(q * 9) * .3, u.Y + Fighter.HeadH(u) * (.4 + q * .8), u.Z + Math.Cos(q * 9) * .3, .06 * (1 - q), Look.Mix(lit, 0xffffff, .4), 2); }
                 });
@@ -505,10 +510,10 @@ namespace BattleSim.Core
             }
             foreach (var k in f.Kegs)
             {
-                var ks = new Part[3]; int i = Array.IndexOf(f.Kegs, k); for (int j = 0; j < 3; j++) { double a = j * 2.094 + i * .9 + .5; ks[j] = Put("keg", k.x + Math.Cos(a) * .5, 0, k.z + Math.Sin(a) * .5, i * 1.9 + j * 2.3); } bool was = false; var black = Put("scorch", Named("scorch", () => { var s = new Shape(); Arc(s, 0, 0, 0, 0, 1.3, 0, Tau, 18, 0x2a2420); for (int a = 0; a < 9; a++) Arc(s, 0, .002, 0, 1, 1.9 + .4 * H(a), a * .7, .3, 1, 0x3a322c); return s; }), k.x, .03, k.z, i, 1, 0xffffff, null, false);
+                var ks = new Part[3]; int i = Array.IndexOf(f.Kegs, k); for (int j = 0; j < 3; j++) { double a = j * 2.094 + i * .9 + .5; ks[j] = Put("keg", k.x + Math.Cos(a) * .5, 0, k.z + Math.Sin(a) * .5, i * 1.9 + j * 2.3); } bool was = false; var bits = Put("staves", Named("staves", () => { var s = new Shape(); for (int q = 0; q < 11; q++) { double a = q * 2.4, d = .9 + 1.5 * H(q, 5); s.Box(Math.Cos(a) * d, .045, Math.Sin(a) * d, .2 + .26 * H(q, 6), .05, .11, q % 3 == 0 ? 0x2a211c : q % 3 == 1 ? 0x5a3c26 : 0x7d5232, H(q, 7) * 6, .25 * (H(q, 8) - .5)); } return s; }), k.x, 0, k.z, i, 1, 0xffffff, null, false); // what is left of the kegs
                 moves.Add((b, t) =>
                 {
-                    bool lit = false, gone = false; if (b != null) foreach (var s in b.KegStacks) if (s.x == k.x && s.z == k.z) { lit = s.lit; gone = s.gone; } black.Shown = gone;
+                    bool lit = false, gone = false; if (b != null) foreach (var s in b.KegStacks) if (s.x == k.x && s.z == k.z) { lit = s.lit; gone = s.gone; } bits.Shown = gone; if (gone) Fx?.Char(k.x, k.z, 2.3, .92);
                     for (int j = 0; j < 3; j++) { ks[j].Shown = !gone; ks[j].Size(lit ? 1 + .07 * Math.Sin(now * 40) : 1); ks[j].Tilt = lit ? .06 * Math.Sin(now * 31 + j) : 0; if (lit && !gone) { double a = now * 50 + j * 2; Blob(ks[j].X + .12 * Math.Cos(a), 1.2 + .1 * Math.Sin(a * 1.3), ks[j].Z + .12 * Math.Sin(a), .11, 0xffe070, 2); Streak(ks[j].X, 1.2, ks[j].Z, Math.Cos(a), 1, Math.Sin(a), .28, .03, 0xffa030, 2); } }
                     if (gone && !was) Fx?.Blast(k.x, .2, k.z, Field.KegR * .85, 0xffb02e, 0x6a625a, true); was = gone;
                 });

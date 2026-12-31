@@ -19,8 +19,11 @@ namespace BattleSim.Core
         public int Print = -1; public double PrintLife = 16;
         public int PrintCount => dents.Count;
 
-        public static int PrintOf(Look look)
+        /// <summary>Told once for each field: what its ground is like.</summary>
+        public void Ground(Look look, Field field) { Dust = DustOf(look); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        public static int PrintOf(Look look, Field field = null)
         {
+            if (field != null && field.Id == "arena") return 0xa9824a; // its floor is strewn with sand
             switch (look.Id)
             {
                 case "frost": case "glacier": return Look.Mix(Look.Times(look.Grass, .6), 0x7893c0, .5);
@@ -79,7 +82,7 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++)
             {
                 var d = dents[i]; double k = Math.Min(1, (life - d.Age) / (life * .6)); if (n == MostPrints) k *= Math.Min(1, ((i - oldest + n) % n) / going); if (k < .04) continue;
-                double y = .014 + .0009 * (i % 7), turn = i * .37; int at = Prints.Count;
+                double y = Floor + .014 + .0009 * (i % 7), turn = i * .37; int at = Prints.Count;
                 for (int ring = 0; ring < 2; ring++) for (int j = 0; j < Sides; j++)
                 {
                     double a = turn + j * 2 * Math.PI / Sides, u = Math.Cos(a) * d.L * (ring == 0 ? .78 : 1.24), v = Math.Sin(a) * d.W * (ring == 0 ? .78 : 1.3);

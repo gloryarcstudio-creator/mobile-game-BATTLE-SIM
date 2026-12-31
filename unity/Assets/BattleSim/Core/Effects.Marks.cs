@@ -38,11 +38,18 @@ namespace BattleSim.Core
             for (int i = marks.Count - 1; i >= 0; i--) { var m = marks[i]; m.Age += dt; if (m.Age >= m.Life) { marks.RemoveAt(i); continue; } marks[i] = m; }
         }
 
+        /// <summary>How much higher than the bare ground the floor of this field lies (the arena's sand).</summary>
+        public double Floor;
+        readonly List<(double x, double z, double r, double thick)> chars = new List<(double, double, double, double)>();
+        /// <summary>The ground is burnt black here in this frame: to be said anew for each.</summary>
+        public void Char(double x, double z, double r, double thick = .85) { if (chars.Count < 60 && r > .05 && thick > .02) chars.Add((x, z, r, thick)); }
         void Traces(Shape s)
         {
+            for (int i = 0; i < chars.Count; i++) { var c = chars[i]; int seed = (int)Math.Abs(c.x * 13 + c.z * 7) % 97; Stain(new Mark { X = c.x, Z = c.z, Turn = seed, Seed = seed }, c.r, Floor + .012 + .0007 * (i % 9), 0x241c18, Look.Mix(Dust, 0x3a2c22, .8), c.thick); }
+            chars.Clear();
             foreach (var m in marks)
             {
-                double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
+                double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / (m.What == Trace.Arrow ? .5 : 1.4)), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
                 switch (m.What)
                 {
                     case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Stain(m, m.R * 1.12, lie, Look.Times(earth, .5), Look.Times(earth, .8), .9 * k); Rim(s, m, m.R * k, earth); } break;
