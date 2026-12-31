@@ -19,7 +19,7 @@ namespace BattleSim
             Row("sound", "Звук", "Бой, кнопки, победа и поражение", sounds.SoundOn, true, v => sounds.SoundOn = v);
             Row("note", "Музыка", "Своя мелодия в меню и своя в бою", sounds.MusicOn && sounds.SoundOn, sounds.SoundOn, v => sounds.MusicOn = v);
             bool able = Buzz.Able; Row("buzz", "Вибрация", able ? "Толчок в начале боя, при взрывах и в конце" : "Это устройство не умеет вибрировать", Buzz.On && able, able, v => { Buzz.On = v; if (v) Buzz.Sample(); });
-            Row("leaf", "Погода", "Листья, снег, светлячки, чайки", weather.On, true, v => weather.On = v);
+            Row("leaf", "Погода и зверьки", "Листья, снег, птицы, зайцы", weather.On, true, v => weather.On = v);
             Row("speech", "Надписи в бою", "«Первая кровь!», «За борт!»", shoutsOn, true, v => { shoutsOn = v; Keep(ShoutsKey, v); });
             Row("shade", "Тени", "Без них телефону легче", ShadowsOn, true, v => { ShadowsOn = v; Keep(ShadowsKey, v); });
         }

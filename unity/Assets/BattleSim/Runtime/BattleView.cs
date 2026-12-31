@@ -351,7 +351,7 @@ namespace BattleSim
         readonly ConjuredView spells = new ConjuredView();
         readonly FixturesView things = new FixturesView();
         readonly SoundView sounds = new SoundView();
-        readonly WeatherView weather = new WeatherView();
+        readonly WeatherView weather = new WeatherView(); readonly CritterView critters = new CritterView();
 
         void SetLook(string id)
         {
@@ -395,7 +395,7 @@ namespace BattleSim
 #if BATTLESIM_URP
             if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
 #endif
-            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); party.Destroy();
+            scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); critters.Destroy(); party.Destroy();
         } // the project's own setting comes back when play stops
 
         void SetField(Field f, bool stage = false)
@@ -447,6 +447,7 @@ namespace BattleSim
             }
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
+            critters.Step(look, Battle.Map, scenery.Scenery, weather.On, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
             things.Step(fight ? battle : null, fight ? flow : dt); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects, mode == Mode.Codex ? null : muster, Blue.Rgb); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters
             if (fight) { fxs.Step(battle, flow, cam.transform.position); if (!show) rig.Shake((float)fxs.Effects.Jolt); } else fxs.Rest(cam.transform.position); // sparks, dust, flames

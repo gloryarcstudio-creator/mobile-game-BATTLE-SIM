@@ -293,6 +293,9 @@ namespace BattleSim.Core
         /* ---- what grows and lies on an island ---- */
         bool OnRing(double x, double z) { double r = Math.Sqrt(x * x + z * z); return f.Rings.Any(g => r >= g.r0 - .2 && r < g.r1); }
         IEnumerable<(double x, double z)> Solid() => f.RuinBlockers().Concat(f.PropBlockers()).Concat(f.PropBlockers2());
+        readonly List<(double x, double z, double r)> taken = new List<(double x, double z, double r)>(); // by trees and rocks: where, and how broad they are at the foot
+        /// <summary>Bare firm ground, with no tree, rock or thing of the field's own on it: room for the small folk (Critters).</summary>
+        public bool Quiet(double x, double z) { if (!Plain(x, z)) return false; foreach (var q in taken) if (Near(x, z, q.x, q.z, q.r + .4)) return false; return true; }
         bool Plain(double x, double z)
         {
             if (!f.OnGround(x, z) || OnRing(x, z)) return false;
@@ -341,13 +344,13 @@ namespace BattleSim.Core
             for (int tries = 0; want > 0 && tries < 900 && props.Trees.Count > 0; tries++)
             {
                 double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; if (Stand.Triangles + prop.Index.Length / 3 > Weight) prop = props.Trees.OrderBy(t => t.Index.Length).First(); double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
-                want--; Trees++; stand.Add((x, z, s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
+                want--; Trees++; stand.Add((x, z, s)); taken.Add((x, z, Reach(prop) * s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
                 Pool(x, z, 1.1 * s); Skirt(x, z, .5 * s, 5); // the shade at its foot
             }
             for (int i = 0; i < 16 * area + 2; i++)
             {
                 double a = Rnd(0, 6.2832), r = Rnd(c.R * .3, c.R - .8), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; if (!Free(x, z, .5, x0 - 1.2, x1 + 1.2, z0 - 1.2, z1) || open != null && open(x, z)) continue; double s = Rnd(.45, 1.2);
-                Rock(Stand, x, s * .12, z, s, s * .85, s * 1.05, Look.Mix(look.Rock, 0xffffff, .08)); if (Rnd() < .6) Rock(Stand, x + s * 1.1, s * .05, z + s * Rnd(-.6, .6), s * .45, s * .4, s * .5, look.Rock, false, true); Pool(x, z, s * 1.35); Skirt(x, z, s * 1.05, 4);
+                taken.Add((x, z, s * 1.3)); Rock(Stand, x, s * .12, z, s, s * .85, s * 1.05, Look.Mix(look.Rock, 0xffffff, .08)); if (Rnd() < .6) Rock(Stand, x + s * 1.1, s * .05, z + s * Rnd(-.6, .6), s * .45, s * .4, s * .5, look.Rock, false, true); Pool(x, z, s * 1.35); Skirt(x, z, s * 1.05, 4);
             }
         }
         bool lush;
