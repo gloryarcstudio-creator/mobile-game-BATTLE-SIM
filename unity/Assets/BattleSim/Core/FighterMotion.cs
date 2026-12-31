@@ -45,7 +45,7 @@ namespace BattleSim.Core
         double rolled; // how far the wheels have turned
         double blown, blownV, swayed, swayedV; // how far a cloak has been carried back and aside, and how fast it goes on
         int blow; double lastShare;
-        bool dead, wolf; double kneltAt, gone = 1;
+        bool dead, wolf; double kneltAt, gone = 1, soft = 1;
         double fallBack = 1, fallRoll, fallTwist, fallV, fall;
         double aR = double.NaN;
 
@@ -112,8 +112,9 @@ namespace BattleSim.Core
         public void Step(Fighter f, double dt, bool won = false)
         {
             dt = Clamp(dt, 0, .1); if (f != null && race == null) Race = f.Def.Race ?? "people";
-            if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; } // he goes down from the pose the blow found him in
-            Rest();
+            if (f != null && f.Dead && !dead) { root.RY = (float)Math.IEEERemainder(root.RY, Math.PI * 2); Keep(); gone = 0; soft = 1; } // he goes down from the pose the blow found him in
+            else if (f != null && !dead && soft >= 1 && rig == "human") Hold();
+            double struck = atk, drawn = wind; Rest();
             if (f == null) { idle += dt; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05, 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
             Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.WaterHere; Sunk = (float)To(Sunk, Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, 9);
@@ -122,6 +123,8 @@ namespace BattleSim.Core
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             State(f, dt); Plunge(f);
+            if (soft >= 1 && struck <= 0 && atk > 0 && drawn < .5 && rig == "human") soft = 0; // a blow he had no time to draw back for: the arm goes there, it does not jump there
+            if (soft < 1) { soft = Math.Min(1, soft + dt / .1); Loosen(Ease(soft)); }
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
             Look(f, dt, won);
         }
@@ -229,9 +232,9 @@ namespace BattleSim.Core
             }
             Hit = (float)Math.Max(0, Hit - dt * 3.6); lastHp = f.Hp;
             air = To(air, !f.Def.Has("fly") && f.Y > .25 || f.Arc != null || f.GumT > 0 || f.Y < -.08 && f.DeadT < 5.9 && !f.Def.Has("fly") && !f.Under ? 1 : 0, dt, 14);
-            bool ready = f.Target != null && !f.Dead && v < .5;
+            bool out_ = f.SleepT > 0 || f.SunT > 0, ready = f.Target != null && !f.Dead && !out_ && v < .5;
             aim = To(aim, ready ? 1 : 0, dt, 9); guard = To(guard, f.Target != null ? 1 : 0, dt, 6);
-            if (!ready && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps
+            if (!ready && !out_ && f.Target != null && !f.Dead) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; ready = Math.Sqrt(tx * tx + tz * tz) - f.R - f.Target.R < f.Def.Range + .15 + v * .16; } // he raises his arm on the last steps
             wind = To(wind, ready && atk <= 0 && f.Cd < .3 && f.Cd >= 0 ? 1 : 0, dt, wind > .5 && atk > 0 ? 30 : 13);
             if (atk <= 0 && special <= 0 && ready && wind > .55 && f.Cd > 0 && f.Cd < BlowTime(f) * (Hurls.ContainsKey(k) ? .12 : .2) && (f.Def.Kind == "melee" || f.Def.Kind == "charge" || Hurls.ContainsKey(k)) && f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0 && f.FrogT <= 0) { early = true; blow = f.Blows + 1; atk = 1; atkLen = .3; atkD = BlowTime(f); } // he lets fly a little before the harm is dealt, so that the blade is there when it is
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
@@ -580,11 +583,7 @@ namespace BattleSim.Core
             {   // thrown up: arms and legs flail
                 double w = Sin(idle * 17), q = air; armL.RX += (float)((-2.5 + w * .6 - armL.RX) * q); armR.RX += (float)((-2.5 - w * .6 - armR.RX) * q); armL.RZ -= (float)(.5 * q); armR.RZ += (float)(.5 * q); legL.RX += (float)((-.5 + w * .5 - legL.RX) * q); legR.RX += (float)((-.3 - w * .5 - legR.RX) * q); kneeL.RX += (float)((.8 - kneeL.RX) * q); kneeR.RX += (float)((.6 - kneeR.RX) * q);
             }
-            if (f.Net > 0) { double w = Math.Min(1, f.Net * 2); root.RY += (float)(Sin(f.Net * 29) * .13 * w); root.RZ += (float)(Sin(f.Net * 21) * .06 * w); }
-            if (f.SleepT > 0) { root.RZ += .1f; head.RX += .5f; head.RZ += .2f; body.RX += .1f; body.SY *= (float)(1 + Sin(idle * 2) * .02); if (human) { armL.RX = armR.RX = 0; elbL.RX = elbR.RX = -.1f; } }
-            if (f.SunT > 0) { root.RZ += .75f; head.RX += .4f; }
-            if (f.Daze > 0) { head.RZ += (float)(Sin(idle * 7) * .22); body.RZ += (float)(Sin(idle * 3.5) * .08); }
-            if (f.FearT > 0 && human) { armL.RX = (float)(-2.5 + Sin(idle * 15) * .3); armR.RX = (float)(-2.5 - Sin(idle * 15) * .3); body.RX -= .1f; }
+            Plight(f, dt);
             if (f.Cold) root.RZ += (float)(Sin(idle * 40) * .015);
             if (f.QkT > 0) root.RZ += (float)(f.QkSd * 1.25 * Math.Min(Math.Min(1, (Field.QkT - f.QkT) * 7), f.QkT * 4)); // thrown down by a quake
             if (f.Arc != null) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first

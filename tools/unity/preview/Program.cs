@@ -120,6 +120,8 @@ static class Preview
                 double at = (double)fr / fps; foreach (var c in b.Cues) mix.Play(c, at); b.Cues.Clear();
                 if (over > 0 && ended < 0) { ended = at; mix.Tune("battle", 0, at); mix.Tune("calm", at + 4, secs); } if (over > .5 && ended >= 0 && ended < 1e6) { mix.Play(b.Alive(0).Count > 0 ? "win" : "lose", at); ended = 1e9; }
             }
+            if (Environment.GetEnvironmentVariable("PLIGHT") is string pl) // what:from:for,... : puts the first fighter to sleep and so on, to see how he takes it
+                foreach (var q in pl.Split(',').Select(w => w.Split(':'))) if (fr == (int)(double.Parse(q[1], CultureInfo.InvariantCulture) * fps)) { var u = b.Fighters[0]; double l = double.Parse(q[2], CultureInfo.InvariantCulture); switch (q[0]) { case "sleep": u.SleepT = l; break; case "faint": u.SunT = l; break; case "daze": u.Daze = l; break; case "fear": u.FearT = l; break; case "net": u.Net = l; break; } }
             for (acc += 1.0 / fps; acc >= Battle.Step; acc -= Battle.Step) if (b.Time < .1 || !b.Over) b.Tick(); if (b.Time > .1 && b.Over) over += 1.0 / fps;
             int won = over > .3 ? (b.Alive(0).Count > 0 ? 0 : 1) : -1;
             {
