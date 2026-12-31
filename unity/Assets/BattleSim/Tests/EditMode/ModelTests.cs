@@ -999,6 +999,42 @@ namespace BattleSim.Tests
             Assert.That(dead.right, Is.LessThan(dead.left * .8), "the dead drag a foot"); Assert.That(man.right, Is.EqualTo(man.left).Within(.12)); Assert.That(gear.still, Is.GreaterThan(man.still + .15), "clockwork stops between its ticks");
         }
 
+        /// <summary>A plait, a plume or a scarf that has bones of its own hangs on them: with no point on the bone it would stay stiff.</summary>
+        [Test]
+        public void WhatHangsHangsOnItsBones()
+        {
+            foreach (var one in models) foreach (string n in new[] { "hair0", "hair1", "cape", "jaw", "earL", "earR" })
+            {
+                string k = one.Key; var m = one.Value; int at = m.Find(n); if (at < 0) continue;
+                Assert.That(Enumerable.Range(0, m.Fine.Count).Count(i => m.Fine.Bone0[i] == at || m.Fine.Bone1[i] == at), Is.GreaterThan(3), $"{k}: nothing hangs on {n}");
+            }
+        }
+
+        /// <summary>The wind of the field carries cloaks and hair its own way, whichever way he faces (as against what they hang from: he himself leans into it).</summary>
+        [Test]
+        public void TheWindCarriesCloaksAndHair()
+        {
+            try
+            {
+                foreach (var (k, bone) in new[] { ("ranger", "cape"), ("banner", "cape"), ("healer", "hair1"), ("luna", "hair1"), ("chief", "cape") })
+                {
+                    var m = models[k]; var fine = m.Fine; int at = m.Find(bone), up = m.Bones[at].Parent; while (m.Bones[up].Name.StartsWith("hair")) up = m.Bones[up].Parent; var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var on = Enumerable.Range(0, fine.Count).Where(i => fine.Bone0[i] == at || fine.Bone1[i] == at).ToArray();
+                    foreach (double face in new[] { 0, 1.57, 3.1, -1.57 }) foreach (int way in new[] { 1, -1 })
+                    {
+                        double[] Middle(double gale)
+                        {
+                            var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 9)); b.Add(new Placement("brawler", 1, 0, -9)); var f = b.Fighters.First(u => u.Def.Id == k); f.Face = face; var mo = new FighterMotion(m, k, 3); FighterMotion.Gale = gale; double x = 0, z = 0; int n = 0;
+                            for (int i = 0; i < 120; i++) { mo.Step(f, 1 / 30.0); if (i < 60 || i % 6 != 0) continue; var now = Places(m, mo); var q = Mul(now[at], rest[at]); var stiff = Mul(now[up], rest[up]); for (int j = 0; j < q.Length; j++) q[j] -= stiff[j]; foreach (int v in on) { x += q[0] * fine.Pos[v * 3] + q[1] * fine.Pos[v * 3 + 1] + q[2] * fine.Pos[v * 3 + 2] + q[3]; z += q[8] * fine.Pos[v * 3] + q[9] * fine.Pos[v * 3 + 1] + q[10] * fine.Pos[v * 3 + 2] + q[11]; n++; } }
+                            return new[] { x / n, z / n };
+                        }
+                        var calm = Middle(0); var blown = Middle(way); double lx = blown[0] - calm[0], lz = blown[1] - calm[1], X = lx * Math.Cos(face) + lz * Math.Sin(face);
+                        TestContext.WriteLine($"{k} {face} {way}: {X:0.000}"); Assert.That(X * way, Is.GreaterThan(Math.Sin(face) * way > .5 ? -.02 : .03), $"{k} facing {face}: against the wind"); // from behind it only presses the cloak to his back
+                    }
+                }
+            }
+            finally { FighterMotion.Gale = 0; }
+        }
+
         /// <summary>Whoever goes on two legs keeps a foot on the ground, standing or walking: he neither floats nor wades.</summary>
         [Test]
         public void FeetStandOnTheGround()

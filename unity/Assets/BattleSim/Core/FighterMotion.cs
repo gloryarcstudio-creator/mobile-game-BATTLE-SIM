@@ -131,7 +131,7 @@ namespace BattleSim.Core
             if (soft < 1) { soft = Math.Min(1, soft + dt / .1); Loosen(Ease(soft)); }
             if (entered < 1) Enter(f, dt);
             if (ready < 1) { ready = Math.Min(1, ready + dt / (f.Def.Has("fly") ? .7 : .3)); Mix(Ease(ready)); }
-            Maw(f, dt); Grasp(f, dt);
+            Maw(f, dt); Grasp(f, dt); Weather(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
             Look(f, dt, won);
         }
@@ -157,7 +157,7 @@ namespace BattleSim.Core
                 else if (Hit > .3f) { to = .3; rate = 34; }
                 else if (f.FearT > 0) to = 1.22;
                 else if (won) to = .62;
-                else if (atk > 0) to = .78; else to = 1 - .34 * worn; // heavy lids
+                else if (atk > 0) to = .78; else to = 1 - .34 * worn - .4 * Math.Max(0, -galeZ); // heavy lids; the wind in his eyes
             }
             else if (drowsy > .05) { to = 1 - .92 * drowsy; rate = 9; }
             Open = (float)To(Open, to, dt, rate);
@@ -169,6 +169,7 @@ namespace BattleSim.Core
         void Drape(double dt, double back, double side)
         {
             if (cape == none) return; back += 1.4 * over; // falling, it stands up behind him
+            if (!dead) { double g = Math.Abs(galeX) + Math.Abs(galeZ); back += Math.Max(-.1, -galeZ * .75) + (g - Math.Max(0, galeZ)) * .12 + g * .06 * Sin(idle * 11); side += galeX * .75 + g * .08 * Sin(idle * 8.3 + 1); }
             back = Math.Min(.8 + .5 * over, back + Sin(idle * 1.4) * .025 + m * Sin(idle * 9.5) * .05); side += Sin(idle * .9 + 1) * .03 + m * Sin(phase) * .07;
             for (double left = dt; left > 1e-6; left -= .02) { double h = Math.Min(.02, left); blownV += ((back - blown) * 70 - blownV * 8) * h; blown += blownV * h; swayedV += ((side - swayed) * 60 - swayedV * 7) * h; swayed += swayedV * h; }
             cape.RX += (float)Clamp(blown, -.04, 1.3); cape.RZ += (float)Clamp(swayed, -.5, .5); cape.SY *= (float)(1 + .05 * Clamp(blown));

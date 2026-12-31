@@ -19,7 +19,7 @@ namespace BattleSim.Core
                 double e = dead ? Ease(Fallen) : 0, lean = body.RX + (rider == none ? head.RX : rider.RX + face.RX), tilt = body.RZ + (rider == none ? head.RZ : rider.RZ), turn = body.RY - spun + (rider == none ? head.RY : rider.RY), run = Clamp(v / 6, 0, 1.2) * m;
                 double back = (-lean * .8 + run * (.52 + .14 * Sin(phase * 2)) + .55 * air + .3 * Hit + .035 * Sin(idle * 1.4)) * (1 - e), side = (-tilt * .8 - turn * .35 + run * .1 * Sin(phase) + .03 * Sin(idle * .9 + 1)) * (1 - e);
                 double low = dead && fallBack > 0 ? -.04 - .5 * e : -.04; if (dead && fallBack > 0) { back = -.5 * e; side = .3 * e * (fallTwist > 0 ? -1 : 1); } // face down: it lies on his shoulders
-                if (joyful) back += .12 * Sin(idle * 7);
+                if (joyful) back += .12 * Sin(idle * 7); if (!dead) { double g = Math.Abs(galeX) + Math.Abs(galeZ); back += Math.Max(-.1, -galeZ * 1.3) + (g - Math.Max(0, galeZ)) * .1 + g * .06 * Sin(idle * 10.3); side += galeX * .75 + g * .09 * Sin(idle * 8.7); }
                 for (double left = dt; left > 1e-6; left -= .01)
                 {
                     double h = Math.Min(.01, left);

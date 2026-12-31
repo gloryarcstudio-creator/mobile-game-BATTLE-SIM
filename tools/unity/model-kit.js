@@ -1079,7 +1079,7 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
   /* what hangs free from the head swings on the bones hair0 and hair1: it leaves the head at `top`, the lower half begins at `mid` (in head radii); the answer gives a shape its weights */
   function dangle(x, top, mid){
     const h = headAt(x), at = q => V(q[0]*h.hd.sx*1.3, (h.c.y + q[1]*h.hd.sy - x.headW.neck)*1.3, (h.c.z + q[2]*h.hd.sz - x.headW.p.z)*1.3), p0 = at(top), b0 = x.add('hair0', null, x.headB, p0), b1 = x.add('hair1', null, b0, at(mid).sub(p0)), H = x.headB;
-    return s => ({skin:i => { const y = s.p[i*3 + 1]; if(y > top[1] + .12) return [H, H, 1]; if(y > top[1] - .12) return [b0, H, (top[1] + .12 - y)/.24]; if(y > mid[1] + .15) return [b0, b0, 1]; if(y > mid[1] - .15) return [b1, b0, (mid[1] + .15 - y)/.3]; return [b1, b1, 1]; }});
+    return s => ({skin:i => { const y = (s.p[i*3 + 1] - h.c.y)/h.hd.sy; /* put has moved it to its place by now */ if(y > top[1] + .12) return [H, H, 1]; if(y > top[1] - .12) return [b0, H, (top[1] + .12 - y)/.24]; if(y > mid[1] + .15) return [b0, b0, 1]; if(y > mid[1] - .15) return [b1, b0, (mid[1] + .15 - y)/.3]; return [b1, b1, 1]; }});
   }
   /* orcs: a green of his own for each, long ears that listen (earL, earR), a heavy lower jaw on the bone `jaw` with curved tusks, vambraces and war paint on the arms, furs on the shoulders, the axer's crest of hair, the shaman's locks and feathers */
   const ORCS = {brute:{skin:0x7d9e48, paint:0, ring:0xf2c94c, tusk:1.15}, shaman:{skin:0x6f9c86, fur:[0x8a6a48, 0x6e5139, 0xa08058], cuff:0x6e5139, tusk:.85}, axer:{skin:0x9aa840, paint:0x24508f, fur:[0x4a3c34, 0x39302b, 0x5c4c42], cuff:0x6e4a35, tusk:.95}, headsman:{skin:0x8c9a78, hood:1, spikes:1}, heaver:{skin:0x5f8f4c, ring:0xf2c94c, tusk:1.25}, duelist:{skin:0x86a85e, cuff:0x6e4a35, paint:0xf3ead6, tusk:1}};
@@ -2115,6 +2115,7 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
   }
   /* what each carries on his back, so that no back is bare: the shield bearer's crossed belts, a coil of fuse, a game bag, a steel trap, a lollipop, a keg, cards ... */
   function burden(x, put, hide){
+    if(!x.T.t) return; // in a robe: nothing to strap it to
     const {type} = x, T = x.T, w = T.t.sx*.5, top = T.hi - .05, low = Math.max(T.lo, x.belt ? V().setFromMatrixPosition(x.belt.R).y + .05 : T.lo) + .01, mid = (top + low)/2, no = {team:0}, gold = {team:0, k:1}, LEATHER = 0x6e4a2c, DARK = 0x4a3020, BRASS = 0xe8b84a, STEEL = 0x8b929c;
     const cord = (L, c, o = no, n = 5) => { for(const q of tube(L, n, [{}])) put(q.s, c, c, o); };
     const front = (y, dx, off) => T.lay ? T.lay(dx, y, off, false).p : hide(y, dx, off).multiply(V(1, 1, -1));
