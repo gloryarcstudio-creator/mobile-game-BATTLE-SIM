@@ -45,8 +45,15 @@ namespace BattleSim
         public static Material Standing(Color c)
         {
             if (standing.TryGetValue(c, out var m) && m != null) return m;
-            m = new Material(LowPoly) { enableInstancing = true }; if (m.HasProperty(ColorId)) m.SetColor(ColorId, c); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); m.EnableKeyword("_VEIL_ON");
+            m = new Material(LowPoly) { enableInstancing = true }; if (m.HasProperty(ColorId)) m.SetColor(ColorId, c); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); if (!bare) m.EnableKeyword("_VEIL_ON");
             return standing[c] = m;
+        }
+
+        static bool bare;
+        /// <summary>For a slow phone: turf in one tone, no shadows of clouds, nothing is seen through.</summary>
+        public static void Plain(bool on)
+        {
+            Shader.SetGlobalFloat("_BsPlain", on ? 1 : 0); bare = on; foreach (var m in standing.Values) if (m != null) { if (on) m.DisableKeyword("_VEIL_ON"); else m.EnableKeyword("_VEIL_ON"); }
         }
 
         /// <summary>A fighter's: his mesh has its own colours. how: how thick the coat lies, flash: a blow just taken, seen: 1 solid, less is see-through (all in steps, so a crowd shares a few materials).</summary>

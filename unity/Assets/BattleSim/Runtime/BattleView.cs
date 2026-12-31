@@ -398,7 +398,7 @@ namespace BattleSim
 
         const string ShadowsKey = "battlesim-shadows", ShoutsKey = "battlesim-shouts"; Light sun; bool shadowsOn;
         /// <summary>The shadows of everything on the field; without them an old phone draws faster.</summary>
-        bool ShadowsOn { get => shadowsOn; set { shadowsOn = value; sun.shadows = value ? LightShadows.Soft : LightShadows.None; } }
+        bool ShadowsOn { get => shadowsOn; set { shadowsOn = value; sun.shadows = !value || ease.Level >= 3 ? LightShadows.None : ease.Level > 0 ? LightShadows.Hard : LightShadows.Soft; } }
         static void Keep(string key, bool on) { PlayerPrefs.SetString(key, on ? "on" : "off"); PlayerPrefs.Save(); }
 
         float shadowsWere = -1, shadowsAt; int smoothWas = -1;
@@ -409,7 +409,7 @@ namespace BattleSim
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
             {
                 if (shadowsWere < 0) { shadowsWere = urp.shadowDistance; smoothWas = urp.msaaSampleCount; }
-                urp.shadowDistance = far; if (smoothWas < 4) urp.msaaSampleCount = 4; // edges without steps
+                urp.shadowDistance = far; urp.msaaSampleCount = ease.Level == 0 ? Mathf.Max(4, smoothWas) : ease.Level < 3 ? 2 : 1; // edges without steps
                 return;
             }
 #endif
@@ -428,7 +428,7 @@ namespace BattleSim
         {
             if (shadowsWere >= 0) FarShadows(shadowsWere);
 #if BATTLESIM_URP
-            if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.msaaSampleCount = smoothWas;
+            if (smoothWas > 0 && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.msaaSampleCount = smoothWas; if (scaleWas > 0) urp.renderScale = scaleWas; }
 #endif
             scenery.Clear(); things.Clear(); fxs.Destroy(); spells.Destroy(); sounds.Destroy(); weather.Destroy(); critters.Destroy(); party.Destroy(); marks.Destroy();
         } // the project's own setting comes back when play stops
@@ -464,7 +464,7 @@ namespace BattleSim
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
             this.sun = sun; ShadowsOn = PlayerPrefs.GetString(ShadowsKey, "on") != "off"; sun.intensity = 1; sun.color = Color.white; sun.shadowStrength = 1;
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(.45f, -.8f, -.42f)); // behind the player's left shoulder, on the side the camera walks round to: every face turned to it is lit, shadows fall away
-            FarShadows(130);
+            FarShadows(130); LoadEase();
 
             var cam = Camera.main;
             if (cam == null) cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
@@ -477,7 +477,7 @@ namespace BattleSim
         void LateUpdate()
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
-            bool show = Showing, fight = show || mode == Mode.Battle && battle != null;
+            bool show = Showing, fight = show || mode == Mode.Battle && battle != null; WatchEase(fight && !show);
             if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide, 238, 12); // his face is to be seen
             else if (fight)
             {
@@ -486,7 +486,7 @@ namespace BattleSim
             }
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);
             scenery.Tick(cam.transform.position); weather.Step(look, Battle.Map, fight && !show ? dt * Mathf.Min(1, (float)pace.Rate) : dt, cam.transform); party.Step(fight && !show && pace.Paused ? 0 : dt, cam.transform);
-            critters.Step(look, Battle.Map, scenery.Scenery, weather.On, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
+            critters.Step(look, Battle.Map, scenery.Scenery, weather.On && !weather.Spared, fight ? flow : dt, fight ? battle : null, mode == Mode.Place ? army.Units : scene); // hares and birds run from the fighters
             StepMarks(dt);
             things.Step(fight ? battle : null, fight ? flow : dt); if (things.Flash > 0 || flashed > 0) Lit(Battle.Map, things.Flash); // the field's own things
             if (fight) spells.Step(battle, flow, cam.transform.position, fxs.Effects, mode == Mode.Codex ? null : muster, Blue.Rgb); else spells.Clear(); // what flies, grows and burns, and the signs on the fighters

@@ -78,7 +78,7 @@ namespace BattleSim.Core
         }
         static double[] Star(double cx, double cy, double r, double inner, int n = 5, double turn = 0) { var p = new double[n * 4]; for (int i = 0; i < n * 2; i++) { double a = turn + i * Math.PI / n, q = i % 2 == 0 ? r : r * inner; p[i * 2] = cx + Math.Sin(a) * q; p[i * 2 + 1] = cy - Math.Cos(a) * q; } return p; }
 
-        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "fastest", "snail", "pause", "camera", "eye", "sun", "flame", "crown", "swap", "map", "film", "gear", "sound", "note", "buzz", "leaf", "speech", "shade", "check", "heart", "next", "list", "again", "hand", "finger", "ring", "dot", "pip" };
+        public static readonly string[] Icons = { "star", "nostar", "coin", "back", "erase", "flag", "undo", "bin", "swords", "lock", "book", "medal", "bag", "spark", "gift", "white", "slow", "fast", "fastest", "snail", "pause", "camera", "eye", "sun", "flame", "crown", "swap", "map", "film", "gear", "sound", "note", "buzz", "leaf", "speech", "shade", "dial", "check", "heart", "next", "list", "again", "hand", "finger", "ring", "dot", "pip" };
 
         /// <summary>One of Icons, so many pixels wide and high.</summary>
         public static Picture Icon(string name, int size)
@@ -113,6 +113,7 @@ namespace BattleSim.Core
                 case "leaf": m.Line(wood, e, 1.7, 4, 20.4, 8.4, 15.8); m.Shape(0xf08a3a, e, 1, 20.4, 3.6, 20, 11, 16.4, 16.4, 11, 18, 7, 16.8, 6, 12.6, 8.2, 7.8, 13, 4.6); m.Line(0xffc27a, 0, 1.3, 8.4, 15.8, 17.6, 6.4); m.Line(0xffc27a, 0, 1.1, 12, 12, 11.8, 8.2); m.Line(0xffc27a, 0, 1.1, 12, 12, 16, 12.4); break;
                 case "speech": m.Shape(white, e, .8, 7, 15, 13, 15, 7.4, 21); m.Tile(white, e, 2.8, 4, 18.4, 12.6, 4); m.Shape(white, 0, .4, 8, 14, 12, 14, 8.4, 19); m.Line(red, 0, 2.6, 12, 6.8, 12, 10.8); m.Disc(red, 0, 12, 13.8, 1.35); break;
                 case "shade": m.Shape(0x2c4170, 0, .6, 4, 20.4, 8, 16.8, 21.6, 16.8, 20, 20.4); m.Disc(gold, e, 6.2, 6.2, 3.2); m.Shape(green, e, .8, 14.6, 3.2, 19.6, 10, 17.4, 10.4, 20.4, 15, 8.8, 15, 11.8, 10.4, 9.6, 10); m.Line(wood, e, 2.2, 14.6, 16.2, 14.6, 18.6); break;
+                case "dial": m.Disc(white, e, 12, 13, 8.6); m.Line(green, 0, 2.4, 5.9, 14.6, 6.6, 10.2, 9.4, 7.5); m.Line(gold, 0, 2.4, 10.6, 7, 13.4, 7, 14.8, 7.5); m.Line(red, 0, 2.4, 16.2, 8.6, 17.8, 11, 18.1, 14.6); m.Line(0x2c4170, 0, 1.8, 12, 14.4, 8.6, 10.4); m.Disc(0x2c4170, 0, 12, 14.4, 1.9); break;
                 case "slow": m.Shape(white, 0, 1, 8, 5.6, 18.4, 12, 8, 18.4); break;
                 case "fast": m.Shape(white, 0, 1, 4, 5.8, 12, 12, 4, 18.2); m.Shape(white, 0, 1, 12.4, 5.8, 20.6, 12, 12.4, 18.2); break;
                 case "fastest": for (int i = 0; i < 3; i++) { double x = 2 + i * 6.8; m.Shape(white, 0, .9, x, 6.4, x + 6.6, 12, x, 17.6); } break;

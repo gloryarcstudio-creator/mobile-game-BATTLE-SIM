@@ -17,6 +17,8 @@ namespace BattleSim.Core
 
         /// <summary>No more than so many at once: a phone's worth.</summary>
         public const int Most = 420;
+        /// <summary>How many of them there may be now: fewer on a slow phone.</summary>
+        public int Room = Most;
         /// <summary>The dust of this ground.</summary>
         public int Dust = 0xd8cfae;
         public static int DustOf(Look look) => Look.Times(Look.Mix(Look.Mix(look.Grass, look.Rock, .4), 0xe6d6b4, .62), .9);
@@ -37,7 +39,7 @@ namespace BattleSim.Core
         double wait;
         void Put(Form form, double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0, int kind = 0, double turn = 0, double arc = 0)
         {
-            if (bits.Count >= Most) return; bits.Add(new Bit { Age = -wait, Form = form, X = x, Y = y, Z = z, VX = vx, VY = vy, VZ = vz, Life = life, S0 = s0, S1 = s1, C0 = c0, C1 = c1, Pull = pull, Drag = drag, Kind = (byte)kind, Turn = turn, Arc = arc });
+            if (bits.Count >= Room) return; bits.Add(new Bit { Age = -wait, Form = form, X = x, Y = y, Z = z, VX = vx, VY = vy, VZ = vz, Life = life, S0 = s0, S1 = s1, C0 = c0, C1 = c1, Pull = pull, Drag = drag, Kind = (byte)kind, Turn = turn, Arc = arc });
         }
 
         /* ---- what there is to throw about ---- */
