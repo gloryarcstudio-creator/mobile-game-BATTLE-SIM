@@ -15,11 +15,16 @@ namespace BattleSim.Core
             for (int i = 0; i < 4; i++) leg[i].RX += (float)((i < 2 ? .35 : -.45) * hop + air * (1 - z) * .28 * Sin(wing * .7 + i * 1.7));
         }
 
+        Pose palmL, palmR;
         /// <summary>The old dragon has time: he looks slowly about him over the field; in the air neck and legs answer each stroke of the wings a little late.</summary>
         void Elder(bool fight, double z)
         {
             double air = 1 - fold, late = Sin(wing - .9) * air * (fight ? 1 : .2), look2 = fight ? 0 : .34 * Math.Tanh(2.2 * Sin(idle * .42 + .6));
             headP.RY += (float)look2; body.RY += (float)(look2 * .12); headP.RX += (float)(.1 * late * (1 - z) - .05 * Math.Abs(look2)); headP.Y += (float)(.05 * late);
+            if (palmL == null) { int a = Model.Find("palmL"), b = Model.Find("palmR"); palmL = a < 0 ? none : Bones[a]; palmR = b < 0 ? none : Bones[b]; }
+            // the hand of the wing trails behind the arm: it droops as the arm goes up, and is bent up by the air as it comes down; on the way up the wing is drawn in a little
+            double bend = (fight ? .46 : .07) * Sin(wing - 1.25) - .1 * z + .3 * fold, draw = .2 * air * Math.Max(0, Math.Cos(wing)) * (1 - z), rest = .2 * fold;
+            palmL.RZ = (float)-bend; palmR.RZ = (float)bend; palmL.RY = (float)(-.5 * draw + .2 * fold); palmR.RY = (float)(.5 * draw - .2 * fold); wingL.RY += (float)(rest - draw); wingR.RY -= (float)(rest - draw); wingL.RZ -= (float)(.42 * fold); wingR.RZ += (float)(.42 * fold);
             leg[0].RX += (float)(.12 * late); leg[1].RX += (float)(.12 * Sin(wing - 1.3) * air); leg[2].RX += (float)(.16 * late); leg[3].RX += (float)(.16 * Sin(wing - 1.4) * air);
         }
     }
