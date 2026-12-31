@@ -258,6 +258,8 @@ namespace BattleSim.Core
             foreach (var s in f.Springs) if (Near(x, z, s.X, s.Z, s.R + 1.2)) return false; foreach (var q in f.Quick) if (Near(x, z, q.X, q.Z, q.R + .8)) return false; foreach (var q in f.Pads) if (Near(x, z, q.X, q.Z, q.R + .4)) return false;
             foreach (var q in f.Hills) if (Near(x, z, q.x, q.z, q.rb + .2) && !Near(x, z, q.x, q.z, q.rt - .3)) return false;
             foreach (var r in f.Ruins) if (Near(x, z, r.x, r.z, 1.7)) return false;
+            bool Under((double x, double z)[] at, double r) => at.Any(p => Near(x, z, p.x, p.z, r)); // no grass grows through what stands there
+            if (f.Portals && Under(Field.PtP, 2.2) || f.Cages && Under(Field.CgP, 1.15) || f.Cannon && Under(Field.CnP, 1.9) || f.Hives && Under(Field.HvP, .9) || f.Braz && Under(Field.BrP, 1.15) || f.Hglass && Near(x, z, 0, 0, 2) || f.Turn && Near(x, z, 0, 0, 2.4)) return false;
             if (f.Tide && Math.Abs(z) < Field.TdW + .3 || f.Thin && Math.Abs(z) < 4.6 && Math.Abs(x) < 13.6) return false;
             return true;
         }
