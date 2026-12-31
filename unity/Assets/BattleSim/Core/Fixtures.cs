@@ -45,7 +45,10 @@ namespace BattleSim.Core
         }
 
         /// <summary>Everything where it is now. b: the battle, or none while placing; now: any steadily running clock.</summary>
-        public void Pose(Battle b, double clock, double step) { now = clock; dt = step; Air.Clear(); double t = b == null ? -1 : b.Time; foreach (var m in moves) m(b, t); }
+        public void Pose(Battle b, double clock, double step) { now = clock; dt = step; Air.Clear(); double t = b == null ? -1 : b.Time; foreach (var m in moves) m(b, t);
+            foreach (var (h, r) in zones) { h.Shown = Fx == null; double breath = .5 + .5 * Math.Sin(now * 1.6 + h.X); Fx?.Glow(h.X, h.Z, r, .3 + .06 * breath, h.Tint, .62 + .18 * breath); } // how far it reaches: a soft ring of light
+        }
+        readonly List<(Part ring, double r)> zones = new List<(Part, double)>();
 
         static readonly (double x, double z, double yaw)[] Mills = { (-10.6, 2.5, Math.PI / 2), (-9.2, -16.4, 2.2) }, Menhirs = { (-24.4, -3.2, .2), (-25, .4, -.25), (-24.2, 3.9, .1) };
         static readonly (double x, double z, double r)[] Craters = { (-17, 3, 1.6), (16.5, -4, 1.3), (-6, 19.5, 1.2), (8, -19.5, 1.5), (20, 9, 1.1), (-19, -10, 1.2) };
@@ -301,7 +304,10 @@ namespace BattleSim.Core
         }
         static void Arc(Shape s, double x, double y, double z, double r0, double r1, double from, double span, int n, int rgb, int kind = 0) => Sketch.Arc(s, x, y, z, r0, r1, from, span, n, rgb, kind);
         Shape Named(string name, Func<Shape> make) { if (!shapes.TryGetValue(name, out var s)) shapes[name] = s = make(); return s; }
-        Part Hoop(double x, double z, double r, double w, int dashes, int tint, double y = .045) => Put("hoop", Named("hoop" + r + "/" + w + "/" + dashes, () => Hoop(r, w, dashes)), x, y, z, 0, 1, tint, null, false);
+        Part Hoop(double x, double z, double r, double w, int dashes, int tint, double y = .045)
+        {
+            var p = Put("hoop", Named("hoop" + r + "/" + w + "/" + dashes, () => Hoop(r, w, dashes)), x, y, z, 0, 1, tint, null, false); if (dashes > 0) zones.Add((p, r)); return p;
+        }
         int Dim(double k) => Look.Times(look.Grass, k * .84);
         void Blob(double x, double y, double z, double r, int rgb, int kind = 0) { if (kind == 2 && r < .13 && Fx != null) Fx.Ember(x, y, z, r * 1.7, rgb); else Effects.Ball(Air, x, y, z, r, rgb, kind); } // small lights are soft
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb, int kind = 0) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz); Effects.Dart(Air, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, kind); }

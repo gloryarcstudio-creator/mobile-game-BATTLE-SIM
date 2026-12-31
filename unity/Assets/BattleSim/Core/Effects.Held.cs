@@ -29,6 +29,11 @@ namespace BattleSim.Core
             }
             if (here && f.PlgT > 0 != s.Hole) { Wash(f.X, f.Z, .06, s.Hole ? .9 : 1.5 * size, s.Hole ? 5 : 14); if (!s.Hole) Burst(f, head * .3, wide * 1.4, 9, .16, 0xe4f6fd, 0xffffff, 6); }
             s.Ice = ice; s.Stone = stone; s.Hole = f.PlgT > 0; if (!here || f.Dead) return;
+            if (f.Raged && f.TdT <= 0 && (s.Ember -= dt) <= 0) // he snorts steam, sparks fly off him
+            {
+                s.Ember = R(.12, .3); double c = Math.Cos(f.Face), e = Math.Sin(f.Face), side = R(0, 1) < .5 ? 1 : -1; if (R(0, 1) < .5) Smoke(f.X + e * wide * .6, f.Y + head * .74, f.Z + c * wide * .6, e * 1.1 + c * side * .7, R(-.1, .3), c * 1.1 - e * side * .7, R(.3, .5), .04, R(.12, .19), 0xffffff, 0xeee6e2, 0, 2.6);
+                else { double a = R(0, 6.283); Put(Form.Chip, f.X + Math.Cos(a) * wide * .8, f.Y + head * R(.3, .8), f.Z + Math.Sin(a) * wide * .8, 0, R(.9, 1.6), 0, R(.4, .7), .04, .012, 0xffd24a, 0xff4a1a, -.4, 1, 2); }
+            }
             if (f.TdT > 0 && (s.Ember -= dt) <= 0) // tinder smoulders in his clothes
             {
                 s.Ember = .15; double a = R(0, 6.283), q = wide * R(.7, 1), y = head * R(.15, .8), x = f.X + Math.Cos(a) * q, z = f.Z + Math.Sin(a) * q; if (R(0, 1) < .6) Smoke(x, f.Y + y, z, 0, R(.5, .9), 0, R(.7, 1), .07, R(.24, .36), 0xa39b93, 0xd2ccc5, -.3, 1); Put(Form.Ball, x, f.Y + y, z, 0, R(.05, .3), 0, R(.3, .5), .04, .015, 0xffc24a, 0xe0401a, kind: 2);

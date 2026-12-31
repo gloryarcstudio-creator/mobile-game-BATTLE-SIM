@@ -126,7 +126,7 @@ namespace BattleSim.Core
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
-            WarCry(f, dt); State(f, dt); Plunge(f);
+            WarCry(f, dt); Rage(f, dt); State(f, dt); Plunge(f);
             if (soft >= 1 && struck <= 0 && atk > 0 && drawn < .5 && rig == "human") soft = 0; // a blow he had no time to draw back for: the arm goes there, it does not jump there
             if (soft < 1) { soft = Math.Min(1, soft + dt / .1); Loosen(Ease(soft)); }
             if (entered < 1) Enter(f, dt);

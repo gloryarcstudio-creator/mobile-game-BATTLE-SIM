@@ -59,7 +59,10 @@ namespace BattleSim.Core
                 case "bless": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xffd23f, 0xfff6c0, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 8, 0xfffbe0, 0xffd23f); break;
                 case "charm": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xff6fb5, 0xffd0e6, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 6, 0xffe0f0, 0xff6fb5); break;
                 case "curse": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0x6a4ab0, 0xb8a0f0, kind: 2, turn: R(0, 6.283)); Poof(x, y, z, r, h, 0x4a3a78, 0x9a8ac8, 5); break;
-                case "rage": Poof(x, y + h * .5, z, r, h * .5, 0xffb648, 0xb0523a, 6, 2); Rings(x, y + h * .6, z, r + 1.3, 2, 0xffe0a0, 0xe8401a, 2, .35); break;
+                case "rage": // fire bursts from his shoulders, steam from his ears
+                    for (int i = 0; i < 12; i++) { double a = i * 2.4, c = Math.Cos(a), s = Math.Sin(a), g = r * R(.7, 1.05); Tongue(x + c * g, y + h * R(.35, .7), z + s * g, c * R(.5, 1.2), R(1.2, 2.6), s * R(.5, 1.2), R(.32, .55), R(.2, .32), .05, 0xffd24a, 0xe8301a); }
+                    for (int i = 0; i < 8; i++) { double e = i % 2 == 0 ? 1 : -1; wait = i / 2 * .07; Smoke(x + e * r * .5, y + h * .86, z, e * R(1.4, 2.2), R(.5, 1), R(-.2, .2), R(.4, .6), .06, R(.2, .3), 0xffffff, 0xf0e8e4, 0, 3); } wait = 0;
+                    Motes(x, y + h * .3, z, r + .2, h * .6, 9, 0xffe27a, 0xff5a1a, 2.2); Rings(x, y + h * .6, z, r + 1.3, 2, 0xffe0a0, 0xe8401a, 2, .35); Glare(x, z, r + 1.6, .7, 0xffa040, 0xe8301a); break;
                 case "hex": Poof(x, y, z, r + .1, h, 0xff8fd0, 0xffd6f0); Motes(x, y, z, r + .3, h, 8, 0xffffff, 0xff8fd0); break;
                 case "fairy": Motes(x, y, z, r + .2, h, 7, 0xffffff, 0xffb3ea, .8); Poof(x, y, z, r * .8, h, 0xffc8ee, 0xffeaf8, 4); break;
                 case "blink": Poof(x, y, z, r, h, 0x8fa8ff, 0xe0e8ff, 6); Motes(x, y, z, r + .2, h, 7, 0xffffff, 0x9fb8ff, 2); if (land) Rings(x, .07, z, r + .8, 1, 0xffffff, 0x9fb8ff, 2, .35); break;

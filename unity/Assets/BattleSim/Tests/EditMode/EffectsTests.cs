@@ -231,5 +231,16 @@ namespace BattleSim.Tests
             }
             finally { Battle.Map = prev; }
         }
+
+        /// <summary>When rage takes the brute he goes red, throws his arms wide and roars; soon he fights on.</summary>
+        [Test]
+        public void RageIsSeen()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 4); b.Add(new Placement("brute", 0, 0, 9)); b.Add(new Placement("archer", 1, 0, -9)); var f = b.Fighters[0]; var fx = new Effects();
+            var w = new FighterMotion(ModelData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/brute.bytes"))), "brute", 1); int arm = w.Model.Find("armL"); double wide = 0, red = 0; int fire = 0;
+            for (int i = 0; i < 20; i++) { b.Tick(); fx.Step(b, Battle.Step); w.Step(f, Battle.Step); } Assert.That(w.Flush, Is.EqualTo(0)); f.Hp = f.MaxHp * .4;
+            for (int i = 0; i < 40; i++) { b.Tick(); fx.Step(b, Battle.Step); w.Step(f, Battle.Step); wide = System.Math.Max(wide, -w.Bones[arm].RZ); red = System.Math.Max(red, w.Flush); fx.Draw(0, 8, 20); fire = System.Math.Max(fire, fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2)); }
+            Assert.That(f.Raged); Assert.That(wide, Is.GreaterThan(1)); Assert.That(red, Is.GreaterThan(.8)); Assert.That(fire, Is.GreaterThan(60)); for (int i = 0; i < 30; i++) { b.Tick(); w.Step(f, Battle.Step); } Assert.That(-w.Bones[arm].RZ, Is.LessThan(.8));
+        }
     }
 }

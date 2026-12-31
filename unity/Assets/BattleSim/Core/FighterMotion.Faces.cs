@@ -22,7 +22,8 @@ namespace BattleSim.Core
             else if (Hit > .3f) { to = .7; wide = 1.12; rate = 38; }
             else if (f.FearT > 0) { to = .85 + .15 * Sin(talk * 21); wide = .72; }
             else if (won) { to = glad * (.62 + .38 * Sin(talk * 7.3)); wide = 1.14; }
-            else if (atk > 0) { if (heard != f.Blows) { heard = f.Blows; loud = rig != "human" || rnd.Next(5) < 3; } to = loud ? .92 : .22; rate = 26; }
+            else if (atk > 0 && furious < .5) { if (heard != f.Blows) { heard = f.Blows; loud = rig != "human" || rnd.Next(5) < 3; } to = loud ? .92 : .22; rate = 26; }
+            else if (furious > .1) { to = .85 + .15 * Sin(talk * 23); wide = 1.16; rate = 30; }
             else if (m > .6) { ran += dt; if (ran > cry && ran < cry + 1.3) { to = .8 + .2 * Sin(talk * 17); wide = 1.05; } } // a war cry, once
             if (k == "hound" && !dead && (f == null || f.IceT <= 0 && f.StoneT <= 0 && f.SleepT <= 0) && to < .3) { to = Sin(talk * .55) > -.2 || m > .3 ? .34 + .2 * Sin(talk * 13) : .02; rate = 24; } // he pants with his tongue out
             yawn = 0; Gape = (float)To(Gape, Clamp(to), dt, rate);
