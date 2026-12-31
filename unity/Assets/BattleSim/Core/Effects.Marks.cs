@@ -23,7 +23,7 @@ namespace BattleSim.Core
             marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
         }
         /// <summary>Lumps of earth or stone thrown up: they fall, bounce and lie a moment.</summary>
-        void Clods(double x, double z, int n, double r, double size, int col)
+        internal void Clods(double x, double z, int n, double r, double size, int col)
         {
             for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = r * R(.7, 1.9); Put(Form.Clod, x + Math.Cos(a) * r * .2, .15, z + Math.Sin(a) * r * .2, Math.Cos(a) * v, R(3, 6.4), Math.Sin(a) * v, R(.9, 1.6), size * R(.55, 1.2), size * .7, Look.Times(col, R(.8, 1.1)), Look.Times(col, .85), 13, .5, 0, R(0, 6.283)); }
         }
@@ -47,7 +47,7 @@ namespace BattleSim.Core
                 {
                     case Trace.Crater: { int earth = Look.Mix(Dust, 0x7a5a3a, .5); Stain(m, m.R * 1.12, lie, Look.Times(earth, .5), Look.Times(earth, .8), .9 * k); Rim(s, m, m.R * k, earth); } break;
                     case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
-                    case Trace.Frost: Blot(s, m, m.R * k, lie, 0xf4fcff, 0xc4e8f8, .5); break;
+                    case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
                     case Trace.Cracks: Rifts(s, m, m.R * grow, left, lie, Look.Times(Dust, .42)); break;
                     case Trace.Arrow:
                         {
@@ -71,6 +71,19 @@ namespace BattleSim.Core
             const int n = 20; var s = Mist; int mid = s.Vertex(m.X, y, m.Z, 0, 1, 0, dark, thick, 8), at = s.Count;
             for (int ring = 0; ring < 3; ring++) for (int i = 0; i < n; i++) { double a = m.Turn + i * 2 * Math.PI / n, f = (ring == 0 ? .42 : ring == 1 ? .74 : 1.05) + (.05 + .07 * ring) * (2 * Rough(m.Seed, i + (ring == 2 ? 0 : 40)) - 1); s.Vertex(m.X + Math.Cos(a) * r * f, y, m.Z + Math.Sin(a) * r * f, 0, 1, 0, ring == 0 ? Look.Mix(dark, pale, .35) : pale, ring == 0 ? thick * .92 : ring == 1 ? thick * (.4 + .3 * Rough(m.Seed, i + 80)) : 0, 8); }
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(mid, at + j, at + i); for (int k = 0; k < 2 * n; k += n) { s.Tri(at + k + i, at + k + j, at + k + n + i); s.Tri(at + k + j, at + k + n + j, at + k + n + i); } }
+        }
+        /// <summary>Frost flowers: feathered needles of ice that grow over the ground from the middle.</summary>
+        static void Rime(Shape s, Mark m, double r, double left, double y)
+        {
+            void Needle(double x, double z, double a, double len, double w, int foot, int tip)
+            {
+                double c = Math.Cos(a), e = Math.Sin(a); w *= left; int v = s.Vertex(x, y, z, 0, 1, 0, foot, 1, 6); s.Vertex(x + c * len * .35 - e * w, y + w * .5, z + e * len * .35 + c * w, 0, 1, 0, 0xffffff, 1, 6); s.Vertex(x + c * len * .35 + e * w, y + w * .5, z + e * len * .35 - c * w, 0, 1, 0, foot, 1, 6); s.Vertex(x + c * len, y, z + e * len, 0, 1, 0, tip, 1, 6); s.Tri(v, v + 1, v + 2); s.Tri(v + 1, v + 3, v + 2);
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                double a = m.Turn + (i + .5 * Rough(m.Seed, i)) * 2 * Math.PI / 7, len = r * (.62 + .4 * Rough(m.Seed, i + 9)), c = Math.Cos(a), e = Math.Sin(a); Needle(m.X, m.Z, a, len, r * .045, 0x9fdcf8, 0xe6f8ff);
+                for (int j = 1; j <= 3; j++) foreach (int side in new[] { -1, 1 }) Needle(m.X + c * len * j * .23, m.Z + e * len * j * .23, a + side * (.85 + .2 * Rough(m.Seed, i * 7 + j)), len * (.4 - .08 * j), r * .028, 0x8fd2f4, 0xf4fcff);
+            }
         }
         /// <summary>The lip of a crater: a low wall of earth, uneven all the way round.</summary>
         static void Rim(Shape s, Mark m, double r, int col)

@@ -387,13 +387,13 @@ namespace BattleSim.Core
             {
                 var ring = f.Rings[g]; for (int k = 0; k < Field.CrN; k++)
                 {
-                    double a0 = ring.off + k * Tau / Field.CrN, a1 = a0 + Tau / Field.CrN, mid = (a0 + a1) / 2, rm = (ring.r0 + ring.r1) / 2, cx = Math.Cos(mid) * rm, cz = Math.Sin(mid) * rm, at = ring.t + k * Field.CrStep; var p = Put("arc", Sector(ring.r0 + .03, ring.r1 - .03, a0 + .004, a1 - .004, cx, cz, g * 7 + k), cx, 0, cz); int id = g * 6 + k; bool fell = false;
+                    double a0 = ring.off + k * Tau / Field.CrN, a1 = a0 + Tau / Field.CrN, mid = (a0 + a1) / 2, rm = (ring.r0 + ring.r1) / 2, cx = Math.Cos(mid) * rm, cz = Math.Sin(mid) * rm, at = ring.t + k * Field.CrStep; var p = Put("arc", Sector(ring.r0 + .03, ring.r1 - .03, a0 + .004, a1 - .004, cx, cz, g * 7 + k), cx, 0, cz); int id = g * 6 + k; bool fell = false, wet = false;
                     moves.Add((b, t) =>
                     {
-                        double left = at - t; p.Shown = true; p.At(cx, 0, cz); p.Tilt = p.Roll = 0; if (t < 0 || left > 2.5) { fell = false; return; }
-                        if (left > 0) { double s = .03 * (1 - left / 2.5); p.X += s * Math.Sin(now * 47 + id); p.Z += s * Math.Cos(now * 41 + id); p.Y = -s * 2; if (dt > 0 && H((int)(now * 60), id) < .25) { double a = a0 + (a1 - a0) * H((int)(now * 60), id + 9), r = H((int)(now * 60), id + 5) < .5 ? ring.r0 : ring.r1; Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .8, 0, .6, .12, .3, Fx.Dust, Fx.Dust); } return; }
-                        if (!fell) { fell = true; Fx?.Shock(.3); for (int i = 0; i < 9; i++) { double a = a0 + (a1 - a0) * i / 8.0; Fx?.Bead(Math.Cos(a) * ring.r0, 0, Math.Sin(a) * ring.r0, Math.Cos(a) * .8, 1, Math.Sin(a) * .8, .9, .3, .55, Fx.Dust, Fx.Dust, 0, 1.5); } }
-                        double q = -left; p.Y = -.5 * 13 * q * q; double lean = Math.Min(.7, q * .5); p.Roll = -lean * Math.Cos(mid); p.Tilt = lean * Math.Sin(mid); if (p.Y < -17) p.Shown = false;
+                        double left = at - t; p.Shown = true; p.At(cx, 0, cz); p.Tilt = p.Roll = 0; if (t < 0 || left > 2.5) { fell = wet = false; return; }
+                        if (left > 0) { double s = .03 * (1 - left / 2.5); p.X += s * Math.Sin(now * 47 + id); p.Z += s * Math.Cos(now * 41 + id); p.Y = -s * 2; if (dt > 0 && H((int)(now * 60), id) < .25) { double a = a0 + (a1 - a0) * H((int)(now * 60), id + 9), r = H((int)(now * 60), id + 5) < .5 ? ring.r0 : ring.r1; Fx?.Smoke(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .8, 0, .6, .12, .3, Fx.Dust, Fx.Dust); } return; }
+                        if (!fell) { fell = true; Fx?.Shock(.3); for (int i = 0; i < 9; i++) { double a = a0 + (a1 - a0) * (i + .6 * H(i, id)) / 8.6; if (i % 2 == 0) Fx?.Clods(Math.Cos(a) * ring.r0, Math.Sin(a) * ring.r0, 1, .7, .16, look.Cliff); Fx?.Smoke(Math.Cos(a) * ring.r0, 0, Math.Sin(a) * ring.r0, Math.Cos(a) * .8, .5 + H(i, id + 1), Math.Sin(a) * .8, 1 + .5 * H(i, id + 2), .4, .95, Fx.Dust, Fx.Dust, 0, 1.5); } }
+                        double q = -left; p.Y = -.5 * 13 * q * q; if (!wet && p.Y < Battle.WaterY + .5) { wet = true; if (Fx != null) { Fx.Wave(cx, Battle.WaterY + .06, cz, 1, 5.5, 1.1, 0xffffff, 0xbfe6f2); for (int i = 0; i < 12; i++) { double a = i * Tau / 12, v = 1.6 + 1.4 * H(i, id); Fx.Smoke(cx + Math.Cos(a) * 1.8, Battle.WaterY + .3, cz + Math.Sin(a) * 1.8, Math.Cos(a) * v, 3 + 4 * H(i, id + 1), Math.Sin(a) * v, .9 + .5 * H(i, id + 2), .5, 1.1, 0xffffff, 0xd6f0f8, 6, .6); } } } double lean = Math.Min(.7, q * .5); p.Roll = -lean * Math.Cos(mid); p.Tilt = lean * Math.Sin(mid); if (p.Y < -17) p.Shown = false;
                     });
                 }
             }
@@ -481,7 +481,7 @@ namespace BattleSim.Core
                     moves.Add((b, t) =>
                     {
                         gun.At(x, .14, z); if (b == null) { gun.Yaw = -rest; hoop.Tint = 0xb0aca4; was = -9; return; } var c = b.Cannons.ElementAt(n); hoop.Tint = c.own < 0 ? 0xb0aca4 : Side(c.own); double cos = Math.Cos(c.aim), sin = Math.Sin(c.aim), k = Math.Max(0, 1 - (t - c.fired) / .35), d = Math.IEEERemainder(-c.aim - gun.Yaw, Tau); gun.Yaw += d * Math.Min(1, dt * 10); gun.X -= cos * k * .4; gun.Z -= sin * k * .4;
-                        if (c.fired > was && c.fired > 0) { double mx = x + cos * 1.8, mz = z + sin * 1.8; Fx?.Spark(mx, 1.6, mz, .9, 0xfff6c0, 0xffb040); for (int j = 0; j < 9; j++) Fx?.Bead(mx, 1.6, mz, cos * (1 + H(j) * 3) + (H(j, 1) - .5), .4 + H(j, 2), sin * (1 + H(j) * 3) + (H(j, 3) - .5), .7 + H(j, 4) * .5, .2, .5, 0xffffff, 0xcfcac2, -.5, 2.5); Fx?.Shock(.25); } was = c.fired;
+                        if (c.fired > was && c.fired > 0) { double mx = x + cos * 1.8, mz = z + sin * 1.8; Fx?.Spark(mx, 1.6, mz, .9, 0xfff6c0, 0xffb040); for (int j = 0; j < 9; j++) Fx?.Smoke(mx, 1.6, mz, cos * (1 + H(j) * 3) + (H(j, 1) - .5), .4 + H(j, 2), sin * (1 + H(j) * 3) + (H(j, 3) - .5), .7 + H(j, 4) * .5, .2, .5, 0xffffff, 0xcfcac2, -.5, 2.5); Fx?.Shock(.25); } was = c.fired;
                     });
                 }
             if (f.Cannon)
@@ -503,7 +503,7 @@ namespace BattleSim.Core
                 var roll = Enumerable.Range(0, 4).Select(i => Put("boulder", 0, 0, 0)).ToArray();
                 moves.Add((b, t) =>
                 {
-                    int i = 0; if (b != null) foreach (var (x, z) in b.Boulders) { if (i >= 4) break; double over = Math.Max(0, x - Math.Sqrt(25.5 * 25.5 - z * z) + Field.RkR * .5); var p = roll[i++]; p.At(x, Field.RkR - over * over * .9, z); p.Roll = -(x - Field.RkX0) / Field.RkR; p.Shown = p.Y > Battle.WaterY - 1; if (dt > 0 && over == 0 && H((int)(now * 60), i) < .5) Fx?.Bead(x - 1.1, .15, z + (H((int)(now * 60), 7) - .5) * 1.8, -1, .9, 0, .7, .22, .5, Fx.Dust, Fx.Dust, 0, 1.5); }
+                    int i = 0; if (b != null) foreach (var (x, z) in b.Boulders) { if (i >= 4) break; double over = Math.Max(0, x - Math.Sqrt(25.5 * 25.5 - z * z) + Field.RkR * .5); var p = roll[i++]; p.At(x, Field.RkR - over * over * .9, z); p.Roll = -(x - Field.RkX0) / Field.RkR; p.Shown = p.Y > Battle.WaterY - 1; if (dt > 0 && over == 0 && H((int)(now * 60), i) < .5) Fx?.Smoke(x - 1.1, .15, z + (H((int)(now * 60), 7) - .5) * 1.8, -1, .9, 0, .7, .22, .5, Fx.Dust, Fx.Dust, 0, 1.5); }
                     for (; i < 4; i++) roll[i].Shown = false;
                 });
             }
@@ -524,17 +524,28 @@ namespace BattleSim.Core
         /// <summary>A piece of the falling land: turf on top, ragged rock below, in the space of (cx, cz).</summary>
         Shape Sector(double r0, double r1, double a0, double a1, double cx, double cz, int id)
         {
-            var s = new Shape(); const int n = 12, m = 4; int rock = look.Cliff; for (int i = 0; i <= n; i++) for (int k = 0; k <= m; k++) { double a = a0 + (a1 - a0) * i / n, r = r0 + (r1 - r0) * k / m, x = Math.Cos(a) * r, z = Math.Sin(a) * r; s.Vertex(x - cx, 0, z - cz, 0, 1, 0, ground(x, z)); }
-            for (int i = 0; i < n; i++) for (int k = 0; k < m; k++) { int a = i * (m + 1) + k, b = a + m + 1; s.Tri(a, b, a + 1); s.Tri(a + 1, b, b + 1); }
-            double[] P(double r, double a, double y) => new[] { Math.Cos(a) * r - cx, y, Math.Sin(a) * r - cz };
-            for (int i = 0; i < n; i++)
+            var s = new Shape(); const int n = 20, m = 8; int rock = look.Cliff, soil = Look.Times(Look.Mix(look.Cliff, look.Grass, .4), .5); // neighbours break along the same crooked line, so the pieces fit
+            double Along(double r, double a) => r < f.Circles[0].R + .1 ? 0 : .13 * Math.Sin(a * 23 + r) + .1 * Math.Sin(a * 41 - r * 2) + .06 * Math.Sin(a * 71 + r * 3);
+            double Across(double a, double r) => (.17 * Math.Sin(r * 2.1 + a * 9) + .11 * Math.Sin(r * 5.3 - a * 5)) / r;
+            double[] P(double u, double v, double y) // u along the arc, v across it, both 0..1
             {
-                double a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n;
-                double d0 = 1.6 + 1.7 * H(i + id * 13), d1 = 1.6 + 1.7 * H(i + 1 + id * 13); int ca = Look.Times(rock, .88 + .2 * H(i, id)), turf = Look.Times(look.Grass, .66);
-                foreach (var (r, inner) in new[] { (r0, true), (r1, false) }) { double ox = inner ? 60 * Math.Cos((a + b) / 2) : 0, oz = inner ? 60 * Math.Sin((a + b) / 2) : 0; ox -= cx; oz -= cz; void Side(double y0, double e0, double e1, int col, double low) { s.Facet(P(r, a, -y0), P(r, b, -y0), P(r, b, -e1), col, .9, .9, low, ox, -y0, oz); s.Facet(P(r, a, -y0), P(r, b, -e1), P(r, a, -e0), col, .9, low, low, ox, -y0, oz); } Side(0, .28, .28, turf, .8); Side(.28, d0, d1, ca, .45); }
+                double r = r0 + (r1 - r0) * v + Along(r0, a0 + (a1 - a0) * u) * (1 - v) + Along(r1, a0 + (a1 - a0) * u) * v, a = a0 + (a1 - a0) * u + Across(a0, r) * (1 - u) + Across(Math.Abs(a1 - f.Rings[id / 7].off - Tau) < .02 ? f.Rings[id / 7].off + .004 : a1 + .008, r) * u; return new[] { Math.Cos(a) * r - cx, y, Math.Sin(a) * r - cz };
             }
-            foreach (double a in new[] { a0, a1 }) for (int k = 0; k < 3; k++) { double q0 = r0 + (r1 - r0) * k / 3, q1 = r0 + (r1 - r0) * (k + 1) / 3; double[] o = P((q0 + q1) / 2, (a0 + a1) / 2, -1); s.Facet(P(q0, a, 0), P(q1, a, 0), P(q1, a, -2.2), Look.Times(rock, .95), .85, .85, .5, o[0], o[1], o[2]); s.Facet(P(q0, a, 0), P(q1, a, -2.2), P(q0, a, -2.2), Look.Times(rock, .95), .85, .5, .5, o[0], o[1], o[2]); }
-            for (int i = 0; i < 14; i++) { double a = a0 + (a1 - a0) * (.06 + .88 * H(i, id + 3)), r = r0 + (r1 - r0) * (.15 + .7 * H(i, id + 4)); var p = P(r, a, 0); int col = Look.Times(look.Leaves[i % look.Leaves.Length], .9); for (int k = 0; k < 4; k++) { double q = H(i, k + 20) * 6, h = .3 + .3 * H(i, k + 30), w = .07; int v = s.Vertex(p[0] - Math.Sin(q) * w, 0, p[2] + Math.Cos(q) * w, 0, 1, 0, Look.Times(col, .8), .8); s.Vertex(p[0] + Math.Sin(q) * w, 0, p[2] - Math.Cos(q) * w, 0, 1, 0, Look.Times(col, .8), .8); s.Vertex(p[0] + Math.Cos(q) * .16, h, p[2] + Math.Sin(q) * .16, 0, 1, 0, Look.Mix(col, 0xfff3b0, .25)); s.Tri(v, v + 1, v + 2); } }
+            double wide = r1 - r0, span = (a1 - a0) * (r0 + r1) / 2; double Cut(int i, int all, double len) => i == 0 ? 0 : i == all ? 1 : i == 1 ? .1 / len : i == all - 1 ? 1 - .1 / len : (i - 1) / (double)(all - 2);
+            for (int i = 0; i <= n; i++) for (int k = 0; k <= m; k++) { var p = P(Cut(i, n, span), Cut(k, m, wide), 0); bool rim = i == 0 || i == n || k == 0 || k == m; int col = ground(p[0] + cx, p[2] + cz); s.Vertex(p[0], rim ? -.075 : 0, p[2], 0, 1, 0, rim ? Look.Mix(col, soil, .7) : col, rim ? .7 : 1, Shape.Turf); }
+            for (int i = 0; i < n; i++) for (int k = 0; k < m; k++) { int a = i * (m + 1) + k, b = a + m + 1; s.Tri(a, b, a + 1); s.Tri(a + 1, b, b + 1); }
+            const int f1 = 12; var c = P(.5, .5, -1);
+            void Wall(double[] a, double[] b, double[] a1_, double[] b1_, int col, double up, double low) { s.Facet(a, b, b1_, col, up, up, low, c[0], c[1], c[2]); s.Facet(a, b1_, a1_, col, up, low, low, c[0], c[1], c[2]); }
+            for (int i = 0; i < f1; i++) foreach (double v in new[] { 0.0, 1.0 })
+            {
+                double u0 = i / (double)f1, u1 = (i + 1) / (double)f1, d0 = 1.6 + 1.7 * H(i + id * 13), d1 = 1.6 + 1.7 * H(i + 1 + id * 13); Wall(P(u0, v, -.07), P(u1, v, -.07), P(u0, v, -.4), P(u1, v, -.4), soil, .9, .8); Wall(P(u0, v, -.4), P(u1, v, -.4), P(u0, v + (.5 - v) * .5, -d0), P(u1, v + (.5 - v) * .5, -d1), Look.Times(rock, .88 + .2 * H(i, id)), .9, .45);
+            }
+            foreach (double u in new[] { 0.0, 1.0 }) for (int k = 0; k < 4; k++) { double v0 = k / 4.0, v1 = (k + 1) / 4.0; Wall(P(u, v0, -.07), P(u, v1, -.07), P(u, v0, -.4), P(u, v1, -.4), soil, .9, .8); Wall(P(u, v0, -.4), P(u, v1, -.4), P(u, v0, -2.2), P(u, v1, -2.2), Look.Times(rock, .95), .85, .5); }
+            for (int i = 0; i < 16; i++) // tufts of the same grass as on the core
+            {
+                var p = P(.06 + .88 * H(i, id + 3), .12 + .76 * H(i, id + 4), 0); int g = ground(p[0] + cx, p[2] + cz), leaf = look.Leaves[i % look.Leaves.Length];
+                for (int k = 0; k < 5; k++) { double q = (k + H(i, k + 20)) * Tau / 5, h = .24 + .26 * H(i, k + 30), w = .045, lean = .12 + .16 * H(i, k + 40), co = Math.Cos(q), si = Math.Sin(q); int foot = Look.Times(g, .8), tip = Look.Mix(Look.Mix(g, leaf, .45), 0xfff6c0, .22), v = s.Vertex(p[0] - si * w, 0, p[2] + co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + si * w, 0, p[2] - co * w, 0, 1, 0, foot, .85); s.Vertex(p[0] + co * lean * .35 - si * w * .7, h * .55, p[2] + si * lean * .35 + co * w * .7, 0, 1, 0, Look.Mix(foot, tip, .6), .95); s.Vertex(p[0] + co * lean, h, p[2] + si * lean, 0, 1, 0, tip); s.Tri(v, v + 1, v + 2); s.Tri(v + 1, v + 3, v + 2); }
+            }
             return s;
         }
 
@@ -545,7 +556,7 @@ namespace BattleSim.Core
             {
                 Patch(q.X, q.Z, q.R, 0xe2c284, .9, .02, .02, 0xb48e54); Lay("drift", q.X, q.Z, R(0, 6), q.R); var turn = Put("swirl", q.X, .03, q.Z, 0, q.R, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
                 {
-                    turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Bead(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, 0xe8c98a, 0xf0dcb0, 3);
+                    turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Smoke(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, 0xe8c98a, 0xf0dcb0, 3);
                 });
             }
             if (f.Quick.Length > 2) { var a = f.Quick[0]; Set("wreck", a.X + 1.3, a.Z - 1.1, .4); a = f.Quick[1]; Set("ribs", a.X - 1.2, a.Z + .7, .4); a = f.Quick[2]; Set("ribs", a.X + 1, a.Z - .9, 2.2, .85); }
@@ -616,8 +627,8 @@ namespace BattleSim.Core
                 Set("cracks", 0, 0); double was = -9;
                 moves.Add((b, t) =>
                 {
-                    if (b == null) { was = -9; return; } double at = b.QuakeAt, next = at < 0 ? Field.QkOff + Field.QkWarn : at + Field.QkCd; if (dt > 0 && next - t < Field.QkWarn && next > t) { double a = H((int)(now * 60)) * 6.28, r = 22 * Math.Sqrt(H((int)(now * 60), 1)); Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .7, 0, .5, .1, .24, Fx.Dust, Fx.Dust); Fx?.Shock(.12); }
-                    if (at > was && at > 0) { Fx?.Shock(1); for (int k = 0; k < 90; k++) { double a = k * 2.4, r = 21 * Math.Sqrt((k + .5) / 90); Fx?.Bead(Math.Cos(a) * r, .05, Math.Sin(a) * r, (H(k) - .5) * 1.5, 1.6 + 1.6 * H(k, 1), (H(k, 2) - .5) * 1.5, .9, .12, .32, Fx.Dust, Fx.Dust, 0, 1.6); } } was = at;
+                    if (b == null) { was = -9; return; } double at = b.QuakeAt, next = at < 0 ? Field.QkOff + Field.QkWarn : at + Field.QkCd; if (dt > 0 && next - t < Field.QkWarn && next > t) { double a = H((int)(now * 60)) * 6.28, r = 22 * Math.Sqrt(H((int)(now * 60), 1)); Fx?.Smoke(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .7, 0, .5, .1, .24, Fx.Dust, Fx.Dust); Fx?.Shock(.12); }
+                    if (at > was && at > 0) { Fx?.Shock(1); for (int k = 0; k < 90; k++) { double a = k * 2.4, r = 21 * Math.Sqrt((k + .5) / 90); Fx?.Smoke(Math.Cos(a) * r, .05, Math.Sin(a) * r, (H(k) - .5) * 1.5, 1.6 + 1.6 * H(k, 1), (H(k, 2) - .5) * 1.5, .9, .12, .32, Fx.Dust, Fx.Dust, 0, 1.6); } } was = at;
                 });
             }
             if (f.Grave)

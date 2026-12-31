@@ -236,12 +236,24 @@ namespace BattleSim.Core
         /* ---- a terraced hill ---- */
         void Hill(double x, double z, double rb, double rm, double rt, double h1, double h)
         {
-            const int n = 48; var g = Ground; var rows = new (double r, double y, double up, double tone)[] { (rb + .1, .01, .75, .9), (rb - .15, h1 * .18, .72, .94), (rm + .12, h1 * .97, .8, 1.04), (rm - .05, h1 + .02, .9, 1.08), (rt + .1, h * .985, .8, 1.06), (rt - .1, h, 1, 1.1), (rt * .5, h, 1, 1.08) }; int at = g.Count;
-            foreach (var q in rows) for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, w = Math.Sqrt(1 - q.up * q.up), px = x + Math.Cos(a) * q.r, pz = z + Math.Sin(a) * q.r; g.Vertex(px, q.y, pz, Math.Cos(a) * w, q.up, Math.Sin(a) * w, Look.Times(GroundAt(px, pz), q.tone), q.tone < 1 ? .72 : 1, Shape.Turf); }
-            int mid = g.Vertex(x, h, z, 0, 1, 0, Look.Times(GroundAt(x, z), 1.08), 1, Shape.Turf);
+            const int n = 64; var g = Ground; double p = Hash((int)(x * 10), (int)(z * 10)) * 6.283; // never flat rings: every edge wanders a little
+            double Wander(double a, double k) => k * (.55 * Math.Sin(a * 3 + p) + .45 * Math.Sin(a * 5 - p * 2) + .3 * Math.Sin(a * 9 + p * 3));
+            var rows = new (double r, double y, double up, double tone, double way)[] { (rb + .95, .006, 1, 1, .05), (rb + .22, .012, .95, .8, .1), (rb - .1, h1 * .16, .56, .74, .08), (rm + .16, h1 * .88, .58, .86, .08), (rm - .06, h1 + .02, .95, 1.16, .08), (rm - .3, h1 + .05, .9, 1, .08), (rt + .24, h * .9, .6, .84, .08), (rt - .06, h, .98, 1.2, .08), (rt * .6, h, 1, 1.08, 0) }; int at = g.Count, earth = Look.Mix(soil, look.Cliff, .35);
+            foreach (var q in rows) for (int i = 0; i < n; i++)
+            {
+                double a = i * 2 * Math.PI / n, w = Math.Sqrt(1 - q.up * q.up), r = q.r + Wander(a, q.way), px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; if (!f.OnGround(px, pz)) { px = x + Math.Cos(a) * rb; pz = z + Math.Sin(a) * rb; }
+                double bare = q.up > .8 ? 0 : Step(.5, .64, Noise(Math.Cos(a) * 3.1 + p, Math.Sin(a) * 3.1 + q.y)) * .75; int col = Look.Mix(Look.Times(GroundAt(px, pz), q.tone), earth, bare); g.Vertex(px, q.y, pz, Math.Cos(a) * w, q.up, Math.Sin(a) * w, col, q.up < .8 ? .8 : 1, Shape.Turf);
+            }
+            int mid = g.Vertex(x, h, z, 0, 1, 0, Look.Times(GroundAt(x, z), 1.05), 1, Shape.Turf);
             for (int k = 0; k + 1 < rows.Length; k++) for (int i = 0; i < n; i++) { int j = (i + 1) % n, a = at + k * n + i, b = at + k * n + j; g.Tri(a, a + n, b); g.Tri(b, a + n, b + n); }
             for (int i = 0; i < n; i++) g.Tri(mid, at + (rows.Length - 1) * n + (i + 1) % n, at + (rows.Length - 1) * n + i);
+            /* ribs of rock in both steps, grass hanging over their brows */
+            foreach (var (r, many) in new[] { (rb - .34, 17), (rm - .36, 11) }) // sunk so far that they come up to a shin at most
+                for (int i = 0; i < many; i++) { double u = Hash(i + many * 7, (int)(p * 99)), a = (i + .75 * u) * 2 * Math.PI / many, w = .2 + .2 * Hash(i, (int)(p * 77) + many), px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; if (u < .2) continue; Rock(Stand, px, f.HillY(px, pz) - .06 - w * .3, pz, w * 1.2, .3, w, Look.Mix(look.Rock, look.Cliff, u), u > .6); }
+            for (int i = 0; i < 26; i++) { double u = Hash(i, (int)(p * 55)), a = (i + u) * 2 * Math.PI / 26, r = i % 2 == 0 ? rt - .02 : rm + .02; brows.Add((x + Math.Cos(a) * r, z + Math.Sin(a) * r, .6 + .5 * u)); }
         }
+        /// <summary>Where grass hangs over the brow of a hill.</summary>
+        readonly List<(double x, double z, double s)> brows = new List<(double, double, double)>();
 
         /* ---- a bridge of planks on two beams, posts and sagging ropes ---- */
         void Bridge(Area b)
@@ -319,6 +331,7 @@ namespace BattleSim.Core
                 double tall = Rnd(.6, 1.05) + .35 * Step(.5, .7, thick); Grass(x, z, tall, 4 + (int)(Rnd() * 3), i);
                 if (lush) for (int k = (int)(Rnd() * (thick > .52 ? 4.5 : 1.8)); k > 0; k--) { double a = Rnd(0, 6.283), d = Rnd(.28, .85), px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d; if (Plain(px, pz)) Grass(px, pz, tall * Rnd(.45, .85), 3 + (int)(Rnd() * 2), i + k); } // smaller ones about it
             }
+            foreach (var q in brows) Grass(q.x, q.z, q.s, 4, (int)(q.s * 99)); brows.Clear();
             for (int i = 0; i < 34 * area; i++) { var (x, z) = Spot(1.2); if (!Plain(x, z)) continue; double s = Rnd(.09, .2); Rock(Cover, x, f.HillY(x, z) + s * .1, z, s * 1.3, s * .75, s, Look.Mix(look.Rock, 0xffffff, .1), false, true); } // pebbles
             if (flowers.TryGetValue(look.Id, out var fl)) for (int i = 0; i < 46 * area; i++) { var (x, z) = Spot(1.4); if (!Plain(x, z)) continue; for (int k = 0; k < 4; k++) Flower(x + Rnd(-.55, .55), f.HillY(x, z), z + Rnd(-.55, .55), fl[i % fl.Length], look.Leaves[k % L.Length]); }
             if (!bare) Lie(c, area);

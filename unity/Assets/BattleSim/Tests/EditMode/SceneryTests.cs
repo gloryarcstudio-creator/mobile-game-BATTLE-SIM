@@ -35,8 +35,10 @@ namespace BattleSim.Tests
             {
                 var s = Build(f.Id, f.Theme); foreach (var (q, n) in new[] { (s.Ground, "ground"), (s.Stand, "trees"), (s.Clouds, "clouds") }) Sound(q, f.Id + " " + n);
                 int all = s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles; TestContext.WriteLine($"{f.Id}: {all} = ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, standing {s.Stand.Triangles}, far {s.Far.Triangles}"); if (all >= 85000) heavy.Add($"{f.Id} {all}");
+                bool Slope(int i) => f.Hills.Any(h => Math.Sqrt(Math.Pow(s.Stand.Pos[i * 3] - h.x, 2) + Math.Pow(s.Stand.Pos[i * 3 + 2] - h.z, 2)) < h.rb + .45); // stones sunk into a hillside may stay, if they reach no higher than a fighter's shin
+                double shin = 0; for (int i = 0; i < s.Stand.Count; i++) if (Slope(i)) shin = Math.Max(shin, s.Stand.Pos[i * 3 + 1] - f.HillY(s.Stand.Pos[i * 3], s.Stand.Pos[i * 3 + 2])); TestContext.WriteLine($"{f.Id} shin {shin:0.00}"); Assert.That(shin, Is.LessThan(.36), f.Id + ": stones on the slopes");
                 for (int i = 0; i < s.Stand.Count; i++) // nothing tall grows where the fighters are set up, save the field's own ruins
-                    if (f.Ruins.Length == 0 && f.Bridges.Length == 0) foreach (var z in f.Zones) Assert.That(s.Stand.Pos[i * 3] > z.X0 && s.Stand.Pos[i * 3] < z.X1 && s.Stand.Pos[i * 3 + 2] > z.Z0 && s.Stand.Pos[i * 3 + 2] < z.Z1 && s.Stand.Pos[i * 3 + 1] < 1, Is.False, f.Id);
+                    if (f.Ruins.Length == 0 && f.Bridges.Length == 0) foreach (var z in f.Zones) Assert.That(!Slope(i) && s.Stand.Pos[i * 3] > z.X0 && s.Stand.Pos[i * 3] < z.X1 && s.Stand.Pos[i * 3 + 2] > z.Z0 && s.Stand.Pos[i * 3 + 2] < z.Z1 && s.Stand.Pos[i * 3 + 1] < 1, Is.False, f.Id);
             }
             Assert.That(heavy, Is.Empty, "too heavy for a phone");
         }

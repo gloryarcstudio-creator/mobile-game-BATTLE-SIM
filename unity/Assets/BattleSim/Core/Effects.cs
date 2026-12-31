@@ -43,6 +43,8 @@ namespace BattleSim.Core
         /* ---- what there is to throw about ---- */
         /// <summary>One solid round bit on its way: a flame, a drop, a wisp of steam.</summary>
         internal void Bead(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0, int kind = 0) => Put(Form.Ball, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, kind);
+        /// <summary>One soft puff of dust, smoke or spray.</summary>
+        internal void Smoke(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0) => Put(Form.Cloud, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, 0, R(0, 6.283));
         /// <summary>One tongue of fire: a bright round foot and a red tip that points where it flies.</summary>
         internal void Tongue(double x, double y, double z, double vx, double vy, double vz, double life, double s0, double s1, int c0, int c1, double pull = 0, double drag = 0) => Put(Form.Flame, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, pull, drag, 2, R(0, 6.283));
         internal void Spark(double x, double y, double z, double size, int c0, int c1) => Put(Form.Star, x, y, z, 0, 0, 0, .18, size, size * 1.6, c0, c1, kind: 2, turn: R(0, 1));
