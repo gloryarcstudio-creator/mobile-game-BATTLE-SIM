@@ -135,7 +135,7 @@ namespace BattleSim.Core
             if (soft >= 1 && struck <= 0 && atk > 0 && drawn < .5 && rig == "human") soft = 0; // a blow he had no time to draw back for: the arm goes there, it does not jump there
             if (soft < 1) { soft = Math.Min(1, soft + dt / .1); Loosen(Ease(soft)); }
             if (entered < 1) Enter(f, dt);
-            if (ready < 1) { ready = Math.Min(1, ready + dt / (f.Def.Has("fly") ? .7 : .3)); Mix(Ease(ready)); }
+            if (ready < 1) { ready = Math.Min(1, ready + dt / (f.Def.Has("fly") ? .7 : Planted.Contains(k) ? .4 : .3)); Mix(Ease(ready)); }
             Maw(f, dt); Grasp(f, dt); Weather(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
             Look(f, dt, won);
@@ -314,6 +314,7 @@ namespace BattleSim.Core
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
             if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (k == "lender") { Cane(f, dt); Pointed(); } else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
+            if (Shouldered.Contains(k)) Shoulder(f, dt); else if (Low.Contains(k)) Blade(f, dt);
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }

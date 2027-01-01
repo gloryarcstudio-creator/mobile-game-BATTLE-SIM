@@ -1349,6 +1349,26 @@ namespace BattleSim.Tests
             Assert.That(back, Is.InRange(.2, .75)); Assert.That(ahead, Is.InRange(-1.55, -.2));
         }
 
+        /// <summary>Until there is somebody to strike, clubs, axes and hammers lie on the shoulder behind the head, blades hang low, and swordsmen wait with both hands on the hilt; the point is never in the ground. With the first blow the weapon is in the hand.</summary>
+        [Test]
+        public void WeaponsRestUntilThereIsAFoe()
+        {
+            foreach (var id in new[] { "brute", "headsman", "lumber", "troll", "alpha", "smith", "miner", "blackknight", "titan", "colossus", "ginger" })
+            {
+                var m = models[id]; var calm = new FighterMotion(m, id, 3); for (int i = 0; i < 60; i++) calm.Step(null, 1 / 60.0); Assert.That(calm.Shouldering, Is.EqualTo(1), id);
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 12)); b.Add(new Placement("treant", 1, 0, -12)); var f = b.Fighters.First(u => u.Def.Id == id); var go = new FighterMotion(m, id, 3); int far = 0; bool struck = false;
+                for (int i = 0; i < 1500 && !struck && !f.Dead; i++) { b.Tick(); go.Step(f, Battle.Step); if (go.Shouldering > .99) far++; if (f.Attacking > 0 && f.Attacking <= .35) { struck = true; for (int j = 0; j < 4; j++) { b.Tick(); go.Step(f, Battle.Step); } Assert.That(go.Shouldering, Is.LessThan(.1), id + " strikes from the hand"); } }
+                Assert.That(struck, id); if (id != "miner") Assert.That(far, Is.GreaterThan(60), id + " marches with it on the shoulder");
+            }
+            foreach (var id in new[] { "knight", "windup", "brawler", "scale", "prism", "amanita", "nettle", "bolete", "goblin", "duelist", "skeleton", "dancer", "shield", "warden", "sharper", "tinder" })
+            {
+                var m = models[id]; var calm = new FighterMotion(m, id, 3); for (int i = 0; i < 60; i++) { calm.Step(null, 1 / 60.0); if (i > 10) Assert.That(calm.PointHigh, Is.InRange(-.01, .45), id + " at ease"); }
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 12)); b.Add(new Placement("treant", 1, 0, -12)); var f = b.Fighters.First(u => u.Def.Id == id); var go = new FighterMotion(m, id, 3); int low = 0; bool struck = false;
+                for (int i = 0; i < 1500 && !struck && !f.Dead; i++) { b.Tick(); go.Step(f, Battle.Step); if (!double.IsNaN(go.PointHigh)) { low++; Assert.That(go.PointHigh, Is.InRange(-.03, .9), id + " on the march"); } if (f.Attacking > 0 && f.Attacking <= .35) { struck = true; Assert.That(double.IsNaN(go.PointHigh), id + " strikes"); } }
+                Assert.That(struck, id); Assert.That(low, Is.GreaterThan(40), id + " marches with a low blade");
+            }
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
