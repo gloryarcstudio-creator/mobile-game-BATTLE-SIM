@@ -313,7 +313,7 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
-            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
+            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (k == "lender") { Cane(f, dt); Pointed(); } else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }

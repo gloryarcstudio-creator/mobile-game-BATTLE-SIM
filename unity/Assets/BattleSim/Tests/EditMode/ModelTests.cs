@@ -1233,9 +1233,21 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheLendersScalesHangLevelAndSinkWhenHeIsHurt()
+        {
+            var m = models["lender"]; int scales = m.Find("scales"), beam = m.Find("beam"), pan = m.Find("panR"); Assert.That(scales > 0 && beam > 0 && pan > 0); var b = new Battle(data, 5); Fighter me = b.Add(new Placement("lender", 0, 0, -12)), he = b.Add(new Placement("brawler", 1, 0, 14)); me.MaxHp = me.Hp = 9999;
+            var mo = new FighterMotion(m, "lender", 3) { Race = me.Def.Race }; double whole = 0, lowest = 1, worst = 1;
+            for (int i = 0; i < 200; i++)
+            {
+                if (i == 100) { whole = mo.Bones[beam].RZ; me.Hp = me.MaxHp * .45; } b.Tick(); mo.Step(me, Battle.Step); if (i < 20) continue; var at = Places(m, mo); lowest = Math.Min(lowest, at[scales][5] / m.Scale); worst = Math.Min(worst, at[pan][5] / m.Scale);
+            }
+            Assert.That(lowest, Is.GreaterThan(.75), "they hang from his hand whichever way the arm swings"); Assert.That(worst, Is.GreaterThan(.75), "nothing falls out of the pan"); Assert.That(mo.Bones[beam].RZ, Is.LessThan(whole - .1), "the pan with the soul sinks");
+        }
+
+        [Test]
         public void AWizardLeansOnHisStaff()
         {
-            foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper", "enchant" })
+            foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper", "enchant", "lender" /* his cane */ })
             {
                 var m = models[id]; int hand = m.Find("wristR"); var fine = m.Fine; var rest = Places(m, new FighterMotion(m, id, 3), true).Select(Inverse).ToArray(); bool Held(int b) { while (b > hand) b = m.Bones[b].Parent; return b == hand; }
                 var staff = Enumerable.Range(0, fine.Count).Where(i => Held(fine.Bone0[i])).ToArray(); double size = m.Scale;

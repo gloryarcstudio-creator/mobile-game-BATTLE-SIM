@@ -47,5 +47,18 @@ namespace BattleSim.Core
             blows = f == null ? 0 : To(blows, cast > .05 && !joyful ? 1 : 0, dt, cast > .05 ? 16 : 5); double q = Ease(blows); if (q < .01) return; var h = Axes.Of(head); var lips = Place(head) + h.Out(new Vec(0, .17, .27)); double up = .3 + .07 * Sin(idle * 7); var d = h.Out(new Vec(0, Sin(up), Math.Cos(up))); var side = h.X;
             Hand(armL, elbL, lips + d * .16, new Vec(-.9, -.8, .1), q); Hand(armR, elbR, lips + d * .2 + side * .1, new Vec(.9, -.8, .1), q); var w = Axes.Of(armL).Out(Axes.Of(elbL)).Out(Axes.Of(wriL)); Set(conch, w.In(new Axes(side, Vec.Cross(d, side), d)), q);
         }
+
+        double strolls = 1, weighs; Pose scales, beam, panL, panR;
+        /// <summary>The lender goes with his cane: its foot is set down with every other step. Before a foe he takes it up like a sword. His golden scales hang from the other hand; the worse it stands with him, the lower sinks the pan with the soul.</summary>
+        void Cane(Fighter f, double dt)
+        {
+            if (!sought) Shaft(); if (scales == null) { Pose P(string n) { int i = Model.Find(n); return i < 0 ? none : Bones[i]; } scales = P("scales"); beam = P("beam"); panL = P("panL"); panR = P("panR"); }
+            Lag(.3 * Sin(phase) * m, dt); weighs = f == null ? .1 * Sin(idle * 1.3) : To(weighs, .55 * Clamp(1 - f.Hp / f.MaxHp) - .12 + .05 * Sin(idle * 2), dt, 4); Hang(scales, armL, elbL, wriL, slungA, 1); beam.RZ = (float)-weighs; panL.RZ = panR.RZ = (float)weighs;
+            StaffFoot = double.NaN; if (ahead < .5) return; var t = f?.Target; bool near = false; if (t != null && !t.Dead) { double dx = t.X - f.X, dz = t.Z - f.Z; near = Math.Sqrt(dx * dx + dz * dz) - f.R - t.R < f.Def.Range + 1.5; }
+            bool want = f == null || !near && !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && atk <= 0 && special <= 0 && wind < .1 && air < .3; strolls = f == null ? 1 : To(strolls, want ? 1 : 0, dt, want ? 5 : 14); double q = Ease(strolls); if (q < .01) return;
+            double p = Part(phase / (Math.PI * 2) + .1), far = p < .5 ? .36 - 1.44 * p : -.36 + .72 * Ease((p - .5) * 2), lift = p < .5 ? 0 : .12 * Sin((p - .5) * 2 * Math.PI), walk = Math.Min(1, m * 1.1);
+            Vec foot = new Vec(.4, lift * walk, .16 + far * walk), hand = new Vec(.4, .84, .12 + .12 * far * walk), up = (hand - foot).Unit; hand = foot + up * ahead; var b = Axes.Of(body); Hand(armR, elbR, b.In(hand - Place(body)), new Vec(.7, -.7, -.5), q);
+            var fore = Axes.Of(armR).Out(Axes.Of(elbR)); var way = fore.In(b.In(-up)); var turn = Laid(way, fore.In(b.In(new Vec(1, 0, 0))).Across(way)); Set(wriR, turn, q); var off = turn.Out(inHand) * q; wriR.X -= (float)off.X; wriR.Y -= (float)off.Y; wriR.Z -= (float)off.Z; if (q > .99) StaffFoot = foot.Y;
+        }
     }
 }
