@@ -7,7 +7,7 @@ namespace BattleSim.Core
         /* ---- a long shaft in both hands: the spearman, the crystal and the sea guard, the imp with his fork ---- */
 
         static bool Pikes(string k) => k == "spear" || k == "spire" || k == "triton" || k == "imp" || k == "bamboo";
-        bool sought; Vec along, inHand; double ahead, lowered, choke = -1, rise, twoHands, pushed; // the shaft in the wrist's own space: its way, the point of it nearest to the hand, how far the tip is from there; how far it is levelled; how far it is drawn back through the hands
+        bool sought; Vec along, inHand; double behind, broadHead, ahead, lowered, choke = -1, rise, twoHands, pushed; // the shaft in the wrist's own space: its way, the point of it nearest to the hand, how far the tip is from there; how far it is levelled; how far it is drawn back through the hands
         /// <summary>How far before his own feet the tip of the shaft is, and how high, in the model's measure; NaN for those who have none.</summary>
         public double TipAhead { get; private set; } = double.NaN;
         public double TipHigh { get; private set; }
@@ -18,9 +18,18 @@ namespace BattleSim.Core
             sought = true; int w = Model.Find("wristR"), a = Model.Find("armR"); if (w < 0 || a < 0) return;
             var m = Model.Fine; var b = Model.Bones[a]; double c = Math.Cos(b.Rot[0]), s = Sin(b.Rot[0]), hy = b.Pos[1] - .55 * c, hz = b.Pos[2] - .55 * s, hx = b.Pos[0]; Vec tip = default, butt = default;
             Vec At(int i) { double y = m.Pos[i * 3 + 1] - hy, z = m.Pos[i * 3 + 2] - hz; return new Vec(m.Pos[i * 3] - hx, y * c + z * s, -y * s + z * c); }
-            for (int i = 0; i < m.Count; i++) if (m.Bone0[i] == w) { var p = At(i); if (p.Length > tip.Length) tip = p; }
-            double far = 0; for (int i = 0; i < m.Count; i++) if (m.Bone0[i] == w) { var p = At(i); double l = (p - tip).Length; if (l > far) { far = l; butt = p; } }
-            if (far < .5) return; tip = new Vec(0, tip.Y, tip.Z); butt = new Vec(0, butt.Y, butt.Z); along = (tip - butt) * (1 / far); ahead = Vec.Dot(tip, along); inHand = tip - along * ahead;
+            bool own = false; for (int i = 0; i < m.Count && !own; i++) own = m.Bone0[i] == w; // else what he holds hangs on a bone of its own there
+            bool Held(int n) { if (own) return n == w; while (n > w) n = Model.Bones[n].Parent; return n == w; }
+            for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { var p = At(i); if (p.Length > tip.Length) tip = p; }
+            double far = 0; for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { var p = At(i); double l = (p - tip).Length; if (l > far) { far = l; butt = p; } }
+            if (far < .5) return; if (own) { tip = new Vec(0, tip.Y, tip.Z); butt = new Vec(0, butt.Y, butt.Z); }
+            else
+            {   // a staff with a wide head: through the middle of its foot and the middle of its head
+                Vec low = default, high = default; int n0 = 0, n1 = 0; for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { var p = At(i); double l = (p - butt).Length; if (l < .09) { low += p; n0++; } else if (l > far * .8) { high += p; n1++; } }
+                butt = low * (1.0 / n0); tip = butt + (high * (1.0 / n1) - butt).Unit * far;
+            }
+            along = (tip - butt) * (1 / (tip - butt).Length); ahead = Vec.Dot(tip, along); behind = -9; for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) behind = Math.Max(behind, -Vec.Dot(At(i), along));
+            for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { var v = At(i) - butt; double l = Vec.Dot(v, along); if (l > far * .6) broadHead = Math.Max(broadHead, (v - along * l).Length); } inHand = tip - along * ahead;
         }
 
         /// <summary>How he stands with it: the left shoulder and foot before, the body into the thrust.</summary>
@@ -50,8 +59,8 @@ namespace BattleSim.Core
             while (lead >= .2 && (right + d * lead - Place(armL)).Length > .548) lead -= .06;
             var e = Hand(armR, elbR, right, new Vec(.55, -1, -.5), q); Hand(armL, elbL, right + d * lead, new Vec(-.6, -1, .1), q);
             // the shaft in the forearm's space
-            Vec way = e.In(d), flat = e.In(b.In(new Vec(1, 0, 0))).Across(way), own = new Vec(1, 0, 0).Across(along);
-            var turn = new Axes(way, flat, Vec.Cross(way, flat)).Out(new Axes(new Vec(along.X, own.X, Vec.Cross(along, own).X), new Vec(along.Y, own.Y, Vec.Cross(along, own).Y), new Vec(along.Z, own.Z, Vec.Cross(along, own).Z)));
+            Vec way = e.In(d), flat = e.In(b.In(new Vec(1, 0, 0))).Across(way);
+            var turn = Laid(way, flat);
             Set(wriR, turn, q); var off = turn.Out(inHand + along * choke) * q; wriR.X -= (float)off.X; wriR.Y -= (float)off.Y; wriR.Z -= (float)off.Z;
         }
     }

@@ -1168,6 +1168,21 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void AWizardLeansOnHisStaff()
+        {
+            foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper" })
+            {
+                var m = models[id]; int hand = m.Find("wristR"); var fine = m.Fine; var rest = Places(m, new FighterMotion(m, id, 3), true).Select(Inverse).ToArray(); bool Held(int b) { while (b > hand) b = m.Bones[b].Parent; return b == hand; }
+                var staff = Enumerable.Range(0, fine.Count).Where(i => Held(fine.Bone0[i])).ToArray(); double size = m.Scale;
+                double Low(FighterMotion mo) { var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); double low = 9; foreach (int i in staff) { var q = at[fine.Bone0[i]]; low = Math.Min(low, q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]); } return low / size; }
+                var calm = new FighterMotion(m, id, 3) { Race = data.Unit(id).Race }; for (int i = 0; i < 45; i++) { calm.Step(null, 1 / 30.0); if (i % 10 == 0 /* later he may do something with it */) Assert.That(Low(calm), Is.InRange(-.05, .05), id + ": his staff stands on the ground"); }
+                var b = new Battle(data, 5); var me = b.Add(new Placement(id, 0, 0, -13)); b.Add(new Placement("brawler", 1, 0, 14)); var go = new FighterMotion(m, id, 3) { Race = me.Def.Race }; double lo = 9, hi = -9; int seen = 0;
+                for (int i = 0; i < 100; i++) { b.Tick(); go.Step(me, Battle.Step); if (i < 30 || double.IsNaN(go.StaffFoot)) continue; double l = Low(go); lo = Math.Min(lo, l); hi = Math.Max(hi, l); seen++; }
+                if (seen > 50 && id != "gatekeeper" /* she opens her gate at once */) { Assert.That(lo, Is.InRange(-.06, .05), id + ": set down at a walk"); if (me.Z > -11.5) Assert.That(hi, Is.InRange(.07, .3), id + ": lifted at a walk"); }
+            }
+        }
+
+        [Test]
         public void FeetStandOnTheGround()
         {
             var bad = new List<string>();
