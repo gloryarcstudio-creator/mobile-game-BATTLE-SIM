@@ -7,7 +7,7 @@ namespace BattleSim.Core
     {
         /* ---- a wizard's staff: he leans on it, and walks with it ---- */
 
-        static readonly HashSet<string> Staffs = new HashSet<string> { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper" };
+        static readonly HashSet<string> Staffs = new HashSet<string> { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper", "enchant" };
         double leaning;
         /// <summary>How high the foot of his staff is over the ground, in the model's measure; NaN while he does something else with it.</summary>
         public double StaffFoot { get; private set; } = double.NaN;

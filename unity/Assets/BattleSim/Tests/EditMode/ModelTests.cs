@@ -1204,9 +1204,24 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheHarpistPlaysWithBothHandsAndHerHarpFallsWithHer()
+        {
+            var m = models["harpist"]; Assert.That(m.Find("harp"), Is.GreaterThan(0)); int lost = 0; double widest = 0;
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var b = new Battle(data, 5); Fighter me = b.Add(new Placement("harpist", 0, 0, 0)), he = b.Add(new Placement("brute", 1, 0, 5)); b.Add(new Placement("archer", 0, 12, -14)); me.Hp = me.MaxHp = 9999; he.Hp = he.MaxHp = 9999; var mo = new FighterMotion(m, "harpist", seed) { Race = me.Def.Race }; int plays = 0;
+                for (int i = 0; i < 120; i++) { b.Tick(); mo.Step(me, Battle.Step); if (double.IsNaN(mo.HandOnStrings)) continue; plays++; widest = Math.Max(widest, mo.HandOnStrings); }
+                Assert.That(plays, Is.GreaterThan(40), "she plays"); me.Hp = me.MaxHp = 1; int dead = 0;
+                for (int i = 0; i < 1800 && dead < 120; i++) { b.Tick(); mo.Step(me, Battle.Step); if (!me.Dead) continue; dead++; if (mo.DroppedLeft) Assert.That(mo.DropLowLeft, Is.GreaterThan(0), "in the ground"); }
+                if (mo.DroppedLeft) { lost++; Assert.That(mo.DropLowLeft, Is.LessThan(.2), "it lies"); }
+            }
+            Assert.That(widest, Is.LessThan(.25), "her hands are at the strings"); Assert.That(lost, Is.GreaterThan(3));
+        }
+
+        [Test]
         public void AWizardLeansOnHisStaff()
         {
-            foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper" })
+            foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper", "enchant" })
             {
                 var m = models[id]; int hand = m.Find("wristR"); var fine = m.Fine; var rest = Places(m, new FighterMotion(m, id, 3), true).Select(Inverse).ToArray(); bool Held(int b) { while (b > hand) b = m.Bones[b].Parent; return b == hand; }
                 var staff = Enumerable.Range(0, fine.Count).Where(i => Held(fine.Bone0[i])).ToArray(); double size = m.Scale;

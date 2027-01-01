@@ -35,7 +35,7 @@ namespace BattleSim.Core
         readonly string rig;
         readonly Random rnd;
         readonly Pose none = new Pose();
-        readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow, cord, nock;
+        readonly Pose root, body, head, legL, legR, kneeL, kneeR, armL, armR, elbL, elbR, wriL, wriR, hook, maul, bow, cord, nock, harp;
         readonly Pose[] leg = new Pose[4], shin = new Pose[4], seg = new Pose[6], stepL = new Pose[6], stepR = new Pose[6], tip = new Pose[8], wheel = new Pose[4], tl = new Pose[3], vane = new Pose[2];
         readonly Pose skirt, coil0, coil1, winch, claw, limbL, limbR, face, glass, seat, reachL, reachR, foreL, foreR, cape, eyes, headP, wingL, wingR, arm, stone, flag, tail, rider, lance;
         readonly bool beastly;
@@ -56,7 +56,7 @@ namespace BattleSim.Core
             for (int i = 0; i < Bones.Length; i++) Bones[i] = new Pose();
             Pose P(string n) { int i = model.Find(n); return i < 0 ? none : Bones[i]; }
             root = P("root"); body = P("body"); head = P("headB"); eyes = P("eyes"); blinkIn = 1 + rnd.NextDouble() * 4; legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
-            armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock");
+            armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock"); harp = P("harp");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) { seg[i] = P("seg" + i); stepL[i] = P("stepL" + i); stepR[i] = P("stepR" + i); } for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
             skirt = P("skirt"); glass = P("glass"); coil0 = P("coil0"); coil1 = P("coil1"); headP = P("headP"); wingL = P("wingL"); wingR = P("wingR"); arm = P("arm"); stone = P("stone"); flag = P("flag"); tail = P("tail"); rider = P("rider"); lance = P("lance"); cape = P("cape"); winch = P("winch"); claw = P("claw"); limbL = P("limbL"); limbR = P("limbR"); face = P("face"); seat = P("seat"); reachL = P("reachL"); reachR = P("reachR"); foreL = P("foreL"); foreR = P("foreR"); for (int i = 0; i < 3; i++) tl[i] = P("tl" + i); if (tl[0] != none) { float[] a = Model.Bones[model.Find("tl1")].Pos, b = Model.Bones[model.Find("tl2")].Pos; droop = -Math.PI / 2 - Math.Atan2(a[1] + b[1], -a[2] - b[2]); } for (int i = 0; i < 4; i++) wheel[i] = P("wheel" + i); vane[0] = P("vaneL"); vane[1] = P("vaneR");
@@ -125,7 +125,7 @@ namespace BattleSim.Core
             if (dead && bitten > 0) Loose(f, 0, dt);
             if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); return; }
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
-            if (!dead && lostR != null) lostR.T = lostL.T = -1;
+            if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;
@@ -428,7 +428,7 @@ namespace BattleSim.Core
                     if (f != null && f.SpinT > 0) { body.RY = (float)((turnA += dt * 15) % (Math.PI * 2)); Arm(armL, elbL, -.15, 0); Arm(armR, elbR, -.15, 0); armR.RZ = 1.4f; armL.RZ = -1.4f; } else { turnA = 0; Arm(armR, elbR, -.4 + sw * .4, .3); Arm(armL, elbL, -.4 - sw * .4, .3); armR.RZ = .15f; armL.RZ = -.15f; } break;
                 case "ghost": body.Y += (float)(.35 + Sin(idle * 1.6) * .09); body.RX = (float)(.1 + .2 * m); Arm(armL, elbL, -1.15 + Sin(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Arm(armR, elbR, -1.1 + Math.Cos(idle * 1.8) * .12 - .8 * z, .25 * (1 - z)); Drag(dt, z); break;
                 case "genie": body.Y += (float)(.3 + Sin(idle * 1.5) * .08); body.RX = (float)(.05 + .17 * m); maul.RY = (float)(idle * .9); Strike(dt, sw); break;
-                case "harpist": { double l = f != null && f.LulT > 0 ? 1 : 0; armL.RX = -.5f; elbL.RX = 0; Arm(armR, elbR, -.6 - .4 * l + Sin(idle * 13) * .2 * l - 1.4 * Math.Max(z, sp), 0); head.RZ = (float)(Sin(idle * 1.4) * .08); break; }
+                case "harpist": Harp(f, dt, z); break;
                 case "boa": { double h = f != null && f.BcV != null ? 1 : 0, q = .5 + .5 * Sin(idle * 9); if (h > 0) { Arm(armL, elbL, -1.3 - .2 * q, .5); Arm(armR, elbR, -1.3 - .2 * q, .5); armR.RZ = -.25f; armL.RZ = .25f; } else Strike(dt, sw); 
                     { double wave = phase * .8; body.RX += (float)(.12 * m); body.RY += (float)(.2 * m * Sin(wave)); body.RZ += (float)(Sin(idle * 2) * .05 * (1 - m) + .11 * m * Sin(wave + .9)); body.X += (float)(.1 * m * Sin(wave)); // he creeps: the turns wind this way and that under him, wide and narrow, the trunk swings from side to side
                       double open = .1 * m * (.5 + .5 * Sin(wave * 2)); coil0.RY = (float)(-body.RY - .42 * m * Sin(wave - .7) + (1 - m) * .05 * Sin(idle * 1.1)); coil1.RY = (float)(-.5 * m * Sin(wave - 1.6) + (1 - m) * .06 * Sin(idle * 1.1 - .8)); coil0.RX = -body.RX; coil0.RZ = -body.RZ; coil0.Size(1 + open, 1, 1 + open + .12 * m); coil1.Size(1 + .08 * m * Sin(wave * 2 - 1), 1, 1 + .08 * m * Sin(wave * 2 - 1)); break; } }

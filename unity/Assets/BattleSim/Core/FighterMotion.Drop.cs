@@ -13,10 +13,10 @@ namespace BattleSim.Core
             public Vec Mid, Along, Thin; public double Half, Rest; // in the wrist's own space: its middle, its length, the way it is thinnest; half its length; how high its middle is when it lies
             public double T = -1, Long, Pitch, PitchTo, Yaw, YawTo, Roll, RollTo; public Vec At, By; // since when; how long it flies; how it lies in the air and at last; from where, how fast
         }
-        Loss lostR, lostL;
+        Loss lostR, lostL, lostH;
         /// <summary>His weapon has left his hand; his shield, or his bow.</summary>
         public bool Dropped => lostR != null && lostR.T >= 0;
-        public bool DroppedLeft => lostL != null && lostL.T >= 0;
+        public bool DroppedLeft => lostL != null && (lostL.T >= 0 || lostH.T >= 0);
         /// <summary>How high the lower end of it is over the ground, in the model's measure.</summary>
         public double DropLow { get; private set; }
         public double DropLowLeft { get; private set; }
@@ -37,8 +37,15 @@ namespace BattleSim.Core
         Loss LeftHand()
         {
             var g = new Loss { Side = -1, Wrist = wriL, Arm = armL, Elbow = elbL, None = true }; int w = Model.Find("wristL"), a = Model.Find("armL"); if (w < 0 || a < 0 || wriL == none || !(bow != none || k == "shield" || k == "warden" || k == "skeleton" || k == "dancer" || k == "snaketooth")) return g;
-            var m = Model.Fine; var b = Model.Bones[a]; var turn = Axes.Of(new Pose { RX = b.Rot[0], RY = b.Rot[1], RZ = b.Rot[2] }); var wrist = new Vec(b.Pos[0], b.Pos[1], b.Pos[2]) + turn.Y * -.55;
-            bool Held(int n) { while (n > w) n = Model.Bones[n].Parent; return n == w; }
+            var b = Model.Bones[a]; var turn = Axes.Of(new Pose { RX = b.Rot[0], RY = b.Rot[1], RZ = b.Rot[2] }); var wrist = new Vec(b.Pos[0], b.Pos[1], b.Pos[2]) + turn.Y * -.55; return Measure(g, w, turn, wrist);
+        }
+
+        /// <summary>The harp before her, on a bone of its own.</summary>
+        Loss Harp() { var g = new Loss { Side = 0, Wrist = harp, None = true }; int w = Model.Find("harp"); return w < 0 ? g : Measure(g, w, new Axes(new Vec(1, 0, 0), new Vec(0, 1, 0), new Vec(0, 0, 1)), new Vec(harp.X, harp.Y, harp.Z)); }
+
+        Loss Measure(Loss g, int w, Axes turn, Vec wrist)
+        {
+            var m = Model.Fine; bool Held(int n) { while (n > w) n = Model.Bones[n].Parent; return n == w; }
             Vec At(int i) => turn.In(new Vec(m.Pos[i * 3], m.Pos[i * 3 + 1], m.Pos[i * 3 + 2]) - wrist);
             Vec mid = default, tip = default; int many = 0; for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { mid += At(i); many++; } if (many == 0) return g; mid *= 1.0 / many;
             double far = 0; for (int i = 0; i < m.Count; i++) if (Held(m.Bone0[i])) { var p = At(i) - mid; if (p.Length > far) { far = p.Length; tip = p; } } if (far < .15) return g;
@@ -53,22 +60,22 @@ namespace BattleSim.Core
 
         void Drop(Fighter f, double dt)
         {
-            if (rig != "human") return; if (lostR == null) { lostR = RightHand(); lostL = LeftHand(); }
+            if (rig != "human") return; if (lostR == null) { lostR = RightHand(); lostL = LeftHand(); lostH = Harp(); }
             if (bow != none) nock.Off = true; // no arrow on the string any more
-            if (!lostR.None) { double low = DropLow; Drop(f, dt, lostR, ref low); DropLow = low; } if (!lostL.None) { double low = DropLowLeft; Drop(f, dt, lostL, ref low); DropLowLeft = low; }
+            if (!lostR.None) { double low = DropLow; Drop(f, dt, lostR, ref low); DropLow = low; } if (!lostL.None) { double low = DropLowLeft; Drop(f, dt, lostL, ref low); DropLowLeft = low; } if (!lostH.None) { double low = DropLowLeft; Drop(f, dt, lostH, ref low); DropLowLeft = low; }
         }
 
         /// <summary>It tumbles once in the air, strikes the ground, jumps a little and lies flat beside him.</summary>
         void Drop(Fighter f, double dt, Loss g, ref double low)
         {
             if (g.T < -1.5) return; const double G = 9.8;
-            var r = Axes.Of(root); var b = r.Out(Axes.Of(body)); var u = b.Out(Axes.Of(g.Arm)); var fore = u.Out(Axes.Of(g.Elbow)); var elbow = Place(root) + r.Out(Place(body)) + b.Out(Place(g.Arm)) + u.Y * -.27; double size = Math.Max(.2, Model.Scale), over = f.Y / size; // he himself may be in the air
+            var r = Axes.Of(root); var b = r.Out(Axes.Of(body)); var fore = b; var elbow = Place(root) + r.Out(Place(body)); if (g.Arm != null) { var u = b.Out(Axes.Of(g.Arm)); fore = u.Out(Axes.Of(g.Elbow)); elbow += b.Out(Place(g.Arm)) + u.Y * -.27; } double size = Math.Max(.2, Model.Scale), over = f.Y / size; // he himself may be in the air
             if (g.T < 0)
             {
                 double h = Sin(born * 78.233 + k.Length * 3.7 + k[0] + (g.Side < 0 ? 5.1 : 0)) * 43758.5453, h2; h -= Math.Floor(h); h2 = h * 97 - Math.Floor(h * 97);
                 if (h < .25 || f.InPit || f.Inside != null || f.WaterHere > 0 || f.MireHere > 0 || f.LavaHere || f.Def.Has("fly")) { g.T = -2; return; }
                 var w = fore.Out(Axes.Of(g.Wrist)); g.At = elbow + fore.Out(Place(g.Wrist)) + w.Out(g.Mid) + new Vec(0, over, 0); Vec d = w.Out(g.Along), o = w.Out(g.Thin);
-                g.By = new Vec((.7 + .9 * h2) * g.Side, 1.6 + 1.5 * h, fallBack < 0 ? .5 * h2 : -.5 * h2); g.Long = (g.By.Y + Math.Sqrt(g.By.Y * g.By.Y + 2 * G * Math.Max(0, g.At.Y - g.Rest))) / G;
+                g.By = new Vec((.7 + .9 * h2) * (g.Side != 0 ? g.Side : h2 < .5 ? -1 : 1), 1.6 + 1.5 * h, fallBack < 0 ? .5 * h2 : -.5 * h2); g.Long = (g.By.Y + Math.Sqrt(g.By.Y * g.By.Y + 2 * G * Math.Max(0, g.At.Y - g.Rest))) / G;
                 double lx = (g.At.X + g.By.X * g.Long) * size, lz = (g.At.Z + g.By.Z * g.Long) * size, s = Sin(f.Face), c = Math.Cos(f.Face); if (!Battle.Map.OnGround(f.X + lx * c + lz * s, f.Z - lx * s + lz * c)) { g.T = -2; return; } // not over the edge
                 g.Pitch = Math.Asin(Clamp(d.Y, -1, 1)); g.Yaw = Math.Atan2(d.X, d.Z); g.PitchTo = g.Pitch > 0 ? Math.PI : -Math.PI; if (h2 < .35) g.PitchTo = 0; g.YawTo = g.Yaw + (h - .5) * 1.6;
                 Vec side = new Vec(Math.Cos(g.Yaw), 0, -Sin(g.Yaw)), up = Vec.Cross(d, side); g.Roll = Math.Atan2(Vec.Dot(o, up), Vec.Dot(o, side)); g.RollTo = g.Roll >= 0 ? Math.PI / 2 : -Math.PI / 2; g.T = 0;
