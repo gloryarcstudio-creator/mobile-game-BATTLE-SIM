@@ -114,6 +114,12 @@ static class Preview
         }
         if (a[1] == "stages") { File.WriteAllText(a[0], Stages(data, Of, a[2].Split(','))); return; }
         var fields = Field.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/maps.json")));
+        if (a[1] == "kit") // <out> kit piece,piece,... cols : pieces of fixtures.bytes side by side, each blown up to about a metre
+        {
+            var all = Pieces("fixtures").All; var ids = a[2].Split(','); int cols = int.Parse(a[3]); Shape stand = new Shape(), ground = new Shape(), none = new Shape(); foreach (var (x, z) in new[] { (-30, 30.0), (30, 30.0), (30, -30.0), (-30, -30.0) }) ground.Vertex(x, 0, z, 0, 1, 0, 0x8fbf5a); ground.Tri(0, 1, 2); ground.Tri(0, 2, 3);
+            for (int i = 0; i < ids.Length; i++) { var m = all[ids[i]]; double far = 0, low = 0; for (int v = 0; v < m.Pos.Length; v++) far = Math.Max(far, Math.Abs(m.Pos[v])); for (int v = 1; v < m.Pos.Length; v += 3) low = Math.Min(low, m.Pos[v]); double k = .8 / far; Console.WriteLine($"{ids[i]} {m.Index.Length / 3}"); stand.Put(m, (i % cols - (cols - 1) / 2.0) * 1.9, -low * k + .1, -(i / cols) * 2.1, .7, 0, 0, k, k, k); }
+            var look = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json")))["meadow"]; File.WriteAllText(a[0], $"{{\"look\":{{\"skyTop\":{look.SkyTop},\"skyBot\":{look.SkyBot},\"water\":{look.Water},\"sea\":{look.Sea},\"grass\":{look.Grass}}},\"isles\":[],\"ground\":{Packed(ground)},\"cover\":{Packed(none)},\"stand\":{Packed(stand)}}}"); return;
+        }
         if (a[1] == "props") // <out> props look,look,... : what stands about in each look, a row each, on bare ground
         {
             var ids = a[2].Split(','); var looks = Look.ReadAll(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/themes.json"))); Shape stand = new Shape(), ground = new Shape(), none = new Shape();
