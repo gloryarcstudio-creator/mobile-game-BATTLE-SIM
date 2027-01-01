@@ -449,6 +449,33 @@ namespace BattleSim.Tests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>In a press nobody holds his weapon through the back of a friend: he lifts it, smoothly, and lowers it again when there is room.</summary>
+        [Test]
+        public void NoWeaponGoesThroughAFriend()
+        {
+            var bad = new List<string>();
+            foreach (string id in new[] { "brawler", "headsman", "skeleton", "triton", "duelist", "spear" })
+            {
+                var m = models[id]; int w = m.Find("wristR"); var back = Inverse(Places(m, new FighterMotion(m, id, 3), true)[w]); var fine = m.Fine; double far = 0, tx = 0, ty = 0, tz = 0;
+                for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == w) { double x = fine.Pos[i * 3], y = fine.Pos[i * 3 + 1], z = fine.Pos[i * 3 + 2], a = back[0] * x + back[1] * y + back[2] * z + back[3], b0 = back[4] * x + back[5] * y + back[6] * z + back[7], c0 = back[8] * x + back[9] * y + back[10] * z + back[11], l = a * a + b0 * b0 + c0 * c0; if (l > far) { far = l; tx = a; ty = b0; tz = c0; } }
+                var b = new Battle(data, 5); for (int i = 0; i < 8; i++) b.Add(new Placement(id, 0, i % 4 * 1.1 - 1.6, 3 + i / 4 * 1.1)); for (int i = 0; i < 8; i++) b.Add(new Placement("brute", 1, i % 4 * 1.2 - 1.8, -3 - i / 4 * 1.2)); b.Tick();
+                var own = b.Fighters.Where(u => u.Team == 0).ToList(); var mo = own.Select((u, i) => new FighterMotion(m, id, i + 3) { Race = u.Def.Race }).ToList(); double size = Math.Max(.2, m.Scale), leap = 0; int seen = 0, through = 0, lifted = 0; var was = new double[own.Count];
+                for (int k = 0; k < 60 * 10 && !b.Over; k++)
+                {
+                    b.Tick();
+                    for (int n = 0; n < own.Count; n++)
+                    {
+                        var f = own[n]; if (f.Dead) continue; mo[n].Step(f, Battle.Step); leap = Math.Max(leap, Math.Abs(mo[n].Spared - was[n])); was[n] = mo[n].Spared; if (mo[n].Swung > 0 && mo[n].Swung < .999) continue; seen++; if (mo[n].Spared > .1) lifted++;
+                        var at = Places(m, mo[n])[w]; double c = Math.Cos(f.Face), s = Math.Sin(f.Face); bool hit = false;
+                        for (double u = .35; u <= 1 && !hit; u += .13) { double x = (at[0] * tx + at[1] * ty + at[2] * tz) * u + at[3], y = ((at[4] * tx + at[5] * ty + at[6] * tz) * u + at[7]) * size, z = (at[8] * tx + at[9] * ty + at[10] * tz) * u + at[11], px = f.X + (x * c + z * s) * size, pz = f.Z + (z * c - x * s) * size; if (y > .55 * size && y < 1.75 * size) hit = own.Any(o => o != f && !o.Dead && (o.X - px) * (o.X - px) + (o.Z - pz) * (o.Z - pz) < .036 * size * size); }
+                        if (hit) through++;
+                    }
+                }
+                Console.WriteLine($"## {id}: {seen} looks, through a friend {through / (double)seen:P1}, lifted {lifted / (double)seen:P0}, leap {leap:0.00}"); if (through > seen * .045) bad.Add($"{id}: through a friend {through / (double)seen:P1}"); if (lifted == 0) bad.Add(id + ": never lifts it"); if (leap > .125) bad.Add($"{id}: leap {leap:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         [Test]
         public void BeastsStrikeInMoreWaysThanOne()
         {

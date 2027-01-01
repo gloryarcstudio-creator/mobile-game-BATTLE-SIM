@@ -55,7 +55,9 @@ namespace BattleSim.Core
             { double side = (.1 * (1 - m) + .58 * lowered * (1 - .35 * m)) * q; body.RY += (float)side; head.RY -= (float)(side * .9); } // side on to the foe, the left shoulder ahead: so the left hand gets to the shaft
             var b = Axes.Of(body); var right = b.In(new Vec(hx, hy, hz) - Place(body)); { double x = right.X / (waist + .05), y = right.Z / (bulk + .05), e2 = Math.Sqrt(x * x + y * y); if (e2 < 1) { right = new Vec(right.X / (e2 + 1e-6), right.Y, right.Z / (e2 + 1e-6)); var o = b.Out(right) + Place(body); hx = o.X; hz = o.Z; } } // beside the trunk, not in it
             double reach = room - hz + .16 * z, slide = Clamp(ahead - reach, ahead * .26, ahead - .5); if (choke < 0 || f == null) choke = slide; else choke = To(choke, slide, dt, slide > choke ? 30 : 9);
-            double close = Clamp((choke - ahead * .5) / (ahead * .3)), el = .98 * (1 - lowered) + (rise + .3 * close) * lowered + beat, ce = Math.Cos(el), se = Sin(el), inward = -.5 * (1 - lowered) - .04;
+            double close = Clamp((choke - ahead * .5) / (ahead * .3)), el = .98 * (1 - lowered) + (rise + .3 * close) * lowered + beat, inward = -.5 * (1 - lowered) - .04;
+            if (mateCount > 0 && atk <= .4 && special <= 0) { double up = 0; while (up < 1 && !Free(f, right, b.In(new Vec(inward, Sin(el + 1.1 * up), Math.Cos(el + 1.1 * up)).Unit), b, ahead - choke, .05)) up += .2; spareTo = Math.Min(1, up); } // over the shoulders of those before him
+            el = Math.Min(1.45, el + 1.1 * Ease(spared)); double ce = Math.Cos(el), se = Sin(el);
             TipAhead = hz + (ahead - choke) * ce; TipHigh = hy + (ahead - choke) * se; if (q < .01) return;
             var d = b.In(new Vec(inward, se, ce).Unit); double lead = Clamp(ahead - choke - .2, .16, .46);
             while (lead >= .2 && (right + d * lead - Place(armL)).Length > .548) lead -= .06;

@@ -25,7 +25,7 @@ namespace BattleSim.Core
                 var v = to + d * lead - shoulder; double l = v.Length, over = l - .56; if (over <= 0) break; v *= (over + .01) * .6 / l * q; to -= new Vec(v.X, v.Y, v.Z * .6);
             }
             if (chest < 0) Girth(); { var two = to + d * lead; double Out(Vec h) => (bulk + .06 - h.Z) * Clamp((armR.Y + .1 - h.Y) / .2) * Clamp((h.Y - .45) / .15); double o = Math.Max(0, Math.Max(Out(to), Out(two))); o = Math.Max(o, Math.Min(o + .1, Out(to - d * Math.Max(0, behind)) - .03)) * q; to += new Vec(0, 0, o); } // before the trunk, not in it
-            { var aside = Clear(to, d); all = Veer(all, d, aside); d = aside; }
+            { var aside = Lift(f, to, Clear(to, d)); heftedNow = true; all = Veer(all, d, aside); d = aside; }
             var e = Hand(armR, elbR, to, pole, 1); Set(wriR, e.In(all), 1);
             var other = to + d * lead; Hand(armL, elbL, other, new Vec(-.7, -1, -.1), q); clutch = Math.Max(clutch, q); if (q > .99) { var a = Axes.Of(armL); HandOff = (Place(armL) + a.Y * -.27 + a.Out(Axes.Of(elbL)).Y * -.28 - other).Length; }
         }

@@ -49,10 +49,10 @@ namespace BattleSim.Core
             Hand(upper, lower, hand, pole, share); if (right) Set(wriR, Axes.Of(upper).Out(Axes.Of(lower)).In(held), 1);
         }
 
-        void Clear()
+        void Clear(Fighter f)
         {
             if (wriR == none) return; if (!sought) Shaft(); if (ahead < .45) return;
-            var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR)); var all = fore.Out(Axes.Of(wriR)); var grip = Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR)); var d = all.Out(along).Unit; var to = Clear(grip, d);
+            var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR)); var all = fore.Out(Axes.Of(wriR)); var grip = Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR)); var d = all.Out(along).Unit; var to = Clear(grip, d); if (!heftedNow) to = Lift(f, grip, to);
             if (Vec.Dot(d, to) > .99999) return; Set(wriR, fore.In(Veer(all, d, to)), 1);
         }
     }

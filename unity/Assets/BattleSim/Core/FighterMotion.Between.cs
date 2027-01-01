@@ -30,7 +30,7 @@ namespace BattleSim.Core
             bool able = Fit(f) && !joyful && !dead && atk <= 0 && special <= 0 && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && !f.Hold;
             if (choreKind == 100) { Onlook(f, able, dt); return; }
             bool line = choreKind == (int)Chore.Haul && f.HookOut; chore = Clamp(chore + (able && v < .5 && (cdTop > 1.5 || line) ? dt : -dt) * 2.8);
-            double gone = cdTop - f.Cd, left = f.Cd, e = Ease(chore) * (line ? Ease(gone / .25) : Ease((gone - .25) / .3) * Ease((left - .32) / .33)), u = Clamp((gone - .25) / Math.Max(.4, cdTop - .57)); if (e < .002) return;
+            double late = choreKind == (int)Chore.Gum || choreKind == (int)Chore.Puff || choreKind == (int)Chore.Falconry ? .7 * Math.Abs(Math.Sin(born * 7.7)) * Clamp(cdTop - 1.9) : 0, gone = cdTop - f.Cd - late, left = f.Cd, e = Ease(chore) * (line ? Ease(gone / .25) : Ease((gone - .25) / .3) * Ease((left - .32) / .33)), u = Clamp((gone - .25) / Math.Max(.4, cdTop - late - .57)); if (e < .002) return;
             Readying = e; Keep(); Turns(0); Prepare((Chore)choreKind, gone, u, line); Turns(4); Mix(e); Blend(armL, 0, e); Blend(elbL, 1, e); if (choreKind != (int)Chore.Axe && choreKind != (int)Chore.Net) { Blend(armR, 2, e); Blend(elbR, 3, e); } /* over the shoulder it is the long way */ Plant();
         }
 

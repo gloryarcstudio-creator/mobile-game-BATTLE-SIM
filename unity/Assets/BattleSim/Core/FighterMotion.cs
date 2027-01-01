@@ -313,9 +313,9 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
-            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (k == "lender") { Cane(f, dt); Pointed(); } else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
+            Mates(f, dt); if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (k == "lender") { Cane(f, dt); Pointed(); } else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
             if (Shouldered.Contains(k)) Shoulder(f, dt); else if (Low.Contains(k)) Blade(f, dt);
-            if (!dead && !Prowls.ContainsKey(k)) { ribs = To(ribs, f == null || Fit(f) ? 1 : 0, dt, 9); Ribs(armR, elbR, 1); if (bow == none) Ribs(armL, elbL, -1); if (!Pikes(k)) Clear(); }
+            if (!dead && !Prowls.ContainsKey(k)) { ribs = To(ribs, f == null || Fit(f) ? 1 : 0, dt, 9); Ribs(armR, elbR, 1); if (bow == none) Ribs(armL, elbL, -1); if (!Pikes(k)) Clear(f); }
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (f == null) Bearing(dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; bow.RZ += (float)(.45 * aim); /* held aslant, clear of his face */ Bowstring(f, dt); }
