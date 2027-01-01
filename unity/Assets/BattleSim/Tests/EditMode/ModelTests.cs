@@ -1168,6 +1168,26 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void ShieldsAndBowsFlyOutOfTheHandsOfTheFallen()
+        {
+            int lost = 0, kept = 0;
+            foreach (string id in new[] { "shield", "warden", "skeleton", "dancer", "snaketooth", "archer", "ranger", "hawkeye" })
+                for (int seed = 0; seed < 6; seed++)
+                {
+                    var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -1)), he = b.Add(new Placement("brute", 1, 0, 1)); b.Add(new Placement("archer", 0, 12, -14)); me.Hp = 1; he.Hp = he.MaxHp = 9999;
+                    var mo = new FighterMotion(models[id], id, seed) { Race = me.Def.Race }; double was = double.NaN; int dead = 0;
+                    for (int i = 0; i < 900 && dead < 150; i++)
+                    {
+                        b.Tick(); mo.Step(me, Battle.Step); if (!me.Dead) { Assert.That(mo.DroppedLeft, Is.False, id + " lives and holds it"); continue; }
+                        dead++; if (!mo.DroppedLeft) continue; Assert.That(mo.DropLowLeft, Is.GreaterThan(0), id + ": in the ground"); if (!double.IsNaN(was)) Assert.That(Math.Abs(mo.DropLowLeft - was), Is.LessThan(.2), id + ": it jumps"); was = mo.DropLowLeft;
+                    }
+                    Assert.That(dead, Is.GreaterThan(100), id + " fell"); if (mo.DroppedLeft) { lost++; Assert.That(mo.DropLowLeft, Is.LessThan(.25), id + ": it lies"); } else kept++;
+                }
+            Assert.That(lost, Is.GreaterThan(20)); Assert.That(kept, Is.GreaterThan(3));
+            var calm = new FighterMotion(models["spear"], "spear", 1); Assert.That(calm.DroppedLeft, Is.False);
+        }
+
+        [Test]
         public void AWizardLeansOnHisStaff()
         {
             foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper" })
