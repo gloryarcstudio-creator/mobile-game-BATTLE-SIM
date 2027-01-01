@@ -1414,6 +1414,21 @@ namespace BattleSim.Tests
             Assert.That(ahead, Is.LessThan(.15));
         }
 
+        /// <summary>The turtle lies down under his shell with everything drawn in, looks out before the time is up, and stands again.</summary>
+        [Test]
+        public void TheTurtleGoesIntoHisShell()
+        {
+            var m = models["turtle"]; int body = m.Find("body"), head = m.Find("headB"), leg = m.Find("legL"); Assert.That(m.Find("jaw"), Is.GreaterThan(0)); var q = new FighterMotion(m, "turtle", 3); var b = new Battle(data, 5); var f = b.Add(new Placement("turtle", 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5));
+            for (int i = 0; i < 30; i++) { b.Tick(); q.Step(f, Battle.Step); } double was = q.Bones[body].RX, most = 0, inside = 0, outside = 0; f.InShT = 3;
+            for (int i = 0; i < 60 * 4; i++)
+            {
+                b.Tick(); q.Step(f, Battle.Step); double lean = q.Bones[body].RX; most = Math.Max(most, Math.Abs(lean - was)); was = lean; double y = q.Bones[head].Y;
+                if (i == 60) { Assert.That(lean, Is.InRange(1.4, 1.7)); Assert.That(q.Bones[leg].Off, Is.True); inside = y; }
+                if (i == 150) { Assert.That(lean, Is.InRange(1.25, 1.45), "the front of the shell is lifted a little"); outside = y; }
+            }
+            Assert.That(outside, Is.GreaterThan(inside + .3)); Assert.That(most, Is.InRange(.02, .6)); Assert.That(was, Is.LessThan(.5)); Assert.That(q.Bones[leg].Off, Is.False);
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()

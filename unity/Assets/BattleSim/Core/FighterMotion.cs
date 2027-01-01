@@ -463,7 +463,7 @@ namespace BattleSim.Core
                 case "tort": { bool full = f != null && f.TortP != null; hook.Y += (float)((full ? Math.Abs(Sin(idle * 9)) * .05 : 0) + Sin(special * Math.PI) * 1.1); hook.RZ = (float)(full ? Sin(idle * 14) * .07 : Layer + Sin(special * Math.PI) * .5); break; }
                 case "planer": hook.Off = f != null && f.PlaneOut != null; break;
                 case "snipper": { double o = f == null ? .3 : atk > 0 ? (1 - atk) * .45 : .45 + Sin(idle * 4) * .1; maul.RZ = (float)o; hook.RZ = (float)-o; break; }
-                case "turtle": if (f != null && f.InShT > 0) { legL.Off = legR.Off = armL.Off = armR.Off = true; body.Size(1.15, .55, 1.15); hook.Size(1.35, 2.1, 1.6); hook.Z = -.04f; } break;
+                case "turtle": Tuck(f, dt); break;
                 case "varan": { double w = guard; hook.Size(1, .35 + .65 * w, .8 + .2 * w); break; }
                 case "reaper": { int n = f?.Souls ?? 0; hook.Off = n <= 0; maul.Off = n <= 2; hook.RY = maul.RY = (float)(idle * 2.4 % 6.2832); hook.Y = maul.Y = (float)(1.15 + Sin(idle * .9) * .06); break; }
                 case "changeling": if (special > 0) spun += Ease(1 - special) * 4 * Math.PI; break;
