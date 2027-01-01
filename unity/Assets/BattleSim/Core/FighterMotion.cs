@@ -51,7 +51,7 @@ namespace BattleSim.Core
 
         public FighterMotion(ModelData model, string type, int seed = 0)
         {
-            Model = model; k = type; rnd = new Random(seed * 7919 + type.Length * 31 + 17);
+            Model = model; k = type; born = seed; rnd = new Random(seed * 7919 + type.Length * 31 + 17);
             Bones = new Pose[model.Bones.Length];
             for (int i = 0; i < Bones.Length; i++) Bones[i] = new Pose();
             Pose P(string n) { int i = model.Find(n); return i < 0 ? none : Bones[i]; }
@@ -299,6 +299,7 @@ namespace BattleSim.Core
             if (watch > .01) { double w = watch * (1 - m) * (gowned ? .4 : 1); legL.RX -= (float)(.2 * w); kneeL.RX += (float)(.24 * w); legR.RX += (float)(.13 * w); kneeR.RX += (float)(.24 * w); legL.RZ -= (float)(.1 * w); legR.RZ += (float)(.1 * w); body.RX += (float)(.09 * w); } // «Стоять»: braced, low, feet apart
             // waiting, he shifts his weight from foot to foot; the feet stay where they are
             { double w = (1 - m) * (1 - .7 * guard) * Math.Max(-1, Math.Min(1, Sin(idle * .55) * 1.8)); body.X += (float)(.035 * w); body.RZ -= (float)(.035 * w); legL.RZ += (float)(.035 * w); legR.RZ += (float)(.035 * w); (w > 0 ? kneeL : kneeR).RX += (float)(.16 * Math.Abs(w)); (w > 0 ? legL : legR).RX -= (float)(.08 * Math.Abs(w)); body.RY += (float)(.05 * w); }
+            Footing(st);
             // arms at ease: they swing against the legs, bent at a run
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);

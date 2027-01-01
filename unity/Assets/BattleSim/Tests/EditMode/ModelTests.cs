@@ -1086,6 +1086,18 @@ namespace BattleSim.Tests
 
         /// <summary>Whoever goes on two legs keeps a foot on the ground, standing or walking: he neither floats nor wades.</summary>
         [Test]
+        public void NoTwoStandQuiteAlike()
+        {
+            var m = models["brawler"]; int l = m.Find("legL"), r = m.Find("legR"); var ways = new HashSet<string>();
+            for (int n = 0; n < 12; n++)
+            {
+                var mo = new FighterMotion(m, "brawler", n) { Race = "people" }; double apart = 0, outward = 0, ahead = 0; for (int i = 0; i < 90; i++) { mo.Step(null, 1 / 30.0); apart += (mo.Bones[r].RZ - mo.Bones[l].RZ) / 90; outward += (mo.Bones[r].RY - mo.Bones[l].RY) / 90; ahead += (mo.Bones[r].RX - mo.Bones[l].RX) / 90; }
+                Assert.That(apart, Is.InRange(.08, .4), n + ": his feet"); Assert.That(outward, Is.InRange(.2, 1), n + ": his toes"); ways.Add($"{Math.Round(apart * 12)}/{Math.Sign(Math.Round(ahead * 8))}");
+            }
+            Assert.That(ways.Count, Is.GreaterThan(2));
+        }
+
+        [Test]
         public void FeetStandOnTheGround()
         {
             var bad = new List<string>();
