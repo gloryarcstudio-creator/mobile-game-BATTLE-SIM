@@ -131,6 +131,11 @@ float3 BsTurf(float3 a, float2 p, float eye, float px)
 // the shadows of clouds that drift over the field: how much of the sun is left
 float BsClouds(float2 p, float t) { if (_BsPlain > 0.5) return 1.0; float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }
 
+// the lower a place on a wall, a leg or a stone, the less of the sky it sees; flat tops see all of it, and so do the cliffs below the ground. Multiplies ao
+float BsFoot(float3 world, float3 n, float kind) { return lerp(1.0, lerp(0.08, 1.0, max(smoothstep(-0.1, 1.05, world.y), 1.0 - smoothstep(-0.6, -0.1, world.y))), step(kind, 1.5) * saturate(1.0 - n.y)); }
+// the brink of a body, where it turns away from the eye, is darker, most of all below: so it stands out from the ground. Not far away
+float BsBrink(float3 world, float3 n, float3 v, float kind, float eye) { return 1.0 - step(kind, 1.5) * 0.72 * smoothstep(0.55, 0.92, 1.0 - abs(dot(n, v))) * (0.75 - 0.25 * n.y) * (1.0 - smoothstep(30.0, 55.0, eye)); }
+
 // a: the colour, linear; ao: how much of the sky the place sees; kind: 0 cloth or skin, 1 metal, 2 glowing, 3 the sky (drawn as it is), 4 turf and grass (laid by BsTurf; grass is lit as the ground it grows from, whichever way a blade faces), 5 jelly, 6 ice and crystal: light goes through both; n, v, l: unit, away from the surface; sh: 1 in the sun, 0 in shadow
 // a face seen from behind, like the inside of a robe, is lit as if it were the front. The face itself is asked, not its smoothed normal: that leans away at the rim of every round thing, and the rim went dark.
 float3 BsTurn(float3 n, float3 v, float3 world)
