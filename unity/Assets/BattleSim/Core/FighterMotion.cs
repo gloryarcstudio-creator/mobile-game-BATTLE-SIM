@@ -267,9 +267,9 @@ namespace BattleSim.Core
             look = To(look, lookTo * (way.Quick ? 1.4 : 1), dt, way.Quick ? 15 : 4); if (way.Quick) lookIn -= dt * .8;
             double sq = Hit * .1; body.Size(1 + sq * .5, 1 - sq, 1 + sq * .5);
             if (rig == "human") Human(f, dt);
-            else if (rig == "rider") Rider(f, dt);
+            else if (rig == "rider") { Rider(f, dt); Stamp(f, dt); }
             else if (rig == "engine") { rolled = (rolled + v * dt / (Math.Max(.4, Model.Scale) * .42)) % (Math.PI * 2); foreach (var w in wheel) w.RX += (float)rolled; Engine(f, dt); }
-            else { Beast(f, dt); Spent(); if (watch > .01 && atk <= 0) Couch(.2 * watch * (1 - m)); } // crouched to spring
+            else { Beast(f, dt); if (gait != null) Stamp(f, dt); Spent(); if (watch > .01 && atk <= 0) Couch(.2 * watch * (1 - m)); } // crouched to spring
             drowsy = 0; if (f == null) Wait(dt);
             if (f != null && f.Def.Has("fly")) root.Y += (float)(.9 + Sin(idle * 2.6) * .1); // a flier hovers
         }

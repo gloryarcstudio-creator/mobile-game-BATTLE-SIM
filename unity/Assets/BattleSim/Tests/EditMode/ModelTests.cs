@@ -1735,6 +1735,23 @@ namespace BattleSim.Tests
             Assert.Greater(held, 600, "they are held up"); Assert.Greater(aside, held / 12, "they lean out to the side: " + aside + " of " + held); Assert.Greater(high, held / 12, "a weapon is shaken over their heads"); Assert.Less(struck, held / 20, "who strikes is not held up");
         }
 
+        /// <summary>A horse or a beast that cannot get through paws the ground and tosses its head.</summary>
+        [Test]
+        public void BeastsInTheRearPawTheGround()
+        {
+            foreach (string id in new[] { "rider", "stag" })
+            {
+                var b = new Battle(data, 5); var all = new List<KeyValuePair<Fighter, FighterMotion>>(); for (int i = 0; i < 9; i++) b.Add(new Placement("shield", 0, (i % 3 - 1) * 1.1, .6 + i / 3 * .9));
+                for (int i = 0; i < 3; i++) { var f = b.Add(new Placement(id, 0, (i - 1) * 1.8, 5)); all.Add(new KeyValuePair<Fighter, FighterMotion>(f, new FighterMotion(models[id], id, 3 + i))); }
+                b.Add(new Placement("colossus", 1, 0, -1.8)); int held = 0, paw = 0; double low = 9, high = -9;
+                for (int n = 0; n < 720; n++)
+                {
+                    b.Tick(); foreach (var p in all) { var mo = p.Value; mo.Step(p.Key, Battle.Step); if (p.Key.Dead || mo.HeldUp < .9) continue; held++; double l = mo.Bones[mo.Model.Find("leg0")].RX, r = mo.Bones[mo.Model.Find("leg1")].RX, h = mo.Bones[Math.Max(mo.Model.Find("headP"), mo.Model.Find("headB"))].RX; if (Math.Min(l, r) < -.3) paw++; low = Math.Min(low, h); high = Math.Max(high, h); }
+                }
+                Assert.Greater(held, 100, id + " is held up"); Assert.Greater(paw, held / 25, id + " paws"); Assert.Greater(high - low, .25, id + " tosses the head");
+            }
+        }
+
         static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
         {
             var at = new double[m.Bones.Length][];
