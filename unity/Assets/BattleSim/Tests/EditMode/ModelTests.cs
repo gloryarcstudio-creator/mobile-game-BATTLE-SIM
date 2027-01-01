@@ -429,6 +429,26 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Who throws and shoots gets the next one ready between two throws, who only helps follows the fight: no standing like a post, no jerks, and the feet stay on the ground.</summary>
+        [Test]
+        public void BetweenThrowsTheyGetReady()
+        {
+            var bad = new List<string>();
+            foreach (string id in new[] { "axer", "hurler", "netter", "hooker", "slinger", "comet", "flamepriest", "puffball", "spitter", "bee", "planer", "falcon", "gummer", "healer", "enchant", "necro", "tidepriest" })
+            {
+                bool helper = id == "healer" || id == "enchant" || id == "necro" || id == "tidepriest"; var m = models[id]; var b = new Battle(data, 6); b.Add(new Placement(id, 0, 0, 9)); if (helper) b.Add(new Placement("brawler", 0, 0, 6)); b.Add(new Placement("treant", 1, 0, 0)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 3) { Race = f.Def.Race };
+                int el = m.Find("elbowL"), er = m.Find("elbowR"), he = m.Find("headB"); double[] was = null; double dart = 0, most = 0, done = 0, sunk = 0; string how = ""; int still = 0; var rest = Places(m, new FighterMotion(m, id, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("foot") || n.StartsWith("knee"); }).ToArray();
+                for (int i = 0; i < 60 * 14 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); var at = Places(m, mo); var now = new double[9]; int k = 0; foreach (int j in new[] { el, er, he }) { double y = j == he ? .25 : -.28; for (int a = 0; a < 3; a++) now[k++] = at[j][a * 4 + 1] * y + at[j][a * 4 + 3]; }
+                    if (mo.Readying > .02 && was != null) { for (int j = 0; j < 9; j += 3) { double d = Math.Sqrt((now[j] - was[j]) * (now[j] - was[j]) + (now[j + 1] - was[j + 1]) * (now[j + 1] - was[j + 1]) + (now[j + 2] - was[j + 2]) * (now[j + 2] - was[j + 2])); if (d > dart) { dart = d; how = new[] { "left hand", "right hand", "head" }[j / 3] + " at " + i; } } if (i % 5 == 0 && mo.Readying > .9) { double low = 9; foreach (int v in feet) { var q = Mul(at[fine.Bone0[v]], rest[fine.Bone0[v]]); low = Math.Min(low, q[4] * fine.Pos[v * 3] + q[5] * fine.Pos[v * 3 + 1] + q[6] * fine.Pos[v * 3 + 2] + q[7]); } sunk = Math.Abs(low) > Math.Abs(sunk) ? low : sunk; } }
+                    was = now; most = Math.Max(most, mo.Readying); if (f.Attacking <= 0) still++; if (mo.Readying > .5) done++;
+                }
+                Console.WriteLine($"## {id}: {how} {dart:0.00} a frame, ready {done / Math.Max(1, still):P0}, feet {sunk:0.00}"); if (dart > .21) bad.Add($"{id}: {how} {dart:0.00}"); if (!helper && (most < .95 || done / Math.Max(1, still) < .2) || id == "enchant" && most < .95) bad.Add($"{id}: idle, {most:0.00} {done / Math.Max(1, still):P0}"); if (sunk < -.07 || sunk > .1) bad.Add($"{id}: feet {sunk:0.00}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         [Test]
         public void BeastsStrikeInMoreWaysThanOne()
         {
