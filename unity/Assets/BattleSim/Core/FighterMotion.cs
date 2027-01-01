@@ -125,7 +125,7 @@ namespace BattleSim.Core
             double stair = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : Battle.Map.Stair(f.X, f.Z); if (stair > 0 || Sunk < 0) Sunk = (float)To(Sunk, -stair, dt, 14);
             if (dead && bitten > 0) Loose(f, 0, dt);
             if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); return; }
-            if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
+            if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Lie(false, dt); if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); Lie(true, dt); return; }
             if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
             Reel(dt); Stand(f, dt);
@@ -254,7 +254,7 @@ namespace BattleSim.Core
             if (f.Shifted && !wolf) { wolf = true; special = 1; castLen = .7; }
             if (f.Dead && !dead)
             {
-                dead = true; fast = Clamp(Math.Max(v, f.Run > 0 ? 3 : 0) / 6, 0, 1); offT = 0; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare); if (f.FallX != 0 || f.FallZ != 0) { kneel = flung = 0; fallBack = 1; fallRoll = fallTwist = 0; fallV = .9; }
+                dead = true; fast = Clamp(Math.Max(v, f.Run > 0 ? 3 : 0) / 6, 0, 1); offT = 0; fallBack = hitZ <= .25 ? -1 : 1; fallRoll = (rnd.NextDouble() - .5) * .5 + hitX * .3; fallTwist = (rnd.NextDouble() - .5) * .9; fallV = 1.2; ChooseFall(lastShare); Unturn(); if (f.FallX != 0 || f.FallZ != 0) { kneel = flung = 0; fallBack = 1; fallRoll = fallTwist = 0; fallV = .9; }
             }
             else if (!f.Dead && dead) { dead = false; fall = 0; Fallen = 0; Hit = 0; offT = 0; kneltAt = kneel = flung = 0; } // raised again
         }

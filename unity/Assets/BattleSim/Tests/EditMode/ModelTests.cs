@@ -803,7 +803,7 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 900 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); var p = mo.Bones[c]; if (i > 0) step = Math.Max(step, Math.Abs(p.RX - was)); was = p.RX; far = Math.Max(far, Math.Abs(p.RX)); wide = Math.Max(wide, p.SX); turn = Math.Max(turn, Math.Abs(p.RZ)); }
                 TestContext.WriteLine($"{k}: leans {far:0.00}, {step:0.000} a frame, as wide as {wide:0.00}, turned {turn:0.00}"); Assert.That(step, Is.LessThan(.12), k); Assert.That(far, Is.InRange(.03, .6), k);
                 if (k == "sunflower") { Assert.That(wide, Is.InRange(1.05, 1.2)); Assert.That(turn, Is.GreaterThan(.5)); }
-                f.Dead = true; for (int i = 0; i < 300; i++) mo.Step(f, Battle.Step); if (k == "sunflower") Assert.That(mo.Bones[c].SX, Is.EqualTo(.74).Within(.02)); else Assert.That(mo.Bones[c].RX, Is.EqualTo(.3).Within(.06), k);
+                f.Dead = true; for (int i = 0; i < 300; i++) mo.Step(f, Battle.Step); if (k == "sunflower") Assert.That(mo.Bones[c].SX, Is.EqualTo(.74).Within(.02)); else Assert.That(mo.Bones[c].RX, Is.InRange(.2, .9), k + ": it hangs, or is pressed aside by the ground");
             }
             foreach (var k in new[] { "nettle", "gardener" }) Assert.That(models[k].Find("hair1"), Is.GreaterThan(0), k);
             foreach (var k in new[] { "nettle", "burdock", "thorn" }) Assert.That(models[k].Find("earL") > 0 && models[k].Find("earR") > 0, Is.True, k);
@@ -820,7 +820,7 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double was = 0, step = 0, way = 0; int n = 0;
                 for (int i = 0; i < 600 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[r].RY; if (i > 0) { way += Math.Abs(q - was); step = Math.Max(step, Math.Abs(q - was)); n++; } was = q; }
                 TestContext.WriteLine($"{k}: calm {lo:0.00} to {hi:0.00}, {way / n * 60:0.0} a second in battle, {step:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.35, .6), k); Assert.That(way / n * 60, Is.GreaterThan(.6), k); Assert.That(step, Is.LessThan(.2), k);
-                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[r].RY, Is.InRange(.95, 1.15), k);
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[r].RY, Is.InRange(.8, 1.25), k + " hang");
             }
         }
 
@@ -1814,6 +1814,22 @@ namespace BattleSim.Tests
                     foreach (int i in held) low = Math.Min(low, at[4] * fine.Pos[i * 3] + at[5] * fine.Pos[i * 3 + 1] + at[6] * fine.Pos[i * 3 + 2] + at[7]);
                 }
                 if (low / m.Scale < -.09) bad.Add(id + " " + (low / m.Scale).ToString("0.00"));
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
+        /// <summary>The fallen lie on the ground: no more than a small part of anybody is under it.</summary>
+        [Test]
+        public void TheFallenLieOnTheGround()
+        {
+            var bad = new List<string>(); foreach (string id in new[] { "knight", "troll", "healer", "goblin", "headhunter", "thorn", "sandworm", "beetle", "griffin", "beast", "drakeling", "catapult", "gardener", "axer" }) for (uint seed = 5; seed < 7; seed++)
+            {
+                var m = models[id]; var fine = m.Fine; var rest = Places(m, new FighterMotion(m, id, 3), true).Select(Inverse).ToArray(); var b = new Battle(data, seed); var me = b.Add(new Placement(id, 0, 0, -1.2)); b.Add(new Placement("brawler", 1, 0, 1.2)); b.Add(new Placement("clerk", 0, 0, -20)); var mo = new FighterMotion(m, id, (int)seed) { Race = me.Def.Race }; int dead = 0;
+                for (int i = 0; i < 1500 && dead < 150; i++) { if (!me.Dead) me.Hp = 1; b.Tick(); mo.Step(me, Battle.Step); if (me.Dead) dead++; }
+                if (dead < 150) continue; var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); int under = 0;
+                for (int i = 0; i < fine.Count; i++) { var q = at[fine.Bone0[i]]; double y = (q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]) / m.Scale; if (y < -.1) under++; }
+                var lies = mo.Bones.Select(p => (p.RX, p.RY, p.RZ)).ToArray(); for (int i = 0; i < 30; i++) { b.Tick(); mo.Step(me, Battle.Step); } for (int i = 0; i < lies.Length; i++) if (m.Bones[i].Name is "body" or "headB" or "armL" or "armR" or "elbowL" or "elbowR" or "legL" or "legR" or "kneeL" or "kneeR") Assert.That(Math.Abs(mo.Bones[i].RX - lies[i].RX) + Math.Abs(mo.Bones[i].RZ - lies[i].RZ), Is.LessThan(.05), id + " lies still: " + m.Bones[i].Name);
+                if (under > fine.Count * .11) bad.Add(id + " " + 100 * under / fine.Count + "%");
             }
             Assert.That(bad, Is.Empty);
         }

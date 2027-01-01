@@ -10,7 +10,7 @@ namespace BattleSim.Core
         sealed class Loss
         {
             public int Side; public Pose Wrist, Arm, Elbow; public bool None; // 1 the right hand, -1 the left one
-            public Vec Mid, Along, Thin; public double Half, Rest; // in the wrist's own space: its middle, its length, the way it is thinnest; half its length; how high its middle is when it lies
+            public Vec Mid, Along, Thin; public double Half, Rest, Tilt; // in the wrist's own space: its middle, its length, the way it is thinnest; half its length; how high its middle is when it lies; how far its thick head lifts that end
             public double T = -1, Long, Pitch, PitchTo, Yaw, YawTo, Roll, RollTo; public Vec At, By; // since when; how long it flies; how it lies in the air and at last; from where, how fast
         }
         Loss lostR, lostL, lostH;
@@ -30,7 +30,11 @@ namespace BattleSim.Core
 
         Loss RightHand()
         {
-            if (!sought && wriR != none) Shaft(); return new Loss { Side = 1, Wrist = wriR, Arm = armR, Elbow = elbR, None = wriR == none || bow != none || ahead < .45, Mid = inHand + along * (ahead * .5), Along = along, Thin = ahead > 0 ? new Vec(1, 0, 0).Across(along) : default, Half = ahead * .5, Rest = .045 };
+            if (!sought && wriR != none) Shaft(); var g = new Loss { Side = 1, Wrist = wriR, Arm = armR, Elbow = elbR, None = wriR == none || bow != none || ahead < .45, Mid = inHand + along * (ahead * .5), Along = along, Thin = ahead > 0 ? new Vec(1, 0, 0).Across(along) : default, Half = ahead * .5, Rest = .045 };
+            if (g.None) return g; // a club or a mace lies on its head and the end of its handle
+            int w = Model.Find("wristR"); var m = Model.Fine; var b = Model.Bones[Model.Find("armR")]; var turn = Axes.Of(new Pose { RX = b.Rot[0], RY = b.Rot[1], RZ = b.Rot[2] }); var wrist = new Vec(b.Pos[0], b.Pos[1], b.Pos[2]) + turn.Y * -.55; double thick = 0;
+            for (int i = 0; i < m.Count; i++) { int n = m.Bone0[i]; while (n > w) n = Model.Bones[n].Parent; if (n != w) continue; var v = turn.In(new Vec(m.Pos[i * 3], m.Pos[i * 3 + 1], m.Pos[i * 3 + 2]) - wrist) - inHand; if (Vec.Dot(v, along) > ahead * .5) thick = Math.Max(thick, Math.Abs(Vec.Dot(v, g.Thin))); }
+            g.Tilt = Math.Asin(Clamp((thick - g.Rest) / (1.8 * g.Half), 0, .5)); return g;
         }
 
         /// <summary>What is in the left hand: measured once.</summary>
@@ -77,7 +81,7 @@ namespace BattleSim.Core
                 var w = fore.Out(Axes.Of(g.Wrist)); g.At = elbow + fore.Out(Place(g.Wrist)) + w.Out(g.Mid) + new Vec(0, over, 0); Vec d = w.Out(g.Along), o = w.Out(g.Thin);
                 g.By = new Vec((.7 + .9 * h2) * (g.Side != 0 ? g.Side : h2 < .5 ? -1 : 1), 1.6 + 1.5 * h, fallBack < 0 ? .5 * h2 : -.5 * h2); g.Long = (g.By.Y + Math.Sqrt(g.By.Y * g.By.Y + 2 * G * Math.Max(0, g.At.Y - g.Rest))) / G;
                 double lx = (g.At.X + g.By.X * g.Long) * size, lz = (g.At.Z + g.By.Z * g.Long) * size, s = Sin(f.Face), c = Math.Cos(f.Face); if (!Battle.Map.OnGround(f.X + lx * c + lz * s, f.Z - lx * s + lz * c)) { g.T = -2; return; } // not over the edge
-                g.Pitch = Math.Asin(Clamp(d.Y, -1, 1)); g.Yaw = Math.Atan2(d.X, d.Z); g.PitchTo = g.Pitch > 0 ? Math.PI : -Math.PI; if (h2 < .35) g.PitchTo = 0; g.YawTo = g.Yaw + (h - .5) * 1.6;
+                g.Pitch = Math.Asin(Clamp(d.Y, -1, 1)); g.Yaw = Math.Atan2(d.X, d.Z); g.PitchTo = g.Pitch > 0 ? Math.PI : -Math.PI; g.PitchTo -= g.Tilt; if (h2 < .35) g.PitchTo = g.Tilt; g.YawTo = g.Yaw + (h - .5) * 1.6;
                 Vec side = new Vec(Math.Cos(g.Yaw), 0, -Sin(g.Yaw)), up = Vec.Cross(d, side); g.Roll = Math.Atan2(Vec.Dot(o, up), Vec.Dot(o, side)); g.RollTo = g.Roll >= 0 ? Math.PI / 2 : -Math.PI / 2; g.T = 0;
             }
             g.T += dt; double q = Math.Min(1, g.T / g.Long), t = q * g.Long, hop = Clamp((g.T - g.Long) / .22), pitch = g.Pitch + (g.PitchTo - g.Pitch) * q + .12 * Sin(hop * Math.PI), yaw = g.Yaw + (g.YawTo - g.Yaw) * (q + .15 * Ease(hop)), roll = g.Roll + (g.RollTo - g.Roll) * Ease(q);
