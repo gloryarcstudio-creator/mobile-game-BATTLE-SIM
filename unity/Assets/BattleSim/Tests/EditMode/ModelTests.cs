@@ -1786,6 +1786,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The sledge is swung over the shoulder: neither his hands nor its shaft go through his head; the last blow is brought down though the battle is over by then.</summary>
+        [Test]
+        public void TheSledgeIsSwungOverTheShoulder()
+        {
+            var m = models["hammer"]; var b = new Battle(data, 5); var me = b.Add(new Placement("hammer", 0, 0, -3)); b.Add(new Placement("brawler", 1, 0, 3)); var mo = new FighterMotion(m, "hammer", 3) { Race = "human" }; int h = m.Find("headB"), maul = m.Find("maul"), l = m.Find("elbowL"), r = m.Find("elbowR"); double nearest = 9, low = 9, last = 0; int over = 0;
+            for (int n = 0; n < 1800 && over < 120; n++)
+            {
+                b.Tick(); mo.Step(me, Battle.Step, b.Over); if (b.Over) over++; var at = Places(m, mo); var head = Mul(at[h], new double[] { 1, 0, 0, 0, 0, 1, 0, .31, 0, 0, 1, 0 });
+                void Near(double[] q) { double x = q[3] - head[3], y = q[7] - head[7], z = q[11] - head[11]; nearest = Math.Min(nearest, Math.Sqrt(x * x + y * y + z * z)); }
+                foreach (int e in new[] { l, r }) Near(Mul(at[e], new double[] { 1, 0, 0, 0, 0, 1, 0, -.28, 0, 0, 1, 0 })); for (double s = .2; s < 1.1; s += .15) Near(Mul(at[maul], new double[] { 1, 0, 0, 0, 0, 1, 0, -s, 0, 0, 1, 0 }));
+                last = Mul(at[maul], new double[] { 1, 0, 0, 0, 0, 1, 0, -1.1, 0, 0, 1, 0 })[7]; if (over > 0) low = Math.Min(low, last);
+            }
+            Assert.AreEqual(120, over, "he wins"); Assert.Greater(nearest, .24, "clear of his head"); Assert.Less(low, .7, "the last blow comes down"); Assert.Greater(last, 1.5, "then it goes back on his shoulder");
+        }
+
         static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
         {
             var at = new double[m.Bones.Length][];

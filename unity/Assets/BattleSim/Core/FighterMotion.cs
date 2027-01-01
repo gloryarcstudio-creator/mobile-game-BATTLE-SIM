@@ -315,7 +315,7 @@ namespace BattleSim.Core
             body.RY += (float)spun; // a whirl takes the head along
             if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else if (k == "darter") Pipe(f, dt, z); else if (k == "gardener") Can(f, dt, sw); else if (k == "siren") Conch(f, dt, Math.Max(z, special > 0 ? Sin(Math.Min(1, special) * Math.PI) : 0)); else if (k == "huckster") Purse(dt); else if (k == "lender") { Cane(f, dt); Pointed(); } else if (Staffs.Contains(k)) Lean(f, dt); else Pointed();
             if (Shouldered.Contains(k)) Shoulder(f, dt); else if (Low.Contains(k)) Blade(f, dt);
-            if (!Pikes(k) && !dead) Clear();
+            if (!dead && !Prowls.ContainsKey(k)) { ribs = To(ribs, f == null || Fit(f) ? 1 : 0, dt, 9); Ribs(armR, elbR, 1); if (bow == none) Ribs(armL, elbL, -1); if (!Pikes(k)) Clear(); }
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (f == null) Bearing(dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; bow.RZ += (float)(.45 * aim); /* held aslant, clear of his face */ Bowstring(f, dt); }
@@ -370,7 +370,7 @@ namespace BattleSim.Core
                 {
                     double b = sp; PikeStance(z * (1 - b)); armL.RX = (float)(-.9 - sw * .15 - 1.3 * b); elbL.RX = 0; Thrust(-1.0 + sw * .08 - 1.5 * b, b); body.RX -= (float)(.2 * b); break;
                 }
-                case "hammer": Hammer(f, sw); break;
+                case "hammer": Hammer(f, sw, dt); break;
                 case "bomber": Arm(armL, elbL, -2.9, .0); Arm(armR, elbR, -2.9, .0); armL.RZ = -.25f; armR.RZ = .25f; body.RX += (float)(m * .1); break; // the barrel held overhead
                 case "banner":
                     armR.RX = (float)(-.5 + sw * .06); armR.RZ = -.15f; elbR.RX = 0; armL.RX = -.8f; armL.RZ = .55f; elbL.RX = 0; body.RY *= .3f;
@@ -482,16 +482,20 @@ namespace BattleSim.Core
         }
 
         /// <summary>The maul rides on the shoulder, goes up over the wind-up, comes down, and is slung back (both hands on it all along).</summary>
-        void Hammer(Fighter f, double sw)
+        double swept = -1; // how far the blow has got when the battle is over: he finishes it
+        void Hammer(Fighter f, double sw, double dt)
         {
-            const double arm0 = -.75, sling = -3.73, tilt0 = .47, up = -3.55, hit = -.95, reach = .42;
-            double w = f?.Def.Stat("windup", .5) ?? .5, t = f?.Swing ?? -1, aA, aM, tilt = 0, lean = .12 * m, sq = 0;
-            if (t >= 0 && t < w) { double e = Ease(t / w); aA = arm0 + (up - arm0) * e; aM = sling + (up - sling) * e; tilt = tilt0 * (1 - e); lean = -.18 * e; }
-            else if (t >= w && t < w + .08) { double e = (t - w) / .08; aA = aM = up + (hit - up) * e * e; lean = -.18 + .6 * e; sq = e; }
-            else if (t >= w) { double e = Ease((t - w - .2) / .35); aA = hit + (arm0 - hit) * e; aM = hit + (sling - hit) * e; tilt = tilt0 * e; lean = .42 * (1 - e); sq = 1 - e; }
-            else { aA = arm0 + sw * .1 + Sin(idle * 1.5) * .03 * (1 - m); aM = sling + sw * .06; tilt = tilt0; }
-            armL.Rot(aA, 0, .7); armR.Rot(aA, 0, -.7); elbL.RX = elbR.RX = 0;
-            maul.X = 0; maul.Y = (float)(armR.Y - reach * Math.Cos(aA)); maul.Z = (float)(-reach * Sin(aA)); maul.Rot(aM, 0, tilt);
+            // at rest the hammer lies over his right shoulder, both hands before his chest; it is swung back beside his head, not through it, and comes down over the top
+            const double sling = -3.8, back = -4.25, hit = -.95; Vec calm = new Vec(-.06, 1.2, .32), high = new Vec(.02, 1.44, .38), low = new Vec(-.05, 1.04, .44);
+            double w = f?.Def.Stat("windup", .5) ?? .5, t = f?.Swing ?? -1, aM, aside, lean = .12 * m, sq = 0, twist = 0; Vec hand;
+            if (joyful && t >= 0) { swept = Math.Max(swept, t) + dt; t = swept > w + .6 ? -1 : swept; } else swept = -1;
+            if (t >= 0 && t < w) { double e = Ease(t / w); hand = calm + (high - calm) * e; aM = sling + (back - sling) * e; aside = .62 + .1 * e; lean = -.18 * e; twist = .4 * e; }
+            else if (t >= w && t < w + .08) { double e = (t - w) / .08, q = e * e; hand = high + (low - high) * q + new Vec(0, .12, .12) * Sin(q * Math.PI); aM = back + (hit - back) * q; aside = .72 * (1 - q); lean = -.18 + .6 * e; sq = e; twist = .4 - .5 * q; }
+            else if (t >= w) { double e = Ease((t - w - .2) / .35); hand = low + (calm - low) * e + new Vec(0, 0, .1) * Sin(e * Math.PI); aM = hit + (sling - hit) * e; aside = .62 * e + .25 * Sin(e * Math.PI); lean = .42 * (1 - e); sq = 1 - e; twist = -.1 * (1 - e); }
+            else { hand = calm + new Vec(0, .03 * sw + .012 * Sin(idle * 1.5) * (1 - m), 0); aM = sling + sw * .06; aside = .62; }
+            hand += new Vec(0, armR.Y - 1.48, 0); var d = new Vec(aside, -Math.Cos(aM), -Sin(aM)).Unit; if (brow < 0) Skull(); d = Past(hand, d, 1.1, brow + .06);
+            Hand(armL, elbL, hand, new Vec(-.8, -1, .1), 1); Hand(armR, elbR, hand + d * .17, new Vec(.8, -1, .1), 1); clutch = 1; body.RY = (float)twist;
+            { var x = new Vec(1, 0, 0).Across(d); Set(maul, new Axes(x, -d, Vec.Cross(x, -d)), 1); } maul.X = (float)hand.X; maul.Y = (float)hand.Y; maul.Z = (float)hand.Z;
             body.RX = (float)lean; body.Y -= (float)(.07 * sq); kneeL.RX += (float)(.4 * sq); legL.RX -= (float)(.3 * sq); kneeR.RX += (float)(.3 * sq);
         }
 
