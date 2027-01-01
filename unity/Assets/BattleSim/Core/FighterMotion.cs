@@ -67,7 +67,7 @@ namespace BattleSim.Core
             tipR = Tip(model.Find("wristR"), model.Find("armR"));
             if (Paces.TryGetValue(type, out var g) && shin[0] != none) gait = g;
             if (rig != "human") { var fine = model.Fine; int b = model.Find("body"); var w = new List<double>(); for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == b) w.Add(Math.Abs(fine.Pos[i * 3])); if (w.Count > 0) { w.Sort(); broad = w[(int)(w.Count * .8)]; } }
-            if (rig == "human" && !Afloat.Contains(type)) FindSoles(); Race = null; Rest();
+            if (rig == "human" && !Afloat.Contains(type)) FindSoles(); { int a = Model.Find("footL"), b = Model.Find("footR"); bool two = a >= 0 && b >= 0; footL = two ? Bones[a] : none; footR = two ? Bones[b] : none; } Race = null; Rest();
         }
 
         static readonly HashSet<string> Heavy = new HashSet<string> { "troll", "hurler", "bouncer", "avenger", "colossus", "lumber", "icegolem", "druse", "titan", "iron", "walker", "treant", "bolete", "chimer", "thorn", "brute", "heaver", "devourer" };
@@ -150,7 +150,7 @@ namespace BattleSim.Core
         /// <summary>Eyes: he blinks now and then, screws them up at a blow, opens them wide in fear, shuts them when he sleeps or falls.</summary>
         void Look(Fighter f, double dt, bool won)
         {
-            Speak(f, dt, won); Fingers(f, dt, won); if (eyes == none) return;
+            Speak(f, dt, won); Fingers(f, dt, won); Tread(); if (eyes == none) return;
             if (blink > 0) blink = Math.Max(0, blink - dt / .16); else if ((blinkIn -= dt) <= 0) { blink = 1; blinkIn = rnd.NextDouble() < .18 ? .12 : 1.8 + rnd.NextDouble() * 3.6; } // sometimes twice in a row
             double to = 1, rate = 16;
             if (f != null)

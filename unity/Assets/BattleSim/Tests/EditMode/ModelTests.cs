@@ -1266,7 +1266,7 @@ namespace BattleSim.Tests
             foreach (var k in data.Order)
             {
                 var m = models[k]; if (m.Find("legL") < 0 || data.Unit(k).Has("fly") || new[] { "ghost", "genie", "siren", "boa" }.Contains(k)) continue;
-                var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("leg") || n.StartsWith("knee") || new[] { "bear", "wolverine", "skunk", "were" }.Contains(k) && n.StartsWith("wrist") /* they run on all fours */; }).ToArray();
+                var rest = Places(m, new FighterMotion(m, k, 3), true).Select(Inverse).ToArray(); var fine = m.Fine; var feet = Enumerable.Range(0, fine.Count).Where(i => { string n = m.Bones[fine.Bone0[i]].Name; return n.StartsWith("leg") || n.StartsWith("knee") || n.StartsWith("foot") || new[] { "bear", "wolverine", "skunk", "were" }.Contains(k) && n.StartsWith("wrist") /* they run on all fours */; }).ToArray();
                 double Low(FighterMotion mo) { var at = Places(m, mo).Select((q, i) => Mul(q, rest[i])).ToArray(); double low = 9; foreach (int i in feet) { double y = 0, w = fine.Share[i]; for (int e = 0; e < 2; e++) { var q = at[e == 0 ? fine.Bone0[i] : fine.Bone1[i]]; y += (e == 0 ? w : 1 - w) * (q[4] * fine.Pos[i * 3] + q[5] * fine.Pos[i * 3 + 1] + q[6] * fine.Pos[i * 3 + 2] + q[7]); } low = Math.Min(low, y); } return low; }
                 var still = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race }; double a = 0; for (int i = 0; i < 240; i++) { still.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(still); if (Math.Abs(l) > Math.Abs(a)) a = l; } }
                 var posted = new FighterMotion(m, k, 3) { Race = data.Unit(k).Race, Ordered = true }; for (int i = 0; i < 90; i++) { posted.Step(null, 1 / 30.0); if (i % 8 == 0) { double l = Low(posted); if (l < -.03 || l > .06) { bad.Add($"{k}: {l:0.00} on guard"); break; } } } // «Стоять»
@@ -1487,6 +1487,19 @@ namespace BattleSim.Tests
                 Assert.That(calm, Is.InRange(.2, .6), id + " at ease"); Assert.That(fear, Is.GreaterThan(.75), id + " in fear"); Assert.That(joy, Is.GreaterThan(.75), id + " in joy"); Assert.That(blow, Is.LessThan(.1), id + " in a blow");
             }
             var s = models["spear"]; var pike = new FighterMotion(s, "spear", 3); { var b = new Battle(data, 5); var f = b.Add(new Placement("spear", 0, 0, 3)); b.Add(new Placement("treant", 1, 0, -3)); for (int i = 0; i < 60; i++) { b.Tick(); pike.Step(f, Battle.Step); } } Assert.That(-pike.Bones[s.Find("fingL")].RZ, Is.LessThan(.1), "both hands on the spear");
+        }
+
+        /// <summary>The feet lie flat while he stands, however his knees are bent, and turn in the ankles as he runs.</summary>
+        [Test]
+        public void FeetLieFlatAndRollOff()
+        {
+            Assert.That(models.Count(q => q.Value.Find("footL") >= 0 && q.Value.Find("footR") >= 0), Is.GreaterThan(100));
+            foreach (var id in new[] { "brawler", "goblin", "troll", "smith" })
+            {
+                var m = models[id]; int body = m.Find("body"); double Pitch(FighterMotion q, string side) => q.Bones[body].RX + q.Bones[m.Find("leg" + side)].RX + q.Bones[m.Find("knee" + side)].RX + q.Bones[m.Find("foot" + side)].RX;
+                var calm = new FighterMotion(m, id, 3) { Ordered = true }; for (int i = 0; i < 90; i++) { calm.Step(null, 1 / 60.0); if (i > 40) { double l = Pitch(calm, "L"), r = Pitch(calm, "R"); Assert.That(Math.Min(Math.Abs(l), Math.Abs(r)), Is.LessThan(.05), id + " on guard"); Assert.That(Math.Max(l, r), Is.LessThan(.5), id + ": the heel behind may be up a little"); } }
+                var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("treant", 1, 0, -14)); var run = new FighterMotion(m, id, 3); double lo = 9, hi = -9; for (int i = 0; i < 120; i++) { b.Tick(); run.Step(f, Battle.Step); if (i < 40) continue; double a = run.Bones[m.Find("footL")].RX; lo = Math.Min(lo, a); hi = Math.Max(hi, a); } Assert.That(hi - lo, Is.GreaterThan(.25), id + " on the run");
+            }
         }
 
         /// <summary>The eyebrows knit before a blow, go up slanting in fear and up in joy; the two are always a mirror of each other in a battle.</summary>

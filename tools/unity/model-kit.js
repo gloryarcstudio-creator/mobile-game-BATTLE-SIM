@@ -219,7 +219,7 @@ window.ModelKit = (() => {
     if(type === 'pendulum') for(const p of parts) if(p.c0 === 0x5e361c && !p.inHead && !p.skip && p.sx > .6) emit(loft([[-.02, p.sx*.5, p.sz*.5, 0, 0, .06], [-.015, p.sx*.515, p.sz*.52, 0, 0, .06], [.035, p.sx*.515, p.sz*.52, 0, 0, .06], [.04, p.sx*.5, p.sz*.5, 0, 0, .06]], 16), p.R, p.bone, ...teamOf2('main'), {});
     if(human && headW) backs(ctx); if(human) extras(ctx);
     /* into the space of the whole model, standing in its rest pose */
-    if(ctx.belly) paunch(ctx, out); kin(ctx, out); livery(ctx, out); if(ctx.type === 'ginger') bake(ctx, out); rest(out, of); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
+    if(ctx.belly) paunch(ctx, out); kin(ctx, out); livery(ctx, out); if(ctx.type === 'ginger') bake(ctx, out); rest(out, of); ankles(out); inOrder(out); shade(out); for(const b of bones) delete b.node; out.tris = out.mesh.i.length/3; return out;
   }
 
   /* ---- a bow: the string is drawn back by the hand (bone `string`) with an arrow on it (bone `nock`) ---- */
@@ -2753,6 +2753,18 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
       const pre = new THREE.Matrix4().copy(mats[low > 0 ? low : par]).invert().multiply(n.parent.matrixWorld), pp = V(), pq = new THREE.Quaternion(), ps = V(); pre.decompose(pp, pq, ps); const idn = pp.length() < 1e-6 && Math.abs(pq.w) > 1 - 1e-7 && Math.abs(ps.x - 1) < 1e-5;
       if(low > 0) q.parent = low; if(!idn) q.pre = {pos:pp.toArray(), rot:pq.toArray(), scl:ps.toArray()};
       return Object.assign(q, {pos:n.position.toArray(), rot:[n.rotation.x, n.rotation.y, n.rotation.z], scl:n.scale.toArray(), hidden:!n.visible}); });
+  }
+  /* a foot on a bone of its own below the shin, so that it can lie flat and roll off over the toes */
+  const FOOTLESS = new Set(['harpy', 'owl', 'bear', 'wolverine', 'skunk', 'were', 'werewolf', 'treant', 'genie', 'siren', 'ghost', 'boa', 'turtle', 'walker']);
+  function ankles(out){
+    if(out.rig !== 'human' || FOOTLESS.has(out.type)) return; const B = out.bones, m = out.mesh, find = n => B.findIndex(b => b.name === n);
+    for(const sd of ['L', 'R']){ const k = find('knee' + sd); if(k < 0) continue; let y = 0, z = 0; for(let i = k; i >= 0; i = B[i].parent){ y += B[i].pos[1]; z += B[i].pos[2]; } let low = 9; for(let i = 0; i < m.b0.length; i++) if(m.b0[i] === k) low = Math.min(low, m.p[i*3 + 1]); const l = y - low; if(!(l > .15 && l < 1)) continue;
+      const a = low + l*.34, f = B.length; B.push({name:'foot' + sd, parent:k, pos:[0, a - y, 0], rot:[0, 0, 0], scl:[1, 1, 1]});
+      for(let i = 0; i < m.b0.length; i++) if(m.b0[i] === k && m.b1[i] === k){ const u = Math.max(0, Math.min(1, (a + l*.12 - m.p[i*3 + 1])/(l*.24))); if(u >= 1) m.b0[i] = m.b1[i] = f; else if(u >= .5){ m.b0[i] = f; m.b1[i] = k; m.w[i] = u; } else if(u > 0){ m.b0[i] = k; m.b1[i] = f; m.w[i] = 1 - u; } }
+      /* a wide facet may reach from shin to foot at one stride: a corner alone on its side goes halfway with the others */
+      const met = (v, u) => m.b0[v] === m.b0[u] || m.w[u] < 1 && m.b1[u] === m.b0[v] || m.w[v] < 1 && m.b1[v] === m.b0[u], key = i => [0, 1, 2].map(a => Math.round(m.p[i*3 + a]*2000)).join();
+      for(let round = 0; round < 4; round++){ const kept = new Set(), part = new Set(); for(let t = 0; t < m.i.length; t += 3) for(let j = 0; j < 3; j++){ const v = m.i[t + j]; if(m.b0[v] !== k && m.b0[v] !== f) continue; part.add(v); if(met(v, m.i[t + (j + 1) % 3]) || met(v, m.i[t + (j + 2) % 3])) kept.add(v); }
+        const torn = new Set([...part].filter(v => !kept.has(v)).map(key)); if(!torn.size) break; for(const v of part) if(torn.has(key(v))){ if(round){ m.b0[v] = m.b1[v] = k; m.w[v] = 1; } else { m.b1[v] = m.b0[v] === k ? f : k; m.w[v] = .5; } } } }
   }
   function inOrder(out){ // every bone after its parent
     const B = out.bones, ord = [], put = i => { if(ord.includes(i)) return; if(B[i].parent >= 0) put(B[i].parent); ord.push(i); }; const used = new Set([...out.mesh.b0, ...out.mesh.b1, ...B.map(b => b.parent)]); B.forEach((b, i) => { if(!b.name.startsWith('wrist') || used.has(i)) put(i); }); // an empty hand needs no wrist

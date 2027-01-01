@@ -80,11 +80,11 @@ namespace BattleSim.Core
             var fine = Model.Fine; int b = Model.Find("body");
             for (int e = 0; e < 2; e++)
             {
-                int l = Model.Find(e == 0 ? "legL" : "legR"), n = Model.Find(e == 0 ? "kneeL" : "kneeR"); if (b < 0 || l < 0 || n < 0) continue;
+                int l = Model.Find(e == 0 ? "legL" : "legR"), n = Model.Find(e == 0 ? "kneeL" : "kneeR"), g = Model.Find(e == 0 ? "footL" : "footR"); if (b < 0 || l < 0 || n < 0) continue;
                 double[] o = new double[3]; for (int a = 0; a < 3; a++) o[a] = Model.Bones[b].Pos[a] + Model.Bones[l].Pos[a] + Model.Bones[n].Pos[a];
                 double low = 9, heel = 9, toe = -9, side = 0; int many = 0;
-                for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == n) low = Math.Min(low, fine.Pos[i * 3 + 1]);
-                for (int i = 0; i < fine.Count; i++) if (fine.Bone0[i] == n && fine.Pos[i * 3 + 1] < low + .04) { heel = Math.Min(heel, fine.Pos[i * 3 + 2]); toe = Math.Max(toe, fine.Pos[i * 3 + 2]); side += fine.Pos[i * 3]; many++; }
+                for (int i = 0; i < fine.Count; i++) if ((fine.Bone0[i] == n || fine.Bone0[i] == g)) low = Math.Min(low, fine.Pos[i * 3 + 1]);
+                for (int i = 0; i < fine.Count; i++) if ((fine.Bone0[i] == n || fine.Bone0[i] == g) && fine.Pos[i * 3 + 1] < low + .04) { heel = Math.Min(heel, fine.Pos[i * 3 + 2]); toe = Math.Max(toe, fine.Pos[i * 3 + 2]); side += fine.Pos[i * 3]; many++; }
                 if (many > 0) soles[e] = new[] { low - o[1], heel - o[2], toe - o[2], side / many - o[0] };
             }
         }
@@ -96,11 +96,26 @@ namespace BattleSim.Core
             x = nx + p.X; y = ny + p.Y; z = nz + p.Z;
         }
 
+        Pose footL, footR; readonly double[] trodX = new double[2], trodZ = new double[2];
+
+        /// <summary>The feet lie flat under him when he stands; on the run the heel comes down first and he rolls off over the toes; in the air and when he lies they hang.</summary>
+        void Tread()
+        {
+            if (footL == none) return; footL.RX = footR.RX = footL.RZ = footR.RZ = 0; bool stands = !dead && air < .5 && soles[0] != null; double stiff = stands ? Sole() : 0; // the poses set a stiff foot on the ground: he sinks or rises by as much as the ankle gives
+            for (int e = 0; e < 2; e++)
+            {
+                Pose leg = e == 0 ? legL : legR, shin = e == 0 ? kneeL : kneeR, foot = e == 0 ? footL : footR; double pitch = Math.IEEERemainder(body.RX + leg.RX + shin.RX, Math.PI * 2), flat = (1 - .5 * m) * (1 - Clamp(air));
+                double to = dead ? .3 : Clamp(-pitch * flat * (1 - (1 - .4 * m) * Clamp((pitch - 1.3 + .3 * m) / .4)), -.75, .45) + .4 * Clamp(air); double side = dead ? 0 : Clamp(-(leg.RZ + body.RZ) * flat, -.3, .3);
+                foot.RX = (float)(trodX[e] + Clamp(to - trodX[e], -.22, .22)); foot.RZ = (float)(trodZ[e] + Clamp(side - trodZ[e], -.12, .12)); trodX[e] = foot.RX; trodZ[e] = foot.RZ; // never with a jerk
+            }
+            if (stands) body.Y -= (float)Clamp((Sole() - stiff) * (1 - air), -.12, .12);
+        }
+
         /// <summary>The lowest point of his soles, over the ground he stands on.</summary>
         double Sole()
         {
             double low = 9;
-            for (int e = 0; e < 2; e++) { var q = soles[e]; if (q == null) continue; for (int i = 1; i < 3; i++) { double x = q[3], y = q[0], z = q[i]; Carry(e == 0 ? kneeL : kneeR, ref x, ref y, ref z); Carry(e == 0 ? legL : legR, ref x, ref y, ref z); Carry(body, ref x, ref y, ref z); low = Math.Min(low, y); } }
+            for (int e = 0; e < 2; e++) { var q = soles[e]; if (q == null) continue; for (int i = 1; i < 3; i++) { double x = q[3], y = q[0], z = q[i]; var g = e == 0 ? footL : footR; if (g != none) { y -= g.Y; Carry(g, ref x, ref y, ref z); } Carry(e == 0 ? kneeL : kneeR, ref x, ref y, ref z); Carry(e == 0 ? legL : legR, ref x, ref y, ref z); Carry(body, ref x, ref y, ref z); low = Math.Min(low, y); } }
             return low;
         }
 
