@@ -1098,6 +1098,26 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void AShaftIsHeldInBothHandsAndStopsAtTheFoe()
+        {
+            foreach (string id in new[] { "spear", "spire", "triton" })
+                foreach (string foe in new[] { "brawler", "troll" })
+                {
+                    var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement(foe, 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
+                    var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; double was = double.NaN, worst = -9, jump = 0, nearest = 9; int met = 0;
+                    for (int i = 0; i < 900; i++)
+                    {
+                        b.Tick(); mo.Step(me, Battle.Step); double size = models[id].Scale, dx = he.X - me.X, dz = he.Z - me.Z, far = Math.Sqrt(dx * dx + dz * dz), fore = dx * Math.Sin(me.Face) + dz * Math.Cos(me.Face);
+                        Assert.That(mo.TipAhead, Is.GreaterThan(.2), id + ": the tip is before him"); Assert.That(mo.TipHigh, Is.InRange(.3, 3));
+                        if (far - me.R - he.R > 1.3 || fore < far * .97) { was = double.NaN; continue; }
+                        met++; worst = Math.Max(worst, mo.TipAhead * size - far); nearest = Math.Min(nearest, far - mo.TipAhead * size); if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(mo.TipAhead - was)); was = mo.TipAhead;
+                    }
+                    Assert.That(met, Is.GreaterThan(200), id + " fought " + foe); Assert.That(worst, Is.LessThan(he.R * .5), id + ": out of the back of " + foe); Assert.That(nearest, Is.LessThan(he.R + .15), id + ": his thrust reaches " + foe); Assert.That(jump, Is.LessThan(.3), id + ": the tip jumps");
+                }
+            Assert.That(double.IsNaN(new FighterMotion(models["knight"], "knight", 3).TipAhead));
+        }
+
+        [Test]
         public void FeetStandOnTheGround()
         {
             var bad = new List<string>();

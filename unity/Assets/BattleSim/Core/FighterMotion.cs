@@ -311,6 +311,7 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
+            if (Pikes(k)) Pike(f, dt);
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }
@@ -356,12 +357,13 @@ namespace BattleSim.Core
                     Strike(dt, sw, -.42, .9); break;
                 }
                 case "warden": { double b = f != null && atk > 0 && atkLen < .28 ? z : 0; Arm(armL, elbL, -1.35 - .25 * b, 0); body.Z -= (float)(.06 * b); if (b <= 0) Strike(dt, sw, -.4, .9); break; }
-                case "spear": case "angler": case "spire": case "bamboo":
+                case "spear": case "spire": PikeStance(z); break;
+                case "angler": case "bamboo":
                     { if (f?.Target != null) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; z *= Clamp(.6 - 1.2 * (f.Def.Range - Math.Sqrt(tx * tx + tz * tz) + f.R + f.Target.R), .1, .6); } } // a foe who is close gets a short thrust, not the shaft through him
                     armL.RX = (float)(-.9 - sw * .15); elbL.RX = 0; armL.RZ = 0; Thrust(-1.0 + sw * .08, z); body.RY += (float)(-.12 * z + .1 * wind); legL.RX -= (float)(.25 * z); kneeL.RX += (float)(.25 * z); legR.RX += (float)(.2 * z); break;
                 case "triton":
                 {
-                    double b = sp; armL.RX = (float)(-.9 - sw * .15 - 1.3 * b); elbL.RX = 0; Thrust(-1.0 + sw * .08 - 1.5 * b, Math.Max(z, b)); body.RX -= (float)(.2 * b); break;
+                    double b = sp; PikeStance(z * (1 - b)); armL.RX = (float)(-.9 - sw * .15 - 1.3 * b); elbL.RX = 0; Thrust(-1.0 + sw * .08 - 1.5 * b, b); body.RX -= (float)(.2 * b); break;
                 }
                 case "hammer": Hammer(f, sw); break;
                 case "bomber": Arm(armL, elbL, -2.9, .0); Arm(armR, elbR, -2.9, .0); armL.RZ = -.25f; armR.RZ = .25f; body.RX += (float)(m * .1); break; // the barrel held overhead
