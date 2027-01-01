@@ -1175,6 +1175,29 @@ namespace BattleSim.Tests
             Assert.That(back, Is.InRange(.2, .75)); Assert.That(ahead, Is.InRange(-1.55, -.2));
         }
 
+        /// <summary>A flag is cloth: a wave runs along it, the tails go farther than the pole's end, the wind turns it, and ice holds it still.</summary>
+        [Test]
+        public void FlagsWaveAndFollowTheWind()
+        {
+            foreach (var id in new[] { "banner", "catapult", "ballista", "rider" })
+            {
+                var m = models[id]; int a = m.Find("fl0"), c = m.Find("fl2"); Assert.That(a >= 0 && m.Find("fl1") >= 0 && c >= 0, id); var calm = new FighterMotion(m, id, 3); double near = 0, tip = 0;
+                double Swing(FighterMotion q, int i) => id == "rider" ? q.Bones[i].RZ : q.Bones[i].RY;
+                for (int i = 0; i < 300; i++) { calm.Step(null, 1 / 60.0); near = Math.Max(near, Math.Abs(Swing(calm, a))); tip = Math.Max(tip, Math.Abs(Swing(calm, c))); }
+                Assert.That(tip, Is.InRange(.15, .9), id); Assert.That(near, Is.LessThan(tip), id);
+            }
+            try
+            {
+                var turned = new double[2]; for (int s = 0; s < 2; s++)
+                {
+                    FighterMotion.Gale = s == 0 ? -1 : 1; var b = new Battle(data, 5); b.Add(new Placement("banner", 0, 0, 9)); b.Add(new Placement("brawler", 1, 0, -9)); var f = b.Fighters.First(u => u.Def.Id == "banner"); f.Face = 0; var q = new FighterMotion(models["banner"], "banner", 3); int i = models["banner"].Find("fl0");
+                    for (int n = 0; n < 120; n++) q.Step(f, 1 / 60.0); turned[s] = q.Bones[i].RY; f.IceT = 5; q.Step(f, 1 / 60.0); float still = q.Bones[i].RY; for (int n = 0; n < 20; n++) q.Step(f, 1 / 60.0); Assert.That(q.Bones[i].RY, Is.EqualTo(still).Within(.02));
+                }
+                Assert.That(turned[0] * turned[1], Is.LessThan(-.2));
+            }
+            finally { FighterMotion.Gale = 0; }
+        }
+
         /// <summary>In a line of archers some shoot from one knee and some standing; to walk everyone gets up.</summary>
         [Test]
         public void SomeArchersKneelToShoot()

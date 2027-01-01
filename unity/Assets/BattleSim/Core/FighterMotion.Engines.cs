@@ -13,7 +13,7 @@ namespace BattleSim.Core
             double CD = f?.Def.Cooldown ?? 1; bool still = f != null && (f.IceT > 0 || f.StoneT > 0 || f.SleepT > 0);
             if (f == null) shotT = 99; else { if (shots >= 0 && f.Blows != shots) shotT = 0; else if (!still) shotT += dt; shots = f.Blows; }
             double t = shotT, gone = f == null ? 1 : Clamp(Math.Max(t / CD, t > .6 ? 1 - f.Cd / CD : 0)); double S(double a, double b) => Ease(Clamp((gone - a) / (b - a)));
-            flag.RY = (float)(Sin(idle * 3.6) * .3 + .7 * Math.Exp(-t * 2.5) * Sin(t * 13)); body.RZ = (float)(m * Sin(idle * 9) * .02);
+            flag.RY = (float)(Sin(idle * 1.3) * .12 + .7 * Math.Exp(-t * 2.5) * Sin(t * 13)); body.RZ = (float)(m * Sin(idle * 9) * .02);
             double back = t < 3 ? Math.Exp(-t * 3.2) * Sin(Math.Min(t * 7, Math.PI + t * 2)) : 0, jolt = t < 3 ? Math.Exp(-t * 5) * Sin(t * 22) : 0, wheelR = Math.Max(.2, Model.Bones[Math.Max(0, Model.Find("wheel0"))].Pos[1]); // the cart rolls back a little and comes to rest again
             if (k == "ballista")
             {
