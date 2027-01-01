@@ -311,7 +311,7 @@ namespace BattleSim.Core
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
-            if (Pikes(k)) Pike(f, dt);
+            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt);
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }
@@ -419,7 +419,7 @@ namespace BattleSim.Core
                     armL.RX = armR.RX = (float)(-.12 + (k == "owl" ? .55 : -.9) * p); elbL.RX = elbR.RX = 0; armR.RZ = (float)(1.42 + fl * (1 - p) + .15 * p - .34 * fold); armL.RZ = -armR.RZ; armR.RY = (float)(up + .25 * fold); armL.RY = -armR.RY; elbR.RZ = (float)(lag - .12 * fold); elbL.RZ = -elbR.RZ; wriR.RZ = (float)(end - .1 * fold); wriL.RZ = -wriR.RZ; body.Y -= (float)(fl * .07); Dangle(); break;
                 }
                 case "pixie": { double w = Sin(wing += dt * 26) * .45; hook.RY = (float)(-.35 - w); maul.RY = (float)(.35 + w); Strike(dt, sw * .5, -.35); break; }
-                case "imp": { double w = Sin(wing += dt * (moving ? 16 : 6)) * (moving ? .45 : .2); hook.RY = (float)(-.5 - w); maul.RY = (float)(.5 + w); Strike(dt, sw); break; }
+                case "imp": { double w = Sin(wing += dt * (moving ? 16 : 6)) * (moving ? .45 : .2); hook.RY = (float)(-.5 - w); maul.RY = (float)(.5 + w); PikeStance(z); break; }
                 case "dancer":
                     Strike(dt, sw); Arm(armL, elbL, atk > 0 ? -2.4 * z + .3 : -.4 - sw * .5, .5 * (1 - z)); armL.RZ = (float)(-.1 - .6 * z); if (atk > 0) spun += Ease(u) * Math.PI * 2;
                     if (f != null && f.DodgeT > 0) { double d = Sin(f.DodgeT / .3 * Math.PI); body.RZ += (float)(.55 * d); body.X += (float)(.35 * d); } break;

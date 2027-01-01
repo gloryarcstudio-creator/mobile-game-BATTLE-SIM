@@ -1100,7 +1100,7 @@ namespace BattleSim.Tests
         [Test]
         public void AShaftIsHeldInBothHandsAndStopsAtTheFoe()
         {
-            foreach (string id in new[] { "spear", "spire", "triton" })
+            foreach (string id in new[] { "spear", "spire", "triton", "imp" })
                 foreach (string foe in new[] { "brawler", "troll" })
                 {
                     var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement(foe, 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
@@ -1115,6 +1115,22 @@ namespace BattleSim.Tests
                     Assert.That(met, Is.GreaterThan(200), id + " fought " + foe); Assert.That(worst, Is.LessThan(he.R * .5), id + ": out of the back of " + foe); Assert.That(nearest, Is.LessThan(he.R + .15), id + ": his thrust reaches " + foe); Assert.That(jump, Is.LessThan(.3), id + ": the tip jumps");
                 }
             Assert.That(double.IsNaN(new FighterMotion(models["knight"], "knight", 3).TipAhead));
+        }
+
+        [Test]
+        public void AHeavyHaftIsSwungWithBothHands()
+        {
+            foreach (string id in new[] { "headsman", "lumber", "reaper", "troll", "avenger" })
+            {
+                var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement("brawler", 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
+                var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; mo.Step(me, Battle.Step); Assert.That(double.IsNaN(mo.HandOff), id + " carries it in one hand"); int both = 0, all = 0; double worst = 0;
+                for (int i = 0; i < 1200; i++)
+                {
+                    b.Tick(); mo.Step(me, Battle.Step); double dx = he.X - me.X, dz = he.Z - me.Z; if (Math.Sqrt(dx * dx + dz * dz) - me.R - he.R > 1.2) continue;
+                    all++; if (!double.IsNaN(mo.HandOff)) { both++; worst = Math.Max(worst, mo.HandOff); }
+                }
+                Assert.That(all, Is.GreaterThan(300), id); Assert.That(both, Is.GreaterThan(all * .8), id + ": both hands"); Assert.That(worst, Is.LessThan(.03), id + ": the left hand is on the haft");
+            }
         }
 
         [Test]

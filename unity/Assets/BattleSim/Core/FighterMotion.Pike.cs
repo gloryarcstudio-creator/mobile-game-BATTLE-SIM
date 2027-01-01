@@ -4,9 +4,9 @@ namespace BattleSim.Core
 {
     public sealed partial class FighterMotion
     {
-        /* ---- a long shaft in both hands: the spearman, the crystal and the sea guard ---- */
+        /* ---- a long shaft in both hands: the spearman, the crystal and the sea guard, the imp with his fork ---- */
 
-        static bool Pikes(string k) => k == "spear" || k == "spire" || k == "triton";
+        static bool Pikes(string k) => k == "spear" || k == "spire" || k == "triton" || k == "imp";
         double[] along, inHand; double ahead, lowered, choke = -1, rise, twoHands, pushed; // the shaft in the wrist's own space: its way, the point of it nearest to the hand, how far the tip is from there; how far it is levelled; how far it is drawn back through the hands
         /// <summary>How far before his own feet the tip of the shaft is, and how high, in the model's measure; NaN for those who have none.</summary>
         public double TipAhead { get; private set; } = double.NaN;
