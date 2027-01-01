@@ -19,6 +19,7 @@ namespace BattleSim.Core
             else if (dead) { to = Fallen > .5f ? .24 : .8; rate = 9; }
             else if (f.IceT > 0 || f.StoneT > 0) to = Gape; // caught as he was
             else if (f.SleepT > 0) { to = .14 + .12 * Sin(talk * 2.2); rate = 6; }
+            else if (f.HowlA > .08) { to = .92 + .08 * Sin(talk * 31); wide = .78; rate = 11; } // a long howl
             else if (Hit > .3f) { to = .7; wide = 1.12; rate = 38; }
             else if (f.FearT > 0) { to = .85 + .15 * Sin(talk * 21); wide = .72; }
             else if (won) { to = glad * (.62 + .38 * Sin(talk * 7.3)); wide = 1.14; }

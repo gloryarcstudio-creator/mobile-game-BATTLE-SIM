@@ -439,7 +439,7 @@ namespace BattleSim.Core
                 case "chief":
                     Strike(dt, sw, -.5, 1); if (sp > 0) { Arm(armL, elbL, -2.7 * sp, .2); Arm(armR, elbR, -2.7 * sp, .2); armL.RZ = (float)(-.5 * sp); body.RX -= (float)(.25 * sp); head.RX -= (float)(.3 * sp); } break; // the war cry
                 case "alpha":
-                    Strike(dt, sw, -.5, 1); if (f != null && f.HowlA > 0) { double h = Ease((.8 - f.HowlA) / .25) * Clamp(f.HowlA / .2); body.RX = (float)(-.38 * h); head.RX = (float)(-.7 * h); Arm(armL, elbL, -.6 * h, .2); Arm(armR, elbR, -.6 * h, .2); armL.RZ = (float)(-1.3 * h); armR.RZ = (float)(1.3 * h); } break;
+                    Strike(dt, sw, -.5, 1); if (f != null && f.HowlA > 0) { double h = Ease((.8 - f.HowlA) / .25) * Ease(f.HowlA / .2), low = Sin(Clamp((.8 - f.HowlA) / .16) * Math.PI); body.RX = (float)(-.34 * h + .12 * low); head.RX = (float)(-.82 * h + .3 * low); head.RY *= (float)(1 - h); head.RZ += (float)(.05 * h * Sin(idle * 9)); Arm(armL, elbL, -.6 * h, .2); Arm(armR, elbR, -.6 * h, .2); armL.RZ = (float)(-1.3 * h); armR.RZ = (float)(1.3 * h); } break;
                 case "houndsman":
                     Strike(dt, sw, -.4, .9); { double e = f != null && f.Slipped && turnA < 1 ? Math.Min(1, Sin((turnA = Math.Min(1, turnA + dt / 1.2)) * Math.PI) * 1.8) : 0; hook.Off = e <= .3; maul.Off = !hook.Off; if (e > 0) { Arm(armL, elbL, -2.6 * e, 0); armL.RZ = (float)(.6 * e); head.RX -= (float)(.2 * e); } } break;
                 default:

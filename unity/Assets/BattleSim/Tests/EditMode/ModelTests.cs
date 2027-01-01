@@ -1429,6 +1429,17 @@ namespace BattleSim.Tests
             Assert.That(outside, Is.GreaterThan(inside + .3)); Assert.That(most, Is.InRange(.02, .6)); Assert.That(was, Is.LessThan(.5)); Assert.That(q.Bones[leg].Off, Is.False);
         }
 
+        /// <summary>The wolf folk have a long muzzle with a jaw; the leader howls at the sky with it open and his ears laid back.</summary>
+        [Test]
+        public void TheLeaderHowlsAtTheSky()
+        {
+            foreach (var id in new[] { "were", "werewolf", "alpha" }) Assert.That(models[id].Find("jaw") > 0 && models[id].Find("earL") > 0, id);
+            var m = models["alpha"]; int jaw = m.Find("jaw"), ear = m.Find("earL"), head = m.Find("headB"); var q = new FighterMotion(m, "alpha", 3); var b = new Battle(data, 5); var f = b.Add(new Placement("alpha", 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5));
+            for (int i = 0; i < 20; i++) { b.Tick(); q.Step(f, Battle.Step); } double open = q.Bones[jaw].RX, up = q.Bones[head].RX, back = q.Bones[ear].RX; f.HowlA = .8;
+            for (int i = 0; i < 27; i++) { b.Tick(); q.Step(f, Battle.Step); }
+            Assert.That(q.Bones[jaw].RX, Is.GreaterThan(open + .35)); Assert.That(q.Bones[head].RX, Is.LessThan(up - .5)); Assert.That(q.Bones[ear].RX, Is.LessThan(back - .5));
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
