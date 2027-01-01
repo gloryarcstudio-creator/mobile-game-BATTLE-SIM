@@ -6,7 +6,7 @@ namespace BattleSim.Core
     /// <summary>What he does with himself while he waits for the battle: scratches his head, tries his blade, nods off, looks into the distance.</summary>
     public sealed partial class FighterMotion
     {
-        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel }
+        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel, Sit, Itch, Bow, Track, Graze, Nip, Listen, Kneel, Dust, Trumpet, Bask, Yawn, Preen, Spread, Clean, Rear, Dart, Wave, Bob, Tall, Melt, Paw, Shake }
 
         static readonly Dictionary<string, Fidget[]> Habits = new Dictionary<string, Fidget[]>
         {
@@ -44,11 +44,12 @@ namespace BattleSim.Core
                     if (laden && (habit == Fidget.Scratch || habit == Fidget.Crack || habit == Fidget.Tap || habit == Fidget.Peer)) habit = whim.Next(2) == 0 ? Fidget.Test : Fidget.Swing;
                     if (gowned && habit == Fidget.Sniff) habit = Fidget.Peer;
                 }
-                restLen = rig != "human" ? 2.2 : habit == Fidget.Doze ? 5 : habit == Fidget.Swing ? 1.9 : habit == Fidget.Twirl ? 1.5 : habit == Fidget.Hop || habit == Fidget.Crack ? 2.2 : 3;
+                else { var was = habit; habit = Ways.TryGetValue(k, out var ways) ? ways[whim.Next(ways.Length)] : Fidget.Shake; if (habit == was && ways != null) habit = ways[whim.Next(ways.Length)]; }
+                restLen = rig != "human" ? Spells.TryGetValue(habit, out var spell) ? spell : 2.2 : habit == Fidget.Doze ? 5 : habit == Fidget.Swing ? 1.9 : habit == Fidget.Twirl ? 1.5 : habit == Fidget.Hop || habit == Fidget.Crack ? 2.2 : 3;
             }
             restT += dt; if (restT >= restLen) { restT = -1; restIn = 3 + whim.NextDouble() * 7; return; }
             double t = restT, e = Ease(t / .35) * (1 - Ease((t - restLen + .4) / .4));
-            if (rig != "human") { Beastly(t, e); return; }
+            if (rig != "human") { Beastly(t, dt); return; }
             Keep(); Fuss(t); if (habit != Fidget.Twirl) Mix(e); Plant(); if (habit == Fidget.Hop) body.Y += (float)(.1 * e * Math.Pow(Math.Max(0, Sin(t * 9)), 2));
         }
 
@@ -100,18 +101,5 @@ namespace BattleSim.Core
         }
 
         double drowsy; // his eyes close with it
-
-        void Beastly(double t, double e)
-        {
-            if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen")
-            {   // a hop on the spot
-                double u = t % 1.1 / 1.1, j = u < .5 ? Sin(u / .5 * Math.PI) : 0, q = u >= .5 ? Sin((u - .5) / .5 * Math.PI) : 0; root.Y += (float)(.22 * j * e); body.SX *= (float)(1 + (.12 * q - .07 * j) * e); body.SZ *= (float)(1 + (.12 * q - .07 * j) * e); body.SY *= (float)(1 + (.12 * j - .14 * q) * e); return;
-            }
-            if (gait != null)
-            {   // paws the ground and tosses his head
-                double q = t % .8 / .8, lift = Sin(q * Math.PI); leg[0].RX -= (float)((.55 * lift - .25 * q) * e); shin[0].RX += (float)(.9 * lift * e); headP.RX += (float)((.18 + .12 * Sin(t * 5.5)) * e); headP.RZ += (float)(.08 * Sin(t * 7) * e); tail.RZ += (float)(.35 * Sin(t * 6) * e); return;
-            }
-            double sh = Sin(t * 24) * Math.Exp(-Math.Pow((t - .9) * 2.2, 2)); body.RZ += (float)(.07 * sh * e); headP.RZ -= (float)(.16 * sh * e); headP.RX -= (float)(.25 * Ease((t - 1.3) / .3) * e); // shakes himself like a wet dog
-        }
     }
 }

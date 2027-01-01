@@ -73,5 +73,24 @@ namespace BattleSim.Core
             for (int i = 0; i < found.Length; i++) { var key = (now[i].Type, now[i].Team, now[i].X, now[i].Z); if (at.TryGetValue(key, out int n)) { found[i] = n; at.Remove(key); } else found[i] = -1; }
             return found;
         }
+
+        /// <summary>The hounds that wait for the battle a step ahead of their houndsman, where he will let them off (Battle does so at its first moment). None waits where somebody stands already or where there is no ground.</summary>
+        public static List<Placement> Packs(IReadOnlyList<Placement> who, GameData data)
+        {
+            var dogs = new List<Placement>(); double r = data.Unit("hound").Radius;
+            for (int n0 = 0; n0 < who.Count; n0++)
+            {
+                var u = who[n0]; var d = data.Unit(u.Type); if (!d.Stats.ContainsKey("pack")) continue; int n = (int)d.Stat("pack");
+                for (int i = 0; i < n; i++)
+                {
+                    double x = u.X + (i - (n - 1) / 2.0) * .6, z = u.Z + (u.Team != 0 ? .7 : -.7); if (!Battle.OnGround(x, z)) continue; bool room = true;
+                    for (int j = 0; j < who.Count; j++) if (j != n0 && Near(who[j], x, z, data.Unit(who[j].Type).Radius + .6 * r)) { room = false; break; }
+                    if (room) foreach (var o in dogs) if (Near(o, x, z, 1.5 * r)) { room = false; break; }
+                    if (room) dogs.Add(new Placement("hound", u.Team, x, z));
+                }
+            }
+            return dogs;
+        }
+        static bool Near(Placement p, double x, double z, double far) { double dx = p.X - x, dz = p.Z - z; return dx * dx + dz * dz < far * far; }
     }
 }

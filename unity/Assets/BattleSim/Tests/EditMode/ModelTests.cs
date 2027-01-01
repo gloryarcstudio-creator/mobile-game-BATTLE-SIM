@@ -100,7 +100,7 @@ namespace BattleSim.Tests
             {
                 int e = kv.Value.Find("lidL"); if (e < 0) e = kv.Value.Find("eyes"); if (e < 0) continue; var bone = kv.Value.Bones[e]; Assert.That(kv.Value.Fine.Bone0.Count(q => q == e), Is.InRange(16, 700), kv.Key);
                 var m = new FighterMotion(kv.Value, kv.Key, 3); int shut = 0, wide = 0; for (int i = 0; i < 60 * 20; i++) { m.Step(null, 1 / 60.0); float y = m.Bones[e].SY / bone.Scl[1]; if (i < 55) Assert.That(y, Is.EqualTo(1).Within(1e-4), kv.Key); if (y < .3) shut++; else if (y > .98) wide++; }
-                Assert.That(shut, Is.InRange(8, 120), kv.Key); Assert.That(wide, Is.GreaterThan(1000), kv.Key);
+                Assert.That(shut, Is.InRange(8, 400), kv.Key); /* some of the beasts doze */ Assert.That(wide, Is.GreaterThan(500), kv.Key);
             }
             var b = new Battle(data, 5); for (int i = 0; i < 4; i++) { b.Add(new Placement("brawler", 0, i * 1.4 - 2, 2)); b.Add(new Placement("brute", 1, i * 1.4 - 2, -2)); }
             var figures = b.Fighters.ToDictionary(f => f, f => new FighterMotion(models[f.Def.Id], f.Def.Id, f.GetHashCode())); double least = 1; int down = 0;
@@ -539,7 +539,7 @@ namespace BattleSim.Tests
         public void TheGriffinFliesWithClawsDrawnUp()
         {
             var m = models["griffin"]; int leg = m.Find("leg0"), shin = m.Find("shin0"), hind = m.Find("shin2"), jaw = m.Find("jaw"), ear = m.Find("earL"); Assert.That(new[] { leg, shin, hind, jaw, ear }.Min(), Is.GreaterThan(0));
-            var calm = new FighterMotion(m, "griffin", 3); double most = 0; for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); if (i > 60) most = Math.Max(most, Math.Max(Math.Abs(calm.Bones[leg].RX), Math.Abs(calm.Bones[hind].RX))); } Assert.That(most, Is.LessThan(.1), "stands");
+            var calm = new FighterMotion(m, "griffin", 3); int most = 0; for (int i = 0; i < 600; i++) { calm.Step(null, 1 / 60.0); if (Math.Max(Math.Abs(calm.Bones[leg].RX), Math.Abs(calm.Bones[hind].RX)) < .1) most++; } Assert.That(most, Is.GreaterThan(250), "stands, unless he sits down");
             var b = new Battle(data, 5); b.Add(new Placement("griffin", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters[0]; var mo = new FighterMotion(m, "griffin", 3); double tuck = 0, reach = 0, open = 0, jump = 0, was = double.NaN;
             for (int i = 0; i < 900 && !b.Over; i++) { b.Tick(); mo.Step(f, Battle.Step); double a = mo.Bones[leg].RX; if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(a - was)); was = a; if (i == 60) tuck = mo.Bones[shin].RX; reach = Math.Min(reach, a); open = Math.Max(open, mo.Bones[jaw].RX); }
             TestContext.WriteLine($"tucked {tuck:0.00}, reaches {reach:0.00}, screams {open:0.00}, jump {jump:0.00}"); Assert.That(tuck, Is.InRange(.8, 1.4)); Assert.That(reach, Is.LessThan(-.9)); Assert.That(open, Is.InRange(.3, .7)); Assert.That(jump, Is.LessThan(.55), "a quick blow, no leap");
@@ -1977,6 +1977,45 @@ namespace BattleSim.Tests
                 for (int v = 0; v < m.Count && least > .045; v++) { string on = q.Value.Bones[m.Bone0[v]].Name; if (on.StartsWith("goog") || on.StartsWith("gaze") || on.StartsWith("brow")) continue; foreach (int u in mine) { double x = m.Pos[v * 3] - m.Pos[u * 3], y = m.Pos[v * 3 + 1] - m.Pos[u * 3 + 1], z = m.Pos[v * 3 + 2] - m.Pos[u * 3 + 2]; least = Math.Min(least, Math.Sqrt(x * x + y * y + z * z)); } }
                 Assert.That(least, Is.LessThan(.046), q.Key + " " + name);
             }
+        }
+
+        /// <summary>Beasts waiting for the battle do not stand like posts: each does several things of its own kind, smoothly, and stands on the ground all the while.</summary>
+        [Test]
+        public void BeastsHaveTheirHabits()
+        {
+            double worst = 0; string who = "";
+            foreach (string id in new[] { "hound", "rider", "steppe", "stag", "beast", "mammoth", "basilisk", "griffin", "dragon", "drakeling", "ant", "beetle", "queen", "cicada", "sprayer", "wasp", "mosquito", "kraken", "sandworm", "slime", "jking", "studen" })
+            {
+                var m = models[id]; var mo = new FighterMotion(m, id, 3) { Race = data.Unit(id).Race }; mo.Step(null, 1 / 60.0); int h = m.Find("headP"); bool hoofs = m.Find("shin0") >= 0; var was = new float[m.Bones.Length * 3]; double low = 0, high = 0, sunk = 0, hang = 0, lids = 1; string deep = ""; var least = new float[m.Bones.Length * 4]; var most = new float[m.Bones.Length * 4]; var feet = Enumerable.Range(0, 4).Select(i => Enumerable.Range(0, m.Fine.Count).Where(v => m.Fine.Bone0[v] == m.Find("shin" + i)).ToArray()).ToArray(); var rest = Places(m, mo, true); var back = Enumerable.Range(0, 4).Select(i => hoofs ? Inverse(rest[m.Find("shin" + i)]) : null).ToArray();
+                for (int t = 0; t < 60 * 100; t++)
+                {
+                    mo.Step(null, 1 / 60.0); var head = mo.Bones[h]; low = Math.Min(low, head.RX); for (int i = 0; i < mo.Bones.Length; i++) { var p = mo.Bones[i]; for (int j = 0; j < 4; j++) { float a = j == 0 ? p.RX : j == 1 ? p.RY : j == 2 ? p.RZ : p.SY * 3; if (t < 2 || a < least[i * 4 + j]) least[i * 4 + j] = a; if (t < 2 || a > most[i * 4 + j]) most[i * 4 + j] = a; } } high = Math.Max(high, head.RX); lids = Math.Min(lids, mo.Open);
+                    for (int i = 0; i < mo.Bones.Length; i++)
+                    {
+                        var p = mo.Bones[i]; string n = m.Bones[i].Name; if (n.StartsWith("wing") || n.StartsWith("goog") || n.StartsWith("gaze")) continue; double d = Math.Max(Math.Abs(p.RX - was[i * 3]), Math.Max(Math.Abs(p.RY - was[i * 3 + 1]), Math.Abs(p.RZ - was[i * 3 + 2])));
+                        if (t > 0 && d > worst) { worst = d; who = id + " " + n + " at " + t; } was[i * 3] = p.RX; was[i * 3 + 1] = p.RY; was[i * 3 + 2] = p.RZ;
+                    }
+                    if (!hoofs || t % 12 != 0) continue;
+                    var at = Places(m, mo); int stands = 0; for (int i = 0; i < 4; i++) { int b = m.Find("shin" + i); var c = Mul(at[b], back[i]); double y = feet[i].Min(v => c[4] * m.Fine.Pos[v * 3] + c[5] * m.Fine.Pos[v * 3 + 1] + c[6] * m.Fine.Pos[v * 3 + 2] + c[7]); if (y < sunk) { sunk = y; deep = i + " at " + t; } if (y < .09 * m.Scale) stands++; } hang = Math.Max(hang, 4 - stands);
+                }
+                int lively = Enumerable.Range(0, least.Length).Count(i => most[i] - least[i] > .3); TestContext.WriteLine($"{id}: head {low:0.00}..{high:0.00}, eyes {lids:0.00}, feet {sunk:0.00} ({deep}), {hang} in the air, {lively} move");
+                Assert.That(sunk, Is.GreaterThan(-.2), id + " stands on the ground " + deep); Assert.That(hang, Is.LessThan(2), id + " does not float"); Assert.That(lively, Is.GreaterThan(2), id + " has something to do");
+            }
+            TestContext.WriteLine($"largest turn in a frame {worst:0.00} ({who})"); Assert.That(worst, Is.LessThan(.33), who);
+        }
+
+        /// <summary>A houndsman's hounds wait before him on the placing screen, just where the battle will let them off; none stands in another man.</summary>
+        [Test]
+        public void HoundsWaitBeforeTheirMaster()
+        {
+            var was = Battle.Map; try
+            {
+                Battle.Map = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"))["island"];
+                var army = new List<Placement> { new Placement("houndsman", 0, 0, 6), new Placement("knight", 0, 4, 6), new Placement("houndsman", 1, 2, -6), new Placement("brawler", 1, 2, -5.3) }; var dogs = Lineup.Packs(army, data);
+                Assert.That(dogs.Count(d => d.Team == 0), Is.EqualTo(3)); Assert.That(dogs.Count(d => d.Team == 1), Is.EqualTo(2), "the brawler stands where the third would");
+                var b = new Battle(data, 5); foreach (var p in army) b.Add(p); b.Tick(); foreach (var d in dogs) Assert.That(b.Fighters.Any(f => f.Def.Id == "hound" && f.Team == d.Team && Math.Abs(f.X - d.X) + Math.Abs(f.Z - d.Z) < .3), d.X + " " + d.Z);
+            }
+            finally { Battle.Map = was; }
         }
     }
 }

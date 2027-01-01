@@ -79,7 +79,7 @@ namespace BattleSim
         readonly List<FighterFigure> placed = new List<FighterFigure>();
         readonly List<FighterFigure> leaving = new List<FighterFigure>(); // taken off the field a moment ago
         readonly List<(string type, int team, double x, double z)> stood = new List<(string, int, double, double)>(); // for whom the placed ones stand
-        int placedFor = -1; List<Placement> placedList;
+        int placedFor = -1; List<Placement> placedList; readonly List<Placement> there = new List<Placement>(); // the army and, after it, the hounds that wait before their houndsmen
         Transform root, zoneMark; readonly Marker marker = new Marker(); readonly LiveMesh marks = new LiveMesh("Marks", soft: true); readonly List<(double x, double z, double r)> facing = new List<(double, double, double)>();
 
         void Start()
@@ -208,7 +208,7 @@ namespace BattleSim
 
         void ClearBattle()
         {
-            foreach (var f in figures.Values) if (f != null) f.Retire(); Unplace(true);
+            foreach (var f in figures.Values) if (f != null) f.Retire(); CloseKennel(); Unplace(true);
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Battle").transform;
             figures.Clear();
@@ -235,26 +235,26 @@ namespace BattleSim
             foreach (var u in who) version = unchecked(version * 31 + u.X.GetHashCode() * 7 + u.Z.GetHashCode() + u.Type.GetHashCode() * 13);
             if (version != placedFor || !known)
             {
-                placedFor = version; placedList = who; FighterFigure.Crowd = who.Count;
-                var at = Lineup.Match(stood, who); var free = new List<FighterFigure>(); var now = new List<FighterFigure>(); int fresh = 0; float gap = Mathf.Min(.035f, .8f / Mathf.Max(1, at.Count(n => n < 0)));
+                placedFor = version; placedList = who; there.Clear(); there.AddRange(who); there.AddRange(Lineup.Packs(who, data)); FighterFigure.Crowd = there.Count;
+                var at = Lineup.Match(stood, there); var free = new List<FighterFigure>(); var now = new List<FighterFigure>(); int fresh = 0; float gap = Mathf.Min(.035f, .8f / Mathf.Max(1, at.Count(n => n < 0)));
                 for (int i = 0; i < placed.Count; i++) if (Array.IndexOf(at, i) < 0) free.Add(placed[i]);
-                for (int i = 0; i < who.Count; i++)
+                for (int i = 0; i < there.Count; i++)
                 {
-                    var u = who[i]; var army = u.Team == 0 ? Blue : Red; var fig = at[i] >= 0 ? placed[at[i]] : null; bool put = fig == null;
+                    var u = there[i]; var army = u.Team == 0 ? Blue : Red; var fig = at[i] >= 0 ? placed[at[i]] : null; bool put = fig == null;
                     if (put && !known && (fig = free.Find(f => f.Type == u.Type && f.Army == army.Key)) != null) free.Remove(fig); if (fig == null) fig = FighterFigure.Make(data.Unit(u.Type), root, army);
                     fig.Stand(u.X, u.Z, u.Team == 0 ? Mathf.PI : 0, Battle.Map.Water(u.X, u.Z, -1, out _) * .8); now.Add(fig);
                     if (known && put) fig.Land(data.Unit(u.Type), gap * fresh++); // many at once come down one after another
                 }
                 foreach (var f in free) if (known) { f.Leave(); leaving.Add(f); } else f.Retire();
-                placed.Clear(); placed.AddRange(now); stood.Clear(); foreach (var u in who) stood.Add((u.Type, u.Team, u.X, u.Z));
+                placed.Clear(); placed.AddRange(now); stood.Clear(); foreach (var u in there) stood.Add((u.Type, u.Team, u.X, u.Z));
                 if (!known) Dismiss();
             }
             foreach (var f in placed) { f.Idle(Time.deltaTime); f.Kindle(fxs.Effects, Time.time); }
             for (int i = 0; i < placed.Count; i++)
             {
-                if (!placed[i].Touched) continue; var u = who[i]; var d = data.Unit(u.Type); double deep = Battle.Map.Water(u.X, u.Z, -1, out double top);
+                if (!placed[i].Touched) continue; var u = there[i]; var d = data.Unit(u.Type); double deep = Battle.Map.Water(u.X, u.Z, -1, out double top);
                 fxs.Effects.Set(u.X, u.Z, d.Radius, d.Mass, d.Has("fly"), deep > .05 ? top : 0);
-                if (d.Mass > 2.4 && !d.Has("fly")) for (int n = 0; n < placed.Count; n++) { double fx = who[n].X - u.X, fz = who[n].Z - u.Z, far = Math.Sqrt(fx * fx + fz * fz); if (n != i && far < 4.5) placed[n].Start((1 - far / 5) * d.Mass / 5, far * .03); } // the ground shakes under his neighbours
+                if (d.Mass > 2.4 && !d.Has("fly")) for (int n = 0; n < placed.Count; n++) { double fx = there[n].X - u.X, fz = there[n].Z - u.Z, far = Math.Sqrt(fx * fx + fz * fz); if (n != i && far < 4.5) placed[n].Start((1 - far / 5) * d.Mass / 5, far * .03); } // the ground shakes under his neighbours
             }
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
@@ -353,16 +353,25 @@ namespace BattleSim
             if (mode != Mode.Codex && pace.Since > .5 && Camera.main != null) { var eye = Camera.main.transform.position; muster = muster ?? new Muster(battle, verdict, eye.x, eye.z, Camera.main.aspect < 1); muster.Step(dt); }
             foreach (var f in battle.Fighters)
             {
-                if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
+                if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FromKennel(f) ?? FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
                 fig.Sync(f, dt, won == f.Team && (muster == null || !muster.Running(f)));
                 if (!f.Dead) fig.Conjure(fxs.Effects, (float)battle.Time); fig.Kindle(fxs.Effects, Time.time, !f.Dead && (f.IceT > 0 || f.StoneT > 0));
             }
+            if (kennel.Count > 0 && battle.Time > 0) CloseKennel(); // who was not called for goes
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {
                 figures[gone].Retire();
                 figures.Remove(gone);
             }
         }
+
+        readonly List<FighterFigure> kennel = new List<FighterFigure>(); // the hounds that waited before the battle, until the houndsman lets them off
+        FighterFigure FromKennel(Fighter f)
+        {
+            int army = (f.Team == 0 ? Blue : Red).Key; for (int i = 0; i < kennel.Count; i++) if (kennel[i].Army == army && kennel[i].Enlist(f, root, .9f)) { var dog = kennel[i]; kennel.RemoveAt(i); return dog; }
+            return null;
+        }
+        void CloseKennel() { foreach (var f in kennel) if (f != null) f.Retire(); kennel.Clear(); }
 
         /// <summary>The sandbox's next field (of those the battle plays like the prototype); fighters outside the new zones go.</summary>
         void NextField()
