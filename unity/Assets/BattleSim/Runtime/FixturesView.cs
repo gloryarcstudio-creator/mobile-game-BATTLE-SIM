@@ -8,8 +8,10 @@ namespace BattleSim
     /// <summary>Draws a field's own things (Core/Fixtures): what stands still as two meshes, the pools, each moving piece as an object of its own, and one live mesh for rain, steam and flames.</summary>
     sealed class FixturesView
     {
-        readonly List<Mesh> made = new List<Mesh>(); readonly LiveMesh air = new LiveMesh("Air");
+        readonly List<Mesh> made = new List<Mesh>(); readonly LiveMesh air = new LiveMesh("Air"), people = new LiveMesh("People");
         readonly List<Transform> pools = new List<Transform>(), parts = new List<Transform>(); readonly List<Renderer> skins = new List<Renderer>(); readonly List<int> tints = new List<int>();
+        /// <summary>The onlookers move less often, to spare a slow device.</summary>
+        public bool Calm;
         /// <summary>How brightly lightning lights the field up now.</summary>
         public float Flash { get; private set; }
         Transform root; Fixtures things; string shown; float clock;
@@ -33,7 +35,7 @@ namespace BattleSim
         /// <summary>Everything where the battle has it now (none: while placing).</summary>
         public void Step(Battle b, float dt)
         {
-            if (root == null) return; clock += dt; things.Pose(b, clock, dt);
+            if (root == null) return; clock += dt; things.Calm = Calm; things.Pose(b, clock, dt);
             for (int i = 0; i < parts.Count; i++)
             {
                 var p = things.Parts[i]; var t = parts[i]; if (t.gameObject.activeSelf != p.Shown) t.gameObject.SetActive(p.Shown); if (!p.Shown) continue;
@@ -41,13 +43,13 @@ namespace BattleSim
                 if (tints[i] != p.Tint) { tints[i] = p.Tint; skins[i].sharedMaterial = Materials.Standing(BattleView.Hex(p.Tint)); }
             }
             foreach (var q in things.Level) pools[q.Key].localPosition = new Vector3(0, (float)q.Value, 0);
-            air.Show(things.Air); Flash = (float)things.Flash; Materials.Gale((float)things.Gale); FighterMotion.Gale = things.Gale;
+            air.Show(things.Air); if (things.People != null && things.Moved) people.Show(things.People); Flash = (float)things.Flash; Materials.Gale((float)things.Gale); FighterMotion.Gale = things.Gale;
         }
 
         public void Clear()
         {
             if (root != null) Object.Destroy(root.gameObject); foreach (var m in made) Object.Destroy(m);
-            made.Clear(); pools.Clear(); parts.Clear(); skins.Clear(); tints.Clear(); air.Destroy(); Flash = 0; Materials.Gale(0); FighterMotion.Gale = 0; root = null; things = null; shown = null;
+            made.Clear(); pools.Clear(); parts.Clear(); skins.Clear(); tints.Clear(); air.Destroy(); people.Destroy(); Flash = 0; Materials.Gale(0); FighterMotion.Gale = 0; root = null; things = null; shown = null;
         }
 
         Mesh Made(Shape s, string name) { var m = SceneryView.MeshOf(s, name); made.Add(m); return m; }

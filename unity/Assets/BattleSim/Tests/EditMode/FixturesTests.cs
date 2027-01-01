@@ -37,7 +37,7 @@ namespace BattleSim.Tests
                         Battle.FieldClock = -1; Battle.DrawOpen = false; Battle.ThinHoles = null; var b = Fight(data, 5, f);
                         for (int i = 0; i < 60 * 22 && !(b.Over && b.Time > .1); i++)
                         {
-                            b.Tick(); if (watched == 0 || i % 4 != 0) continue; x.Pose(b, 1 + b.Time, Battle.Step * 4); x.Fx.Step(b, Battle.Step * 4); Assert.That(x.Air.Triangles, Is.LessThan(22000), f.Id);
+                            b.Tick(); if (watched == 0 || i % 4 != 0) continue; x.Pose(b, 1 + b.Time, Battle.Step * 4); x.Fx.Step(b, Battle.Step * 4); Assert.That(x.Air.Triangles + (x.People?.Triangles ?? 0), Is.LessThan(22000), f.Id);
                             foreach (var p in x.Parts) Assert.That(new[] { p.X, p.Y, p.Z, p.Yaw, p.Tilt, p.Roll, p.SX, p.SY, p.SZ }.All(v => !double.IsNaN(v) && Math.Abs(v) < 1e4), Is.True, f.Id + ": " + p.Name); if (i % 40 == 0) { Sound(x.Air, f.Id + " air"); stirred |= Places(x) != first; }
                         }
                         way[watched] = b.Fighters.Select(u => (u.Def.Id, u.X, u.Z, u.Hp)).ToList();

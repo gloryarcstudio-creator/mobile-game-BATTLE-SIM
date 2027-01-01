@@ -42,6 +42,7 @@ static class Preview
         return "{\"fps\":1,\"frames\":[{\"u\":[" + string.Join(",", all) + "],\"a\":[]}]}";
     }
     static string Bytes(Array v) { var b = new byte[Buffer.ByteLength(v)]; Buffer.BlockCopy(v, 0, b, 0, b.Length); return Convert.ToBase64String(b); }
+    static Shape Both(Shape a, Shape b) { if (b == null) return a; int at = a.Count; a.Pos.AddRange(b.Pos); a.Normal.AddRange(b.Normal); a.Colour.AddRange(b.Colour); a.Kind.AddRange(b.Kind); foreach (int i in b.Index) a.Index.Add(at + i); return a; }
     static string Packed(Shape q) => $"{{\"p\":\"{Bytes(q.Pos.ToArray())}\",\"n\":\"{Bytes(q.Normal.ToArray())}\",\"c\":\"{Bytes(q.Colour.ToArray())}\",\"k\":\"{Bytes(q.Kind.ToArray())}\",\"i\":\"{Bytes(q.Index.ToArray())}\"}}";
     static string Place(double x, double y, double z, double yaw, double tilt, double roll, double sx, double sy, double sz) => "[" + string.Join(",", new[] { x, y, z, yaw, tilt, roll, sx, sy, sz }.Select(N)) + "]";
     static PropData Pieces(string id) => PropData.Read(File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("PROPS") ?? Path.Combine(Root, "Resources/BattleSim/props"), id + ".bytes")));
@@ -62,7 +63,7 @@ static class Preview
     static Dictionary<Shape, int> meshes = new Dictionary<Shape, int>();
     /// <summary>The field's things that stand still, and the meshes of those that move.</summary>
     static string Still(Fixtures x) { foreach (var p in x.Parts) if (!meshes.ContainsKey(p.Shape)) meshes[p.Shape] = meshes.Count; return $",\"fixed\":{Packed(x.Stand)},\"flat\":{Packed(x.Flat)},\"pools\":[{string.Join(",", x.Pools.Select(p => $"[{Packed(p.shape)},{p.rgb},{(p.molten ? 1 : 0)}]"))}],\"parts\":[{string.Join(",", meshes.OrderBy(q => q.Value).Select(q => Packed(q.Key)))}]"; }
-    static string Moving(Fixtures x) => ",\"w\":" + N(x.Gale) + ",\"level\":{" + string.Join(",", x.Level.Select(q => "\"" + q.Key + "\":" + N(q.Value))) + "}" + $",\"air\":{Packed(x.Air)},\"m\":[{string.Join(",", x.Parts.Select(p => $"[{meshes[p.Shape]},{(p.Shown ? 1 : 0)},{p.Tint},{(p.On == null ? -1 : x.Parts.IndexOf(p.On))},{(p.Casts ? 1 : 0)},{Place(p.X, p.Y, p.Z, p.Yaw, p.Tilt, p.Roll, p.SX, p.SY, p.SZ)}]"))}]";
+    static string Moving(Fixtures x) => ",\"w\":" + N(x.Gale) + ",\"level\":{" + string.Join(",", x.Level.Select(q => "\"" + q.Key + "\":" + N(q.Value))) + "}" + $",\"air\":{Packed(Both(x.Air, x.People))},\"m\":[{string.Join(",", x.Parts.Select(p => $"[{meshes[p.Shape]},{(p.Shown ? 1 : 0)},{p.Tint},{(p.On == null ? -1 : x.Parts.IndexOf(p.On))},{(p.Casts ? 1 : 0)},{Place(p.X, p.Y, p.Z, p.Yaw, p.Tilt, p.Roll, p.SX, p.SY, p.SZ)}]"))}]";
     static void Main(string[] a)
     {
         var data = GameData.FromJson(File.ReadAllText(Path.Combine(Root, "Resources/BattleSim/game-data.json")));

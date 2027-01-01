@@ -33,7 +33,7 @@ namespace BattleSim
         void Eased()
         {
             int n = ease.Level; if (n == eased) return; eased = n;
-            ShadowsOn = shadowsOn; Materials.Plain(n >= 2); weather.Spared = n >= 2; fxs.Effects.Room = n >= 2 ? Effects.Most / 2 : Effects.Most;
+            ShadowsOn = shadowsOn; Materials.Plain(n >= 2); things.Calm = n >= 2; weather.Spared = n >= 2; fxs.Effects.Room = n >= 2 ? Effects.Most / 2 : Effects.Most;
 #if BATTLESIM_URP
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
             {

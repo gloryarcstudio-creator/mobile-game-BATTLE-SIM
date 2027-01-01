@@ -21,6 +21,8 @@ namespace BattleSim.Core
         }
 
         public readonly Shape Stand = new Shape(), Flat = new Shape(), Air = new Shape();
+        /// <summary>Those who look on from the stands, and the flags there (none: this field has no stands); Moved: drawn anew just now. Calm: seldom, to spare a slow device.</summary>
+        public Shape People; public bool Moved, Calm;
         /// <summary>Pools, each in its own colour; molten: lava rather than water;</summary>
         public readonly List<(Shape shape, int rgb, bool molten)> Pools = new List<(Shape, int, bool)>();
         public readonly List<Part> Parts = new List<Part>();
@@ -511,7 +513,12 @@ namespace BattleSim.Core
         {
             if (f.Wall)
             {
-                double r = f.Circles[0].R; Set("arena", 0, 0); int sand = 0xd9c18c, rake = 0xcbb07a; Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, 0xb98a5a); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
+                double r = f.Circles[0].R; Set("arena", 0, 0); Crowd.Seats(Stand); var crowd = new Crowd(); double left = 0, gone = 0; People = new Shape(); moves.Add((b, t) =>
+                {
+                    gone += dt; if ((left -= dt) > 0 && People.Count > 0) { Moved = false; return; } left = Calm ? .1 : .03; if (Fx != null) { crowd.Colours[0] = Fx.Colours[0]; crowd.Colours[1] = Fx.Colours[1]; } // thirty times a second is enough for them
+                    crowd.Step(b, now, gone); gone = 0; People.Clear(); crowd.Draw(People, now); crowd.Cloths(People, now); Moved = true;
+                });
+                int sand = 0xd9c18c, rake = 0xcbb07a; Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, 0xb98a5a); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
             }
             if (f.Wind)
             {

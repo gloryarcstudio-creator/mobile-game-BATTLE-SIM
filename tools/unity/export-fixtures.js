@@ -17,7 +17,7 @@ function make(only){ // runs in the page
       part(g, GEO.box, c, 1.29, rand(.93, 1.02), .7, x, .48, z).rotation.y = a; if(k % 2 === 0) part(g, GEO.box, 0xb3a999, .66, .34, .76, x, 1.12, z).rotation.y = a; }
     for(let k = 0; k < 4; k++){ const a = Math.PI/4 + k*Math.PI/2, t = pivot(g, Math.sin(a)*r, 0, Math.cos(a)*r); t.rotation.y = a; part(t, R.tower, 0x978d7f, 1.12, 2.4, 1.12, 0, 1.2, 0); part(t, R.ring, 0xb3a999, 1.28, .32, 1.28, 0, 2.5, 0);
       for(let j = 0; j < 8; j++){ const b = j*P2/8; part(t, GEO.box, 0xa69c8d, .4, .36, .24, Math.sin(b)*1.12, 2.82, Math.cos(b)*1.12).rotation.y = b; }
-      part(t, GEO.cone, 0xb5553f, 1.12, 1.35, 1.12, 0, 3.4, 0); part(t, GEO.box, 0x6b4630, .06, 1.1, .06, 0, 4.4, 0); part(t, GEO.box, 0xe0b23a, .6, .34, .04, .32, 4.72, 0); part(t, GEO.box, 0x3a3029, .24, .6, .1, 0, 1.5, -.98); } }, {far:.6});
+      part(t, GEO.cone, 0xb5553f, 1.12, 1.35, 1.12, 0, 3.4, 0); part(t, GEO.box, 0x6b4630, .06, 1.1, .06, 0, 4.4, 0); part(t, GEO.box, 0x3a3029, .24, .6, .1, 0, 1.5, -.98); } }, {far:.6});
   /* a watchtower in its owner's colours, and the crossbow that turns on it */
   for(const tm of [0, 1]) piece('tower' + tm, g => { const C = TEAM[tm]; part(g, R.tower, ST2, 1.22, .42, 1.22, 0, .21, 0); part(g, R.tower, ST, 1.04, 2.5, 1.04, 0, 1.6, 0);
     for(let k = 0; k < 11; k++){ const a = k*2.4, y = .62 + k*.18; part(g, GEO.box, k % 2 ? ST2 : ST3, .4, .22, .1, Math.sin(a)*(1.02 - y*.045), y, Math.cos(a)*(1.02 - y*.045)).rotation.y = a; }
