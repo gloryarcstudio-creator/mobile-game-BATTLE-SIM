@@ -40,7 +40,7 @@ namespace BattleSim.Core
             bool has = f == null ? false : A > .6 && gone > .4 && atk <= .55; if (atk > 0 && grip > .3 && !has) { grip = 0; hum = 0; } if (gone < .2 && grip > .3) { grip = 0; hum = 0; }
             hum += dt; grip = To(grip, has ? 1 : 0, dt, 14); nock.Off = !has; double buzz = hum < .5 ? Math.Exp(-hum * 11) * Sin(hum * 95) * .06 : 0, x = 0, y = 0, z = -Brace;
             if (grip > .001) { double[] ex = Bow(1, 0, 0), ey = Bow(0, 1, 0), ez = Bow(0, 0, 1); double Along(double[] e) => (grasp[0] - held[0]) * e[0] + (grasp[1] - held[1]) * e[1] + (grasp[2] - held[2]) * e[2]; x = Clamp(Along(ex), -.12, .12); y = Clamp(Along(ey), -.12, .12); z = Clamp(Along(ez), -Brace - .42, -Brace); }
-            cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(-Brace + (z + Brace) * grip + buzz); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z);
+            cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(-Brace + (z + Brace) * grip + buzz); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z); Limbs(-Brace - cord.Z);
         }
 
         static readonly HashSet<string> Marksmen = new HashSet<string> { "archer", "ranger", "hawkeye", "darter" };

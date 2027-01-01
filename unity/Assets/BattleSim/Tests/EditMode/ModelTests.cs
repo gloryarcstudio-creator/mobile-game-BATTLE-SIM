@@ -1454,6 +1454,22 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The limbs of a bow bend as the string is drawn and stand straight again after the shot.</summary>
+        [Test]
+        public void BowsBendWhenDrawn()
+        {
+            foreach (var id in new[] { "archer", "ranger", "hawkeye", "steppe" })
+            {
+                var m = models[id]; int up = m.Find("bowT"), low = m.Find("bowB"), cord = m.Find("string"); Assert.That(up >= 0 && low >= 0, id); double rest = m.Bones[cord].Pos[2];
+                var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5)); var q = new FighterMotion(m, id, 3); double most = 0, least = 9; int shots = 0;
+                for (int i = 0; i < 60 * 8 && !f.Dead; i++)
+                {
+                    b.Tick(); q.Step(f, Battle.Step); double bend = -q.Bones[up].RX, drawn = rest - q.Bones[cord].Z; Assert.That(q.Bones[low].RX, Is.EqualTo(bend).Within(.001), id); most = Math.Max(most, bend); if (i > 60) least = Math.Min(least, Math.Abs(bend)); if (drawn > .3) { shots++; Assert.That(bend, Is.GreaterThan(.15), id); }
+                }
+                Assert.That(shots, Is.GreaterThan(5), id); Assert.That(most, Is.InRange(.18, .3), id); Assert.That(least, Is.LessThan(.02), id);
+            }
+        }
+
         /// <summary>The eyebrows knit before a blow, go up slanting in fear and up in joy; the two are always a mirror of each other in a battle.</summary>
         [Test]
         public void TheirBrowsTellTheirMood()

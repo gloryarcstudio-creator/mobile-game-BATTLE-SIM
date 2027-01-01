@@ -112,7 +112,16 @@ namespace BattleSim.Core
             double hx = 0, hy = -.29, hz = .03; Carry(elbR, ref hx, ref hy, ref hz); Carry(armR, ref hx, ref hy, ref hz); // his hand, as the trunk sees it
             (double x, double y, double z) o = Off(0, 0, 0), ex = Off(1, 0, 0), ey = Off(0, 1, 0), ez = Off(0, 0, 1); double Along((double x, double y, double z) e) => (hx - o.x) * (e.x - o.x) + (hy - o.y) * (e.y - o.y) + (hz - o.z) * (e.z - o.z);
             double x = Clamp(Along(ex), -.12, .12), y = Clamp(Along(ey), -.12, .12), z = Clamp(Along(ez), rest - .5, rest), buzzing = hum < .5 ? Math.Exp(-hum * 11) * Sin(hum * 95) * .06 : 0;
-            cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(rest + (z - rest) * grip + buzzing); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z);
+            cord.X = (float)(x * grip); cord.Y = (float)(y * grip); cord.Z = (float)(rest + (z - rest) * grip + buzzing); nock.RX = (float)Math.Atan2(cord.Y, -cord.Z); nock.RY = (float)Math.Atan2(-cord.X, -cord.Z); Limbs(rest - cord.Z);
+        }
+
+        Pose limbUp, limbLow;
+
+        /// <summary>The limbs of the bow bend as the string is drawn back so far, and spring past their rest when it is let go.</summary>
+        void Limbs(double drawn)
+        {
+            if (limbUp == null) { int a = Model.Find("bowT"), b = Model.Find("bowB"); limbUp = a < 0 ? none : Bones[a]; limbLow = b < 0 ? none : Bones[b]; }
+            if (limbUp == none) return; float bend = (float)Clamp(drawn * .6, -.05, .26); limbUp.RX -= bend; limbLow.RX += bend;
         }
 
         /// <summary>A point of the bow, as the trunk sees it.</summary>

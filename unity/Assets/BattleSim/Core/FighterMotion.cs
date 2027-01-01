@@ -317,7 +317,7 @@ namespace BattleSim.Core
             if (Shouldered.Contains(k)) Shoulder(f, dt); else if (Low.Contains(k)) Blade(f, dt);
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (f == null) Bearing(dt);
-            if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
+            if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; bow.RZ += (float)(.45 * aim); /* held aslant, clear of his face */ Bowstring(f, dt); }
         }
 
         /// <summary>A shaft pointed at total: the elbow is drawn back before the blow and straightens into it, the body follows.</summary>
