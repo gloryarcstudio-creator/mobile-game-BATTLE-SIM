@@ -167,7 +167,7 @@ namespace BattleSim.Core
             else if (drowsy > .05) { to = 1 - .92 * drowsy; rate = 9; }
             Open = (float)To(Open, to, dt, rate);
             bool still = f != null && (dead || f.IceT > 0 || f.StoneT > 0); double lid = still ? 1 : 1 - .92 * Sin(blink * Math.PI), y = Math.Max(.08, Math.Min(Open, Open * lid));
-            eyes.SY *= (float)y; double wide = 1 + .12 * (1 - Clamp(y)) + .3 * Math.Max(0, Open - 1); eyes.SX *= (float)wide;
+            eyes.SY *= (float)y; if (lidL != none && lidL != null) { lidL.SY *= (float)Clamp(y); lidR.SY *= (float)Clamp(y); } double wide = 1 + .12 * (1 - Clamp(y)) + .3 * Math.Max(0, Open - 1); eyes.SX *= (float)wide;
         }
 
         /// <summary>A cloak hangs on a spring: it streams back at a run, swings on when he stops or turns, and stirs in the wind.</summary>

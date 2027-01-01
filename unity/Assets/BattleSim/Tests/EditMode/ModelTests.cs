@@ -98,7 +98,7 @@ namespace BattleSim.Tests
             Assert.That(models.Where(q => q.Value.Find("eyes") < 0).Select(q => q.Key), Is.EquivalentTo(new[] { "catapult", "ballista" }));
             foreach (var kv in models)
             {
-                int e = kv.Value.Find("eyes"); if (e < 0) continue; var bone = kv.Value.Bones[e]; Assert.That(kv.Value.Fine.Bone0.Count(q => q == e), Is.InRange(16, 700), kv.Key);
+                int e = kv.Value.Find("lidL"); if (e < 0) e = kv.Value.Find("eyes"); if (e < 0) continue; var bone = kv.Value.Bones[e]; Assert.That(kv.Value.Fine.Bone0.Count(q => q == e), Is.InRange(16, 700), kv.Key);
                 var m = new FighterMotion(kv.Value, kv.Key, 3); int shut = 0, wide = 0; for (int i = 0; i < 60 * 20; i++) { m.Step(null, 1 / 60.0); float y = m.Bones[e].SY / bone.Scl[1]; if (i < 55) Assert.That(y, Is.EqualTo(1).Within(1e-4), kv.Key); if (y < .3) shut++; else if (y > .98) wide++; }
                 Assert.That(shut, Is.InRange(8, 120), kv.Key); Assert.That(wide, Is.GreaterThan(1000), kv.Key);
             }
@@ -1401,6 +1401,17 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 120; i++) { b.Tick(); q.Step(f, Battle.Step); high = Math.Max(high, bones.Average(Foot)); wide = Math.Max(wide, Math.Abs(Places(m, q)[wing][3])); }
                 Assert.That(high, Is.GreaterThan(.1), id); Assert.That(wide, Is.GreaterThan(folded + .1), id);
             }
+        }
+
+        /// <summary>The chameleon's two eyes wander each by itself, and look ahead together before a blow.</summary>
+        [Test]
+        public void TheChameleonLooksTwoWaysAtOnce()
+        {
+            var m = models["chameleon"]; int l = m.Find("turretL"), r = m.Find("turretR"); Assert.That(l >= 0 && r >= 0); var q = new FighterMotion(m, "chameleon", 3); double apart = 0, most = 0, was = double.NaN;
+            for (int i = 0; i < 900; i++) { q.Step(null, 1 / 60.0); double a = q.Bones[l].RY, b = q.Bones[r].RY; apart = Math.Max(apart, Math.Abs(a - b)); if (!double.IsNaN(was)) most = Math.Max(most, Math.Abs(a - was)); was = a; }
+            Assert.That(apart, Is.GreaterThan(.6)); Assert.That(most, Is.InRange(.02, .3), "a quick turn, not a jump");
+            var b1 = new Battle(data, 5); var f = b1.Add(new Placement("chameleon", 0, 0, 1)); b1.Add(new Placement("treant", 1, 0, -1)); double ahead = 9; for (int i = 0; i < 240 && !f.Dead; i++) { b1.Tick(); q.Step(f, Battle.Step); ahead = Math.Min(ahead, Math.Abs(q.Bones[l].RY - .55) + Math.Abs(q.Bones[r].RY + .55)); }
+            Assert.That(ahead, Is.LessThan(.15));
         }
 
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
