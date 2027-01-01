@@ -1470,6 +1470,25 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A hand with nothing in it hangs loose at ease, is a fist in a blow, and opens in fear and joy; a hand on a shaft stays closed.</summary>
+        [Test]
+        public void EmptyHandsOpenAndClose()
+        {
+            Assert.That(models.Count(q => q.Value.Find("fingL") >= 0 || q.Value.Find("fingR") >= 0), Is.GreaterThan(90));
+            foreach (var kv in models) foreach (var side in new[] { "L", "R" }) Assert.That(kv.Value.Find("fing" + side) >= 0, Is.EqualTo(kv.Value.Find("tip" + side) >= 0), kv.Key);
+            double Open(string id, Action<Fighter> how, bool won, bool calm = false)
+            {
+                var m = models[id]; int l = m.Find("fingL"); var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, calm ? 5 : .8)); b.Add(new Placement("treant", 1, 0, calm ? -5 : -.8)); var q = new FighterMotion(m, id, 3); b.Tick();
+                for (int i = 0; i < 90; i++) { how(f); q.Step(calm ? null : f, calm ? 1 / 60.0 : Battle.Step, won); } return -q.Bones[l].RZ;
+            }
+            foreach (var id in new[] { "axer", "duelist", "sunpriest" })
+            {
+                double calm = Open(id, f => { }, false, true), fear = Open(id, f => f.FearT = 2, false), joy = Open(id, f => { }, true), blow = Open(id, f => f.Attacking = f.Attacking > 0 ? 0 : .3, false);
+                Assert.That(calm, Is.InRange(.2, .6), id + " at ease"); Assert.That(fear, Is.GreaterThan(.75), id + " in fear"); Assert.That(joy, Is.GreaterThan(.75), id + " in joy"); Assert.That(blow, Is.LessThan(.1), id + " in a blow");
+            }
+            var s = models["spear"]; var pike = new FighterMotion(s, "spear", 3); { var b = new Battle(data, 5); var f = b.Add(new Placement("spear", 0, 0, 3)); b.Add(new Placement("treant", 1, 0, -3)); for (int i = 0; i < 60; i++) { b.Tick(); pike.Step(f, Battle.Step); } } Assert.That(-pike.Bones[s.Find("fingL")].RZ, Is.LessThan(.1), "both hands on the spear");
+        }
+
         /// <summary>The eyebrows knit before a blow, go up slanting in fear and up in joy; the two are always a mirror of each other in a battle.</summary>
         [Test]
         public void TheirBrowsTellTheirMood()

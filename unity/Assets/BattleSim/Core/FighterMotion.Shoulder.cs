@@ -42,7 +42,7 @@ namespace BattleSim.Core
             {   // both hands on the hilt before him
                 double top = Math.Min(ahead - .03, Place(armR).Y - .16), far = Math.Sqrt(Math.Max(0, ahead * ahead - (top - .02) * (top - .02))); Vec hand = new Vec(.02, top + .008 * Sin(idle * 1.5), .3), foot = new Vec(.0, .02, .3 + far), d = (foot - hand).Unit;
                 var e = Hand(armR, elbR, b.In(hand - Place(body)), new Vec(.9, -.7, -.3), p); var way = e.In(b.In(d)); var turn = Laid(way, e.In(b.In(new Vec(0, 0, 1))).Across(way)); Set(wriR, turn, p); var off = turn.Out(inHand) * p; wriR.X -= (float)off.X; wriR.Y -= (float)off.Y; wriR.Z -= (float)off.Z;
-                Hand(armL, elbL, b.In(hand - d * .07 + new Vec(-.05, 0, .02) - Place(body)), new Vec(-.9, -.7, -.3), p); if (p > .99) PointHigh = (hand + d * ahead).Y;
+                Hand(armL, elbL, b.In(hand - d * .07 + new Vec(-.05, 0, .02) - Place(body)), new Vec(-.9, -.7, -.3), p); clutch = Math.Max(clutch, p); if (p > .99) PointHigh = (hand + d * ahead).Y;
             }
         }
     }

@@ -57,7 +57,7 @@ namespace BattleSim.Core
             TipAhead = hz + (ahead - choke) * ce; TipHigh = hy + (ahead - choke) * se; if (q < .01) return;
             var b = Axes.Of(body); var d = b.In(new Vec(inward, se, ce).Unit); var right = b.In(new Vec(hx, hy, hz) - Place(body)); double lead = Clamp(ahead - choke - .2, .16, .46);
             while (lead >= .2 && (right + d * lead - Place(armL)).Length > .548) lead -= .06;
-            var e = Hand(armR, elbR, right, new Vec(.55, -1, -.5), q); Hand(armL, elbL, right + d * lead, new Vec(-.6, -1, .1), q);
+            var e = Hand(armR, elbR, right, new Vec(.55, -1, -.5), q); Hand(armL, elbL, right + d * lead, new Vec(-.6, -1, .1), q); clutch = Math.Max(clutch, q);
             // the shaft in the forearm's space
             Vec way = e.In(d), flat = e.In(b.In(new Vec(1, 0, 0))).Across(way);
             var turn = Laid(way, flat);

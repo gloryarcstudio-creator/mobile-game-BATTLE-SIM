@@ -1827,10 +1827,18 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
   }
   /* a fist: the back of the hand, four fingers bent round what it holds (which lies along z), the thumb over them */
   const CROWDED = new Set(['windup', 'warden', 'miner', 'angler', 'were', 'gustlash', 'clock', 'alarm', 'titan', 'snaketooth', 'scale', 'pinata', 'chimer', 'sharper', 'winch', 'pendulum', 'trapper', 'toffee']); // near the triangle limit: simpler fists
+  const CLOSED = new Set(['drummer', 'harpist', 'falcon', 'houndsman', 'thunder', 'bomber', 'hammer', 'banner', 'darter', 'boa', 'turtle', 'heaver', 'bouncer']); // both hands always at work
+  /* a hand with nothing in it opens: the fingers turn on two bones, at the knuckles and in the middle. Gives the way a fist's points hang on them */
+  function fingers(x, p, r, sd, lower){
+    const {bones, parts, type} = x, a = p.bone, side = sd > 0 ? 'L' : 'R', own = new Set([a]); if(CLOSED.has(type) || parts.some(q => q.bone === a && q.held)) return null;
+    for(let i = 0; i < bones.length; i++) if(own.has(bones[i].parent)){ own.add(i); if(!/^(elbow|wrist|fing|tip)[LR]$/.test(bones[i].name)) return null; }
+    const c = V().setFromMatrixPosition(p.R), f = x.add('fing' + side, null, lower, V(c.x - sd*.58*r, c.y - .3*r + .27, c.z)), t = x.add('tip' + side, null, f, V(sd*.44*r, -.6*r, 0)), C = [[-.4, .1], [-.6, -.42], [-.12, -.92], [.46, -.6]], on = [[lower, lower, 1], [lower, f, .5], [f, t, .5], [t, t, 1]];
+    return s => k => { if(k < s.fing[0] || k >= s.fing[1]) return on[0]; const X = s.p[k*3]*sd/r, Y = s.p[k*3 + 1]/r; let m = 0, D = 9; C.forEach(([u, v], i) => { const d = Math.hypot(X - u, Y - v); if(d < D){ D = d; m = i; } }); return on[m]; };
+  }
   function hand(r, sd, big, plain){
     const f = pts => tube(pts.map(q => [sd*q[0]*r, q[1]*r, q[2]*r, q[3]*r, 0]), plain ? 4 : 5, [0])[0].s, all = [moved(ball(r*.62, r*.86, r*.9, plain ? 0 : 1), -sd*r*.02, -r*.08, 0)];
-    for(let i = 0; i < 4; i++){ const z = (1.5 - i)*.45, k = [.95, 1.04, 1, .86][i], w = big ? .31 : .285; all.push(f([[-.4, .1, z*.9, w*.85], [-.6, -.42*k, z, w], [-.12, -.92*k, z, w*1.02], [.46, -.6*k, z*.94, w*.95]])); }
-    all.push(f([[.22, .42, .56, .27], [.6, .06, .84, .3], [.66, -.36, .6, .26]])); return merge(...all); }
+    const from = all[0].p.length/3; for(let i = 0; i < 4; i++){ const z = (1.5 - i)*.45, k = [.95, 1.04, 1, .86][i], w = big ? .31 : .285; all.push(f([[-.4, .1, z*.9, w*.85], [-.6, -.42*k, z, w], [-.12, -.92*k, z, w*1.02], [.46, -.6*k, z*.94, w*.95]])); }
+    const to = all.reduce((n, q) => n + q.p.length/3, 0); all.push(f([[.22, .42, .56, .27], [.6, .06, .84, .3], [.66, -.36, .6, .26]])); const s = merge(...all); s.fing = [from, to]; return s; }
   /* what differs from one fighter to the next: his skin (4) and his hair or his horse's coat (5), told apart by colour, so that the game can tint them (Core/Kin.cs) */
   const HIDE = {hound:[0x6e5139, 0x9a7552], beast:[0x5f4436], mammoth:[0xb3c3d2], griffin:[0xd6a25a, 0xb8843a], dragon:[0x9c2c24], drakeling:[YOUNG.skin, YOUNG.deep], basilisk:[0x3f8a6a], sandworm:[0xd9a066], stag:[0xfafcff, 0xc8d8ff], ant:[0x8a3a24], queen:[0x8a3a24], beetle:[0x4a4654], cicada:[0x7a5a30], sprayer:[0x34343a], mosquito:[0x3e4248], kraken:[0xa8456f]};
   /* whose man he is, seen from any side: parts of his own clothes that wear his army's colour (1), its dark (2) or its light shade (3); a robe that is always red or always blue would lie about it. [colour, shade, from y, to y, on which bones, how near the colour] */
@@ -2559,8 +2567,8 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
     if((nm === 'armL' || nm === 'armR') && p.kind === 'box' && !p.held && p.c0 !== TEAM_COL[0].main && p.sx > .2 && p.sx === p.sy && V().setFromMatrixPosition(p.R).y < -.45){ o.bend = 'low'; return ball(p.sx*.68, p.sx*.7, p.sx*.68, LOD ? 1 : 2); } // a fist in a leather glove
     if((nm === 'armL' || nm === 'armR') && p.first === 1 && p.kind === 'ico' && p.sx < .1){ // a hand: a mitten of a fist with a thumb
       const r = race === 'undead' ? .078 : race === 'orc' || race === 'giant' ? .125 : race === 'elf' || race === 'fae' ? .092 : .105, sd = nm === 'armL' ? 1 : -1; o.bend = 'low';
-      if(LOD) return ball(r*.92, r*1.08, r*.98, 2);
-      return hand(r*1.04, sd, race === 'giant' || type === 'treant', CROWDED.has(type));
+      const on = fingers(x, p, r*1.04, sd, x.W[p.bone].low); if(LOD) return ball(r*.92, r*1.08, r*.98, 2);
+      const s = hand(r*1.04, sd, race === 'giant' || type === 'treant', CROWDED.has(type)); if(on) o.skin = on(s); return s;
     }
     if(p.tag === 'torso'){ // a trunk: broad at the chest, drawn in at the waist
       const w = p.sx/2, h = p.sy, d = p.sz/2, thin = race === 'undead';

@@ -150,7 +150,7 @@ namespace BattleSim.Core
         /// <summary>Eyes: he blinks now and then, screws them up at a blow, opens them wide in fear, shuts them when he sleeps or falls.</summary>
         void Look(Fighter f, double dt, bool won)
         {
-            Speak(f, dt, won); if (eyes == none) return;
+            Speak(f, dt, won); Fingers(f, dt, won); if (eyes == none) return;
             if (blink > 0) blink = Math.Max(0, blink - dt / .16); else if ((blinkIn -= dt) <= 0) { blink = 1; blinkIn = rnd.NextDouble() < .18 ? .12 : 1.8 + rnd.NextDouble() * 3.6; } // sometimes twice in a row
             double to = 1, rate = 16;
             if (f != null)

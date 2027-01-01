@@ -25,7 +25,7 @@ namespace BattleSim.Core
                 var v = to + d * lead - shoulder; double l = v.Length, over = l - .56; if (over <= 0) break; v *= (over + .01) * .6 / l * q; to -= new Vec(v.X, v.Y, v.Z * .6);
             }
             var e = Hand(armR, elbR, to, pole, 1); Set(wriR, e.In(all), 1);
-            var other = to + d * lead; Hand(armL, elbL, other, new Vec(-.7, -1, -.1), q); if (q > .99) { var a = Axes.Of(armL); HandOff = (Place(armL) + a.Y * -.27 + a.Out(Axes.Of(elbL)).Y * -.28 - other).Length; }
+            var other = to + d * lead; Hand(armL, elbL, other, new Vec(-.7, -1, -.1), q); clutch = Math.Max(clutch, q); if (q > .99) { var a = Axes.Of(armL); HandOff = (Place(armL) + a.Y * -.27 + a.Out(Axes.Of(elbL)).Y * -.28 - other).Length; }
         }
     }
 }
