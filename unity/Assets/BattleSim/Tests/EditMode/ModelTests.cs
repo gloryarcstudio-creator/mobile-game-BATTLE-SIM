@@ -1944,5 +1944,16 @@ namespace BattleSim.Tests
                 Assert.That(at.Count, Is.GreaterThanOrEqualTo(12), id + ": his waist is whole");
             }
         }
+
+        /// <summary>Light shines out of crystal and ice: some facets of their arms, legs and the golem's trunk glow; the crystal folk wear gold bands.</summary>
+        [Test]
+        public void CrystalGleamsAndWearsGold()
+        {
+            foreach (string id in new[] { "shard", "diamond", "spire", "prism", "druse", "tuner", "icegolem" })
+            {
+                var m = models[id].Fine; int lit = Enumerable.Range(0, m.Count).Count(v => m.Palette[m.Colour[v]][4] == 2); Assert.That(lit, Is.InRange(12, m.Count / 6), id + " gleams");
+                if (id == "icegolem") continue; int e = models[id].Find("elbowL"), gold = Enumerable.Range(0, m.Count).Count(v => m.Bone0[v] == e && m.Palette[m.Colour[v]][4] == 1); Assert.That(gold, Is.GreaterThan(20), id + ": a band on the wrist");
+            }
+        }
     }
 }
