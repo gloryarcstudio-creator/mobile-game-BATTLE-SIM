@@ -1219,6 +1219,20 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheGardenerWatersHerBedAndTheSirenBlowsHerConch()
+        {
+            double Most(string id, string foe, int foes, Func<FighterMotion, double> what, Action<FighterMotion> each)
+            {
+                var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)); for (int i = 0; i < 2; i++) { var hurt = b.Add(new Placement("knight", 0, i - .5, 0)); hurt.Hp = hurt.MaxHp * .4; } for (int i = 0; i < foes; i++) b.Add(new Placement(foe, 1, i - foes * .5, 3));
+                var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; double most = 0; for (int i = 0; i < 420 && !me.Dead; i++) { b.Tick(); mo.Step(me, Battle.Step); most = Math.Max(most, what(mo)); each?.Invoke(mo); } return most;
+            }
+            var m = models["gardener"]; int can = m.Find("can"), r0 = m.Find("rain0"), r1 = m.Find("rain1"), falls = 0; Assert.That(can > 0 && r0 > 0 && r1 > 0);
+            double pours = Most("gardener", "brawler", 2, mo => mo.Pouring, mo => { bool falling = !mo.Bones[r0].Off; if (falling) { falls++; Assert.That(mo.Pouring, Is.GreaterThan(.3), "drops only as she pours"); } });
+            Assert.That(pours, Is.GreaterThan(.9), "she waters her bed"); Assert.That(falls, Is.GreaterThan(20));
+            Assert.That(models["siren"].Find("conch"), Is.GreaterThan(0)); Assert.That(Most("siren", "brawler", 5, mo => mo.Blown, null), Is.GreaterThan(.9), "she blows her conch"); Assert.That(models["huckster"].Find("purse"), Is.GreaterThan(0));
+        }
+
+        [Test]
         public void AWizardLeansOnHisStaff()
         {
             foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper", "enchant" })

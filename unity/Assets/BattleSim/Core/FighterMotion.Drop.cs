@@ -36,7 +36,7 @@ namespace BattleSim.Core
         /// <summary>What is in the left hand: measured once.</summary>
         Loss LeftHand()
         {
-            var g = new Loss { Side = -1, Wrist = wriL, Arm = armL, Elbow = elbL, None = true }; int w = Model.Find("wristL"), a = Model.Find("armL"); if (w < 0 || a < 0 || wriL == none || !(bow != none || k == "shield" || k == "warden" || k == "skeleton" || k == "dancer" || k == "snaketooth")) return g;
+            var g = new Loss { Side = -1, Wrist = wriL, Arm = armL, Elbow = elbL, None = true }; int w = Model.Find("wristL"), a = Model.Find("armL"); if (w < 0 || a < 0 || wriL == none || !(bow != none || k == "shield" || k == "warden" || k == "skeleton" || k == "dancer" || k == "snaketooth" || k == "siren" || k == "huckster")) return g;
             var b = Model.Bones[a]; var turn = Axes.Of(new Pose { RX = b.Rot[0], RY = b.Rot[1], RZ = b.Rot[2] }); var wrist = new Vec(b.Pos[0], b.Pos[1], b.Pos[2]) + turn.Y * -.55; return Measure(g, w, turn, wrist);
         }
 
