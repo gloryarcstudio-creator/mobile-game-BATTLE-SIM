@@ -1454,6 +1454,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The eyebrows knit before a blow, go up slanting in fear and up in joy; the two are always a mirror of each other in a battle.</summary>
+        [Test]
+        public void TheirBrowsTellTheirMood()
+        {
+            Assert.That(models.Count(q => q.Value.Find("browL") >= 0 && q.Value.Find("browR") >= 0), Is.GreaterThan(60)); var m = models["brawler"]; int l = m.Find("browL"), r = m.Find("browR"); float y = m.Bones[l].Pos[1];
+            (double turn, double up) Mood(Action<Fighter> how, bool won)
+            {
+                var b = new Battle(data, 5); var f = b.Add(new Placement("brawler", 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5)); var q = new FighterMotion(m, "brawler", 3); b.Tick();
+                for (int i = 0; i < 60; i++) { how(f); q.Step(f, Battle.Step, won); }
+                Assert.That(q.Bones[l].RZ, Is.EqualTo(-q.Bones[r].RZ).Within(.001)); Assert.That(q.Bones[l].Y, Is.EqualTo(q.Bones[r].Y).Within(.001)); return (q.Bones[r].RZ, q.Bones[l].Y - y);
+            }
+            var calm = Mood(f => { }, false); var fear = Mood(f => f.FearT = 2, false); var joy = Mood(f => { }, true); var blow = Mood(f => f.Attacking = f.Attacking > 0 ? 0 : .3, false);
+            Assert.That(fear.turn, Is.LessThan(-.2), "slanting in fear"); Assert.That(fear.up, Is.GreaterThan(.02)); Assert.That(joy.up, Is.GreaterThan(.015)); Assert.That(blow.turn, Is.GreaterThan(calm.turn + .05), "knit before a blow"); Assert.That(blow.up, Is.LessThan(calm.up));
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
