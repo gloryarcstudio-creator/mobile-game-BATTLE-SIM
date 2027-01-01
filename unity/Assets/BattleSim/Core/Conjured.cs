@@ -18,12 +18,12 @@ namespace BattleSim.Core
         public Conjured(PropData pieces) { kit = pieces.All; }
         /// <summary>Takes what is soft: spores that hang in the air.</summary>
         public Effects Fx;
-        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); b = null; End = null; }
+        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); frogs.Clear(); b = null; End = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
-            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
+            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); casts.Clear(); frogs.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
             Flying(); Ground(); Sky(); Holding(); Nets(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
@@ -256,7 +256,7 @@ namespace BattleSim.Core
         void Signs(Fighter u)
         {
             double own = Own(u) * 6, top = u.Y + Fighter.HeadH(u), head = top + .32, x = u.X, z = u.Z, yaw = Facing(x, z); double t = now + own;
-            if (u.FrogT > 0) { Put("xfrog", x, u.Y + Math.Abs(Math.Sin(now * 4.2 + own)) * .35, z, u.Face, -.25 * Math.Cos((now * 4.2 + own) * 2), 0, 1.15); return; }
+            if (u.FrogT > 0) { Frog(u); return; }
             if (u.TortBy != null || u.Hidden) return;
             void Over(string piece, double size, int paint, double up = .1, double roll = 0) { Put(piece, x, head + up + .05 * Math.Sin(t * 3), z, yaw, 0, roll, size, paint, true); head += size * 1.6 + .05; }
             void Round(string piece, int n, double r, double y, double speed, double size, int paint) { for (int j = 0; j < n; j++) { double a = t * speed + j * Tau / n, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; Put(piece, px, y + .05 * Math.Sin(t * 5 + j * 2), pz, Facing(px, pz), 0, t * 2 + j, size, paint, true); } }

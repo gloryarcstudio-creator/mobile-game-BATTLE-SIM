@@ -43,6 +43,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Who is turned into a frog sits on the ground, hops now and then, wears his army's kerchief, and is himself again afterwards.</summary>
+        [Test]
+        public void TheFrogSitsAndHops()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var draw = new Conjured(PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))));
+            var b = new Battle(data, 5); var f = b.Add(new Placement("knight", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); double t = 0; int sat = 0, flew = 0; f.FrogT = 5; double high = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                f.FrogT = 5 - i / 60.0; draw.Draw(b, t += 1 / 60.0, 12, 9, 20); var s = draw.Solid; Sound(s, "frog"); double low = 9, top = 0; for (int v = 1; v < s.Pos.Count; v += 3) { low = Math.Min(low, s.Pos[v]); top = Math.Max(top, s.Pos[v]); }
+                Assert.That(s.Triangles, Is.InRange(1500, 3600)); Assert.That(low, Is.GreaterThan(-.07), "frame " + i); if (low < .05) sat++; else flew++; high = Math.Max(high, low); Assert.That(top, Is.LessThan(1.9));
+                int blue = 0; for (int v = 0; v < s.Count; v++) if (s.Colour[v * 4 + 2] > s.Colour[v * 4] + 60 && s.Colour[v * 4 + 2] > s.Colour[v * 4 + 1] + 40) blue++; Assert.That(blue, Is.GreaterThan(80), "the kerchief");
+            }
+            Assert.That(sat, Is.GreaterThan(150)); Assert.That(flew, Is.GreaterThan(20)); Assert.That(high, Is.GreaterThan(.12)); f.FrogT = 0; draw.Draw(b, t += 1 / 60.0, 12, 9, 20); Assert.That(draw.Solid.Triangles, Is.LessThan(500));
+        }
+
         [Test]
         public void WhateverIsThrownOrConjuredIsDrawnAndTheBattleIsLeftAlone()
         {
