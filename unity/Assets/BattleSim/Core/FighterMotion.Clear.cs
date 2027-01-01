@@ -1,0 +1,37 @@
+using System;
+
+namespace BattleSim.Core
+{
+    public sealed partial class FighterMotion
+    {
+        /* ---- a weapon goes round his own head, not through it ---- */
+
+        double brow = -1; // how wide his head is, with the helmet and the hair
+
+        void Skull()
+        {
+            int n = Model.Find("headB"); var m = Model.Fine; brow = .2; if (n < 0) return; double foot = Model.Bones[n].Pos[1] + Model.Bones[Math.Max(0, Model.Bones[n].Parent)].Pos[1];
+            for (int i = 0; i < m.Count; i++) if (m.Bone0[i] == n) { double y = m.Pos[i * 3 + 1] - foot; if (y > .08 && y < .5) brow = Math.Max(brow, Math.Min(Math.Abs(m.Pos[i * 3]), Math.Abs(m.Pos[i * 3 + 2]) + .1)); } brow = Math.Min(brow, .36);
+        }
+
+        /// <summary>The way a shaft held at grip may point, in the body's space: the way it does, or as far beside it as his head needs.</summary>
+        Vec Clear(Vec grip, Vec d)
+        {
+            if (brow < 0) Skull(); var c = Place(head) + Axes.Of(head).Y * .31; double s = Clamp(Vec.Dot(c - grip, d), 0, ahead), w = Clamp((s - .06) / .18); if (w <= 0) return d;
+            var off = grip + d * s - c; double l = off.Length, need = brow + .04 + .6 * broadHead * Clamp((s - ahead * .5) / (ahead * .35)); if (l >= need) return d;
+            var n = (off + new Vec(.6 * (need - l), 0, 0)).Unit; return (d + ((c + n * need - grip).Unit - d) * w).Unit; // he brings it past on the side of the hand that holds it
+        }
+
+        /// <summary>Axes turned the shortest way that brings a to b.</summary>
+        static Axes Veer(in Axes q, Vec a, Vec b)
+        {
+            var w = Vec.Cross(a, b); double k = 1 / (1 + Math.Max(-.98, Vec.Dot(a, b))); Vec On(Vec v) { var u = Vec.Cross(w, v); return v + u + Vec.Cross(w, u) * k; } return new Axes(On(q.X), On(q.Y), On(q.Z));
+        }
+
+        void Clear()
+        {
+            if (wriR == none) return; if (!sought) Shaft(); if (ahead < .45) return;
+            var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR)); var all = fore.Out(Axes.Of(wriR)); var grip = Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR)); var d = all.Out(along).Unit; var to = Clear(grip, d); if (Vec.Dot(d, to) > .99999) return; Set(wriR, fore.In(Veer(all, d, to)), 1);
+        }
+    }
+}

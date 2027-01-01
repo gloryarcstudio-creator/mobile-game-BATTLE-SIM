@@ -1768,6 +1768,24 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Who swings a weapon back over his shoulder brings it round his head, not through it, and his hands hold a spear beside him, not inside him.</summary>
+        [Test]
+        public void WeaponsGoRoundTheirOwnersHeads()
+        {
+            foreach (string id in new[] { "troll", "druse", "luna", "miner", "stargazer", "bamboo", "spear" })
+            {
+                var m = models[id]; var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement("brawler", 1, 0, 3)); var mo = new FighterMotion(m, id, 3) { Race = me.Def.Race };
+                int w = m.Find("wristR"), h = m.Find("headB"), e = m.Find("elbowR"), body = m.Find("body"); var rest = Places(m, mo, true); var back = Inverse(rest[w]); var held = new List<int>(); for (int i = 0; i < m.Fine.Count; i++) if (m.Fine.Bone0[i] == w) held.Add(i); int all = 0, through = 0, sunk = 0;
+                for (int n = 0; n < 900; n++)
+                {
+                    he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999; b.Tick(); mo.Step(me, Battle.Step); if (n % 4 != 0) continue; all++; var at = Places(m, mo); var go = Mul(at[w], back); var head = Mul(at[h], new double[] { 1, 0, 0, 0, 0, 1, 0, .31, 0, 0, 1, 0 }); int inside = 0;
+                    for (int i = 0; i < held.Count; i += 7) { double x = m.Fine.Pos[held[i] * 3], y = m.Fine.Pos[held[i] * 3 + 1], z = m.Fine.Pos[held[i] * 3 + 2], dx = go[0] * x + go[1] * y + go[2] * z + go[3] - head[3], dy = go[4] * x + go[5] * y + go[6] * z + go[7] - head[7], dz = go[8] * x + go[9] * y + go[10] * z + go[11] - head[11]; if (dx * dx + dy * dy + dz * dz < .17 * .17) inside++; }
+                    if (inside > 0) through++; var hand = Mul(Inverse(at[body]), Mul(at[e], new double[] { 1, 0, 0, 0, 0, 1, 0, -.28, 0, 0, 1, 0 })); if (Math.Abs(hand[3]) < .18 && Math.Abs(hand[11]) < .12 && hand[7] < 1.25) sunk++;
+                }
+                Assert.Less(through, all / 25, id + ": through the head"); Assert.Less(sunk, all / 50 + 1, id + ": a hand inside the body");
+            }
+        }
+
         static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
         {
             var at = new double[m.Bones.Length][];

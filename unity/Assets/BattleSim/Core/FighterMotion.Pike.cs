@@ -51,11 +51,13 @@ namespace BattleSim.Core
             }
             bool want = f == null || !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0); twoHands = f == null ? 1 : To(twoHands, want ? 1 : 0, dt, 10);
             lowered = f == null ? 0 : To(lowered, near, dt, 7); rise = To(rise, aimed, dt, 8); double q = Ease(twoHands) * (k == "triton" && special > 0 ? 1 - Sin(Math.Min(1, special) * Math.PI) : 1), z = pushed;
-            double beat = Sin(phase * 2) * m * .03 + Sin(idle * 1.7) * .012, hx = .25 - .05 * lowered, hy = .84 + .05 * lowered + beat + .06 * z, hz = .06 - .1 * lowered + .36 * z - .13 * wind * (1 - z);
+            if (chest < 0) Girth(); double beat = Sin(phase * 2) * m * .03 + Sin(idle * 1.7) * .012, hx = .25 - .05 * lowered,  hy = .84 + .05 * lowered + beat + .06 * z, hz = .06 - .1 * lowered + .36 * z - .13 * wind * (1 - z);
+            { double side = (.1 * (1 - m) + .58 * lowered * (1 - .35 * m)) * q; body.RY += (float)side; head.RY -= (float)(side * .9); } // side on to the foe, the left shoulder ahead: so the left hand gets to the shaft
+            var b = Axes.Of(body); var right = b.In(new Vec(hx, hy, hz) - Place(body)); { double x = right.X / (waist + .05), y = right.Z / (bulk + .05), e2 = Math.Sqrt(x * x + y * y); if (e2 < 1) { right = new Vec(right.X / (e2 + 1e-6), right.Y, right.Z / (e2 + 1e-6)); var o = b.Out(right) + Place(body); hx = o.X; hz = o.Z; } } // beside the trunk, not in it
             double reach = room - hz + .16 * z, slide = Clamp(ahead - reach, ahead * .26, ahead - .5); if (choke < 0 || f == null) choke = slide; else choke = To(choke, slide, dt, slide > choke ? 30 : 9);
             double close = Clamp((choke - ahead * .5) / (ahead * .3)), el = .98 * (1 - lowered) + (rise + .3 * close) * lowered + beat, ce = Math.Cos(el), se = Sin(el), inward = -.5 * (1 - lowered) - .04;
             TipAhead = hz + (ahead - choke) * ce; TipHigh = hy + (ahead - choke) * se; if (q < .01) return;
-            var b = Axes.Of(body); var d = b.In(new Vec(inward, se, ce).Unit); var right = b.In(new Vec(hx, hy, hz) - Place(body)); double lead = Clamp(ahead - choke - .2, .16, .46);
+            var d = b.In(new Vec(inward, se, ce).Unit); double lead = Clamp(ahead - choke - .2, .16, .46);
             while (lead >= .2 && (right + d * lead - Place(armL)).Length > .548) lead -= .06;
             var e = Hand(armR, elbR, right, new Vec(.55, -1, -.5), q); Hand(armL, elbL, right + d * lead, new Vec(-.6, -1, .1), q); clutch = Math.Max(clutch, q);
             // the shaft in the forearm's space
