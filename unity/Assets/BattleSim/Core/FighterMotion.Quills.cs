@@ -24,5 +24,8 @@ namespace BattleSim.Core
             maul.RY += (float)(.75 * fold); hook.RY -= (float)(.75 * fold); maul.RZ -= (float)(.12 * fold); hook.RZ += (float)(.12 * fold);
             quillR.RZ += (float)(lag - .85 * fold); quillL.RZ -= (float)(lag - .85 * fold);
         }
+
+        /// <summary>The owl and the harpy stand on their legs while they wait.</summary>
+        void Perched() { legL.RX += (float)((-.05 - legL.RX) * fold); legR.RX += (float)((.05 - legR.RX) * fold); kneeL.RX *= (float)(1 - fold); kneeR.RX *= (float)(1 - fold); legL.RZ -= (float)(.06 * fold); legR.RZ += (float)(.06 * fold); }
     }
 }

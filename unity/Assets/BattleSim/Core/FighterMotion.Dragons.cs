@@ -15,6 +15,13 @@ namespace BattleSim.Core
             Palms(fight, z); for (int i = 0; i < 4; i++) leg[i].RX += (float)((i < 2 ? .35 : -.45) * hop + air * (1 - z) * .28 * Sin(wing * .7 + i * 1.7));
         }
 
+        /// <summary>Until the battle the dragons stand on their own feet, a little heavier on one side and then on the other; the wings lift them when it begins.</summary>
+        void Landed()
+        {
+            if (fold < .01) return; double q = fold, low = Model.Scale > 1.5 ? .235 : .225, w = .035 * Sin(idle * .7); body.Y -= (float)(low * q); body.RZ += (float)(w * q);
+            for (int i = 0; i < 4; i++) { leg[i].RX += (float)(((i < 2 ? -.06 : .08) - leg[i].RX) * q); leg[i].RZ -= (float)(w * q); }
+        }
+
         Pose palmL, palmR;
         /// <summary>The hands of a dragon's wings, and how the wings are held: raised over the back at rest, drawn in a little on the way up.</summary>
         void Palms(bool fight, double z)

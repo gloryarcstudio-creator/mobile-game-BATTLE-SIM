@@ -1387,6 +1387,22 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The dragons, the owl and the harpy stand on the ground with folded wings until the battle begins, and then leave it.</summary>
+        [Test]
+        public void FlyersStandUntilTheBattle()
+        {
+            foreach (var (id, bones, sole) in new[] { ("dragon", new[] { "leg0", "leg1", "leg2", "leg3" }, .39), ("drakeling", new[] { "leg0", "leg1", "leg2", "leg3" }, .4), ("owl", new[] { "kneeL", "kneeR" }, .36), ("harpy", new[] { "kneeL", "kneeR" }, .35) })
+            {
+                var m = models[id]; var q = new FighterMotion(m, id, 3); double Foot(string bone) { var w = Places(m, q)[m.Find(bone)]; return w[7] - sole * w[5]; }
+                for (int i = 0; i < 60; i++) q.Step(null, 1 / 60.0);
+                for (int i = 0; i < 300; i++) { q.Step(null, 1 / 60.0); if (i % 10 == 0) Assert.That(bones.Average(Foot), Is.InRange(-.08, id == "drakeling" ? .2 : .08), $"{id} at {i}"); } // the child hops about
+                int wing = m.Find(m.Find("wingR") >= 0 ? "palmR" : "wristR"); double folded = Math.Abs(Places(m, q)[wing][3]);
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var f = b.Fighters.First(u => u.Def.Id == id); double high = 0, wide = 0;
+                for (int i = 0; i < 120; i++) { b.Tick(); q.Step(f, Battle.Step); high = Math.Max(high, bones.Average(Foot)); wide = Math.Max(wide, Math.Abs(Places(m, q)[wing][3])); }
+                Assert.That(high, Is.GreaterThan(.1), id); Assert.That(wide, Is.GreaterThan(folded + .1), id);
+            }
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
