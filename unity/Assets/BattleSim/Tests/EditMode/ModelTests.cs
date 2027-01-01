@@ -1369,6 +1369,24 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Those with free hands do not stand with their arms hanging: they fold them, set them on the hips, hold their claws ready or lay hand on hand; an archer has his bow before him. On guard all of them are ready again.</summary>
+        [Test]
+        public void EachWaitsInHisOwnWay()
+        {
+            foreach (var (id, way) in new[] { ("bouncer", "folded"), ("iron", "folded"), ("heaver", "hips"), ("spike", "hips"), ("sunflower", "hips"), ("spitter", "claws"), ("firetail", "claws"), ("varan", "claws"), ("devourer", "claws"), ("teller", "clasped"), ("toffee", "clasped"), ("archer", "bow"), ("ranger", "bow") })
+            {
+                var m = models[id]; var q = new FighterMotion(m, id, 3); for (int i = 0; i < 60; i++) q.Step(null, 1 / 60.0);
+                (double x, double y, double z) Fist(string side) { var w = Places(m, q)[m.Find("elbow" + side)]; return (w[3] - .28 * w[1], w[7] - .28 * w[5], w[11] - .28 * w[9]); }
+                var l = Fist("L"); var r = Fist("R"); string at = $"{id}: {l.x:0.00} {l.y:0.00} {l.z:0.00}, {r.x:0.00} {r.y:0.00} {r.z:0.00}";
+                if (way == "folded") { Assert.That(l.x, Is.GreaterThan(r.x + .1), at); Assert.That(Math.Min(l.z, r.z), Is.GreaterThan(.2), at); }
+                else if (way == "hips") { Assert.That(r.x, Is.InRange(.2, .6), at); Assert.That(l.x, Is.InRange(-.6, -.2), at); Assert.That(Math.Abs(Places(m, q)[m.Find("elbowR")][3]), Is.GreaterThan(r.x), at + ": the elbow stands out"); }
+                else if (way == "claws") Assert.That(Math.Min(l.z, r.z), Is.GreaterThan(.3), at);
+                else if (way == "clasped") { Assert.That(Math.Abs(l.x - r.x), Is.LessThan(.2), at); Assert.That(l.z, Is.GreaterThan(.2), at); }
+                else Assert.That(l.z, Is.GreaterThan(.15), at);
+                q.Ordered = true; for (int i = 0; i < 90; i++) q.Step(null, 1 / 60.0); var l2 = Fist("L"); Assert.That(Math.Abs(l2.x - l.x) + Math.Abs(l2.y - l.y) + Math.Abs(l2.z - l.z), Is.GreaterThan(.03), id + " on guard");
+            }
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
