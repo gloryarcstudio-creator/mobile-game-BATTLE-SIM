@@ -20,7 +20,9 @@ namespace BattleSim.Core
         /// <summary>How many of them there may be now: fewer on a slow phone.</summary>
         public int Room = Most;
         /// <summary>The dust of this ground.</summary>
-        public int Dust = 0xd8cfae, Turf = 0x8fc04a; // Turf: the top of a clod turned up
+        public int Dust = 0xd8cfae, Turf = 0x8fc04a, Soil = 0x6e4a2e; // Turf: the top of a clod turned up, Soil: what comes to light beneath it
+        int Torn => Soil == 0x6e4a2e ? Look.Mix(Dust, 0x5a4028, .6) : Look.Mix(Dust, Soil, .7);
+        int Earth => Look.Mix(Dust, Soil, Soil == 0x6e4a2e ? .62 : .8);
         public static int DustOf(Look look) => Look.Times(Look.Mix(Look.Mix(look.Grass, look.Rock, .4), 0xe6d6b4, .62), .9);
         /// <summary>How hard the ground was shaken since it was last asked, 0 to 1.</summary>
         public double Jolt { get { double j = jolt; jolt = 0; return j; } }
@@ -67,7 +69,7 @@ namespace BattleSim.Core
             Put(Form.Ring, x, .06, z, 0, 0, 0, .32, r * .3, r * 1.15, Look.Mix(Dust, 0xffffff, .25), Dust);
             if (fire && y < 2) Glare(x, z, r * 3, .6, 0xffdc8a, 0xff7a2a);
             if (fire) { Put(Form.Cloud, x, y + r * .3, z, 0, .6, 0, .19, r * .36, r * .68, 0xfffbe2, 0xffa63a, 0, 0, 2, R(0, 6.283)); Put(Form.Star, x, y + .6, z, 0, 0, 0, .12, r * .75, r * 1.1, 0xffffff, 0xffe080, kind: 2, turn: R(0, 1)); for (int i = 0; i < 9; i++) { double a = R(0, 6.283), v = r * R(.8, 2.1); Tongue(x, y + .2, z, Math.Cos(a) * v, R(1.2, 3.4), Math.Sin(a) * v, R(.28, .55), r * R(.13, .21), r * .09, hot, 0xe0401a, -.6, 3); } }
-            bool land = y < .5; if (land) { Leave(fire ? Trace.Scorch : Trace.Crater, x, z, r * (fire ? .68 : .52), fire ? 7 : 6, R(0, 6.283)); Clods(x, z, fire ? 6 : 10, r, .1 + .035 * r, Look.Mix(Dust, 0x5a4028, fire ? .75 : .6)); }
+            bool land = y < .5; if (land) { Leave(fire ? Trace.Scorch : Trace.Crater, x, z, r * (fire ? .68 : .52), fire ? 7 : 6, R(0, 6.283)); Clods(x, z, fire ? 6 : 10, r, .1 + .035 * r, fire ? Look.Times(Torn, .8) : Torn); }
             int smoke = Look.Mix(cold, 0x8a7458, fire ? .1 : .22); if (fire) Billow(x, y, z, 6, r * .95, Look.Mix(hot, 0xffe890, .35), Look.Mix(cold, 0x4a403c, .8), .9, .75, 2); else Billow(x, y, z, 6, r, smoke, Look.Mix(cold, 0xffffff, .25), .7, .9); if (fire) Billow(x, y + r * .35, z, 3, r * .75, 0x6a605a, 0xb0a8a0, 2.6, 1.35); // the smoke climbs, the dust rolls out
             jolt = Math.Max(jolt, Math.Min(1, .25 + r * .14));
         }
@@ -259,7 +261,7 @@ namespace BattleSim.Core
                     if (cut == Cut.Thrust) Put(Form.Thrust, f.X + sin * (wide + reach * .5), f.Y + head * (f.Def.Has("fly") ? .7 : .52), f.Z + cos * (wide + reach * .5), 0, 0, 0, .16, reach * .7, .05 + .02 * big, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face);
                     else if (cut == Cut.Claws) for (int i = -1; i <= 1; i++) Put(Form.Slash, f.X, sy + i * .15 * big, f.Z, 0, 0, 0, .22, reach, w * .5, 0xffffff, 0xffe2c0, kind: 2, turn: f.Face, arc: (Swings.Of(f.Def.Id, f.Blows) == Swing.Rake ? Swings.Left(f.Def.Id, f.Blows) : f.Blows % 2 == 1) ? -2 : 2);
                     else Put(Form.Slash, f.X, sy, f.Z, 0, 0, 0, .22, reach, w, 0xffffff, 0xfff0c4, kind: 2, turn: f.Face, arc: cut == Cut.Down ? 1 : cut == Cut.Up ? -1 : cut == Cut.Round ? 3 : cut == Cut.Back ? -2 : 2);
-                    if (cut == Cut.Down && f.Mass >= 3.5 && land) { double px = f.X + sin * (wide + .9), pz = f.Z + cos * (wide + .9); Leave(Trace.Cracks, px, pz, .8 + .1 * big, 3.5, R(0, 6.283)); Clods(px, pz, 4, 1.1, .11, Look.Mix(Dust, 0x5a4028, .6)); Puff(px, .05, pz, 4, 1.8, .16, Dust); jolt = Math.Max(jolt, .25); } // a tree trunk or a pillar comes down
+                    if (cut == Cut.Down && f.Mass >= 3.5 && land) { double px = f.X + sin * (wide + .9), pz = f.Z + cos * (wide + .9); Leave(Trace.Cracks, px, pz, .8 + .1 * big, 3.5, R(0, 6.283)); Clods(px, pz, 4, 1.1, .11, Torn); Puff(px, .05, pz, 4, 1.8, .16, Dust); jolt = Math.Max(jolt, .25); } // a tree trunk or a pillar comes down
                     break;
                 }
                 case "shot": case "bolt": case "boulder":

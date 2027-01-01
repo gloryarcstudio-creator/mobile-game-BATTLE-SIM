@@ -20,7 +20,17 @@ namespace BattleSim.Core
         public int PrintCount => dents.Count;
 
         /// <summary>Told once for each field: what its ground is like.</summary>
-        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Turf = Look.Times(look.Grass, .92); Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Turf = Look.Times(look.Grass, .92); Soil = SoilOf(look); hot = look.Id == "volcano"; Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        const int Ice = 0x6fa6d4; bool hot;
+        /// <summary>What lies under the turf: ice under snow, sandstone under sand, slag over fire, layers of card, chocolate.</summary>
+        public static int SoilOf(Look look)
+        {
+            switch (look.Id)
+            {
+                case "frost": case "glacier": return Ice; case "desert": case "dusk": case "reef": return Look.Mix(look.Cliff, 0x9a6030, .5); case "volcano": return 0x352a30; case "crags": return 0x8a4636; case "bog": return 0x453a22; case "gloom": return 0x463a44;
+                case "starfall": return 0x4f4c86; case "crystal": return 0x86629e; case "jelly": return 0xc46aa8; case "paper": return 0xf2ead6; case "candy": return 0x63301c; case "clockwork": return 0x8a5c30; default: return 0x6e4a2e;
+            }
+        }
         public static int PrintOf(Look look, Field field = null)
         {
             if (field != null && field.Id == "arena") return 0xa9824a; // its floor is strewn with sand

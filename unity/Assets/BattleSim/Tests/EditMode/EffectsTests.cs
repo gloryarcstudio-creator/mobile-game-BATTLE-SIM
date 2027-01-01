@@ -77,6 +77,24 @@ namespace BattleSim.Tests
             Assert.That(thick, Is.GreaterThan(60)); Assert.That(clear, Is.GreaterThanOrEqualTo(25)); f.Hp = 0; f.Dead = true; fx.Step(b, Battle.Step); fx.Draw(0, 12, 20); int left = 0; for (int i = 0; i < fx.Mist.Count; i++) if (fx.Mist.Kind[i] % 16 == 8 && fx.Mist.Colour[i * 4 + 3] > 230 && Math.Abs(fx.Mist.Pos[i * 3] - cx) < 1.5 && Math.Abs(fx.Mist.Pos[i * 3 + 2] - cz) < 1.5) left++; Assert.That(left, Is.LessThan(thick / 2));
         }
 
+        /// <summary>A giant's blow breaks the ground: ice shows under the snow, fire in the cracks of a volcano, earth under the grass.</summary>
+        [Test]
+        public void BrokenGroundShowsWhatLiesBeneath()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json"));
+            foreach (var (look, ice, fire) in new[] { ("glacier", true, false), ("volcano", false, true), ("meadow", false, false) })
+            {
+                var b = new Battle(data, 3); b.Add(new Placement("titan", 0, 0, 2)); b.Add(new Placement("treant", 1, 0, -2)); var fx = new Effects(); fx.Ground(looks[look], null); int shards = 0, hot = 0, most = 0;
+                for (int k = 0; k < 420 && !b.Over || k == 0; k++)
+                {
+                    b.Tick(); fx.Step(b, Battle.Step); if (k % 6 != 0) continue; fx.Draw(0, 12, 20); int i6 = 0, i2 = 0; for (int i = 0; i < fx.Shape.Count; i++) { double y = fx.Shape.Pos[i * 3 + 1]; int kind = fx.Shape.Kind[i] % 16; if (kind == 6 && y < .5) i6++; if (kind == 2 && y < .04) i2++; }
+                    shards = Math.Max(shards, i6); hot = Math.Max(hot, i2); most = Math.Max(most, fx.Shape.Triangles);
+                }
+                Assert.That(shards > 20, Is.EqualTo(ice), look + " ice " + shards); Assert.That(hot > 40, Is.EqualTo(fire), look + " fire " + hot); Assert.That(most, Is.LessThan(16000));
+            }
+            Assert.That(looks.Values.Select(Effects.SoilOf).Distinct().Count(), Is.GreaterThan(9));
+        }
+
         /// <summary>A wave that rolls over the land: clear at its ends and where it drags over the ground, white along the lip, the lip hanging over its hollow face; gone unless it is said anew.</summary>
         [Test]
         public void AWaveCurlsOver()

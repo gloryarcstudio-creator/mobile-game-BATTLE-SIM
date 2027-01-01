@@ -2037,6 +2037,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Somebody has had a bite of the gingerbread giant's head: light crumb on one side of it, and the dough is gone there.</summary>
+        [Test]
+        public void TheGingerbreadGiantIsBitten()
+        {
+            var m = models["ginger"]; int head = m.Find("headB"), crumb; double left, right;
+            foreach (var mesh in new[] { m.Fine, m.Plain })
+            {
+                crumb = 0; left = right = 0;
+                for (int v = 0; v < mesh.Count; v++)
+                {
+                    if (mesh.Bone0[v] != head) continue; var c = mesh.Palette[mesh.Colour[v]]; double x = mesh.Pos[v * 3], y = mesh.Pos[v * 3 + 1]; if (c[0] > 200 && c[1] > 160 && c[1] < 205 && c[2] > 90 && c[2] < 150) { crumb++; Assert.That(x, Is.LessThan(0)); }
+                    if (c[3] == 4) { left = Math.Max(left, y - x); right = Math.Max(right, y + x); }
+                }
+                if (mesh == m.Fine) Assert.That(crumb, Is.GreaterThan(8)); Assert.That(left, Is.LessThan(right - .05), left + " " + right);
+            }
+        }
+
         /// <summary>Pupils and brows lie on the face: none of them hangs in the air before it.</summary>
         [Test]
         public void PupilsAndBrowsLieOnTheFace()
