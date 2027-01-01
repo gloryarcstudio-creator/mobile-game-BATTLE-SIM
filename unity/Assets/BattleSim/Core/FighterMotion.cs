@@ -55,7 +55,7 @@ namespace BattleSim.Core
             Bones = new Pose[model.Bones.Length];
             for (int i = 0; i < Bones.Length; i++) Bones[i] = new Pose();
             Pose P(string n) { int i = model.Find(n); return i < 0 ? none : Bones[i]; }
-            root = P("root"); body = P("body"); head = P("headB"); eyes = P("eyes"); blinkIn = 1 + rnd.NextDouble() * 4; legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
+            FindCrew(); root = P("root"); body = P("body"); head = P("headB"); eyes = P("eyes"); blinkIn = 1 + rnd.NextDouble() * 4; legL = P("legL"); legR = P("legR"); kneeL = P("kneeL"); kneeR = P("kneeR");
             armL = P("armL"); armR = P("armR"); elbL = P("elbowL"); elbR = P("elbowR"); wriL = P("wristL"); wriR = P("wristR"); hook = P("hook"); maul = P("maul"); bow = P("bow"); cord = P("string"); nock = P("nock"); harp = P("harp"); can = P("can"); rain0 = P("rain0"); rain1 = P("rain1"); conch = P("conch"); purse = P("purse");
             for (int i = 0; i < 4; i++) { leg[i] = P("leg" + i); shin[i] = P("shin" + i); }
             for (int i = 0; i < 6; i++) { seg[i] = P("seg" + i); stepL[i] = P("stepL" + i); stepR[i] = P("stepR" + i); } for (int i = 0; i < 8; i++) tip[i] = P("tip" + i);
@@ -650,7 +650,7 @@ namespace BattleSim.Core
             }
             else { double side = hitX >= 0 ? -1 : 1; root.RZ = (float)(side * fall); root.RX = (float)(fallRoll * .4 * e); for (int i = 0; i < 4; i++) { leg[i].RX = (float)((i % 2 == 0 ? .3 : -.2) * e - (i < 2 ? .35 : 0) * e); shin[i].RX = (float)((i < 2 ? .8 + .25 * i : -.35 - .12 * i) * e); } headP.RX = (float)(.3 * e); wingL.RZ -= (float)(.5 * e); wingR.RZ += (float)(.5 * e); lance.RX = -.06f; }
             if (f.FallX != 0 || f.FallZ != 0) Fell(Math.Atan2(f.FallX, f.FallZ) - f.Face, fall, e);
-            root.Y += (float)(thick * Sin(fall)); if (rig == "rider") { Thrown(hitX >= 0 ? -1 : 1, dt); if (k == "steppe") Slack(e); } if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen") { root.RZ = root.RX = 0; root.Y = 0; body.Size(1 + .55 * e, 1 - .72 * e, 1 + .55 * e); } // a jelly melts flat
+            root.Y += (float)(thick * Sin(fall)); if (rig == "engine") CrewFlung(hitX >= 0 ? -1 : 1, dt); if (rig == "rider") { Thrown(hitX >= 0 ? -1 : 1, dt); if (k == "steppe") Slack(e); } if (k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen") { root.RZ = root.RX = 0; root.Y = 0; body.Size(1 + .55 * e, 1 - .72 * e, 1 + .55 * e); } // a jelly melts flat
         }
 
         /* ---- turns for the engine ---- */

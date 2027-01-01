@@ -63,7 +63,7 @@ namespace BattleSim.Core
                 {   // the horse dozes with a hanging head, its rider sinks forward over its neck
                     headP.RX += (float)((.72 + .05 * breath) * q); rider.RX += (float)(((k == "steppe" ? .42 : .62) + .03 * breath) * q); rider.RZ += (float)(((k == "steppe" ? .13 : 0) + .03 * Sin(t * .95)) * q); rider.RY = Toward(rider.RY, 0, q); face.RX += (float)(.35 * q); lance.RX = Toward(lance.RX, -.75, k == "steppe" ? 0 : q);
                 }
-                else { Couch(q); headP.RX += (float)((.42 + .05 * breath) * q); headP.RZ += (float)(.14 * q); }
+                else { Couch(q); headP.RX += (float)((.42 + .05 * breath) * q); headP.RZ += (float)(.14 * q); CrewNods(q); }
                 body.SY *= (float)(1 + breath * .022 * q); body.SZ *= (float)(1 + breath * .03 * q);
             }
             if (faint > 0)

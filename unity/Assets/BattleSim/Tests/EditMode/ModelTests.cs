@@ -95,7 +95,7 @@ namespace BattleSim.Tests
         [Test]
         public void TheirEyesLive()
         {
-            Assert.That(models.Where(q => q.Value.Find("eyes") < 0).Select(q => q.Key), Is.EquivalentTo(new[] { "catapult", "ballista" }));
+            Assert.That(models.Where(q => q.Value.Find("eyes") < 0).Select(q => q.Key), Is.Empty);
             foreach (var kv in models)
             {
                 int e = kv.Value.Find("lidL"); if (e < 0) e = kv.Value.Find("eyes"); if (e < 0) continue; var bone = kv.Value.Bones[e]; Assert.That(kv.Value.Fine.Bone0.Count(q => q == e), Is.InRange(16, 700), kv.Key);
@@ -403,6 +403,29 @@ namespace BattleSim.Tests
                     if (f.Blows != old) { old = f.Blows; if (Math.Abs(was) < .2 && shots > 0) ready++; shots++; } was = now; spin = mo.Bones[winch].RX; if (now > .4) Assert.That(mo.Bones[stone].Off, Is.True, id + ": nothing lies on it while it is loose");
                 }
                 TestContext.WriteLine($"{id}: {shots} shots, {ready} from a drawn machine, out to {far:0.00}, back {back:0.000} a frame, winch {turned:0.0}"); Assert.That(shots, Is.GreaterThan(1), id); Assert.That(ready, Is.EqualTo(shots - 1), id); Assert.That(far, Is.GreaterThan(.9), id); Assert.That(back, Is.LessThan(.2), id); Assert.That(turned, Is.GreaterThan(5), id);
+            }
+        }
+
+        /// <summary>A man stands on each machine: he winds it with his own hands, carries the shot to its place, never jumps from pose to pose, and lies on the ground beside the wreck.</summary>
+        [Test]
+        public void MachinesHaveTheirMan()
+        {
+            foreach (var id in new[] { "catapult", "ballista" })
+            {
+                var m = models[id]; int crew = m.Find("crew"), chest = m.Find("crewT"), el = m.Find("crewEL"), er = m.Find("crewER"), stone = m.Find("stone"), winch = m.Find("winch"), head = m.Find("crewH"); Assert.That(Math.Min(crew, Math.Min(el, er)), Is.GreaterThan(0), id);
+                var b = new Battle(data, 4); b.Add(new Placement(id, 0, 0, 9)); b.Add(new Placement("treant", 1, 0, -8)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var mo = new FighterMotion(m, id, 2);
+                double[] At(double[] q, double y) => new[] { q[1] * y + q[3], q[5] * y + q[7], q[9] * y + q[11] }; double Gap(double[] p, double[] q) => Math.Sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
+                double[][] was = null; double dart = 0, lift = 0, far = 0; int wound = 0, near = 0, carried = 0, inHand = 0; string how = ""; double spin = 0; var rest = new double[3]; bool shown = false;
+                for (int i = 0; i < 60 * 16 && !b.Over && !f.Dead; i++)
+                {
+                    b.Tick(); mo.Step(f, Battle.Step); var at = Places(m, mo); var now = new[] { At(at[el], -.28), At(at[er], -.28), At(at[head], .25) }; var hub = At(at[winch], 0);
+                    if (was != null && i > 5) for (int n = 0; n < 3; n++) { double d = Gap(now[n], was[n]); if (d > dart) { dart = d; how = new[] { "left hand", "right hand", "head" }[n] + " at " + i; } } was = now;
+                    double turn = Math.Abs(mo.Bones[winch].RX - spin); spin = mo.Bones[winch].RX; if (turn > .03 && turn < .3 && f.Cd < f.Def.Cooldown * .8) { wound++; double reach = Math.Min(Math.Sqrt(Math.Pow(now[0][1] - hub[1], 2) + Math.Pow(now[0][2] - hub[2], 2)), Math.Sqrt(Math.Pow(now[1][1] - hub[1], 2) + Math.Pow(now[1][2] - hub[2], 2))); if (reach < .55) near++; }
+                    var s = At(at[stone], 0); bool seen = !mo.Bones[stone].Off; double off = Math.Abs(mo.Bones[stone].X - m.Bones[stone].Pos[0]); if (seen && off > .1) { carried++; double g = Math.Min(Gap(s, now[0]), Gap(s, now[1])); far = Math.Max(far, g); if (g < .5) inHand++; }
+                }
+                TestContext.WriteLine($"{id}: {how} {dart:0.00} a frame; wound {near} of {wound}; shot in hand {inHand} of {carried}, at most {far:0.00} away"); Assert.That(dart, Is.LessThan(.2), id + " " + how); Assert.That(wound, Is.GreaterThan(60), id); Assert.That(near, Is.GreaterThan(wound * .8), id); Assert.That(carried, Is.GreaterThan(10), id); Assert.That(inHand, Is.GreaterThan(carried * .9), id);
+                f.Hp = 0; f.Dead = true; f.DeadT = 0; double low = 9, high = 0, aside = 0; for (int i = 0; i < 150; i++) mo.Step(f, Battle.Step); { var at = Places(m, mo); foreach (int j in new[] { crew, chest, head }) { var p = At(at[j], 0); low = Math.Min(low, p[1]); high = Math.Max(high, p[1]); aside = Math.Max(aside, Math.Abs(p[0])); } }
+                TestContext.WriteLine($"{id}: lies {low:0.00} to {high:0.00} high, {aside:0.00} aside"); Assert.That(low, Is.GreaterThan(.02), id); Assert.That(high, Is.LessThan(.4), id); Assert.That(aside, Is.GreaterThan(1.6), id);
             }
         }
 

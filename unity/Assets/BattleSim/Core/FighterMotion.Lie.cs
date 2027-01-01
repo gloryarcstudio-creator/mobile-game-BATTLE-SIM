@@ -41,7 +41,7 @@ namespace BattleSim.Core
             if (!own && prop > 0) root.RX *= (float)(1 - prop * q);
             bool done = rest <= 0, known = own ? set2 : set1; if (!done) set1 = set2 = false; else if (known)
             {   // he has come to rest: as he lay the last time
-                if (!own) root.Y += (float)hoisted; for (int i = 0; i < spare; i++) if (e.Own[i] == own && lies[i * 3] < 1e8f && !Flown(e, i)) { var p = Bones[i]; p.RX = lies[i * 3]; p.RY = lies[i * 3 + 1]; p.RZ = lies[i * 3 + 2]; } return;
+                if (!own) { root.Y += (float)hoisted; Stay(hoisted); } for (int i = 0; i < spare; i++) if (e.Own[i] == own && lies[i * 3] < 1e8f && !Flown(e, i)) { var p = Bones[i]; p.RX = lies[i * 3]; p.RY = lies[i * 3 + 1]; p.RZ = lies[i * 3 + 2]; } return;
             }
             else { lies ??= new float[spare * 3]; for (int i = 0; i < spare; i++) if (e.Own[i] == own) lies[i * 3] = 1e9f; if (own) set2 = true; else { set1 = true; hoisted = 0; } }
             for (int i = 0; i < spare; i++)
@@ -49,7 +49,7 @@ namespace BattleSim.Core
                 var b = Model.Bones[i]; var p = Bones[i]; int under = b.Parent; if (b.Pre != null) { Lay(spot, spare, under, b.Pre[0], b.Pre[1], b.Pre[2], b.Pre[3], b.Pre[4], b.Pre[5], b.Pre[6], b.Pre[7], b.Pre[8], b.Pre[9]); under = spare; }
                 void Put() { Turn(p.RX, p.RY, p.RZ, out float x, out float y, out float z, out float w); Lay(spot, i, under, p.X, p.Y, p.Z, x, y, z, w, p.SX, p.SY, p.SZ); }
                 Put(); if (p.Off || e.From[i] == e.From[i + 1] || e.Own[i] != own || Flown(e, i)) continue; // fire lies on nothing, and what has flown out of his hand lies by itself
-                if (i == e.Trunk) { Least(e, i, out var l); double up = Math.Min(rig == "human" ? .3 : 1, -.03 - l.Y) * q; if (up > 0) { root.Y += (float)up; if (done) hoisted = up; for (int j = 0; j <= i; j++) spot[j * 12 + 7] += up; } continue; }
+                if (i == e.Trunk) { Least(e, i, out var l); double up = Math.Min(rig == "human" ? .3 : 1, -.03 - l.Y) * q; if (up > 0) { root.Y += (float)up; Stay(up); if (done) hoisted = up; for (int j = 0; j <= i; j++) spot[j * 12 + 7] += up; } continue; }
                 if (under < 0) continue;
                 // how far it is turned in its joint is kept from frame to frame and goes on until it lies: so nothing leaps when another corner of it is the lowest
                 int h = i * 4; double tx = turned[h], ty = turned[h + 1], tz = turned[h + 2], tw = turned[h + 3]; if (tx * tx + ty * ty + tz * tz > 1e-8)
@@ -65,6 +65,8 @@ namespace BattleSim.Core
             }
         }
 
+        /// <summary>A man thrown out of the saddle or off the deck does not rise with the horse or the cart that is lifted out of the ground.</summary>
+        void Stay(double up) { var man = rider != none ? rider : crew; if (man == none || offT <= 0) return; var d = Axes.Of(root).In(new Vec(0, up, 0)); man.X -= (float)d.X; man.Y -= (float)d.Y; man.Z -= (float)d.Z; }
         bool Flown(Brink e, int i) => Burning(Model.Bones[i].Name) || e.Side[i] == 1 && lostR?.T >= 0 || e.Side[i] == -1 && lostL?.T >= 0;
         void Unturn() { prop = 0; if (turned != null) for (int i = 0; i < turned.Length; i++) turned[i] = i % 4 == 3 ? 1 : 0; }
         void Hold(int h, double x, double y, double z, double w)

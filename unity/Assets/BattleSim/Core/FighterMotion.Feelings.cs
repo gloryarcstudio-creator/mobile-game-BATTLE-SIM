@@ -79,7 +79,7 @@ namespace BattleSim.Core
         {
             if (!joyful) { joyful = true; glad = 0; if (!Own.TryGetValue(k, out joy)) { Folk.TryGetValue(f.Def.Race ?? "people", out var list); if (list == null) list = Folk["people"]; joy = list[rnd.Next(list.Length)]; } }
             cheerT += dt; if (cheerT < .25) return; glad = Math.Min(1, glad + dt / .35); double t = cheerT - .25;
-            Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); } else Prance(t, dt); Mix(Ease(glad));
+            Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); CrewCheer(t); } else Prance(t, dt); Mix(Ease(glad));
             if (rig == "human" && turning > .02) { double l = Math.Max(0, Sin(cheerT * 15)) * turning, r = Math.Max(0, -Sin(cheerT * 15)) * turning; legL.RX -= (float)(.5 * l); kneeL.RX += (float)(.9 * l); legR.RX -= (float)(.5 * r); kneeR.RX += (float)(.9 * r); } // he steps round
         }
 
@@ -200,12 +200,18 @@ namespace BattleSim.Core
         {
             if (offT <= 0) offSpin = (rnd.NextDouble() - .5) * .8; offT += dt; const double air = .62; double u = Math.Min(1, offT / air), slide = 1 - Math.Exp(-Math.Max(0, offT - air) * 7), way = u * .86 + slide * .14, over = hitZ <= .25 && fast < .35 ? -1 : 1; // over: 1 face down over the head, -1 on his back
             double x = -side * ((over > 0 ? 1.7 : 2.4) * way), z = -.08 + (over > 0 ? 1.7 + fast : .25) * way, bump = offT > air ? Math.Max(0, Sin(Math.Min(Math.PI, (offT - air) * 13))) * .1 : 0, y = 1.5 + (.2 - 1.5) * u * u + 1.5 * u * (1 - u) + bump, pitch = over * Math.PI / 2 * Ease(Math.Min(1, u * 1.06)), yaw = (-side * .75 + offSpin) * way;
+            Parted(rider, x, y, z, pitch, yaw);
+            double e = Ease(u); lance.RX = (float)(-.06 + (-1.45 + .06) * e); lance.Z += (float)((over > 0 ? .02 - lance.Z : .1 - lance.Z) * e); // what he held lies along the ground
+        }
+
+        /// <summary>A man out of his saddle or off his deck: put there and turned so in the fighter's own space, told in that of the falling horse or cart.</summary>
+        void Parted(Pose man, double x, double y, double z, double pitch, double yaw)
+        {
             double[] w = Turned(0, yaw, 0), p = Turned(pitch, 0, 0), h = Turned(root.RX, root.RY, root.RZ), d = new double[9], r = new double[9];
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { double s = 0; for (int n = 0; n < 3; n++) s += w[i * 3 + n] * p[n * 3 + j]; d[i * 3 + j] = s; }
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { double s = 0; for (int n = 0; n < 3; n++) s += h[n * 3 + i] * d[n * 3 + j]; r[i * 3 + j] = s; } // the horse's turn undone
-            y -= root.Y; rider.X = (float)(h[0] * x + h[3] * y + h[6] * z); rider.Y = (float)(h[1] * x + h[4] * y + h[7] * z); rider.Z = (float)(h[2] * x + h[5] * y + h[8] * z);
-            rider.RX = (float)Math.Atan2(-r[5], r[8]); rider.RY = (float)Math.Asin(Clamp(r[2], -1, 1)); rider.RZ = (float)Math.Atan2(-r[1], r[0]);
-            double e = Ease(u); lance.RX = (float)(-.06 + (-1.45 + .06) * e); lance.Z += (float)((over > 0 ? .02 - lance.Z : .1 - lance.Z) * e); // what he held lies along the ground
+            y -= root.Y; man.X = (float)(h[0] * x + h[3] * y + h[6] * z); man.Y = (float)(h[1] * x + h[4] * y + h[7] * z); man.Z = (float)(h[2] * x + h[5] * y + h[8] * z);
+            man.RX = (float)Math.Atan2(-r[5], r[8]); man.RY = (float)Math.Asin(Clamp(r[2], -1, 1)); man.RZ = (float)Math.Atan2(-r[1], r[0]);
         }
 
         double kneel, flung; // kneel: he sinks to his knees before he falls, for so long; flung: how high the blow throws him
