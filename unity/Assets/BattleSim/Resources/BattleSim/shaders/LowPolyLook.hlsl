@@ -92,10 +92,31 @@ float3 BsWind(float3 world, float bend, float t)
     float gale = saturate(abs(_BsGale)), to = _BsGale < 0.0 ? -1.0 : 1.0; way = lerp(way, 0.62 + 0.14 * sin(t * 9.0 - world.x * 0.8 * to + world.z * 0.5) + 0.03 * sin(t * 23.0 + world.x * 3.1), gale);
     return world + lerp(float3(0.9, -0.22, 0.44), float3(1.1 * to, -0.4, 0.12), gale) * (way * bend);
 }
-// turf seen near by: short strokes of lighter and darker green, a little earth showing. a: its colour, linear; eye: how far off it is
-float3 BsTurf(float3 a, float2 p, float eye)
+// one painted blade of grass in each square of this size: lighter than the ground (above 0) or darker; px: how wide a pixel is there, in metres
+float BsDab(float2 p, float size, float px, float seed)
 {
-    float near = 1.0 - saturate((eye - 22.0) / 50.0), wide = BsNoise(p * 0.85 + 3.7), fine = 0.5, low = 0.5;
+    float2 i = floor(p / size), q = p - (i + 0.5) * size; float h = BsHash(i + seed), g = frac(h * 57.31), k = frac(h * 213.7); q -= (float2(h, g) - 0.5) * size * 0.34;
+    float t = 1.1 + 1.3 * sin(i.x * size * 0.9 + i.y * size * 0.5 + seed) + (k - 0.5) * 1.5, c = cos(t), d = sin(t), u = q.x * c + q.y * d, v = q.y * c - q.x * d, l = size * (0.26 + 0.14 * k); // neighbours lie much the same way
+    v += (g - 0.5) * 3.0 * u * u / size; float w = size * 0.085 * min(1.0, (u + l) / (l * 0.5)) * (l - u) / (l * 1.3); // bent a little, and pointed
+    return saturate((w - abs(v)) / px + 0.5) * step(abs(u), l) * (g > 0.42 ? 1.0 : -1.0) * step(h, 0.8);
+}
+// what is painted on the ground near by, told from its colour alone: blades where it is grass, ripples and pebbles on sand, soft drifts and bright flakes on snow, gravel on ash
+float3 BsGrain(float3 a, float2 p, float eye, float px, float wide)
+{
+    float near = 1.0 - smoothstep(20.0, 42.0, eye); if (_BsPlain > 0.5) return a; px = px * 0.6 + 0.0001;
+    float hi = max(a.r, max(a.g, a.b)), sat = 1.0 - min(a.r, min(a.g, a.b)) / max(hi, 0.001), sward = max(smoothstep(0.71, 0.77, sat) * step(a.b, a.g), step(max(a.r, a.b) * 1.04, a.g) * smoothstep(0.25, 0.4, sat));
+    float pale = 1.0 - smoothstep(0.2, 0.42, sat), snow = pale * smoothstep(0.4, 0.6, hi), ash = pale - snow;
+    float m = BsDab(p, 0.36, px, 3.0) * smoothstep(0.25, 0.6, wide) + BsDab(float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8), 0.25, px, 31.0) * 0.7; a *= 1.0 + sward * near * m * float3(0.24, 0.2, 0.1);
+    float r = sin((p.x * 0.5 + p.y * 0.86) * 15.0 + sin(p.x * 1.7 - p.y * 0.6) * 1.6 + wide * 7.0), e = smoothstep(0.42, 0.62, wide) * (1.0 - snow * 0.55) * (1.0 - ash);
+    a *= 1.0 + (1.0 - sward) * near * e * (smoothstep(0.55, 1.0, r) * 0.09 - smoothstep(0.5, 1.0, -r) * 0.12);
+    float2 i = floor(p * 5.5), q = p * 5.5 - i - 0.5; float h = BsHash(i + 7.0), g = frac(h * 91.7); q -= (float2(g, frac(h * 33.1)) - 0.5) * 0.6;
+    float z = 0.05 + 0.1 * g + ash * 0.2 * g * g, s = saturate((z - length(q * float2(1, 1.25))) / (px * 5.5) + 0.5) * step(h, 0.16 + 0.14 * snow + 0.34 * ash); // lit from the side of the sun
+    return lerp(a, a * lerp(0.72 + 0.4 * step(0.0, q.y - q.x), 1.35, snow), s * near * (1.0 - sward));
+}
+// turf seen near by: short strokes of lighter and darker green, a little earth showing. a: its colour, linear; eye: how far off it is; px: how wide a pixel is there
+float3 BsTurf(float3 a, float2 p, float eye, float px)
+{
+    float2 p0 = p; float3 a0 = a; float near = 1.0 - saturate((eye - 22.0) / 50.0), wide = BsNoise(p * 0.85 + 3.7), fine = 0.5, low = 0.5;
     if (_BsPlain < 0.5)
     {
         p += float2(sin(p.y * 1.9 + wide * 5.0), sin(p.x * 1.6 - wide * 4.0)) * 0.1; // no straight rows
@@ -103,7 +124,7 @@ float3 BsTurf(float3 a, float2 p, float eye)
     }
     a *= 1.0 + (wide - 0.5) * 0.18 + (smoothstep(0.5, 0.85, fine) * 0.12 - smoothstep(0.5, 0.85, low) * 0.1) * near;
     float3 worn = BsWorn(float3(p.x, 0, p.y)); float green = saturate((a.g - max(a.r, a.b)) * 6.0), bare = smoothstep(0.35, 0.85, worn.r + (fine - 0.5) * 0.5), black = smoothstep(0.15, 0.95, worn.g + (fine - 0.5) * 0.6 * worn.g);
-    a = lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * green); // drier here and there, where it is grass
+    a = lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * green); a *= BsGrain(a0, p0, eye, px, wide) / max(a0, 0.001); // drier here and there, where it is grass; and what is painted on it
     a = lerp(a, a * lerp(float3(0.9, 0.88, 0.86), float3(1.06, 0.64, 0.56), green), bare * 0.9); // earth where many have trodden
     return lerp(a, dot(a, float3(0.3, 0.5, 0.2)) * float3(0.42, 0.33, 0.27), black * 0.72); // and ash where it burnt
 }
