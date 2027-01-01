@@ -1877,5 +1877,23 @@ namespace BattleSim.Tests
             Assert.That(m[0], Is.EqualTo(c2 * c3).Within(1e-5)); Assert.That(m[1], Is.EqualTo(-c2 * s3).Within(1e-5)); Assert.That(m[2], Is.EqualTo(s2).Within(1e-5));
             Assert.That(m[4], Is.EqualTo(c1 * s3 + s1 * s2 * c3).Within(1e-5)); Assert.That(m[6], Is.EqualTo(-s1 * c2).Within(1e-5)); Assert.That(m[10], Is.EqualTo(c1 * c2).Within(1e-5));
         }
+
+        /// <summary>Torches, staffs, tails and hair burn softly where the view can do it: the solid flame is hidden, the soft one stands at its place, streams behind when it is moved, and goes out when he falls.</summary>
+        [Test]
+        public void TheFireTheyCarryIsAlive()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var bearers = models.Where(q => new FighterMotion(q.Value, q.Key, 3).Fires > 0).Select(q => q.Key).OrderBy(q => q).ToList(); Assert.That(bearers, Is.EqualTo(new[] { "firetail", "flamepriest", "kindler", "necro", "tinder" }));
+            foreach (string id in bearers)
+            {
+                var m = models[id]; var q = new FighterMotion(m, id, 3); q.Step(null, 1 / 60.0); int bone = m.Find("fire0"); Assert.That(bone, Is.GreaterThan(0), id); Assert.That(q.Bones[bone].Off, Is.False, id + ": solid where the view does not burn it"); q.Soft = true; q.Step(null, 1 / 60.0); Assert.That(q.Bones[bone].Off, id);
+                (double x, double y, int n) Burn(double way) // he is carried so far along x in each step
+                {
+                    var fx = new Effects(); double left = 0, top = 0; int n = 0; for (int s = 0; s < 20; s++) { fx.Clear(); q.Step(null, 1 / 60.0); for (int i = 0; i < q.Fires; i++) { q.Hearthside(i, out double x, out double y, out double z); Assert.That(y, Is.InRange(.05, 3.2), id); q.Kindle(fx, i, x + way * s, y, z, 1, 5 + s / 60.0); } fx.Draw(way * 19, 6, 20); left = 0; n = fx.Mist.Count; top = 0; for (int v = 0; v < n; v++) { left += fx.Mist.Pos[v * 3] / n; top = Math.Max(top, fx.Mist.Pos[v * 3 + 1]); } }
+                    return (left - way * 19, top, n);
+                }
+                var still = Burn(0); var run = Burn(.08); Assert.That(still.n, Is.GreaterThan(20), id); Assert.That(run.x, Is.LessThan(still.x - .03), id + ": it streams behind him");
+                var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, 4)); b.Add(new Placement("shield", 1, 0, -4)); b.Tick(); f.Hp = 0; for (int i = 0; i < 900 && f.DeadT < 2.5; i++) { b.Tick(); if (!f.Dead) f.Hp = Math.Min(f.Hp, 1); q.Step(f, Battle.Step); } Assert.That(f.Dead, id); var dark = new Effects(); for (int i = 0; i < q.Fires; i++) q.Kindle(dark, i, 0, .2, 4, 1, 99); Assert.That(dark.Blowing, Is.False, id + ": it goes out with him");
+            }
+        }
     }
 }

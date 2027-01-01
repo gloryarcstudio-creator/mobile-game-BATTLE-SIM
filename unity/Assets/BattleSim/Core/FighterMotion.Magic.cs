@@ -51,8 +51,13 @@ namespace BattleSim.Core
                     heads.Add(Model, new[] { staff, headX, headY, headZ });
                 }
             }
-            if (staff < 0) return false; x = headX; y = headY; z = headZ;
-            for (int i = staff; i >= 0; i = Model.Bones[i].Parent)
+            if (staff < 0) return false; x = headX; y = headY; z = headZ; return Out(staff, ref x, ref y, ref z);
+        }
+
+        /// <summary>From the space of a bone as it is posed now into the model's. False if it is not drawn.</summary>
+        bool Out(int bone, ref double x, ref double y, ref double z)
+        {
+            for (int i = bone; i >= 0; i = Model.Bones[i].Parent)
             {
                 var p = Bones[i]; if (p.Off) return false; x *= p.SX; y *= p.SY; z *= p.SZ; Turn(p.RX, p.RY, p.RZ, out float a, out float b, out float c, out float w); Spin(a, b, c, w, ref x, ref y, ref z); x += p.X; y += p.Y; z += p.Z;
                 var q = Model.Bones[i].Pre; if (q != null) { x *= q[7]; y *= q[8]; z *= q[9]; Spin(q[3], q[4], q[5], q[6], ref x, ref y, ref z); x += q[0]; y += q[1]; z += q[2]; }

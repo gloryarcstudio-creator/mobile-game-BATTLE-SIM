@@ -249,7 +249,7 @@ namespace BattleSim
                 placed.Clear(); placed.AddRange(now); stood.Clear(); foreach (var u in who) stood.Add((u.Type, u.Team, u.X, u.Z));
                 if (!known) Dismiss();
             }
-            foreach (var f in placed) f.Idle(Time.deltaTime);
+            foreach (var f in placed) { f.Idle(Time.deltaTime); f.Kindle(fxs.Effects, Time.time); }
             for (int i = 0; i < placed.Count; i++)
             {
                 if (!placed[i].Touched) continue; var u = who[i]; var d = data.Unit(u.Type); double deep = Battle.Map.Water(u.X, u.Z, -1, out double top);
@@ -258,7 +258,7 @@ namespace BattleSim
             }
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
-                var f = leaving[i]; f.Idle(Time.deltaTime); if (!f.Left) continue;
+                var f = leaving[i]; f.Idle(Time.deltaTime); f.Kindle(fxs.Effects, Time.time); if (!f.Left) continue;
                 var p = f.transform.position; var d = data.Unit(f.Type); fxs.Effects.Unset(p.x, p.z, d.Radius, f.Tall); f.Retire(); leaving.RemoveAt(i);
             }
         }
@@ -355,7 +355,7 @@ namespace BattleSim
             {
                 if (!figures.TryGetValue(f, out var fig)) figures[f] = fig = FighterFigure.Make(f, root, f.Team == 0 ? Blue : Red);
                 fig.Sync(f, dt, won == f.Team && (muster == null || !muster.Running(f)));
-                if (!f.Dead) fig.Conjure(fxs.Effects, (float)battle.Time);
+                if (!f.Dead) fig.Conjure(fxs.Effects, (float)battle.Time); fig.Kindle(fxs.Effects, Time.time, !f.Dead && (f.IceT > 0 || f.StoneT > 0));
             }
             foreach (var gone in figures.Keys.Where(f => f.Removed).ToList())
             {

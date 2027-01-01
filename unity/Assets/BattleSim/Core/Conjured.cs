@@ -87,6 +87,7 @@ namespace BattleSim.Core
                         {
                             double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9, beat = 1 + .08 * Math.Sin(now * 31 + spin); dx /= -l; dy /= -l; dz /= -l; double gone = s * Math.Sqrt((p.TX - p.SX) * (p.TX - p.SX) + (p.TZ - p.SZ) * (p.TZ - p.SZ)), tail = Math.Min(1, .25 + gone * .6); // the tail grows as it flies
                             if (a.y < 3) Fx?.Shine(a.x, a.z, 1.5 + .3 * a.y, 0xffa040, .7 * (1 - a.y / 3));
+                            if (Fx != null) { Fx.Blaze(now * 2, a.x - dx * .12, a.y - dy * .12, a.z - dz * .12, .25 * beat, .55 + 1.05 * tail, 0xf4511a, 0xffc93a, spin, dx, dy, dz); Fx.Blaze(now * 2.6, a.x - dx * .12, a.y - dy * .12, a.z - dz * .12, .17, .4 + .6 * tail, 0xff8a1f, 0xfff0a8, spin + 3, dx, dy, dz); Fx.Ember(a.x, a.y, a.z, .2, 0xffe88a); break; }
                             Effects.Comet(Light, a.x, a.y, a.z, dx, dy, dz, .25 * beat, .3 + .95 * tail, .13 * Math.Sin(now * 19 + spin), spin, 0xff8a1f, 0xff8a1f, 0xf4511a, 0xd8300f, 2);
                             Effects.Comet(Light, a.x - dx * .1, a.y - dy * .1, a.z - dz * .1, dx, dy, dz, .19, .24 + .46 * tail, .06 * Math.Sin(now * 23 + spin), spin, 0xfffbe0, 0xffe88a, 0xffc93a, 0xffa02a, 2); break;
                         }

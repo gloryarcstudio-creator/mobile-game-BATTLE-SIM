@@ -491,9 +491,9 @@ namespace BattleSim.Core
         /// <summary>A tongue of fire on its way: bright at the foot, red at the tip, the tip swaying and leaning the way it flies.</summary>
         void Flame(Shape s, Bit q, double k, double r)
         {
-            if (q.VX * q.VX + q.VZ * q.VZ < 1 + q.VY * q.VY * .5 && licks.Count < 300) { if (r > .01) licks.Add(new Lick { X = q.X, Y = q.Y - r, Z = q.Z, R = r, H = r * 4.4, Now = q.Age * 1.6, Id = q.Turn, Outer = Look.Mix(q.C0, q.C1, .35 + .65 * k), Inner = Look.Mix(q.C0, 0xfff6c8, .55 * (1 - k)) }); return; } // what rises burns as the fire on the ground does
-            double dx = q.VX * .45, dy = 1 + Math.Abs(q.VY) * .2, dz = q.VZ * .45, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); int hot = Look.Mix(q.C0, 0xfff6c8, .55 * (1 - k));
-            Comet(s, q.X, q.Y, q.Z, dx / l, dy / l, dz / l, r, r * 3.5, r * .8 * Math.Sin(q.Age * 13 + q.Turn), q.Turn, hot, Look.Mix(hot, q.C0, .6), Look.Mix(q.C0, q.C1, .25 + k * .6), Look.Mix(q.C0, q.C1, .8 + k * .2), q.Kind);
+            double dx = q.VX * .45, dy = 1 + Math.Abs(q.VY) * .2, dz = q.VZ * .45, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); int hot = Look.Mix(q.C0, 0xfff6c8, .55 * (1 - k)); dx /= l; dy /= l; dz /= l;
+            if (licks.Count < 300) { if (r > .01) licks.Add(new Lick { X = q.X - dx * r, Y = q.Y - dy * r, Z = q.Z - dz * r, R = r, H = r * 4.4, Now = q.Age * 1.6, Id = q.Turn, Outer = Look.Mix(q.C0, q.C1, .35 + .65 * k), Inner = hot, DX = dx, DY = dy, DZ = dz }); return; } // it burns as the fire on the ground does
+            Comet(s, q.X, q.Y, q.Z, dx, dy, dz, r, r * 3.5, r * .8 * Math.Sin(q.Age * 13 + q.Turn), q.Turn, hot, Look.Mix(hot, q.C0, .6), Look.Mix(q.C0, q.C1, .25 + k * .6), Look.Mix(q.C0, q.C1, .8 + k * .2), q.Kind);
         }
         /// <summary>A drop of fire: a round foot r wide and a tip so long towards d (of length one), in four colours from the foot to the tip.</summary>
         internal static void Comet(Shape s, double x, double y, double z, double dx, double dy, double dz, double r, double tall, double sway, double turn, int hot, int belly, int mid, int tip, int kind)

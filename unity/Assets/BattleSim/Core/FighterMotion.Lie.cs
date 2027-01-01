@@ -48,7 +48,7 @@ namespace BattleSim.Core
             {
                 var b = Model.Bones[i]; var p = Bones[i]; int under = b.Parent; if (b.Pre != null) { Lay(spot, spare, under, b.Pre[0], b.Pre[1], b.Pre[2], b.Pre[3], b.Pre[4], b.Pre[5], b.Pre[6], b.Pre[7], b.Pre[8], b.Pre[9]); under = spare; }
                 void Put() { Turn(p.RX, p.RY, p.RZ, out float x, out float y, out float z, out float w); Lay(spot, i, under, p.X, p.Y, p.Z, x, y, z, w, p.SX, p.SY, p.SZ); }
-                Put(); if (p.Off || e.From[i] == e.From[i + 1] || e.Own[i] != own || Flown(e, i)) continue; // what has flown out of his hand lies by itself
+                Put(); if (p.Off || e.From[i] == e.From[i + 1] || e.Own[i] != own || Flown(e, i)) continue; // fire lies on nothing, and what has flown out of his hand lies by itself
                 if (i == e.Trunk) { Least(e, i, out var l); double up = Math.Min(rig == "human" ? .3 : 1, -.03 - l.Y) * q; if (up > 0) { root.Y += (float)up; if (done) hoisted = up; for (int j = 0; j <= i; j++) spot[j * 12 + 7] += up; } continue; }
                 if (under < 0) continue;
                 // how far it is turned in its joint is kept from frame to frame and goes on until it lies: so nothing leaps when another corner of it is the lowest
@@ -65,7 +65,7 @@ namespace BattleSim.Core
             }
         }
 
-        bool Flown(Brink e, int i) => e.Side[i] == 1 && lostR?.T >= 0 || e.Side[i] == -1 && lostL?.T >= 0;
+        bool Flown(Brink e, int i) => Model.Bones[i].Name == "fire0" || e.Side[i] == 1 && lostR?.T >= 0 || e.Side[i] == -1 && lostL?.T >= 0;
         void Unturn() { prop = 0; if (turned != null) for (int i = 0; i < turned.Length; i++) turned[i] = i % 4 == 3 ? 1 : 0; }
         void Hold(int h, double x, double y, double z, double w)
         {

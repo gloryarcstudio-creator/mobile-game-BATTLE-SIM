@@ -124,7 +124,7 @@ namespace BattleSim.Core
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.LavaHere ? .34 : Math.Max(f.WaterHere, f.MireHere); bool water = wet > 0 && !f.LavaHere && f.MireHere <= 0; double top = water ? f.WaterTop : 0; /* no deeper than his shins, and the fallen float, rocking a little */ bool melts = dead && wet > 0 && (f.LavaHere || f.MireHere > 0); Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : melts ? f.Def.Radius * 1.5 + .2 : water ? dead ? Clamp(wet * 6) * Math.Max(0, f.Def.Radius * .3 + .04 - top + .035 * Sin(f.DeadT * 1.7 + f.X * 2)) : Math.Min(wet, Fighter.HeadH(f) * .2 - top) : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, melts ? .7 : f.MireHere > 0 ? 2.5 : 9); // lava and quicksand swallow the fallen by and by; // in an ice hole he stands to the waist
             double stair = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : Battle.Map.Stair(f.X, f.Z); if (stair > 0 || Sunk < 0) Sunk = (float)To(Sunk, -stair, dt, 14);
             if (dead && bitten > 0) Loose(f, 0, dt);
-            if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); return; }
+            if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); Smoulder(dt); return; }
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Lie(false, dt); if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); Lie(true, dt); return; }
             if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
@@ -150,7 +150,7 @@ namespace BattleSim.Core
         /// <summary>Eyes: he blinks now and then, screws them up at a blow, opens them wide in fear, shuts them when he sleeps or falls.</summary>
         void Look(Fighter f, double dt, bool won)
         {
-            Speak(f, dt, won); Fingers(f, dt, won); Tread(); Rested(); if (eyes == none) return;
+            Speak(f, dt, won); Fingers(f, dt, won); Tread(); Rested(); Smoulder(dt); if (eyes == none) return;
             if (blink > 0) blink = Math.Max(0, blink - dt / .16); else if ((blinkIn -= dt) <= 0) { blink = 1; blinkIn = rnd.NextDouble() < .18 ? .12 : 1.8 + rnd.NextDouble() * 3.6; } // sometimes twice in a row
             double to = 1, rate = 16;
             if (f != null)

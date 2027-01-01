@@ -207,6 +207,13 @@ namespace BattleSim
             var p = rig.TransformPoint(new Vector3((float)x, (float)y, (float)z)); to.Gather(p.x, p.y, p.z, motion.Gathered, motion.Hue, time);
         }
 
+        /// <summary>The fire he carries, soft and alive instead of the solid one of his model; from afar the solid one will do.</summary>
+        public void Kindle(Effects to, float time, bool held = false)
+        {
+            if (motion == null || motion.Fires == 0) return; motion.Soft = skin.sharedMesh != kit.Plain; if (!motion.Soft || held || !rig.gameObject.activeSelf) return; // held: in ice or stone nothing burns
+            for (int i = 0; i < motion.Fires; i++) { motion.Hearthside(i, out double x, out double y, out double z); var p = rig.TransformPoint(new Vector3((float)x, (float)y, (float)z)); motion.Kindle(to, i, p.x, p.y, p.z, rig.localScale.y, time); }
+        }
+
         /// <summary>How big he is just now.</summary>
         static float Size(Fighter f)
         {
