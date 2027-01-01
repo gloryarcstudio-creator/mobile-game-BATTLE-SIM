@@ -1188,6 +1188,22 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheBlowpipeGoesToTheMouthAndNotThroughTheFoe()
+        {
+            var m = models["darter"]; Assert.That(m.Find("reed"), Is.GreaterThan(0)); var calm = new FighterMotion(m, "darter", 3) { Race = "lizard" }; for (int i = 0; i < 40; i++) calm.Step(null, 1 / 60.0); Assert.That(calm.PipeUp, Is.EqualTo(0), "at rest it is in his hand");
+            foreach (double far in new[] { 1.3, 7.0 })
+            {
+                var b = new Battle(data, 5); Fighter me = b.Add(new Placement("darter", 0, 0, 0)), he = b.Add(new Placement("knight", 1, 0, far)); me.Hp = me.MaxHp = he.Hp = he.MaxHp = 9999; var mo = new FighterMotion(m, "darter", 3) { Race = me.Def.Race }; double most = 0; int up = 0;
+                for (int i = 0; i < 260; i++)
+                {
+                    b.Tick(); mo.Step(me, Battle.Step); most = Math.Max(most, mo.PipeUp); if (i < 60 || double.IsNaN(mo.PipeAhead)) continue; up++;
+                    double dx = he.X - me.X, dz = he.Z - me.Z; if (Math.Cos(me.Face - Math.Atan2(dx, dz)) < .9) continue; /* he is only turning to him */ Assert.That(mo.PipeAhead * m.Scale, Is.LessThan(Math.Sqrt(dx * dx + dz * dz) + .12), "out of his back at " + i);
+                }
+                Assert.That(most, Is.GreaterThan(.95)); Assert.That(up, Is.GreaterThan(60), "he blows from " + far);
+            }
+        }
+
+        [Test]
         public void AWizardLeansOnHisStaff()
         {
             foreach (string id in new[] { "healer", "tidepriest", "flamepriest", "necro", "shaman", "weaver", "icewitch", "sunpriest", "clock", "comet", "dawn", "stargazer", "tuner", "gatekeeper" })
