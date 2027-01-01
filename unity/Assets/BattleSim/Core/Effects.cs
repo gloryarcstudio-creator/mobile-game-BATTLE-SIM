@@ -33,7 +33,7 @@ namespace BattleSim.Core
         double jolt, flame, cloud; readonly List<Bit> bits = new List<Bit>(Most); readonly Dictionary<Fighter, Seen> seen = new Dictionary<Fighter, Seen>(); readonly List<Arrow> flying = new List<Arrow>(); readonly Random rnd = new Random(5);
         double R(double a, double b) => a + rnd.NextDouble() * (b - a);
 
-        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); Shafts.Clear(); late.Clear(); foams.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
+        public void Clear() { bits.Clear(); seen.Clear(); flying.Clear(); marks.Clear(); Shafts.Clear(); late.Clear(); foams.Clear(); heaps.Clear(); Sweep(); Shape.Clear(); Mist.Clear(); jolt = 0; }
 
         /// <summary>What is thrown now is seen only after so many seconds.</summary>
         double wait;
@@ -161,7 +161,7 @@ namespace BattleSim.Core
         public void Step(Battle b, double dt)
         {
             if (b.Flares == null) b.Flares = new List<Battle.Flare>(); foreach (var q in b.Flares) Due(q); b.Flares.Clear(); Late(dt); // from now on the battle notes for us what is to be seen
-            foreach (var s in seen.Values) s.Left = true; foams.Clear(); foamT += dt;
+            foreach (var s in seen.Values) s.Left = true; foams.Clear(); heaps.Clear(); foamT += dt;
             foreach (var f in b.Fighters)
             {
                 if (!seen.TryGetValue(f, out var s)) { seen[f] = new Seen { Hp = f.Hp, X = f.X, Y = f.Y, Z = f.Z, Dead = f.Dead, Attacking = f.Attacking, Far = R(0, .8) }; if (f.Comes != Coming.None && b.Time > .1) Arrive(f); continue; }
@@ -175,6 +175,7 @@ namespace BattleSim.Core
                 else if (lost < -Math.Max(1.5, f.MaxHp * .01) && here && !f.Dead && s.Heal <= 0) { s.Heal = .45; if (Gift(b, f, head, out wait) || -lost > f.MaxHp * .025) { s.Heal = .8; Put(Form.Ribbon, f.X, f.Y, f.Z, 0, 0, 0, .8, wide + .34, head * .95, 0x4ee07a, 0xc8ffd2, kind: 2, turn: R(0, 6.283)); Put(Form.Ring, f.X, f.Y + .05, f.Z, 0, 0, 0, .55, wide * .5, wide + .75, 0xc8ffd2, 0x4ee07a, kind: 2); } for (int i = 0; i < 2; i++) Put(Form.Cross, f.X + R(-.35, .35), f.Y + head * R(.6, 1), f.Z + R(-.35, .35), 0, R(.7, 1.1), 0, R(.7, 1), .25, .17, 0x35d868, 0x9af5ae, kind: 2); wait = 0; }
                 double top = 0; bool wet = here && land && f.Y < .1 && !f.Def.Has("fly") && b.WaterAt(f.X, f.Z, out top) > .05; molten = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.LavaHere; if (molten) { wet = true; top = .045; if (!f.Dead && (s.Sear -= dt) <= 0) { s.Sear = R(.06, .1); Sear(f, wide, dt > 0 && far < 2 ? dx / dt : 0, dt > 0 && far < 2 ? dz / dt : 0); } if (!f.Dead) Shine(f.X, f.Z, wide + .75, 0xffd070, .5); } mired = !wet && here && land && f.Y < .1 && !f.Def.Has("fly") && f.MireHere > 0; if (mired) { wet = true; top = .045; }
                 if (here && !f.Dead && f.Y < .1 && Battle.Map.Bush.Length > 0 && far > 1e-4 && far < 2 && !f.Def.Has("fly") && Battle.Map.InBush(f.X, f.Z) && (s.Rustle += far) > .45) { s.Rustle = R(-.1, .1); Rustle(f.X, f.Z, wide, dx / far, dz / far); }
+                if (f.Def.Id == "sandworm" && here && land && !f.Dead) heaps.Add((f.X, f.Z, f.Face));
                 if (wet && !molten && !mired && !f.Under) Foam(f, top, wide, far < 2 && dt > 0 ? dx / dt : 0, far < 2 && dt > 0 ? dz / dt : 0);
                 if (f.Dead && !s.Dead && f.Y > -.5) { if (wet) Wash(f.X, f.Z, top, 1.3 + big * .5, 10); else Puff(f.X, f.Y + .1, f.Z, 7, (1 + wide) * 1.6, .1 + .1 * big, Dust); if (Runny(f)) Gobs(f.X, f.Y + head * .5, f.Z, 0, 0, 10 + (int)(big * 3), 2 + wide, .1 + .05 * big, Goo(f)); else Shed(f, f.X, f.Y + head * .5, f.Z, 0, 0, .4); }
                 s.Dead = f.Dead;
@@ -322,7 +323,7 @@ namespace BattleSim.Core
                 }
             }
             for (int i = 0; i < threads.Count; i++) { int m = threads[i].at + threads[i].n / 2 * 3; double X = places[m] - ex, Y = places[m + 1] - ey, Z = places[m + 2] - ez; puffs.Add(new Haze { Kind = Threads + i, Far = X * X + Y * Y + Z * Z }); }
-            Glares(); Foams(); Whirls(ex, ey, ez); Blazes(ex, ey, ez); Surfing(ex, ey, ez); Mists(); Driven();
+            Glares(); Heaps(); Foams(); Whirls(ex, ey, ez); Blazes(ex, ey, ez); Surfing(ex, ey, ez); Mists(); Driven();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;

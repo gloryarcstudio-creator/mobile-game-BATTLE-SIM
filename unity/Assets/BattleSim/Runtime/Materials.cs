@@ -68,13 +68,19 @@ namespace BattleSim
             return bodies[key] = m;
         }
 
-        static Material dust;
+        static Material dust, tracks;
         /// <summary>Dust and smoke: laid over what is behind them, drawn after all that is solid.</summary>
         public static Material Dust()
         {
             if (dust != null) return dust; dust = new Material(LowPoly);
             if (dust.HasProperty("_Write")) { dust.SetFloat("_Src", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); dust.SetFloat("_Dst", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); dust.SetFloat("_Write", 0); dust.SetOverrideTag("RenderType", "Transparent"); dust.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent; }
             return dust;
+        }
+
+        /// <summary>The same for what lies on the ground (tracks): drawn before all dust and water, which goes over it.</summary>
+        public static Material Tracks()
+        {
+            if (tracks == null) tracks = new Material(Dust()) { renderQueue = Dust().renderQueue - 20 }; return tracks;
         }
 
         public enum Wet { Sea, Pool, Lava, LavaSea, Clouds, Ice, Stars, Duckweed, Cream } // as Look.Sea counts them

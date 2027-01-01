@@ -7,7 +7,7 @@ namespace BattleSim
     sealed class EffectsView
     {
         public readonly Effects Effects = new Effects();
-        readonly LiveMesh mesh = new LiveMesh("Effects"), mist = new LiveMesh("Dust", soft: true), prints = new LiveMesh("Tracks", soft: true); bool any, fought;
+        readonly LiveMesh mesh = new LiveMesh("Effects"), mist = new LiveMesh("Dust", soft: true), prints = new LiveMesh("Tracks", soft: true, under: true); bool any, fought;
 
         public void Step(Battle b, float dt, Vector3 eye, int[] blue = null)
         {
