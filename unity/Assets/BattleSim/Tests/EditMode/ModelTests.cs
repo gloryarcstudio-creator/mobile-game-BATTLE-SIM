@@ -1900,7 +1900,7 @@ namespace BattleSim.Tests
         [Test]
         public void PupilsRollInGogglingEyes()
         {
-            var who = models.Where(q => q.Value.Find("googL") >= 0).Select(q => q.Key).ToList(); Assert.That(who, Is.EquivalentTo(new[] { "gummer", "toffee", "ginger", "pinata", "zefir", "tort", "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen" }));
+            var who = models.Where(q => q.Value.Find("googL") >= 0).Select(q => q.Key).ToList(); Assert.That(who, Is.EquivalentTo(new[] { "gummer", "toffee", "ginger", "pinata", "zefir", "tort", "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen", "pdragon" }));
             foreach (string id in who)
             {
                 var m = models[id]; int l = m.Find("googL"), r = m.Find("googR"), bl = m.Find("browL"); Assert.That(Math.Min(r, bl), Is.GreaterThan(0), id); double by = Math.Abs(m.Bones[l].Pos[0]) * .3; var q = new FighterMotion(m, id, 3); double Off(int b) { double x = q.Bones[b].X - m.Bones[b].Pos[0], y = q.Bones[b].Y - m.Bones[b].Pos[1]; return Math.Sqrt(x * x + y * y) / by; }
@@ -1919,6 +1919,17 @@ namespace BattleSim.Tests
             {
                 var m = models[id]; int e = m.Find("eyes"), l = m.Find("gazeL"), b = m.Find("browL"); Assert.That(Math.Min(l, b), Is.GreaterThan(0), id); Assert.That(m.Bones[l].Parent, Is.EqualTo(e), id); int lit = Enumerable.Range(0, m.Fine.Count).Count(v => m.Fine.Bone0[v] == e); Assert.That(lit, Is.InRange(16, 40), id + ": only the glass blinks");
                 var q = new FighterMotion(m, id, 3); double slid = 0, least = 1; for (int i = 0; i < 900; i++) { q.Step(null, 1 / 60.0); slid = Math.Max(slid, Math.Abs(q.Bones[l].X - m.Bones[l].Pos[0])); least = Math.Min(least, q.Bones[e].SY); } Assert.That(slid, Is.InRange(.004, .03), id + " looks about"); Assert.That(least, Is.LessThan(.2), id + " blinks");
+            }
+        }
+
+        /// <summary>Paper folk have drawn eyes that look about and brows of ink, the registrar behind her spectacles too; the parade dragon's pupils roll.</summary>
+        [Test]
+        public void PaperFolkLookAboutWithDrawnEyes()
+        {
+            foreach (string id in new[] { "snipper", "planer", "teller", "screener", "clerk", "pdragon" })
+            {
+                var m = models[id]; int e = m.Find("eyes"), l = m.Find(id == "pdragon" ? "googL" : "gazeL"), b = m.Find("browL"); Assert.That(Math.Min(l, b), Is.GreaterThan(0), id); Assert.That(m.Bones[l].Parent, Is.EqualTo(e), id); Assert.That(Enumerable.Range(0, m.Fine.Count).Count(v => m.Fine.Bone0[v] == l), Is.GreaterThan(20), id + ": a pupil"); Assert.That(Enumerable.Range(0, m.Fine.Count).Count(v => m.Fine.Bone0[v] == b), Is.GreaterThan(10), id + ": a brow");
+                var q = new FighterMotion(m, id, 3); double slid = 0; for (int i = 0; i < 900; i++) { q.Step(null, 1 / 60.0); slid = Math.Max(slid, Math.Abs(q.Bones[l].X - m.Bones[l].Pos[0])); } Assert.That(slid, Is.InRange(.004, .1), id + " looks about");
             }
         }
     }
