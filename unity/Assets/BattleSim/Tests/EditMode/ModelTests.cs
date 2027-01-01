@@ -1932,5 +1932,17 @@ namespace BattleSim.Tests
                 var q = new FighterMotion(m, id, 3); double slid = 0; for (int i = 0; i < 900; i++) { q.Step(null, 1 / 60.0); slid = Math.Max(slid, Math.Abs(q.Bones[l].X - m.Bones[l].Pos[0])); } Assert.That(slid, Is.InRange(.004, .1), id + " looks about");
             }
         }
+
+        /// <summary>Insects shine like polished shell, and the ant's waist holds together: no gap between its chest, its knot and its belly.</summary>
+        [Test]
+        public void InsectsAreOfShellAndHoldTogether()
+        {
+            foreach (string id in new[] { "ant", "queen", "beetle", "sprayer" }) { var m = models[id].Fine; int n = Enumerable.Range(0, m.Count).Count(v => m.Palette[m.Colour[v]][4] == 1); Assert.That(n, Is.GreaterThan(150), id + " shines"); }
+            foreach (string id in new[] { "ant", "queen" })
+            {
+                var m = models[id]; int body = m.Find("body"); var at = new List<double>(); for (int k = 0; k < m.Fine.Index.Length; k += 3) { double lo = 9, hi = -9; for (int e = 0; e < 3; e++) { int v = m.Fine.Index[k + e]; if (m.Fine.Bone0[v] != body) lo = -99; double z = m.Fine.Pos[v * 3 + 2]; lo = Math.Min(lo, z); hi = Math.Max(hi, z); } if (lo > -9 && lo <= -.15 && hi >= -.15) at.Add(lo); }
+                Assert.That(at.Count, Is.GreaterThanOrEqualTo(12), id + ": his waist is whole");
+            }
+        }
     }
 }
