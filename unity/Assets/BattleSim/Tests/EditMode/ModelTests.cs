@@ -1910,5 +1910,16 @@ namespace BattleSim.Tests
                 Assert.That(most, Is.InRange(.2, 1.15), id + " stays in the white"); Assert.That(leap, Is.LessThan(.6), id + " without a leap"); Assert.That(apart, Is.GreaterThan(.05), id + ": each by itself"); Assert.That(brow, Is.GreaterThan(.1), id + " knits his brows");
             }
         }
+
+        /// <summary>Clockwork folk have lamps for eyes: the brass ring stays as it is when the light goes out to a slit, a lens slides in the glass, a plate over it knits.</summary>
+        [Test]
+        public void ClockworkEyesAreLamps()
+        {
+            foreach (string id in new[] { "windup", "clock", "chimer", "alarm", "pendulum", "secondhand" })
+            {
+                var m = models[id]; int e = m.Find("eyes"), l = m.Find("gazeL"), b = m.Find("browL"); Assert.That(Math.Min(l, b), Is.GreaterThan(0), id); Assert.That(m.Bones[l].Parent, Is.EqualTo(e), id); int lit = Enumerable.Range(0, m.Fine.Count).Count(v => m.Fine.Bone0[v] == e); Assert.That(lit, Is.InRange(16, 40), id + ": only the glass blinks");
+                var q = new FighterMotion(m, id, 3); double slid = 0, least = 1; for (int i = 0; i < 900; i++) { q.Step(null, 1 / 60.0); slid = Math.Max(slid, Math.Abs(q.Bones[l].X - m.Bones[l].Pos[0])); least = Math.Min(least, q.Bones[e].SY); } Assert.That(slid, Is.InRange(.004, .03), id + " looks about"); Assert.That(least, Is.LessThan(.2), id + " blinks");
+            }
+        }
     }
 }

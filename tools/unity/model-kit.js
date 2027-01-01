@@ -229,10 +229,18 @@ window.ModelKit = (() => {
       const y = c.y + p.sy*1.28, z = c.z + p.sz*.3, b = add('brow' + side, null, human ? headB : p.bone, V(c.x*k, human ? (y - headW.neck)*k : y, human ? (z - headW.p.z)*k : z)), col = race === 'jelly' ? [TEAM_COL[0].dark, TEAM_COL[1].dark] : type === 'ginger' ? [0xfffaf0, 0xfffaf0] : [0x5a3020, 0x5a3020];
       emit(moved(ball(p.sx*.95, p.sy*.17, Math.max(.012, p.sz*.45), LOD || race === 'candy' || type === 'jking' ? 0 : 1, ([a, b, d]) => [a, b - p.sy*.17*(1.9*(a/p.sx)**2 - .5), d]), 0, 0, 0, 0, 0, -sg*.12), I4().makeTranslation(c.x, y, z), p.bone, ...col, Object.assign({head:o.head, skin:() => [b, b, 1]}, race === 'jelly' ? {} : {team:0}));
     };
+    /* lamps for eyes: a ring of brass that stays, a dark hollow, glass that dims towards its rim and goes out to a slit, a lens that slides in it, a plate for a brow */
+    const lamp = (p, o) => {
+      const c = V().setFromMatrixPosition(p.R), sg = Math.sign(c.x), side = sg < 0 ? 'L' : 'R', r = p.sx, n = type === 'clock' ? 10 : 12, at = (dx, dy, dz) => I4().makeTranslation(c.x + dx, c.y + dy, c.z + dz), on = i => ({head:o.head, team:0, skin:() => [i, i, 1]}), g = add('gaze' + side, null, eyesB, V(c.x*HEAD, 0, 0)), w = add('brow' + side, null, headB, V(c.x*HEAD, (c.y + r*1.25 - headW.neck)*HEAD, (c.z + .012 - headW.p.z)*HEAD));
+      const disc = (r, n, high) => { const s = S(); push(s, [0, 0, high], [0, 0, 1]); for(let j = 0; j < n; j++){ const a = (j + .5)/n*Math.PI*2, N = V(Math.sin(a)*high*1.5/r, Math.cos(a)*high*1.5/r, 1).normalize(); push(s, [Math.sin(a)*r, Math.cos(a)*r, 0], N.toArray()); } for(let j = 0; j < n; j++) s.i.push(0, (j + 1) % n + 1, j + 1); return s; };
+      const rim = sheet(2, n, (i, j) => { const a = -j/n*Math.PI*2, R = [1, 1.03, .76][i]*r; return V(Math.sin(a)*R, Math.cos(a)*R, [-.014, .011, .016][i]); }); outward(rim, V(0, 0, -.05)); emit(seal(smooth(rim)), at(0, 0, 0), p.bone, 0xe0b04e, 0xe0b04e, {head:o.head, team:0, k:1}); emit(disc(r*.94, n, .001), at(0, 0, .009), p.bone, 0x16282e, 0x16282e, {head:o.head, team:0});
+      emit(disc(r*.78, 12, .009), at(0, 0, .0105), p.bone, 0x7ff0ff, 0x7ff0ff, Object.assign(on(eyesB), {k:2, vcol:i => i ? 0x3fc4dc : 0xb4faff})); emit(disc(r*.33, 8, .003), at(0, 0, .0195), p.bone, 0x0e4a5a, 0x0e4a5a, on(g)); emit(disc(r*.13, 5, .002), at(r*.1, r*.12, .0225), p.bone, 0xffffff, 0xffffff, Object.assign(on(g), {k:2}));
+      emit(moved(ball(r*.95, r*.17, .014, 0, ([a, b, d]) => [a, b - r*.25*(a/r)**2, d]), 0, 0, 0, 0, 0, -sg*.1), at(0, r*1.25, .012), p.bone, 0x5a4028, 0x5a4028, Object.assign(on(w), {k:1}));
+    };
     for(const p of parts){ if(Math.max(p.sx, p.sy, p.sz) < .012 || p.skip) continue;
       const o = {head:p.inHead ? ctx.head : null, eye:p.eye}; let s = null; if(p.on) o.skin = () => [p.on, p.on, 1];
       if(p.eye) p.inHead ? eyesAt(headB, (p.eye.y - headW.neck)*HEAD, (p.eye.z - headW.p.z)*HEAD) : eyesAt(p.bone, p.eye.y, p.eye.z);
-      if(p.eye && (race === 'candy' || race === 'jelly')) goggle(p, o);
+      if(p.eye && (race === 'candy' || race === 'jelly')) goggle(p, o); if(p.eye && race === 'gear' && human && !LOD){ if(lum(p.c0) < .5) lamp(p, o); continue; }
       if(p.iris){ emit(ball(p.sx*.5, p.sy*.6, p.sz*.7, LOD ? 0 : 1), p.R, p.bone, p.c0, p.c1, Object.assign(o, {eye:1, k:1.5})); continue; }
       if(human && p.tag !== 'head') s = shaped(p, ctx, o); else if(p.tag === 'head') s = face(p, ctx, o);
       if(s === false) continue;
