@@ -1955,5 +1955,16 @@ namespace BattleSim.Tests
                 if (id == "icegolem") continue; int e = models[id].Find("elbowL"), gold = Enumerable.Range(0, m.Count).Count(v => m.Bone0[v] == e && m.Palette[m.Colour[v]][4] == 1); Assert.That(gold, Is.GreaterThan(20), id + ": a band on the wrist");
             }
         }
+
+        /// <summary>Shirts have a collar and a placket in the light shade of the army's colour, high on the trunk.</summary>
+        [Test]
+        public void ShirtsHaveCollars()
+        {
+            foreach (string id in new[] { "archer", "triton", "mirage", "harpy", "spitter", "drummer" })
+            {
+                var m = models[id]; int b = m.Find("body"); double y = 0; int n = 0; for (int v = 0; v < m.Fine.Count; v++) if (m.Fine.Bone0[v] == b && m.Fine.Palette[m.Fine.Colour[v]][3] == 3 && m.Fine.Pos[v * 3 + 1] > 1.2) { n++; y = Math.Max(y, m.Fine.Pos[v * 3 + 1]); }
+                Assert.That(n, Is.GreaterThan(24), id); Assert.That(y, Is.InRange(1.3, 1.6), id);
+            }
+        }
     }
 }
