@@ -65,7 +65,7 @@ namespace BattleSim.Core
             }
         }
 
-        bool Flown(Brink e, int i) => Model.Bones[i].Name == "fire0" || e.Side[i] == 1 && lostR?.T >= 0 || e.Side[i] == -1 && lostL?.T >= 0;
+        bool Flown(Brink e, int i) => Burning(Model.Bones[i].Name) || e.Side[i] == 1 && lostR?.T >= 0 || e.Side[i] == -1 && lostL?.T >= 0;
         void Unturn() { prop = 0; if (turned != null) for (int i = 0; i < turned.Length; i++) turned[i] = i % 4 == 3 ? 1 : 0; }
         void Hold(int h, double x, double y, double z, double w)
         {

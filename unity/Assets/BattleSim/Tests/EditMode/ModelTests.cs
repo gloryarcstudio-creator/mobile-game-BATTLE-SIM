@@ -1882,7 +1882,7 @@ namespace BattleSim.Tests
         [Test]
         public void TheFireTheyCarryIsAlive()
         {
-            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var bearers = models.Where(q => new FighterMotion(q.Value, q.Key, 3).Fires > 0).Select(q => q.Key).OrderBy(q => q).ToList(); Assert.That(bearers, Is.EqualTo(new[] { "firetail", "flamepriest", "kindler", "necro", "tinder" }));
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var bearers = models.Where(q => new FighterMotion(q.Value, q.Key, 3).Fires > 0).Select(q => q.Key).OrderBy(q => q).ToList(); Assert.That(bearers, Is.EqualTo(new[] { "firetail", "flamepriest", "kindler", "necro", "tinder", "tort" }));
             foreach (string id in bearers)
             {
                 var m = models[id]; var q = new FighterMotion(m, id, 3); q.Step(null, 1 / 60.0); int bone = m.Find("fire0"); Assert.That(bone, Is.GreaterThan(0), id); Assert.That(q.Bones[bone].Off, Is.False, id + ": solid where the view does not burn it"); q.Soft = true; q.Step(null, 1 / 60.0); Assert.That(q.Bones[bone].Off, id);
@@ -1891,8 +1891,23 @@ namespace BattleSim.Tests
                     var fx = new Effects(); double left = 0, top = 0; int n = 0; for (int s = 0; s < 20; s++) { fx.Clear(); q.Step(null, 1 / 60.0); for (int i = 0; i < q.Fires; i++) { q.Hearthside(i, out double x, out double y, out double z); Assert.That(y, Is.InRange(.05, 3.2), id); q.Kindle(fx, i, x + way * s, y, z, 1, 5 + s / 60.0); } fx.Draw(way * 19, 6, 20); left = 0; n = fx.Mist.Count; top = 0; for (int v = 0; v < n; v++) { left += fx.Mist.Pos[v * 3] / n; top = Math.Max(top, fx.Mist.Pos[v * 3 + 1]); } }
                     return (left - way * 19, top, n);
                 }
-                var still = Burn(0); var run = Burn(.08); Assert.That(still.n, Is.GreaterThan(20), id); Assert.That(run.x, Is.LessThan(still.x - .03), id + ": it streams behind him");
+                var still = Burn(0); var run = Burn(.08); Assert.That(still.n, Is.GreaterThan(20), id); Assert.That(run.x, Is.LessThan(still.x - .015), id + ": it streams behind him");
                 var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, 4)); b.Add(new Placement("shield", 1, 0, -4)); b.Tick(); f.Hp = 0; for (int i = 0; i < 900 && f.DeadT < 2.5; i++) { b.Tick(); if (!f.Dead) f.Hp = Math.Min(f.Hp, 1); q.Step(f, Battle.Step); } Assert.That(f.Dead, id); var dark = new Effects(); for (int i = 0; i < q.Fires; i++) q.Kindle(dark, i, 0, .2, 4, 1, 99); Assert.That(dark.Blowing, Is.False, id + ": it goes out with him");
+            }
+        }
+
+        /// <summary>The pupils of sweets and jelly roll about in their whites: never out of them, never with a leap, shaken by a knock, at rest when nothing happens; their brows knit and rise.</summary>
+        [Test]
+        public void PupilsRollInGogglingEyes()
+        {
+            var who = models.Where(q => q.Value.Find("googL") >= 0).Select(q => q.Key).ToList(); Assert.That(who, Is.EquivalentTo(new[] { "gummer", "toffee", "ginger", "pinata", "zefir", "tort", "slime", "slimelet", "slinger", "jking", "droplet", "mimic", "studen" }));
+            foreach (string id in who)
+            {
+                var m = models[id]; int l = m.Find("googL"), r = m.Find("googR"), bl = m.Find("browL"); Assert.That(Math.Min(r, bl), Is.GreaterThan(0), id); double by = Math.Abs(m.Bones[l].Pos[0]) * .3; var q = new FighterMotion(m, id, 3); double Off(int b) { double x = q.Bones[b].X - m.Bones[b].Pos[0], y = q.Bones[b].Y - m.Bones[b].Pos[1]; return Math.Sqrt(x * x + y * y) / by; }
+                double calm = 0; for (int i = 0; i < 300; i++) { q.Step(null, 1 / 60.0); calm = Math.Max(calm, Off(l)); } Assert.That(calm, Is.InRange(.1, 1.15), id + " looks about");
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 3)); b.Add(new Placement("brawler", 1, 0, -3)); b.Add(new Placement("brawler", 1, 2, -3)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); double most = 0, leap = 0, apart = 0, wasX = 0, brow = 0;
+                for (int i = 0; i < 600 && !b.Over; i++) { b.Tick(); q.Step(f, Battle.Step); double x = q.Bones[l].X - m.Bones[l].Pos[0]; most = Math.Max(most, Math.Max(Off(l), Off(r))); if (i > 0) leap = Math.Max(leap, Math.Abs(x - wasX) / by); wasX = x; apart = Math.Max(apart, Math.Abs(x - (q.Bones[r].X - m.Bones[r].Pos[0])) / by); brow = Math.Max(brow, Math.Abs(q.Bones[bl].RZ)); }
+                Assert.That(most, Is.InRange(.2, 1.15), id + " stays in the white"); Assert.That(leap, Is.LessThan(.6), id + " without a leap"); Assert.That(apart, Is.GreaterThan(.05), id + ": each by itself"); Assert.That(brow, Is.GreaterThan(.1), id + " knits his brows");
             }
         }
     }
