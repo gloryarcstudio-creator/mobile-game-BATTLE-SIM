@@ -6,7 +6,7 @@ namespace BattleSim.Core
     {
         /* ---- a heavy haft: one hand carries it, two hands strike with it ---- */
 
-        static bool Hafts(string k) => k == "headsman" || k == "lumber" || k == "reaper" || k == "troll" || k == "avenger" || k == "miner";
+        static bool Hafts(string k) => k == "headsman" || k == "lumber" || k == "reaper" || k == "troll" || k == "avenger" || k == "miner" || k == "alpha" || k == "chimer" || k == "druse";
         double joined; // how far the left hand is on the haft
         /// <summary>How far the left hand is from the haft it holds, in the model's measure; NaN while he holds it in one hand.</summary>
         public double HandOff { get; private set; } = double.NaN;
@@ -24,6 +24,7 @@ namespace BattleSim.Core
             {   // nearer to the left shoulder until the left arm is long enough
                 var v = to + d * lead - shoulder; double l = v.Length, over = l - .56; if (over <= 0) break; v *= (over + .01) * .6 / l * q; to -= new Vec(v.X, v.Y, v.Z * .6);
             }
+            if (chest < 0) Girth(); { var two = to + d * lead; double Out(Vec h) => (bulk + .06 - h.Z) * Clamp((armR.Y + .1 - h.Y) / .2) * Clamp((h.Y - .45) / .15); double o = Math.Max(0, Math.Max(Out(to), Out(two))) * q; to += new Vec(0, 0, o); } // before the trunk, not in it
             var e = Hand(armR, elbR, to, pole, 1); Set(wriR, e.In(all), 1);
             var other = to + d * lead; Hand(armL, elbL, other, new Vec(-.7, -1, -.1), q); clutch = Math.Max(clutch, q); if (q > .99) { var a = Axes.Of(armL); HandOff = (Place(armL) + a.Y * -.27 + a.Out(Axes.Of(elbL)).Y * -.28 - other).Length; }
         }

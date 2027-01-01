@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BattleSim.Core
 {
@@ -45,6 +46,26 @@ namespace BattleSim.Core
             if (b > .01) { double s = Sin(idle * 5.2 * each); headP.RX += (float)((-.16 + .3 * s * Math.Abs(s)) * b); headP.RY += (float)(.16 * Sin(idle * 2.6) * b); }
             if (c > .01) { double s = Sin(idle * 3.4 * each); body.RZ += (float)(.045 * s * c); body.X += (float)(.05 * s * c); for (int i = 0; i < 4; i++) leg[i].RZ -= (float)(.045 * s * c); headP.RY -= (float)(.25 * s * c); }
             tail.RZ += (float)(.45 * pent * Sin(idle * 6.3));
+        }
+
+        static readonly HashSet<string> Scuttle = new HashSet<string> { "ant", "beetle", "cicada" }, Jellies = new HashSet<string> { "slime", "slimelet", "jking", "droplet", "studen" };
+
+        /// <summary>Insects in the second rank rear up and beat the air with their fore legs, butt those before them, turn about; drops of jelly bob up to see and lean on the backs ahead.</summary>
+        void Seethe(Fighter f, double dt)
+        {
+            bool soft = Jellies.Contains(k); if (!soft && !Scuttle.Contains(k)) return;
+            Queued(f, dt); double at = idle / 1.3 + born * .377, n = Math.Floor(at), h = Math.Sin(n * 12.9898 + born * 78.233) * 43758.5453; h -= Math.Floor(h); if (pent <= 0 && paws + tosses + sways < .01) return;
+            paws = To(paws, pent > .1 && h < .45 ? 1 : 0, dt, 7); tosses = To(tosses, pent > .1 && h >= .45 && h < .78 ? 1 : 0, dt, 7); sways = To(sways, pent > .1 && h >= .78 ? 1 : 0, dt, 6);
+            double a = paws * pent, b = tosses * pent, c = sways * pent, side = Math.Sin(n * 4.1 + born) > 0 ? 1 : -1;
+            if (soft)
+            {   // gathers, shoots up, falls back; or spreads against the back ahead; or sways from side to side
+                double t = idle * .95 * each; t -= Math.Floor(t); double low = t < .3 ? Sin(t / .3 * Math.PI) : 0, u = Math.Max(0, (t - .3) / .7), up = 4 * u * (1 - u), push = .5 + .5 * Sin(idle * 6 * each), tall = 1 + a * (.16 * up - .2 * low) - .1 * b * push, wide = 1 - a * (.07 * up - .11 * low) + .07 * b * push;
+                body.Y += (float)(.34 * a * up); body.SX *= (float)wide; body.SZ *= (float)wide; body.SY *= (float)tall; body.Z += (float)(.1 * b * push); body.RX += (float)(.12 * b * push); body.RZ += (float)(.13 * c * Sin(idle * 4.2 * each)); skirt.SX *= (float)(1 - .25 * a * up); skirt.SZ *= (float)(1 - .25 * a * up); return;
+            }
+            double beat = Sin(idle * 15 * each), rear = (k == "beetle" ? .2 : .3) * a;
+            if (a > .01) { body.RX -= (float)rear; body.Y += (float)(.05 * a); leg[2].RX += (float)rear; leg[3].RX += (float)rear; wingL.RX += (float)(k == "cicada" ? 0 : rear); wingR.RX += (float)(k == "cicada" ? 0 : rear); for (int i = 0; i < 2; i++) { leg[i].RX -= (float)((.35 + .3 * (i == 0 ? beat : -beat)) * a); } headP.RX += (float)((.5 * rear + .07 * beat) * a); } // up on the hind legs, the fore legs beat
+            if (b > .01) { double s = Sin(idle * 7 * each); body.Z += (float)(.09 * s * b); headP.RX += (float)(.24 * Math.Max(0, s) * b); body.RX += (float)(.05 * s * b); } // butts
+            if (c > .01) { double s = Sin(idle * 2.6 * each); body.RY += (float)(.3 * s * c * side); headP.RY += (float)(.3 * s * c * side); for (int i = 0; i < 4; i++) leg[i].RY += (float)(.22 * Sin(idle * 11 + (i == 1 || i == 2 ? Math.PI : 0)) * c); } // looks for a way round
         }
 
         /// <summary>The hop comes after the feet were set on the ground.</summary>

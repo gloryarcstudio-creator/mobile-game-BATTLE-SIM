@@ -13,7 +13,7 @@ namespace BattleSim.Core
             ["bouncer"] = Air.Folded, ["iron"] = Air.Folded, ["icegolem"] = Air.Folded, ["heaver"] = Air.Hips, ["sprout"] = Air.Hips, ["sunflower"] = Air.Hips, ["spike"] = Air.Hips, ["spitter"] = Air.Claws, ["firetail"] = Air.Claws, ["varan"] = Air.Claws, ["devourer"] = Air.Claws, ["toffee"] = Air.Clasped, ["teller"] = Air.Clasped,
             ["archer"] = Air.Bow, ["hawkeye"] = Air.Bow, ["ranger"] = Air.Bow, ["were"] = Air.Bow
         };
-        double airy = 1, chest = -1, waist;
+        double airy = 1, chest = -1, waist, bulk;
 
         /// <summary>How far his chest stands out before him, and how wide he is where his hands would lie on his hips.</summary>
         void Girth()
@@ -22,7 +22,7 @@ namespace BattleSim.Core
                 {
                     double px = Math.Abs(m.Pos[i * 3]), py = m.Pos[i * 3 + 1], pz = m.Pos[i * 3 + 2]; if (px < .24 && py < y - .12 && py > y - .42) chest = Math.Max(chest, pz); if (py < y - .34 && py > y - .5 && Math.Abs(pz) < .16) mid = Math.Max(mid, px);
                 }
-            chest = Math.Min(chest, .36); waist = Clamp(mid, .2, .42);
+            bulk = Math.Min(chest, .47); chest = Math.Min(chest, .36); waist = Clamp(mid, .2, .42);
         }
 
         /// <summary>While he waits for the battle: arms folded, hands on the hips, claws ready, hands laid together, or the bow stood before him.</summary>

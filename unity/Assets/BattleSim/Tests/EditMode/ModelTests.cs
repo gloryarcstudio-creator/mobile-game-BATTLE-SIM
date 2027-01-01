@@ -1120,7 +1120,7 @@ namespace BattleSim.Tests
         [Test]
         public void AHeavyHaftIsSwungWithBothHands()
         {
-            foreach (string id in new[] { "headsman", "lumber", "reaper", "troll", "avenger", "miner" })
+            foreach (string id in new[] { "headsman", "lumber", "reaper", "troll", "avenger", "miner", "alpha", "chimer", "druse" })
             {
                 var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement("brawler", 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
                 var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; mo.Step(me, Battle.Step); Assert.That(double.IsNaN(mo.HandOff), id + " carries it in one hand"); int both = 0, all = 0; double worst = 0;
@@ -1749,6 +1749,22 @@ namespace BattleSim.Tests
                     b.Tick(); foreach (var p in all) { var mo = p.Value; mo.Step(p.Key, Battle.Step); if (p.Key.Dead || mo.HeldUp < .9) continue; held++; double l = mo.Bones[mo.Model.Find("leg0")].RX, r = mo.Bones[mo.Model.Find("leg1")].RX, h = mo.Bones[Math.Max(mo.Model.Find("headP"), mo.Model.Find("headB"))].RX; if (Math.Min(l, r) < -.3) paw++; low = Math.Min(low, h); high = Math.Max(high, h); }
                 }
                 Assert.Greater(held, 100, id + " is held up"); Assert.Greater(paw, held / 25, id + " paws"); Assert.Greater(high - low, .25, id + " tosses the head");
+            }
+        }
+
+        [Test]
+        public void InsectsAndJellyInTheRearAreNotIdle()
+        {
+            foreach (string id in new[] { "ant", "beetle", "cicada", "slime" })
+            {
+                var b = new Battle(data, 5); var all = new List<KeyValuePair<Fighter, FighterMotion>>(); for (int i = 0; i < 12; i++) b.Add(new Placement("shield", 0, (i % 4 - 1.5) * .9, .6 + i / 4 * .9));
+                for (int i = 0; i < 3; i++) { var f = b.Add(new Placement(id, 0, (i - 1) * 1.2, 4)); all.Add(new KeyValuePair<Fighter, FighterMotion>(f, new FighterMotion(models[id], id, 3 + i))); }
+                b.Add(new Placement("colossus", 1, 0, -1.8)); int held = 0, up = 0; double low = 9, high = -9;
+                for (int n = 0; n < 720; n++)
+                {
+                    b.Tick(); foreach (var p in all) { var mo = p.Value; mo.Step(p.Key, Battle.Step); if (p.Key.Dead || mo.HeldUp < .9) continue; held++; var q = mo.Bones[mo.Model.Find("body")]; if (id == "slime" ? q.Y > .15 : q.RX < -.12) up++; low = Math.Min(low, q.Y); high = Math.Max(high, q.Y); }
+                }
+                Assert.Greater(held, 100, id + " is held up"); Assert.Greater(up, held / 20, id + " rears or hops"); Assert.Less(high, .75, id + " does not fly"); Assert.Greater(low, -.1, id + " does not sink");
             }
         }
 
