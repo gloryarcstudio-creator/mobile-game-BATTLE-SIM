@@ -65,8 +65,9 @@ namespace BattleSim.Core
             Stances(-tip * e, (.985 * high - high * c - zf * s) * e, (zf + high * s - zf * c) * e, share, true); return tip;
         }
 
-        void Gapes(double open) { if (jaw != null && jaw != none) jaw.RX += (float)(.75 * open); }
-        void Wags(double by) { if (tl[0] != none) for (int i = 0; i < 3; i++) tl[i].RY += (float)by; else tail.RZ += (float)(2 * by); }
+        double Gladly => joyful ? Ease(glad) : 1; // these bones have a motion of their own and are left out of the blend into his joy: they come into it here
+        void Gapes(double open) { open *= Gladly; if (jaw != null && jaw != none) jaw.RX += (float)(.75 * open); }
+        void Wags(double by) { by *= Gladly; if (tl[0] != none) for (int i = 0; i < 3; i++) tl[i].RY += (float)by; else tail.RZ += (float)(2 * by); }
 
         void Beastly(double t, double dt)
         {
@@ -178,6 +179,6 @@ namespace BattleSim.Core
         }
 
         void Wipe(int i, double q, double s) { int sg = i == 0 ? 1 : -1; leg[i].RX -= (float)((.55 + .2 * s) * q); leg[i].RY -= (float)(.7 * sg * q); leg[i].RZ += (float)(.1 * sg * q); }
-        void Ear(double open) { if (earL == null || earL == none) return; earL.RY += (float)(open * .8); earR.RY -= (float)(open * .8); earL.RZ -= (float)(open * .3); earR.RZ += (float)(open * .3); }
+        void Ear(double open) { open *= Gladly; if (earL == null || earL == none) return; earL.RY += (float)(open * .8); earR.RY -= (float)(open * .8); earL.RZ -= (float)(open * .3); earR.RZ += (float)(open * .3); }
     }
 }

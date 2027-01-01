@@ -79,7 +79,7 @@ namespace BattleSim.Core
         {
             if (!joyful) { joyful = true; glad = 0; if (!Own.TryGetValue(k, out joy)) { Folk.TryGetValue(f.Def.Race ?? "people", out var list); if (list == null) list = Folk["people"]; joy = list[rnd.Next(list.Length)]; } }
             cheerT += dt; if (cheerT < .25) return; glad = Math.Min(1, glad + dt / .35); double t = cheerT - .25;
-            Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); } else Prance(t); Mix(Ease(glad));
+            Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); } else Prance(t, dt); Mix(Ease(glad));
             if (rig == "human" && turning > .02) { double l = Math.Max(0, Sin(cheerT * 15)) * turning, r = Math.Max(0, -Sin(cheerT * 15)) * turning; legL.RX -= (float)(.5 * l); kneeL.RX += (float)(.9 * l); legR.RX -= (float)(.5 * r); kneeR.RX += (float)(.9 * r); } // he steps round
         }
 
@@ -175,24 +175,6 @@ namespace BattleSim.Core
                 }
             }
             if (joy != Joy.Loop) Footed(body.RX, body.RZ);
-        }
-
-        /// <summary>Beasts, mounts, dragons, insects and jellies.</summary>
-        void Prance(double t)
-        {
-            bool jelly = k == "slime" || k == "slimelet" || k == "jking" || k == "droplet" || k == "mimic" || k == "studen";
-            if (jelly) { double u = t % .95 / .95, j = u < .55 ? Sin(u / .55 * Math.PI) : 0, sq = u >= .55 ? Sin((u - .55) / .45 * Math.PI) : 0; root.Y += (float)(.55 * j); body.Size(1 - .13 * j + .24 * sq, 1 + .22 * j - .27 * sq, 1 - .13 * j + .24 * sq); root.RY += (float)(Sin(t * 1.65) * .35); return; }
-            if (rig == "rider" || k == "stag")
-            {   // up on the hind legs, pawing the air
-                double u = t % 2.7, r = u < 1.5 ? Math.Pow(Sin(u / 1.5 * Math.PI), .8) : 0; for (int i = 0; i < 4; i++) { double paw = Sin(t * 10 + i * Math.PI) * .3; leg[i].RX += (float)(i < 2 ? -r * (.75 + paw) : r * .5); shin[i].RX += (float)(i < 2 ? r * (1.35 + paw) : 0); }
-                body.Y += (float)(r * .32 * (k == "stag" ? .8 : 1)); body.RX -= (float)(.52 * r); headP.RX -= (float)(.35 * r + .1 * Sin(t * 6) * (1 - r)); tail.RX += (float)(.4 * r); rider.RX += (float)(.42 * r); rider.RZ += (float)(Sin(t * 5) * .06); if (k != "steppe") lance.RX = (float)(-1.0 - .35 * r); else lance.RX -= (float)(.25 * r); return;
-            }
-            if (k == "hound") { double u = t % 2.4, h = Ease(u / .3) * (1 - Ease((u - 1.6) / .3)), wg = Sin(t * 22); headP.RX = (float)(-.75 * h + .03 * h * wg);  root.Y += (float)(.1 * Math.Abs(Sin(t * 8)) * (1 - h)); return; }
-            if (gait != null)
-            {   // a great beast tosses its head and stamps
-                double u = t % 2.2, r = u < .9 ? Sin(u / .9 * Math.PI) : 0, st = u >= .9 && u < 1.15 ? Sin((u - .9) / .25 * Math.PI) : 0; for (int i = 0; i < 2; i++) { leg[i].RX -= (float)(.85 * r); shin[i].RX += (float)(1.0 * r); } body.RX -= (float)(.2 * r - .05 * st); body.Y += (float)(.17 * r - .05 * st); headP.RX -= (float)(.5 * r - .2 * st); headP.RZ += (float)(.12 * Sin(t * 4)); tail.RZ += (float)(.4 * Sin(t * 5)); wingL.RX -= (float)(.6 * r); return;
-            }
-            { double u = t % 1.2, j = u < .55 ? Sin(u / .55 * Math.PI) : 0, turn = Sin(t * 2.6); headP.RX -= (float)(.42 * j); root.Y += (float)(j * .24); root.RY += (float)(turn * .3); body.RZ += (float)(.08 * Sin(t * 5.2)); wingL.RZ -= (float)(.25 * j); wingR.RZ += (float)(.25 * j); for (int i = 0; i < 2; i++) tip[i].RX -= (float)(.5 * j); }
         }
 
         /* ---- the ways down ---- */

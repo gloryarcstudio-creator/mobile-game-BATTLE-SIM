@@ -85,6 +85,12 @@ static class Preview
             for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { all[i].Step(null, 1.0 / rate); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i], false, Kin.Of(data.Unit(ids[i]).Race, ids[i], Kin.Seed(i * 1.5, 7, 0), all[i].Model))); } text.Append("],\"a\":[]}"); }
             File.WriteAllText(a[0], text.Append("]}").ToString()); return;
         }
+        if (a[1] == "joy") // they have won: <types> <secs> <rate>
+        {
+            var ids = a[2].Split(','); int rate = int.Parse(a[4]), n = (int)(double.Parse(a[3], CultureInfo.InvariantCulture) * rate); var won = new Battle(data, 5); foreach (var t in ids) won.Add(new Placement(t, 0, 0, 9)); won.Add(new Placement("shield", 1, 0, -9)); won.Tick(); var all = ids.Select((t, i) => (f: won.Fighters[i], m: new FighterMotion(Of(t), t, i + 1) { Race = data.Unit(t).Race ?? "people" })).ToArray(); foreach (var q in all) { q.f.VX = q.f.VZ = 0; for (int i = 0; i < 30; i++) q.m.Step(q.f, 1 / 60.0); for (int i = 0; i < 15; i++) q.m.Step(q.f, 1 / 60.0, true); } var text = new StringBuilder("{\"fps\":" + rate + ",\"frames\":[");
+            for (int fr = 0; fr < n; fr++) { text.Append(fr > 0 ? ",{\"u\":[" : "{\"u\":["); for (int i = 0; i < ids.Length; i++) { for (int j = 0; j < 60 / rate; j++) all[i].m.Step(all[i].f, 1 / 60.0, true); text.Append(i > 0 ? "," : "").Append(One(ids[i], 0, (i - (ids.Length - 1) / 2.0) * 1.5, 0, 0, 0, all[i].m, false, Kin.Of(data.Unit(ids[i]).Race, ids[i], Kin.Seed(i * 1.5, 7, 0), all[i].m.Model))); } text.Append("],\"a\":[]}"); }
+            File.WriteAllText(a[0], text.Append("]}").ToString()); return;
+        }
         if (a[1] == "placing") // <out> placing type:x:z:when[:gone],... secs rate : how they come on to the field before the battle, and leave it
         {
             var who = a[2].Split(',').Select((w, i) => { var q = w.Split(':'); double V(int n, double or) => q.Length > n ? double.Parse(q[n], CultureInfo.InvariantCulture) : or; return (d: data.Unit(q[0]), x: V(1, 0), z: V(2, 0), on: V(3, 0), off: V(4, 99), m: new FighterMotion(Of(q[0]), q[0], i + 1) { Race = data.Unit(q[0]).Race ?? "people" }); }).ToList();

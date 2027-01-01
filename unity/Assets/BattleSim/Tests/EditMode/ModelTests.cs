@@ -951,7 +951,7 @@ namespace BattleSim.Tests
                         if (!first && !n.StartsWith("hook") && !n.StartsWith("maul") && !n.StartsWith("wing") && !n.StartsWith("vane")) { double d = 2 * Math.Acos(Math.Min(1, Math.Abs(x * was[i * 4] + y * was[i * 4 + 1] + z * was[i * 4 + 2] + w * was[i * 4 + 3]))); if (d > step) { step = d; bone = i; } } was[i * 4] = x; was[i * 4 + 1] = y; was[i * 4 + 2] = z; was[i * 4 + 3] = w; }
                 }
                 for (int i = 0; i < 60; i++) mo.Step(f, 1 / 60.0); Look(true);
-                for (int i = 0; i < 360; i++) { mo.Step(f, 1 / 60.0, true); Look(false); moved += step; if (step > worstJoy) { worstJoy = step; whoJoy = k + " " + m.Bones[bone].Name; } if (i % 45 == 44) shape += Math.Round(mo.Bones[Math.Max(0, m.Find("armR"))].RX, 1) + "/" + Math.Round(mo.Bones[Math.Max(0, m.Find("body"))].RX, 1) + " "; }
+                for (int i = 0; i < 360; i++) { mo.Step(f, 1 / 60.0, true); Look(false); moved += step; if (step > worstJoy) { worstJoy = step; whoJoy = k + " " + m.Bones[bone].Name + " at " + i; } if (i % 45 == 44) shape += Math.Round(mo.Bones[Math.Max(0, m.Find("armR"))].RX, 1) + "/" + Math.Round(mo.Bones[Math.Max(0, m.Find("body"))].RX, 1) + " "; }
                 Assert.That(moved, Is.GreaterThan(1), k + " rejoices"); ways.Add(shape);
                 mo.Step(f, 1 / 60.0); Look(true); f.Hurt(f.MaxHp * 9 + 9999, 1, 0, 0, 0, false, null); if (!f.Dead) continue; // some are saved by a skill of theirs
                 for (int i = 0; i < 180; i++) { mo.Step(f, 1 / 60.0); Look(false); if (step > worstFall) { worstFall = step; whoFall = k + " " + m.Bones[bone].Name + " at " + i; } } Assert.That(mo.Fallen, Is.EqualTo(1).Within(.02), k + " lies");
@@ -2016,6 +2016,24 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 5); foreach (var p in army) b.Add(p); b.Tick(); foreach (var d in dogs) Assert.That(b.Fighters.Any(f => f.Def.Id == "hound" && f.Team == d.Team && Math.Abs(f.X - d.X) + Math.Abs(f.Z - d.Z) < .3), d.X + " " + d.Z);
             }
             finally { Battle.Map = was; }
+        }
+
+        /// <summary>Beasts rejoice after their own kind: no two of them move alike, none sinks into the ground while rolling or leaping, and a dog howls at the sky.</summary>
+        [Test]
+        public void BeastsRejoiceEachInTheirWay()
+        {
+            var ways = new HashSet<string>(); var ids = new[] { "hound", "rider", "beast", "mammoth", "basilisk", "griffin", "drakeling", "ant", "wasp", "kraken", "sandworm", "slime" };
+            foreach (string id in ids)
+            {
+                var m = models[id]; var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 9)); b.Add(new Placement("shield", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0; var mo = new FighterMotion(m, id, 3); for (int i = 0; i < 30; i++) mo.Step(f, 1 / 60.0); var rest = Places(m, mo, true).Select(Inverse).ToArray(); double low = 0; int h = m.Find("headP"); string shape = ""; double up = 0;
+                for (int t = 0; t < 60 * 6; t++)
+                {
+                    mo.Step(f, 1 / 60.0, true); up = Math.Min(up, mo.Bones[h].RX); if (t % 30 == 0) shape += Math.Round(mo.Bones[h].RX, 1) + "/" + Math.Round(mo.Bones[0].RY, 1) + "/" + Math.Round(mo.Bones[0].Y, 1) + " "; if (t % 9 != 0 || id == "sandworm") continue; var at = Places(m, mo); var c = at.Select((q, i) => Mul(q, rest[i])).ToArray();
+                    for (int v = 0; v < m.Fine.Count; v += 3) { int q = m.Fine.Bone0[v]; if (mo.Bones[q].Off) continue; low = Math.Min(low, c[q][4] * m.Fine.Pos[v * 3] + c[q][5] * m.Fine.Pos[v * 3 + 1] + c[q][6] * m.Fine.Pos[v * 3 + 2] + c[q][7]); }
+                }
+                TestContext.WriteLine($"{id}: lowest {low:0.00}, head up {up:0.00}"); Assert.That(low, Is.GreaterThan(-.3), id); ways.Add(shape); if (id == "hound") Assert.That(up, Is.LessThan(-.3), "howls");
+            }
+            Assert.That(ways.Count, Is.EqualTo(ids.Length));
         }
     }
 }
