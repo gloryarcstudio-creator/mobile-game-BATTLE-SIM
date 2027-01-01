@@ -1440,6 +1440,20 @@ namespace BattleSim.Tests
             Assert.That(q.Bones[jaw].RX, Is.GreaterThan(open + .35)); Assert.That(q.Bones[head].RX, Is.LessThan(up - .5)); Assert.That(q.Bones[ear].RX, Is.LessThan(back - .5));
         }
 
+        /// <summary>The coloured rings wander over the whites before a battle and turn to the foe in it, whichever side he is on.</summary>
+        [Test]
+        public void TheirEyesFollowTheFoe()
+        {
+            int with = models.Count(q => q.Value.Find("gazeL") >= 0 && q.Value.Find("gazeR") >= 0); Assert.That(with, Is.GreaterThan(40)); var m = models["brawler"]; int l = m.Find("gazeL"), r = m.Find("gazeR"); float rest = m.Bones[l].Pos[0], rest2 = m.Bones[r].Pos[0];
+            var q0 = new FighterMotion(m, "brawler", 3); double lo = 9, hi = -9, apart = 0; for (int i = 0; i < 900; i++) { q0.Step(null, 1 / 60.0); double a = q0.Bones[l].X - rest, b = q0.Bones[r].X - rest2; lo = Math.Min(lo, a); hi = Math.Max(hi, a); apart = Math.Max(apart, Math.Abs(a - b)); }
+            Assert.That(hi - lo, Is.InRange(.006, .04)); Assert.That(apart, Is.LessThan(.006), "both look the same way");
+            foreach (int way in new[] { -1, 1 })
+            {
+                var b = new Battle(data, 5); var f = b.Add(new Placement("brawler", 0, 0, 5)); b.Add(new Placement("treant", 1, 0, -5)); var q = new FighterMotion(m, "brawler", 3); for (int i = 0; i < 40; i++) { b.Tick(); q.Step(f, Battle.Step); }
+                double face = f.Face; for (int i = 0; i < 20; i++) { f.Face = face + way * .8; q.Step(f, Battle.Step); } Assert.That((q.Bones[l].X - rest) * way, Is.LessThan(-.002), "he turned away, his eyes stay on the foe");
+            }
+        }
+
         /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
         [Test]
         public void CenserAndHookSwingOnTheirChains()
