@@ -1996,6 +1996,18 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Tails of lizards, dragon men and the griffin are patterned, each in two shades at least.</summary>
+        [Test]
+        public void TailsArePatterned()
+        {
+            foreach (string id in new[] { "darter", "chameleon", "varan", "snaketooth", "scale", "flamepriest", "firetail", "spike", "griffin" })
+            {
+                var m = models[id].Fine; int a = models[id].Find("tl0"), b = models[id].Find("tl1"); var n = new Dictionary<int, int>();
+                for (int v = 0; v < m.Count; v++) if (m.Bone0[v] == a || m.Bone0[v] == b) { int c = m.Colour[v]; n.TryGetValue(c, out int k); n[c] = k + 1; }
+                Assert.That(n.Values.Count(k => k >= 16), Is.GreaterThanOrEqualTo(2), id);
+            }
+        }
+
         /// <summary>Beasts waiting for the battle do not stand like posts: each does several things of its own kind, smoothly, and stands on the ground all the while.</summary>
         [Test]
         public void BeastsHaveTheirHabits()
