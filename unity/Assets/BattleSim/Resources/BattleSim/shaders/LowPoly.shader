@@ -97,7 +97,7 @@ Shader "BattleSim/LowPoly"
                 if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, GetCameraPositionWS()));
                 float3 n = normalize(i.normal.xyz);
                 if (i.world.w > 6.5) seen = BsMist(n, i.colour.a, i.world.w, v, i.world.y); else if (abs(i.world.w - 4.0) > 0.5) n = BsTurn(n, v, i.world.xyz);
-                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash);
+                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, sun.direction, sun.shadowAttenuation * i.normal.w, _Coat, _Flash, BsTrodden(i.world.xyz, n));
                 if (abs(i.world.w - 3.0) < 0.5) return half4(BsSky(c), 1);
                 if (_BsFallen.y > 0.0 && abs(i.world.w - 4.0) < 0.5) c = BsPuddles(c, i.world.xyz, n, v, _Time.y);
             #endif
@@ -231,7 +231,7 @@ Shader "BattleSim/LowPoly"
                 if (abs(i.world.w - 4.0) < 0.5) a = BsTurf(a, i.world.xz, distance(i.world.xyz, _WorldSpaceCameraPos));
                 float3 n = normalize(i.normal.xyz);
                 if (i.world.w > 6.5) seen = BsMist(n, i.colour.a, i.world.w, v, i.world.y); else if (abs(i.world.w - 4.0) > 0.5) n = BsTurn(n, v, i.world.xyz);
-                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash);
+                float3 c = BsLook(a, i.colour.a, i.world.w, n, v, l, SHADOW_ATTENUATION(i) * i.normal.w, _Coat, _Flash, BsTrodden(i.world.xyz, n));
                 if (abs(i.world.w - 3.0) < 0.5) return fixed4(BsSky(c), 1);
                 if (_BsFallen.y > 0.0 && abs(i.world.w - 4.0) < 0.5) c = BsPuddles(c, i.world.xyz, n, v, _Time.y);
             #endif

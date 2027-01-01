@@ -258,11 +258,11 @@ namespace BattleSim.Core
         /* ---- a bridge of planks on two beams, posts and sagging ropes ---- */
         void Bridge(Area b)
         {
-            double w = b.X1 - b.X0, cx = (b.X0 + b.X1) / 2; int wood = 0x9b6a43;
-            for (double z = b.Z0; z < b.Z1 - .05; z += .6)
+            double w = b.X1 - b.X0, cx = (b.X0 + b.X1) / 2; int wood = 0x9b6a43, boards = (int)Math.Ceiling((b.Z1 - b.Z0 - .05) / .6); double wide = f.Draw ? .6 : (b.Z1 - b.Z0) / boards; // a whole number of boards from bank to bank
+            for (int i = 0; i < boards; i++)
             {
-                if (f.Draw && Math.Abs(z + .3) < Field.DbGap + .2) continue; // no deck over a drawbridge's gap
-                Ground.Box(cx + Rnd(-.06, .06), -.066 + Rnd(-.012, .012), z + .3, w + Rnd(.2, .5), .17, .53, Look.Times(wood, Rnd(.86, 1.12)), Rnd(-.03, .03), 0, Rnd(-.004, .004));
+                double z = b.Z0 + i * wide; if (f.Draw && Math.Abs(z + .3) < Field.DbGap + .2) continue; // no deck over a drawbridge's gap
+                Ground.Box(cx + Rnd(-.06, .06), -.066 + Rnd(-.012, .012), z + wide / 2, w + Rnd(.2, .5), .17, wide - .07, Look.Times(wood, Rnd(.86, 1.12)), Rnd(-.03, .03), 0, Rnd(-.004, .004));
             }
             if (f.Draw)
             {
@@ -274,14 +274,50 @@ namespace BattleSim.Core
                 return;
             }
             foreach (double x in new[] { b.X0 + .3, b.X1 - .3 }) Ground.Box(x, -.32, (b.Z0 + b.Z1) / 2, .26, .3, b.Z1 - b.Z0 + .6, 0x6b4630, 0, 0, 0, .8);
+            int posts = Math.Max(1, (int)Math.Round((b.Z1 - b.Z0 - .8) / 2.3)); double gap = (b.Z1 - b.Z0 - .8) / posts;
             foreach (double x in new[] { b.X0 - .12, b.X1 + .12 })
-            {
-                int n = Math.Max(1, (int)Math.Round((b.Z1 - b.Z0 - .8) / 2.3)); double gap = (b.Z1 - b.Z0 - .8) / n;
-                for (int i = 0; i <= n; i++)
+                for (int i = 0; i <= posts; i++)
                 {
-                    double z = b.Z0 + .4 + i * gap; Stand.Box(x, .4, z, .19, 1.25, .19, 0x6b4630, Rnd(-.1, .1), 0, Rnd(-.03, .03)); Stand.Box(x, 1.05, z, .26, .1, .26, 0x8a5b38);
-                    if (i < n) foreach (double y in new[] { .92, .5 }) Rope(x, y, z, z + gap, .16);
+                    double z = b.Z0 + .4 + i * gap, yaw = Rnd(-.1, .1), roll = Rnd(-.03, .03); bool last = i == 0 || i == posts;
+                    Stand.Box(x, last ? .5 : .4, z, last ? .25 : .19, last ? 1.45 : 1.25, last ? .25 : .19, 0x6b4630, yaw, 0, roll);
+                    if (last) Lantern(x, 1.2, z, yaw); else Stand.Box(x, 1.05, z, .26, .1, .26, 0x8a5b38);
+                    foreach (double y in new[] { .92, .5 }) { Stand.Box(x, y, z, last ? .31 : .25, .11, last ? .31 : .25, 0xb8935f, yaw, 0, roll); if (i < posts) Rope(x, y, z, z + gap, .16); } // each rope is wound round its post
                 }
+            uint kept = dice; Deck(b, w, cx, boards); dice = kept; // what grows on the islands does not change with what the deck is made of
+        }
+        /// <summary>A lantern on the corner post of a bridge: a foot, a flame behind glass between four bars, a pointed roof.</summary>
+        void Lantern(double x, double y, double z, double yaw)
+        {
+            const int iron = 0x3b3a40; double c = Math.Cos(yaw), s = Math.Sin(yaw); Stand.Box(x, y + .04, z, .32, .07, .32, iron, yaw); Stand.Box(x, y + .2, z, .17, .26, .17, 0xffc766, yaw, 0, 0, 1, 1, 2);
+            foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { double u = i * .11, v = j * .11; Stand.Box(x + u * c + v * s, y + .2, z - u * s + v * c, .045, .28, .045, iron, yaw); }
+            for (int k = 0; k < 4; k++)
+            {
+                double a = yaw + k * Math.PI / 2 + Math.PI / 4, q = a + Math.PI / 2, r = .25, h = y + .33;
+                Stand.Facet(x + Math.Cos(a) * r, h, z + Math.Sin(a) * r, x + Math.Cos(q) * r, h, z + Math.Sin(q) * r, x, h + .2, z, 0x4d4b54, .85, .85, 1.1, x, h, z); Stand.Facet(x + Math.Cos(a) * r, h, z + Math.Sin(a) * r, x + Math.Cos(q) * r, h, z + Math.Sin(q) * r, x, h, z, iron, .6, .6, .6, x, h + 1, z);
+            }
+        }
+        /// <summary>What makes boards a deck: dark joists in the gaps, nails, grain and a mended place here and there, a log along each side, stones where the grass begins.</summary>
+        void Deck(Area b, double w, double cx, int boards)
+        {
+            double mid = (b.Z0 + b.Z1) / 2, top = .032; Ground.Box(cx, -.062, mid, w + .06, .13, b.Z1 - b.Z0 - .02, 0x3f2b1d);
+            void Flat(double x, double z, double wide, double deep, double yaw, int rgb)
+            {
+                double c = Math.Cos(yaw), s = Math.Sin(yaw), a = wide / 2, d = deep / 2, x0 = -a * c - d * s, z0 = a * s - d * c, x1 = a * c - d * s, z1 = -a * s - d * c;
+                Ground.Facet(x + x0, top, z + z0, x + x1, top, z + z1, x - x0, top, z - z0, rgb, 1, 1, 1, x, -1, z); Ground.Facet(x + x0, top, z + z0, x - x0, top, z - z0, x - x1, top, z - z1, rgb, 1, 1, 1, x, -1, z);
+            }
+            for (int i = 0; i < boards; i++)
+            {
+                double z = b.Z0 + (i + .5) * (b.Z1 - b.Z0) / boards;
+                foreach (int s in new[] { -1, 1 }) foreach (int q in new[] { -1, 1 }) Flat(cx + s * (w / 2 - .3), z + q * .13, .07, .07, .78, 0x3a2a22);
+                if (Rnd() < .6) Flat(cx + Rnd(-.3, .3) * w, z + Rnd(-.13, .13), Rnd(.5, 1.3), .028, Rnd(-.02, .02), 0x6f4729);
+                if (Rnd() < .35) Flat(cx + Rnd(-.38, .38) * w, z, .035, .5, 0, 0x4a3222); // two boards meet
+                if (Rnd() < .25) { double x = cx + Rnd(-.35, .35) * w; Flat(x, z + Rnd(-.1, .1), .13, .09, 0, 0x6f4729); }
+            }
+            foreach (int s in new[] { -1, 1 })
+            {
+                double x = cx + s * (w / 2 + .12); Ground.Box(x, .07, mid, .17, .15, b.Z1 - b.Z0 - .3, 0x7d5235);
+                int n = (int)Math.Round((w + .9) / .8); double l = (w + .9) / n, z = s * (b.Z1 - mid + .26) + mid;
+                for (int k = 0; k < n; k++) Ground.Box(cx - (w + .9) / 2 + (k + .5) * l, -.01, z + Rnd(-.05, .05), l * Rnd(.84, .95), .16 + Rnd(-.02, .03), Rnd(.42, .56), Look.Mix(0xa39a8d, 0x7a7166, Rnd(0, 1)), Rnd(-.08, .08));
             }
         }
         void Rope(double x, double y, double z0, double z1, double sag)

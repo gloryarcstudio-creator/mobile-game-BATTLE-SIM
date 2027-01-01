@@ -118,13 +118,20 @@ float3 BsTurn(float3 n, float3 v, float3 world)
     return dot(g, n) * dot(g, v) < 0.0 ? -n : n;
 }
 
-float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float flash)
+// how much of the snow stays: on boards, steps and slabs at the height of the ground feet have trodden it down to patches
+float BsTrodden(float3 world, float3 n)
+{
+    if (_BsFallen.x <= 0.0) return 1.0;
+    return lerp(1.0, smoothstep(0.44, 0.66, BsNoise(world.xz * float2(0.8, 1.7) + 5.0) * 0.7 + BsNoise(world.xz * 3.1) * 0.3) * 0.9, step(abs(world.y), 0.13) * smoothstep(0.9, 0.97, n.y));
+}
+
+float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float flash, float lie)
 {
     if (abs(kind - 3.0) < 0.5) return a;
     float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a), clear = step(4.5, kind) * (1.0 - coat.a);
     a = lerp(a * (1.0 - 0.16 * metal), BsProp(coat.rgb) * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
     float solid = step(kind, 1.5) * (1.0 - step(0.2, kind) * step(kind, 0.3)), wet = _BsFallen.y * solid; // cloth, skin, wood, metal
-    a = lerp(a, float3(0.78, 0.85, 0.94), solid * saturate(_BsFallen.x * 3.0) * smoothstep(0.0, 0.32, n.y + (BsNoise(n.xz * 5.0 + 7.0) - 0.5) * 0.4 - lerp(1.0, 0.42, _BsFallen.x)) * (1.0 - 0.5 * metal)); a *= 1.0 - 0.24 * wet; // snow on heads and shoulders; what is wet is darker
+    a = lerp(a, float3(0.78, 0.85, 0.94), solid * lie * saturate(_BsFallen.x * 3.0) * smoothstep(0.0, 0.32, n.y + (BsNoise(n.xz * 5.0 + 7.0) - 0.5) * 0.4 - lerp(1.0, 0.42, _BsFallen.x)) * (1.0 - 0.5 * metal)); a *= 1.0 - 0.24 * wet; // snow on heads and shoulders; what is wet is darker
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn), groundC = lerp(float3(0.30, 0.26, 0.24), BsLinear(_BsGround.rgb), _BsLookOn), sunC = lerp(float3(1.11, 1.02, 0.86), BsLinear(_BsSun.rgb) * 1.25, _BsLookOn);
     float up = n.y * 0.5 + 0.5, lam = smoothstep(-0.35, 0.95, dot(n, l)) * lerp(0.35, 1.0, sh);
     float3 c = a * (lerp(groundC, skyC, up) * lerp(0.35, 1.0, ao) + sunC * lam * lerp(0.6, 1.0, ao));

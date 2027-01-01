@@ -50,6 +50,30 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void BridgesAreClearToWalkAndLitAtTheirCorners()
+        {
+            foreach (var id in new[] { "bridge", "archipelago", "lanes" })
+            {
+                var f = Fields[id]; var s = Build(id, f.Theme);
+                foreach (var b in f.Bridges)
+                {
+                    var lit = new bool[4]; double deck = -9;
+                    for (int i = 0; i < s.Stand.Count; i++)
+                    {
+                        double x = s.Stand.Pos[i * 3], y = s.Stand.Pos[i * 3 + 1], z = s.Stand.Pos[i * 3 + 2];
+                        Assert.That(x > b.X0 + .2 && x < b.X1 - .2 && z > b.Z0 && z < b.Z1, Is.False, id + ": something stands on the bridge");
+                        if (s.Stand.Kind[i] % 16 == 2) for (int k = 0; k < 4; k++) if (Math.Abs(x - ((k & 1) == 0 ? b.X0 : b.X1)) < .4 && Math.Abs(z - ((k & 2) == 0 ? b.Z0 + .4 : b.Z1 - .4)) < .4) lit[k] = true;
+                    }
+                    for (int i = 0; i < s.Ground.Count; i++)
+                    {
+                        double x = s.Ground.Pos[i * 3], z = s.Ground.Pos[i * 3 + 2]; if (x > b.X0 + .2 && x < b.X1 - .2 && z > b.Z0 && z < b.Z1) deck = Math.Max(deck, s.Ground.Pos[i * 3 + 1]);
+                    }
+                    Assert.That(lit.All(q => q), Is.True, id + ": a corner without its lantern"); Assert.That(deck, Is.InRange(.02, .09), id + ": feet sink into the deck");
+                }
+            }
+        }
+
+        [Test]
         public void EachSkyHasItsSunItsMoonOrItsStars()
         {
             const int plain = 60 * 18 * 2; // the dome alone
