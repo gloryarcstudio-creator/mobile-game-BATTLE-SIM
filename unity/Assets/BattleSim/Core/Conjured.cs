@@ -40,6 +40,7 @@ namespace BattleSim.Core
         }
         /// <summary>The same, flying along (dx, dy, dz).</summary>
         void Fly(string piece, double x, double y, double z, double dx, double dy, double dz, double roll = 0, double size = 1, int paint = 0xffffff) => Put(piece, x, y, z, Math.Atan2(dx, dz), -Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz) + 1e-9), roll, size, paint);
+        void Lick(double x, double y, double z, double r, double h, int outer, int inner, double id) { if (Fx != null) Fx.Blaze(now, x, y, z, r, h, outer, inner, id); else Sketch.Tongue(Light, now, x, y, z, r, h, outer, inner, id); }
         void Blob(double x, double y, double z, double r, int rgb, int kind = 0) { if (kind == 2 && r < .13 && Fx != null) Fx.Ember(x, y, z, r * 1.7, rgb); else Effects.Ball(Light, x, y, z, r, rgb, kind); } // small lights are soft
         void Streak(double x, double y, double z, double dx, double dy, double dz, double len, double w, int rgb) { double l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-9; Effects.Dart(Light, x, y, z, dx / l, dy / l, dz / l, len, w, rgb, 2); }
         /// <summary>A thread of light hung between two places: a clear core in a wider glow.</summary>
@@ -68,7 +69,7 @@ namespace BattleSim.Core
                 {
                     case "arrow":
                         { double turn = p.Time * 8 + p.SX; Fly("xarrow", a.x, a.y, a.z, dx, dy, dz, turn, 1.15); Fly("xfletch", a.x, a.y, a.z, dx, dy, dz, turn, 1.15, Colours[p.Team][0]); } Tail(p, s, At, p.Fire ? .16 : .09, p.Fire ? .05 : .014, p.Fire ? 0xff9a2a : 0xffffff);
-                        if (p.Fire) { if (a.y < 3) Fx?.Shine(a.x, a.z, 1.1 + .3 * a.y, 0xffa040, .5 * (1 - a.y / 3)); Blob(a.x, a.y, a.z, .15, 0xffe27a, 2); Sketch.Tongue(Light, now, a.x, a.y, a.z, .13, .45, 0xf4511a, 0xffe47a, spin); } break;
+                        if (p.Fire) { if (a.y < 3) Fx?.Shine(a.x, a.z, 1.1 + .3 * a.y, 0xffa040, .5 * (1 - a.y / 3)); Blob(a.x, a.y, a.z, .15, 0xffe27a, 2); Lick(a.x, a.y, a.z, .13, .45, 0xf4511a, 0xffe47a, spin); } break;
                     case "dart": Fly("xdart", a.x, a.y, a.z, dx, dy, dz, p.Time * 8, 1.25); Tail(p, s, At, .07, .02, 0xa6e06a); break;
                     case "seed": Fly("xseed", a.x, a.y, a.z, dx, dy, dz, spin * 3, 1.2); break;
                     case "shard": Fly("xneedle", a.x, a.y, a.z, dx, dy, dz, spin, .95, 0xb67cff); Tail(p, s, At, .08, .03, 0xe0c4ff); break;
@@ -154,7 +155,7 @@ namespace BattleSim.Core
                 for (int j = 0; j < n; j++) // the highest in the middle, low ones creep along the rim
                 {
                     double a = j * 2.4 + H(key, j) * 1.4 + id, out_ = Math.Sqrt((j + .2 + .5 * H(key, j + 30)) / n), r = f.R * .82 * out_, own = .55 + .75 * H(key, j + 60), wave = 1 + .22 * Math.Sin(now * (7 + 4 * H(j, key)) + j * 2); if (j == 0) own = 1.15;
-                    Sketch.Tongue(Light, now, f.X + Math.Cos(a) * r, .02, f.Z + Math.Sin(a) * r, (.11 + .11 * own) * big * k, big * (1.15 - .75 * out_) * own * k * wave, j % 3 == 1 ? 0xff7a1e : 0xf0481a, 0xffe06a, id + j * 1.7);
+                    Lick(f.X + Math.Cos(a) * r, .02, f.Z + Math.Sin(a) * r, (.11 + .11 * own) * big * k, big * (1.15 - .75 * out_) * own * k * wave, j % 3 == 1 ? 0xff7a1e : 0xf0481a, 0xffe06a, id + j * 1.7);
                 }
                 for (int j = 0; j < 4; j++) { double a = H(key, j + 90) * Tau, r = f.R * (.45 + .5 * H(key, j + 94)), g = .5 + .5 * Math.Sin(now * 3 + j * 1.9 + id); Blob(f.X + Math.Cos(a) * r, .025, f.Z + Math.Sin(a) * r, (.03 + .03 * H(key, j + 98)) * k, Look.Mix(0x8a2a12, 0xffa63a, g), 2); } // embers
             }

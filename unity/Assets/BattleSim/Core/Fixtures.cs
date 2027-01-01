@@ -469,7 +469,7 @@ namespace BattleSim.Core
             int id = (int)(x * 13 + z * 7); if (y < 3) Fx?.Shine(x, z, (2.3 + .14 * Math.Sin(now * 11 + id) + .1 * Math.Sin(now * 17 + id * 2)) * (.6 + size) + y * .6, Look.Mix(inner, outer, .3), (.85 + .08 * Math.Sin(now * 13 + id)) * (1 - y / 6)); Tongue(x, y, z, .62 * size, 1.75 * size * (1 + .1 * Math.Sin(now * 9 + id)), outer, inner, id);
             for (int i = 0; i < 4; i++) { double a = i * Tau / 4 + .5 + id, u = Frac(now * 1.5 + i * .29), r = .4 * size; Tongue(x + Math.Cos(a) * r, y, z + Math.Sin(a) * r, .34 * size * (1.1 - u * .5), size * (.5 + .6 * u), outer, inner, id + i * 2 + 1); }
         }
-        void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id) => Sketch.Tongue(Air, now, x, y, z, r, h, outer, inner, id);
+        void Tongue(double x, double y, double z, double r, double h, int outer, int inner, double id) { if (Fx != null) Fx.Blaze(now, x, y, z, r, h, outer, inner, id); else Sketch.Tongue(Air, now, x, y, z, r, h, outer, inner, id); }
         void Fire()
         {
             foreach (var l in f.Lava)

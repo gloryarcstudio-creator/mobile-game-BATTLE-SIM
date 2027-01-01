@@ -229,7 +229,7 @@ namespace BattleSim.Tests
                 for (int i = 0; i < 900 && !under; i++)
                 {
                     if (i < 5 || !b.Over) b.Tick(); fx.Step(b, Battle.Step); w.Step(f, Battle.Step); bool lava = Battle.Map.InLava(f.X, f.Z);
-                    if (lava && !f.Dead) { waded = true; most = System.Math.Max(most, w.Sunk); if (++flames == 30) { fx.Draw(0, 8, 14); lit = fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2); } if (f.Hp > 0 && flames > 40) f.Hp = System.Math.Min(f.Hp, 4); }
+                    if (lava && !f.Dead) { waded = true; most = System.Math.Max(most, w.Sunk); if (++flames == 30) { fx.Draw(0, 8, 14); lit = fx.Mist.Kind.Take(fx.Mist.Count).Count(k => k == 9); } if (f.Hp > 0 && flames > 40) f.Hp = System.Math.Min(f.Hp, 4); }
                     if (f.Dead) { after += Battle.Step; if (!lava) break; under = w.Sunk > .6; }
                 }
                 Assert.That(waded); Assert.That(most, Is.InRange(.25, .4)); Assert.That(lit, Is.GreaterThan(20), "it burns about his legs"); Assert.That(f.Dead && under, "he goes under");
@@ -375,9 +375,23 @@ namespace BattleSim.Tests
             (int fire, int cloud, int solid) Fall(string look)
             {
                 var b = new Battle(data, 4); b.Add(new Placement("brawler", 0, 0, 5)); b.Add(new Placement("brawler", 1, 0, -5)); var f = b.Fighters[0]; var fx = new Effects(); fx.Ground(looks[look], null); b.Tick(); fx.Step(b, Battle.Step); f.X = 60; f.Y = Battle.WaterY + 2; fx.Step(b, Battle.Step); f.Y = Battle.WaterY + .3; fx.Step(b, Battle.Step); fx.Step(b, .1); fx.Draw(60, -5, 12);
-                return (fx.Shape.Kind.Take(fx.Shape.Count).Count(k => k == 2), fx.Mist.Kind.Take(fx.Mist.Count).Count(k => k == 7), fx.Shape.Count);
+                return (fx.Mist.Kind.Take(fx.Mist.Count).Count(k => k == 9), fx.Mist.Kind.Take(fx.Mist.Count).Count(k => k == 7), fx.Shape.Count);
             }
             var lava = Fall("volcano"); var sky = Fall("peaks"); var water = Fall("meadow"); Assert.That(lava.fire, Is.GreaterThan(100)); Assert.That(sky.fire, Is.EqualTo(0)); Assert.That(sky.cloud, Is.GreaterThan(100)); Assert.That(sky.solid, Is.LessThan(water.solid)); Assert.That(water.cloud, Is.EqualTo(0)); Assert.That(water.solid, Is.GreaterThan(100));
+        }
+
+        /// <summary>A flame is a sheet that light shines through: it stands on the ground, melts away at its edges, licks, and turns to the eye wherever that is.</summary>
+        [Test]
+        public void FlamesAreSoftAndStandOnTheGround()
+        {
+            (double low, double top, int edge, int full, double tip, int tris) Look(double now, double ex, double ez, double h)
+            {
+                var fx = new Effects(); fx.Blaze(now, 1, .02, 2, .2, h, 0xf0481a, 0xffe06a, 3); Assert.That(fx.Blowing); fx.Draw(ex, 6, ez); var m = fx.Mist; double low = 9, top = 0, tip = 0; int edge = 0, full = 0;
+                for (int v = 0; v < m.Count; v++) { Assert.That(m.Kind[v] % 16, Is.EqualTo(9)); double x = m.Pos[v * 3], y = m.Pos[v * 3 + 1], z = m.Pos[v * 3 + 2], a = m.Colour[v * 4 + 3] / 255.0; Assert.That(Math.Abs(x - 1) < 1.5 && Math.Abs(z - 2) < 1.5); low = Math.Min(low, y); if (a > .8) full++; if (a < .01) edge++; if (a > .2 && y > top) { top = y; tip = x; } }
+                return (low, top, edge, full, tip, m.Triangles);
+            }
+            foreach (var (ex, ez) in new[] { (1d, 20d), (-18, 2), (12, -14) }) { var a = Look(1, ex, ez, 1); Assert.That(a.low, Is.InRange(.005, .1)); Assert.That(a.top, Is.InRange(.6, 1.4)); Assert.That(a.edge, Is.GreaterThan(10)); Assert.That(a.full, Is.GreaterThan(10)); }
+            double least = 9, most = -9; for (int i = 0; i < 12; i++) { double x = Look(1 + i * .1, 1, 20, 1).tip; least = Math.Min(least, x); most = Math.Max(most, x); } Assert.That(most - least, Is.GreaterThan(.1), "it licks"); Assert.That(Look(1, 1, 20, .3).tris, Is.LessThan(Look(1, 1, 20, 1).tris * .6), "a small one is light");
         }
     }
 }

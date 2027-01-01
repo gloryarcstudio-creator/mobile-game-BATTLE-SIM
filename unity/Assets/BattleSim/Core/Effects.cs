@@ -322,7 +322,7 @@ namespace BattleSim.Core
                 }
             }
             for (int i = 0; i < threads.Count; i++) { int m = threads[i].at + threads[i].n / 2 * 3; double X = places[m] - ex, Y = places[m + 1] - ey, Z = places[m + 2] - ez; puffs.Add(new Haze { Kind = Threads + i, Far = X * X + Y * Y + Z * Z }); }
-            Glares(); Foams(); Whirls(ex, ey, ez); Mists(); Driven();
+            Glares(); Foams(); Whirls(ex, ey, ez); Blazes(ex, ey, ez); Mists(); Driven();
         }
 
         static readonly double[][] ico = Scenery.Ico(); static readonly int[] faces = Scenery.IcoFaces;
@@ -366,7 +366,7 @@ namespace BattleSim.Core
         /// <summary>A whirlwind stands here in this frame: to be said anew for each. t: seconds, n: which one, rgb: the ground it feeds on.</summary>
         public void Funnel(double x, double z, double t, int n, int rgb) { if (funnels.Count < 4) funnels.Add((x, z, t, n, rgb)); }
         /// <summary>Something here blows without a battle too.</summary>
-        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count + streaks.Count + leaves.Count + films.Count > 0;
+        public bool Blowing => funnels.Count + wisps.Count + fans.Count + glows.Count + glares.Count + threads.Count + spells.Count + embers.Count + streaks.Count + leaves.Count + films.Count + licks.Count > 0;
         readonly List<(double x, double y, double z, double r, int rgb, double thick)> wisps = new List<(double, double, double, double, int, double)>();
         /// <summary>One soft puff of steam, smoke or fog in this frame: to be said anew for each.</summary>
         public void Wisp(double x, double y, double z, double r, int rgb, double thick = .7) { if (wisps.Count < 110 && r > .01 && thick > .02) wisps.Add((x, y, z, r, rgb, thick)); }
@@ -437,11 +437,11 @@ namespace BattleSim.Core
             puffs.Sort(farFirst); var s = Mist;
             foreach (var q in puffs)
             {
-                if (q.Form == null) { if (q.Kind == 98) { Mote(q.X, q.Y, q.Z, q.Col, q.R, .22); continue; } if (q.Kind == 97) { Film(q); continue; } if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
+                if (q.Form == null) { if (q.Kind == 98) { Mote(q.X, q.Y, q.Z, q.Col, q.R, .22); continue; } if (q.Kind == 97) { Film(q); continue; } if (q.Kind == Licks) { Blaze(licks[(int)q.R]); continue; } if (q.Kind >= Threads) Thread(threads[q.Kind - Threads]); else if (q.Kind > 99) Front(fronts[q.Kind - 100]); else Shell(q); continue; } int at = s.Count; double c = Math.Cos(q.Turn), e = Math.Sin(q.Turn);
                 foreach (var v in q.Form) s.Vertex(q.X + (v[0] * c + v[2] * e) * q.R, q.Y + v[1] * q.R * .85, q.Z + (v[2] * c - v[0] * e) * q.R, v[3] * c + v[5] * e, v[4], v[5] * c - v[3] * e, q.Col, q.Thick, q.Kind);
                 for (int i = 0; i < q.Faces.Length; i += 3) s.Tri(at + q.Faces[i], at + q.Faces[i + 1], at + q.Faces[i + 2]);
             }
-            fronts.Clear(); threads.Clear(); places.Clear();
+            fronts.Clear(); threads.Clear(); places.Clear(); licks.Clear();
         }
         internal static void Ball(Shape s, double x, double y, double z, double r, int col, int kind) => Ball(s, x, y, z, r, col, kind, ico, faces);
         static void Ball(Shape s, double x, double y, double z, double r, int col, int kind, double[][] ico, int[] faces, bool soft = false)
@@ -489,8 +489,9 @@ namespace BattleSim.Core
             }
         }
         /// <summary>A tongue of fire on its way: bright at the foot, red at the tip, the tip swaying and leaning the way it flies.</summary>
-        static void Flame(Shape s, Bit q, double k, double r)
+        void Flame(Shape s, Bit q, double k, double r)
         {
+            if (q.VX * q.VX + q.VZ * q.VZ < 1 + q.VY * q.VY * .5 && licks.Count < 300) { if (r > .01) licks.Add(new Lick { X = q.X, Y = q.Y - r, Z = q.Z, R = r, H = r * 4.4, Now = q.Age * 1.6, Id = q.Turn, Outer = Look.Mix(q.C0, q.C1, .35 + .65 * k), Inner = Look.Mix(q.C0, 0xfff6c8, .55 * (1 - k)) }); return; } // what rises burns as the fire on the ground does
             double dx = q.VX * .45, dy = 1 + Math.Abs(q.VY) * .2, dz = q.VZ * .45, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); int hot = Look.Mix(q.C0, 0xfff6c8, .55 * (1 - k));
             Comet(s, q.X, q.Y, q.Z, dx / l, dy / l, dz / l, r, r * 3.5, r * .8 * Math.Sin(q.Age * 13 + q.Turn), q.Turn, hot, Look.Mix(hot, q.C0, .6), Look.Mix(q.C0, q.C1, .25 + k * .6), Look.Mix(q.C0, q.C1, .8 + k * .2), q.Kind);
         }
@@ -601,7 +602,7 @@ namespace BattleSim.Core
         void Mote(Bit q, double k, double r) => Mote(q.X, q.Y, q.Z, Look.Mix(q.C0, q.C1, k), r, .02);
         void Mote(double x, double y, double z, int glow, double r, double near)
         {
-            if (r < .004) return; const int n = 10; Card(x, y, z); var s = Mist; int m = Set(0, 0, near, Look.Mix(glow, 0xffffff, .5), 1), at = s.Count;
+            if (r < .004) return; int n = r < .05 ? 6 : r < .1 ? 8 : 10; Card(x, y, z); var s = Mist; int m = Set(0, 0, near, Look.Mix(glow, 0xffffff, .5), 1), at = s.Count;
             for (int e = 0; e < 3; e++) for (int i = 0; i < n; i++) Set(Math.Cos(i * 2 * Math.PI / n) * r * drop[e], Math.Sin(i * 2 * Math.PI / n) * r * drop[e], near, glow, dew[e]);
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; s.Tri(m, at + i, at + j); for (int ring = 0; ring < 2; ring++) { int a = at + ring * n; s.Tri(a + i, a + n + i, a + j); s.Tri(a + j, a + n + i, a + n + j); } }
         }
