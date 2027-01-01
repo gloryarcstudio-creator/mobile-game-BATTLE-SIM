@@ -124,7 +124,8 @@ namespace BattleSim.Core
             double stair = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : Battle.Map.Stair(f.X, f.Z); if (stair > 0 || Sunk < 0) Sunk = (float)To(Sunk, -stair, dt, 14);
             if (dead && bitten > 0) Loose(f, 0, dt);
             if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); return; }
-            if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
+            if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Flags(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); return; }
+            if (!dead) lostT = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
             Reel(dt); Stand(f, dt);
             if (won) Cheer(f, dt); else joyful = false;

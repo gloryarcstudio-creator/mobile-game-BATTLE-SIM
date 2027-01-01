@@ -10,7 +10,7 @@ namespace BattleSim.Core
         /// <summary>How much of a full thrust there is room for: the point goes into the foe, not out of his back.</summary>
         void Depth(Fighter f)
         {
-            stabs = false; var t = f?.Target; if (along == null) Shaft(); if (atk > 0 && atk < .9) return; // once it has begun it goes its way
+            stabs = false; var t = f?.Target; if (!sought) Shaft(); if (atk > 0 && atk < .9) return; // once it has begun it goes its way
             depth = 1; if (t == null || ahead < .3) return; double dx = t.X - f.X, dz = t.Z - f.Z, far = Math.Sqrt(dx * dx + dz * dz), size = Math.Max(.2, Model.Scale); depth = Clamp(((far + t.R * .35) / size - ahead) / 1.09);
         }
 
@@ -24,8 +24,8 @@ namespace BattleSim.Core
         /// <summary>Where the point is now, before his feet.</summary>
         void Pointed()
         {
-            TipAhead = double.NaN; if (!stabs || ahead < .3) return; var upper = Axes(armR); var fore = Out(upper, Axes(elbR)); var all = Out(fore, Axes(wriR));
-            var p = Plus(Plus(Plus(Plus(new double[] { armR.X, armR.Y, armR.Z }, upper[1], -.27), Out(fore, new double[] { wriR.X, wriR.Y, wriR.Z })), Out(all, inHand)), Out(all, along), ahead); p = Out(Axes(body), p); TipAhead = p[2] + body.Z; TipHigh = p[1] + body.Y;
+            TipAhead = double.NaN; if (!stabs || ahead < .3) return; var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR));
+            var p = Axes.Of(body).Out(Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR) + Axes.Of(wriR).Out(inHand + along * ahead))); TipAhead = p.Z + body.Z; TipHigh = p.Y + body.Y;
         }
     }
 }

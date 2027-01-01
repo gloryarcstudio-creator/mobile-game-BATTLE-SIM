@@ -1120,7 +1120,7 @@ namespace BattleSim.Tests
         [Test]
         public void AHeavyHaftIsSwungWithBothHands()
         {
-            foreach (string id in new[] { "headsman", "lumber", "reaper", "troll", "avenger" })
+            foreach (string id in new[] { "headsman", "lumber", "reaper", "troll", "avenger", "miner" })
             {
                 var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement("brawler", 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
                 var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; mo.Step(me, Battle.Step); Assert.That(double.IsNaN(mo.HandOff), id + " carries it in one hand"); int both = 0, all = 0; double worst = 0;
@@ -1146,6 +1146,25 @@ namespace BattleSim.Tests
                 }
                 Assert.That(seen, Is.GreaterThan(40), id); Assert.That(worst, Is.LessThan(he.R + .12), id + ": the point comes out of his back"); Assert.That(deep, Is.GreaterThan(-he.R - .25), id + ": the point reaches him");
             }
+        }
+
+        [Test]
+        public void TheWeaponFliesOutOfTheHandOfTheFallen()
+        {
+            int lost = 0, kept = 0;
+            foreach (string id in new[] { "knight", "headsman", "spear", "brawler", "skeleton", "lumber" })
+                for (int seed = 0; seed < 8; seed++)
+                {
+                    var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -1)), he = b.Add(new Placement("brute", 1, 0, 1)); b.Add(new Placement("archer", 0, 12, -14)); me.Hp = 1; he.Hp = he.MaxHp = 9999;
+                    var mo = new FighterMotion(models[id], id, seed) { Race = me.Def.Race }; double was = double.NaN, highest = 0; int dead = 0;
+                    for (int i = 0; i < 900 && dead < 150; i++)
+                    {
+                        b.Tick(); mo.Step(me, Battle.Step); if (!me.Dead) { Assert.That(mo.Dropped, Is.False, id + " lives and holds it"); continue; }
+                        dead++; if (!mo.Dropped) continue; Assert.That(mo.DropLow, Is.GreaterThan(0), id + ": in the ground"); highest = Math.Max(highest, mo.DropLow); if (!double.IsNaN(was)) Assert.That(Math.Abs(mo.DropLow - was), Is.LessThan(.2), id + ": it jumps"); was = mo.DropLow;
+                    }
+                    Assert.That(dead, Is.GreaterThan(100), id + " fell"); if (mo.Dropped) { lost++; Assert.That(mo.DropLow, Is.LessThan(.06), id + ": it lies"); Assert.That(highest, Is.GreaterThan(.2), id + ": it flew"); } else kept++;
+                }
+            Assert.That(lost, Is.GreaterThan(15)); Assert.That(kept, Is.GreaterThan(3));
         }
 
         [Test]
