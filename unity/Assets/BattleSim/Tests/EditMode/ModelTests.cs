@@ -2008,6 +2008,25 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>People waiting for the battle each do what suits their trade: smoothly, with their feet on the ground, a leg up now and then.</summary>
+        [Test]
+        public void PeopleWaitAfterTheirTrade()
+        {
+            foreach (string id in new[] { "knight", "headsman", "goblin", "miner", "clerk", "brute", "hurler", "bouncer", "colossus", "ginger", "shield", "bomber", "hammer", "healer", "banner", "secondhand", "alpha", "were", "drummer", "gummer", "amanita", "imp", "huckster", "titan", "dancer", "tort" })
+            {
+                var m = models[id]; var mo = new FighterMotion(m, id, 3) { Race = data.Unit(id).Race }; int hb = m.Find("headB"), al = m.Find("armL"), bo = m.Find("body"); var feet = Enumerable.Range(0, m.Fine.Count).Where(v => { string n = m.Bones[m.Fine.Bone0[v]].Name; return n == "footL" || n == "footR" || n == "kneeL" || n == "kneeR"; }).ToArray();
+                mo.Step(null, 1 / 60.0); var rest = Places(m, mo, true).Select(Inverse).ToArray(); var was = new float[m.Bones.Length * 3]; double quick = 0, sunk = 0, hang = 0; string what = "", how = ""; var hand = new double[6]; double dart = 0; float least = 9, most = -9;
+                for (int t = 0; t < 60 * 90; t++)
+                {
+                    mo.Step(null, 1 / 60.0); foreach (int i in new[] { hb, bo, m.Find("legL"), m.Find("legR"), m.Find("kneeL"), m.Find("kneeR") }) { var p = mo.Bones[i]; for (int j = 0; j < 3; j++) { float a = j == 0 ? p.RX : j == 1 ? p.RY : p.RZ; if (t > 1) { double d = Math.Abs(Math.IEEERemainder(a - was[i * 3 + j], Math.PI * 2)); if (d > quick) { quick = d; what = m.Bones[i].Name + j + "@" + t / 60; } } was[i * 3 + j] = a; } }
+                    least = Math.Min(least, mo.Bones[hb].RX); most = Math.Max(most, mo.Bones[hb].RX); var at = Places(m, mo); foreach (string arm in new[] { "elbowL", "elbowR" }) { var e = at[m.Find(arm)]; int o = arm == "elbowL" ? 0 : 3; double d = 0; for (int j = 0; j < 3; j++) { double a = e[j * 4 + 1] * -.28 + e[j * 4 + 3]; d += (a - hand[o + j]) * (a - hand[o + j]); hand[o + j] = a; } if (t > 1 && Math.Sqrt(d) > dart) { dart = Math.Sqrt(d); how = arm + "@" + t / 60; } } if (t % 6 != 0) continue; double low = 9;
+                    var go = new double[at.Length][]; foreach (int v in feet) { int n = m.Fine.Bone0[v]; var q = go[n] = go[n] ?? Mul(at[n], rest[n]); low = Math.Min(low, q[4] * m.Fine.Pos[v * 3] + q[5] * m.Fine.Pos[v * 3 + 1] + q[6] * m.Fine.Pos[v * 3 + 2] + q[7]); }
+                    sunk = Math.Min(sunk, low); hang = Math.Max(hang, low);
+                }
+                Assert.That(quick, Is.LessThan(.33), id + " " + what); Assert.That(dart, Is.LessThan(.33), id + " " + how); Assert.That(sunk, Is.GreaterThan(-.06), id); Assert.That(hang, Is.LessThan(.13), id); Assert.That(most - least, Is.GreaterThan(.05), id);
+            }
+        }
+
         /// <summary>Beasts waiting for the battle do not stand like posts: each does several things of its own kind, smoothly, and stands on the ground all the while.</summary>
         [Test]
         public void BeastsHaveTheirHabits()

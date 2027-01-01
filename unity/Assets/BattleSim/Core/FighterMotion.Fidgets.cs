@@ -6,7 +6,7 @@ namespace BattleSim.Core
     /// <summary>What he does with himself while he waits for the battle: scratches his head, tries his blade, nods off, looks into the distance.</summary>
     public sealed partial class FighterMotion
     {
-        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel, Sit, Itch, Bow, Track, Graze, Nip, Listen, Kneel, Dust, Trumpet, Bask, Yawn, Preen, Spread, Clean, Rear, Dart, Wave, Bob, Tall, Melt, Paw, Shake }
+        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel, Sit, Itch, Bow, Track, Graze, Nip, Listen, Kneel, Dust, Trumpet, Bask, Yawn, Preen, Spread, Clean, Rear, Dart, Wave, Bob, Tall, Melt, Paw, Shake, Whet, Oath, Stroke, Brush, Swat, Squat, Stomp, Bless, March, Howl, Hum }
 
         static readonly Dictionary<string, Fidget[]> Habits = new Dictionary<string, Fidget[]>
         {
@@ -34,7 +34,7 @@ namespace BattleSim.Core
         void Wait(double dt)
         {
             if (whim == null) { whim = new Random(rnd.Next()); restIn = 1.5 + whim.NextDouble() * 6; laden = rig == "human" && (bow != none || Laden()); }
-            if (dt <= 0 || rig == "engine" || rig == "human" && Busy.Contains(k)) return;
+            if (dt <= 0 || rig == "engine" || rig == "human" && Busy.Contains(k) && !Trades.ContainsKey(k)) return;
             if (restT < 0)
             {
                 if (Ordered || (restIn -= dt) > 0) return; restT = 0; // on guard nobody fidgets
@@ -43,9 +43,10 @@ namespace BattleSim.Core
                     if (!Habits.TryGetValue(race ?? "people", out var list)) list = Habits["people"]; habit = list[whim.Next(list.Length)];
                     if (laden && (habit == Fidget.Scratch || habit == Fidget.Crack || habit == Fidget.Tap || habit == Fidget.Peer)) habit = whim.Next(2) == 0 ? Fidget.Test : Fidget.Swing;
                     if (gowned && habit == Fidget.Sniff) habit = Fidget.Peer;
+                    if (Trades.TryGetValue(k, out var trade) && (Busy.Contains(k) || whim.Next(5) < 3)) habit = trade[whim.Next(trade.Length)];
                 }
                 else { var was = habit; habit = Ways.TryGetValue(k, out var ways) ? ways[whim.Next(ways.Length)] : Fidget.Shake; if (habit == was && ways != null) habit = ways[whim.Next(ways.Length)]; }
-                restLen = rig != "human" ? Spells.TryGetValue(habit, out var spell) ? spell : 2.2 : habit == Fidget.Doze ? 5 : habit == Fidget.Swing ? 1.9 : habit == Fidget.Twirl ? 1.5 : habit == Fidget.Hop || habit == Fidget.Crack ? 2.2 : 3;
+                restLen = rig != "human" ? Spells.TryGetValue(habit, out var spell) ? spell : 2.2 : Lasts(habit) > 0 ? Lasts(habit) : habit == Fidget.Doze ? 5 : habit == Fidget.Swing ? 1.9 : habit == Fidget.Twirl ? 1.5 : habit == Fidget.Hop || habit == Fidget.Crack ? 2.2 : 3;
             }
             restT += dt; if (restT >= restLen) { restT = -1; restIn = 3 + whim.NextDouble() * 7; return; }
             double t = restT, e = Ease(t / .35) * (1 - Ease((t - restLen + .4) / .4));
@@ -95,7 +96,7 @@ namespace BattleSim.Core
                 {   // his head slips aside and he sets it straight
                     double q = Ease(t / .5) * (1 - Ease((t - 1.6) / .18)), hand = Ease((t - .8) / .5) * (1 - Ease((t - 2) / .4)); head.RZ = (float)(-.75 * q + .1 * Sin(t * 26) * (t > 1.7 ? Math.Exp(-(t - 1.7) * 5) : 0)); head.X += (float)(.05 * q); if (!laden) { double a = armL.RX, b = elbL.RX; Arm(armL, elbL, -2.75, 1.7); armL.RX = (float)(a + (armL.RX - a) * hand); elbL.RX = (float)(b + (elbL.RX - b) * hand); armL.RZ = (float)(armL.RZ + (-.45 - armL.RZ) * hand); } break;
                 }
-                default: // clockwork: the head goes all the way round, click by click
+                default: if (Ply(t)) break; // clockwork: the head goes all the way round, click by click
                     head.RY = t < restLen - .5 ? (float)Ticked(t / (restLen - .5) * Math.PI * 2, Math.PI / 4) : 0; head.RX = 0; body.Y -= .01f; break;
             }
         }
