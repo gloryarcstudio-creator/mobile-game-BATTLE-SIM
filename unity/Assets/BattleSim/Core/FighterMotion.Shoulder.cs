@@ -16,7 +16,7 @@ namespace BattleSim.Core
         void Shoulder(Fighter f, double dt)
         {
             if (!sought) Shaft(); if (ahead < .5) return; var t = f?.Target; bool near = false; if (t != null && !t.Dead) { double dx = t.X - f.X, dz = t.Z - f.Z; near = Math.Sqrt(dx * dx + dz * dz) - f.R - t.R < f.Def.Range + 2.6; }
-            bool want = f == null ? !Ordered : !near && !f.Hold && !f.Under && !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && atk <= 0 && special <= 0 && wind < .1 && air < .3; shouldered = To(shouldered, want ? 1 : 0, dt, want ? 4 : atk > 0 ? 24 : 8); double q = Ease(shouldered); if (q < .01) return;
+            bool want = f == null ? !Ordered : !near && !f.Hold && !f.Under && !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && atk <= 0 && special <= 0 && wind < .1 && air < .3 && brandish < .05; shouldered = To(shouldered, want ? 1 : 0, dt, want ? 4 : atk > 0 ? 24 : 8); double q = Ease(shouldered); if (q < .01) return;
             double step = m * Math.Abs(Sin(phase)), breath = (1 - m) * Sin(idle * 1.5), before = Math.Min(.4, ahead * .42); var joint = Place(armR);
             Vec on = joint + new Vec(.03, .13 + .012 * step, -.03), d = new Vec(.2, .62 + .03 * step + .015 * breath, -.8).Unit, hand = on - d * before; var e = Hand(armR, elbR, hand, new Vec(.55, -1, -.15), q);
             var way = e.In(d); var turn = Laid(way, e.In(new Vec(1, 0, 0)).Across(way)); Set(wriR, turn, q); var off = turn.Out(inHand) * q; wriR.X -= (float)off.X; wriR.Y -= (float)off.Y; wriR.Z -= (float)off.Z;
@@ -32,7 +32,7 @@ namespace BattleSim.Core
         void Blade(Fighter f, double dt)
         {
             if (!sought) Shaft(); PointHigh = double.NaN; if (ahead < .3) return; var t = f?.Target; bool near = false; if (t != null && !t.Dead) { double dx = t.X - f.X, dz = t.Z - f.Z; near = Math.Sqrt(dx * dx + dz * dz) - f.R - t.R < f.Def.Range + 2.2; }
-            bool want = f == null ? !Ordered : !near && !f.Hold && !f.Under && !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && atk <= 0 && special <= 0 && wind < .1 && air < .3; lowBlade = To(lowBlade, want ? 1 : 0, dt, want ? 4 : atk > 0 ? 24 : 9);
+            bool want = f == null ? !Ordered : !near && !f.Hold && !f.Under && !joyful && Fit(f) && f.FearT <= 0 && f.Daze <= 0 && f.Arc == null && !(f.GrabT > 0) && atk <= 0 && special <= 0 && wind < .1 && air < .3 && brandish < .05; lowBlade = To(lowBlade, want ? 1 : 0, dt, want ? 4 : atk > 0 ? 24 : 9);
             bool stand = f == null && want && Planted.Contains(k) && ahead > .7; planted = f == null ? planted < 0 ? stand ? 1 : 0 : To(planted, stand ? 1 : 0, dt, 6) : 0; double q = Ease(lowBlade), p = Ease(planted); var b = Axes.Of(body);
             if (q > .01)
             {   // the point low ahead, never in the ground

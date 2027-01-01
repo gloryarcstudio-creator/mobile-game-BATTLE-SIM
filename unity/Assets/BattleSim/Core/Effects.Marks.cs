@@ -10,7 +10,7 @@ namespace BattleSim.Core
     public sealed partial class Effects
     {
         enum Trace : byte { Crater, Scorch, Cracks, Frost, Husk }
-        struct Mark { public double X, Z, R, Turn, Age, Life, DX, DZ, Tilt; public Trace What; public int Seed; public bool Fire; }
+        struct Mark { public double X, Z, R, Turn, Age, Life, DX, DZ, Tilt; public Trace What; public int Seed; public bool Fire, Wood; }
         /// <summary>So many cast skins lie about at once.</summary>
         public const int MostHusks = 6;
         /// <summary>The oldest marks give way to new ones.</summary>
@@ -28,11 +28,16 @@ namespace BattleSim.Core
             if (what == Trace.Husk) { int n = 0, first = -1; for (int i = marks.Count - 1; i >= 0; i--) if (marks[i].What == what) { n++; first = i; } if (n >= MostHusks) marks.RemoveAt(first); }
             if (marks.Count >= MostMarks) { int old = 0; for (int i = 1; i < marks.Count; i++) if (marks[i].Life - marks[i].Age < marks[old].Life - marks[old].Age) old = i; marks.RemoveAt(old); }
             if (what == Trace.Scorch) Meadow?.Burn(x, z, r * 1.1, 1); else if (what == Trace.Crater) { Meadow?.Burn(x, z, r, .7); Bury(x, z, r); } else if (what == Trace.Frost) Meadow?.Freeze(x, z, r * 1.1, 1);
-            marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire });
+            marks.Add(new Mark { What = what, X = x, Z = z, R = r, Life = life, Turn = turn, DX = dx, DZ = dz, Tilt = tilt, Seed = made++, Fire = fire, Wood = Planked(x, z) });
         }
+        const int Plank = 0xa06a42;
+        /// <summary>A bridge of boards: what breaks here is wood, not turf.</summary>
+        static bool Planked(double x, double z) { var all = Battle.Map.Bridges; for (int i = 0; i < all.Length; i++) if (all[i].Contains(x, z)) return true; return false; }
+
         /// <summary>Lumps of earth or stone thrown up: they fall, bounce and lie a moment.</summary>
         internal void Clods(double x, double z, int n, double r, double size, int col)
         {
+            if (Planked(x, z)) col = Plank;
             for (int i = 0; i < n; i++) { double a = R(0, 6.283), v = r * R(.7, 1.9); Put(Form.Clod, x + Math.Cos(a) * r * .2, .15, z + Math.Sin(a) * r * .2, Math.Cos(a) * v, R(3, 6.4), Math.Sin(a) * v, R(.9, 1.6), size * R(.55, 1.2), size * .7, Look.Times(col, R(.8, 1.1)), Look.Times(col, .85), 13, .5, 0, R(0, 6.283)); }
         }
         /// <summary>Smoke or dust that rolls out and climbs.</summary>
@@ -116,10 +121,10 @@ namespace BattleSim.Core
                 double grow = Math.Min(1, m.Age * 9), left = Math.Min(1, (m.Life - m.Age) / 1.4), k = grow * (1 - (1 - left) * (1 - left)); if (k < .02) continue; double lie = Floor + .018 + .0011 * (m.Seed % 9); // two that overlap must not flicker
                 switch (m.What)
                 {
-                    case Trace.Crater: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Pit(m, m.R * (.6 + .4 * grow), lie, earth, k); Rim(s, m, m.R * grow, left, earth); } break;
+                    case Trace.Crater: { int earth = m.Wood ? 0x6a452c : Look.Mix(Dust, 0x6e4a2e, .62); Pit(m, m.R * (.6 + .4 * grow), lie, earth, k); Rim(s, m, m.R * grow, left, earth); } break;
                     case Trace.Scorch: Stain(m, m.R * 1.2, lie, 0x2e2620, Look.Mix(Dust, 0x4a3c2e, .7), .88 * k); if (m.Age < 1.1) Blot(s, m, m.R * .45 * (1 - m.Age / 1.1) * k, lie + .008, 0xffc04a, 0xe0481a, .5, 2); break;
                     case Trace.Frost: Stain(m, m.R * 1.1 * k, lie, 0xeefaff, 0xb4e2f8, .85 * k); Rime(s, m, m.R * grow, left, lie + .004); break;
-                    case Trace.Cracks: { int earth = Look.Mix(Dust, 0x6e4a2e, .62); Rifts(s, m, m.R * grow, left, lie, Look.Times(earth, .4), Look.Mix(Turf, 0xffffff, .38)); Slabs(s, m, m.R, grow * left, Look.Mix(Turf, earth, .3), earth); } break;
+                    case Trace.Cracks: { int earth = m.Wood ? 0x6a452c : Look.Mix(Dust, 0x6e4a2e, .62), top = m.Wood ? Plank : Turf; Rifts(s, m, m.R * grow, left, lie, Look.Times(earth, .4), Look.Mix(top, 0xffffff, .38)); Slabs(s, m, m.R, grow * left, m.Wood ? top : Look.Mix(top, earth, .3), earth); } break;
                     case Trace.Husk: Husk(s, m, left); break;
                 }
             }

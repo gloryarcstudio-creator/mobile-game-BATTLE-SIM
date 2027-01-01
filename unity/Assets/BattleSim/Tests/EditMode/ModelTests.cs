@@ -1716,6 +1716,25 @@ namespace BattleSim.Tests
         }
 
         /// <summary>Where every bone is and how it is turned, in the model's own metres.</summary>
+        /// <summary>Whoever is kept from his foe by his own people does something about it: leans out, pushes, shakes his weapon, hops; and stops as soon as he can strike.</summary>
+        [Test]
+        public void TheSecondRankIsNotIdle()
+        {
+            var b = new Battle(data, 5); var all = new List<KeyValuePair<Fighter, FighterMotion>>();
+            for (int r = 0; r < 4; r++) for (int i = 0; i < 4; i++) { string id = r < 3 ? "brawler" : "hammer"; var f = b.Add(new Placement(id, 0, (i - 1.5) * .8, 1.2 + r * .9)); all.Add(new KeyValuePair<Fighter, FighterMotion>(f, new FighterMotion(models[id], id, 3 + all.Count) { Race = "human" })); }
+            b.Add(new Placement("colossus", 1, 0, -1.6)); int held = 0, high = 0, struck = 0, aside = 0;
+            for (int n = 0; n < 720; n++)
+            {
+                b.Tick();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var f = all[i].Key; var mo = all[i].Value; mo.Step(f, Battle.Step); if (f.Dead) continue; int arm = mo.Model.Find("armR"), body = mo.Model.Find("body");
+                    if (f.Attacking > 0 && mo.HeldUp > .6) struck++; if (mo.HeldUp < .9) continue; held++; if (Math.Abs(mo.Bones[body].RZ) > .1) aside++; if (mo.Bones[arm].RX < -2) high++;
+                }
+            }
+            Assert.Greater(held, 600, "they are held up"); Assert.Greater(aside, held / 12, "they lean out to the side: " + aside + " of " + held); Assert.Greater(high, held / 12, "a weapon is shaken over their heads"); Assert.Less(struck, held / 20, "who strikes is not held up");
+        }
+
         static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
         {
             var at = new double[m.Bones.Length][];

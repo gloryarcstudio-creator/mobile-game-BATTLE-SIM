@@ -224,7 +224,7 @@ namespace BattleSim.Core
             double dx = f.X - (lx ?? f.X), dz = f.Z - (lz ?? f.Z); lx = f.X; lz = f.Z;
             double now = dt > 1e-6 ? Math.Sqrt(dx * dx + dz * dz) / dt : 0; if (now > 14) now = 0; // carried or sent somewhere: not his own steps
             if (f.KX * f.KX + f.KZ * f.KZ > 4) now *= .3; // sliding from a push
-            v = To(v, now, dt, 12); m = To(m, v > .35 ? 1 : 0, dt, 10);
+            v = To(v, now, dt, 12); m = To(m, v > .35 ? 1 - .75 * pent : 0, dt, 10);
             double size = Math.Max(.4, Model.Scale) * (float)Math.Max(.6, rig == "human" ? 1 : .8);
             phase += gait != null ? dt * v / stride * Math.PI * 2 : dt * v / size * (rig == "human" ? 3.3 * way.Pace * each : 2.6); // hoofs keep step with the ground
             if (f.Attacking > lastAtk + 1e-6)
@@ -306,9 +306,9 @@ namespace BattleSim.Core
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
-            Wary(f, dt); Depth(f); Weapons(f, dt, s, sw, u, z, br, fight); Carried(dt); Kneel(f, dt);
+            Wary(f, dt); Depth(f); Weapons(f, dt, s, sw, u, z, br, fight); Crowd(f, dt); Carried(dt); Kneel(f, dt);
             if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
-            Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
+            Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant(); Bounce();
             body.Y += (float)(held.Hop * (1 - Hit * .5));
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
