@@ -1979,6 +1979,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Goblins, orcs and demons have blotched skins on head and arms; the colossus wears shining bronze up to the neck.</summary>
+        [Test]
+        public void SkinsAreBlotchedAndBronzeCoversTheChest()
+        {
+            foreach (string id in new[] { "goblin", "sharper", "huckster", "brute", "axer", "imp", "kindler" })
+            {
+                var m = models[id].Fine; int head = models[id].Find("headB"); var n = new Dictionary<int, int>();
+                for (int v = 0; v < m.Count; v++) if (m.Bone0[v] == head && m.Palette[m.Colour[v]][3] == 4) { int c = m.Colour[v]; n.TryGetValue(c, out int k); n[c] = k + 1; }
+                Assert.That(n.Values.Count(k => k >= 12), Is.GreaterThanOrEqualTo(2), id);
+            }
+            {
+                var m = models["colossus"].Fine; int body = models["colossus"].Find("body"); double lo = 9, hi = -9;
+                for (int v = 0; v < m.Count; v++) if (m.Bone0[v] == body && m.Palette[m.Colour[v]][4] % 16 == 1 && m.Palette[m.Colour[v]][0] > m.Palette[m.Colour[v]][2] * 2) { lo = Math.Min(lo, m.Pos[v * 3 + 1]); hi = Math.Max(hi, m.Pos[v * 3 + 1]); }
+                Assert.That(hi - lo, Is.GreaterThan(.8));
+            }
+        }
+
         /// <summary>Beasts waiting for the battle do not stand like posts: each does several things of its own kind, smoothly, and stands on the ground all the while.</summary>
         [Test]
         public void BeastsHaveTheirHabits()
