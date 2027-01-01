@@ -18,13 +18,13 @@ namespace BattleSim.Core
         public Conjured(PropData pieces) { kit = pieces.All; }
         /// <summary>Takes what is soft: spores that hang in the air.</summary>
         public Effects Fx;
-        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); b = null; End = null; }
+        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); b = null; End = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
             Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
-            Flying(); Ground(); Sky(); Holding(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
+            Flying(); Ground(); Sky(); Holding(); Nets(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
         /* ---- helpers ---- */
@@ -284,13 +284,6 @@ namespace BattleSim.Core
             if (u.LagT > 0) { double r = u.R + .45; if (low) Fx.Glow(x, z, r + .1, .07, 0xf0b040, .9); for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; if (low) { double c = Math.Cos(d), e = Math.Sin(d), r0 = r - (j % 3 == 0 ? .2 : .08); Fx.Ray(x + c * r0, z + e * r0, x + c * (r + .06), z + e * (r + .06), .045, 0xf0b040, .9); } else Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); } double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow
             if (u.BribeT > 0) Coins(u);
             if (u.Rooted) Put("xroots", x, u.Y, z, own, 0, 0, u.R + .55);
-            if (u.Net > 0) Net(u, Clamp(u.Net / .5));
-        }
-        /// <summary>The ropes of a net over a tangled fighter.</summary>
-        void Net(Fighter u, double k)
-        {
-            double h = Fighter.HeadH(u) + .1, r = Math.Max(u.R + .3, .7), shake = .04 * Math.Sin(now * 27); for (int j = 0; j < 7; j++) { double a = j * Tau / 7 + shake; Sketch.Cord(Light, q => (u.X + Math.Cos(a + q * 1.1) * r * Math.Sin(q * 1.75), u.Y + h * Math.Cos(q * 1.52), u.Z + Math.Sin(a + q * 1.1) * r * Math.Sin(q * 1.75)), 6, q => .022 * k, 0xf1e4bc, 0, 3); Sketch.Cord(Light, q => (u.X + Math.Cos(a - q * 1.1) * r * Math.Sin(q * 1.75), u.Y + h * Math.Cos(q * 1.52), u.Z + Math.Sin(a - q * 1.1) * r * Math.Sin(q * 1.75)), 6, q => .022 * k, 0xd8c79a, 0, 3); }
-            Sketch.Hoop(Light, u.X, u.Y + .06, u.Z, r * 1.02, .035 * k, 0xc7b283, 16);
         }
         /// <summary>A die turned to the eye with the face that was rolled.</summary>
         void Die(double x, double y, double z, double yaw, int face)

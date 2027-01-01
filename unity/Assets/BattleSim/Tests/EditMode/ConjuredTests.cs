@@ -25,6 +25,24 @@ namespace BattleSim.Tests
             return b;
         }
 
+        /// <summary>The catcher's net comes down from above, lies close upon whoever is under it, man, beast or beetle, slips to the ground when he is free and is gone a little later.</summary>
+        [Test]
+        public void TheNetLiesOnWhoIsCaught()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            foreach (var id in new[] { "knight", "troll", "stag", "beetle", "wasp", "dragon" })
+            {
+                var b = new Battle(data, 5); var f = b.Add(new Placement(id, 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var draw = new Conjured(kit); var move = new FighterMotion(ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))), id, 3); draw.Motion = _ => move; double[] hull = null; double t = 0;
+                (int count, double top) Frame(double net) { f.Net = net; move.Step(f, 1 / 60.0); draw.Draw(b, t += 1 / 60.0, 12, 9, 20); double top = 0; for (int i = 1; i < draw.Solid.Pos.Count; i += 3) top = Math.Max(top, draw.Solid.Pos[i]); Sound(draw.Solid, id); return (draw.Solid.Count, top); }
+                int bare = Frame(0).count; double first = Frame(2).top, last = 0; for (int i = 0; i < 60; i++) { var q = Frame(2); last = q.top; Assert.That(q.count, Is.GreaterThan(bare + 500)); Assert.That(draw.Solid.Triangles, Is.LessThan(4000), id); }
+                int n = move.Hull(f.Face, ref hull); double head = 0; for (int i = 0; i < n; i++) head = Math.Max(head, hull[i * 3 + 1] + Math.Max(0, f.Y)); Assert.That(n, Is.GreaterThan(40), id);
+                Assert.That(first, Is.GreaterThan(head + .3), id); Assert.That(last, Is.InRange(head - .25, head + .25), id + ": the top of the net upon his head");
+                int over = 0, near = 0; double wide = Math.Max(.35, f.R * .55); for (int i = 0; i < n; i++) { double x = f.X + hull[i * 3], y = Math.Max(0, f.Y) + hull[i * 3 + 1], z = f.Z + hull[i * 3 + 2]; if (y < head * .55) continue; near++; for (int v = 0; v < draw.Solid.Count; v++) { double dx = draw.Solid.Pos[v * 3] - x, dz = draw.Solid.Pos[v * 3 + 2] - z; if (dx * dx + dz * dz < wide * wide && draw.Solid.Pos[v * 3 + 1] > y - .1) { over++; break; } } }
+                Assert.That(over, Is.GreaterThan(near * .8), $"{id}: {over} of {near} points under the net");
+                for (int i = 0; i < 30; i++) last = Frame(0).top; Assert.That(last, Is.LessThan(Math.Max(.35, head * .35)), id + ": it has slipped off"); for (int i = 0; i < 40; i++) last = Frame(0).count; Assert.That(last, Is.EqualTo(bare), id);
+            }
+        }
+
         [Test]
         public void WhateverIsThrownOrConjuredIsDrawnAndTheBattleIsLeftAlone()
         {

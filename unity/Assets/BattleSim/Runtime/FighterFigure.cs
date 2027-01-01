@@ -15,6 +15,7 @@ namespace BattleSim
 
         FighterModels.Kit kit;
         FighterMotion motion;
+        public FighterMotion Motion => motion;
         Transform rig;
         Transform[] bones;
         Vector3[] sizes;
