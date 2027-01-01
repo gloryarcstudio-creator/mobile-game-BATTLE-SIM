@@ -1755,7 +1755,7 @@ namespace BattleSim.Core
         internal bool boaShield;
 
         /// <summary>A triton's wave rolling out (for drawing).</summary>
-        public sealed class WaveFx { public double X, Z, DX, DZ, T, L, W; }
+        public sealed class WaveFx { public double X, Z, DX, DZ, T, L, W; public int Drawn; }
         public readonly List<WaveFx> Waves = new List<WaveFx>();
 
         /// <summary>A stormcaller's bolt, from him through each foe it struck (for drawing, about .3 s).</summary>

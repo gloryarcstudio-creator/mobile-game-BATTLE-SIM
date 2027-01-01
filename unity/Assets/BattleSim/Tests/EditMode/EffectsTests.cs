@@ -67,6 +67,22 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A wave that rolls over the land: clear at its ends and where it drags over the ground, white along the lip, the lip hanging over its hollow face; gone unless it is said anew.</summary>
+        [Test]
+        public void AWaveCurlsOver()
+        {
+            foreach (double age in new[] { .05, .2, .33 })
+            {
+                var fx = new Effects(); fx.Surf(2, 3, 0, 1, 1.8, 1.2, 2.5, 1, age); Assert.That(fx.Blowing); fx.Draw(0, 8, 14); var m = fx.Mist; double high = 0, lip = -9, root = 9, wide = 0; int clear = 0, white = 0;
+                for (int i = 0; i < m.Count; i++)
+                {
+                    double x = m.Pos[i * 3] - 2, y = m.Pos[i * 3 + 1], z = m.Pos[i * 3 + 2] - 3, thick = m.Colour[i * 4 + 3]; high = Math.Max(high, y); wide = Math.Max(wide, Math.Abs(x)); if (Math.Abs(x) > 1.79) Assert.That(thick, Is.LessThan(.01), "its ends are not cut off"); if (thick < .01) clear++; if (m.Colour[i * 4] > .9) white++; Assert.That(y, Is.GreaterThan(0));
+                    if (Math.Abs(x) < .3) { if (y > .85) lip = Math.Max(lip, z); else if (y > .2 && y < .4 && z > -.3) root = Math.Min(root, z); }
+                }
+                Assert.That(high, Is.InRange(.9, 1.5)); Assert.That(wide, Is.InRange(1.7, 1.9)); Assert.That(lip, Is.GreaterThan(root + .1), "the lip hangs over"); Assert.That(clear, Is.GreaterThan(30)); Assert.That(white, Is.GreaterThan(30)); Assert.That(m.Triangles, Is.LessThan(700)); fx.Draw(0, 8, 14); Assert.That(fx.Mist.Triangles, Is.Zero, "it must be said anew");
+            }
+        }
+
         [Test]
         public void WavesRunOutAndBreakUp()
         {

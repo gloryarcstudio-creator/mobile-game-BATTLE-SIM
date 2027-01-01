@@ -198,10 +198,8 @@ namespace BattleSim.Core
             }
             foreach (var w in b.Waves) // a crest that rolls down its strip, foam on its lip
             {
-                double k = Clamp(w.T / .45), a = .7 + k * (w.L - .7), fade = Clamp((.6 - w.T) * 5), h = 1.15 * fade * Math.Min(1, .5 + k * 2), nx = w.DZ, nz = -w.DX; const int n = 9; (double back, double up, int rgb)[] line = { (-1.5, .03, 0x2f9fdc), (-.7, .5, 0x3fb2ea), (-.1, 1, 0x8fdcf6), (.22, .93, 0xffffff), (.2, .6, 0x5fc4ee), (.05, .05, 0x2b8cc8) }; int at = Light.Count;
-                for (int i = 0; i <= n; i++) { double o = (i / (double)n - .5) * 2, side = o * (w.W + .15), arch = 1 - .55 * o * o, bow = -.5 * o * o; foreach (var (back, up, rgb) in line) Light.Vertex(w.X + w.DX * (a + back + bow) + nx * side, up * h * arch * (1 + .08 * Math.Sin(now * 20 + i * 2)), w.Z + w.DZ * (a + back + bow) + nz * side, w.DX * .5, .8, w.DZ * .5, rgb, 1, 0); }
-                int m = line.Length; for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int q = at + i * m + j; Light.Tri(q, q + m, q + 1); Light.Tri(q + 1, q + m, q + m + 1); }
-                for (int j = 0; j < 9; j++) { double o = (j / 8.0 - .5) * 2, s = o * w.W, y = h * (1 - .55 * o * o); Blob(w.X + w.DX * (a + .15 - .5 * o * o) + nx * s, y + .08 * Math.Sin(now * 25 + j * 2), w.Z + w.DZ * (a + .15 - .5 * o * o) + nz * s, (.13 + .08 * H(j)) * fade, 0xffffff); }
+                double k = Clamp(w.T / .5), a = .7 + (1.25 * k - .25 * k * k) * (w.L - .7), rise = Math.Min(1, .35 + w.T * 5), fall = Clamp((.6 - w.T) / .22), h = 1.2 * rise * (.35 + .65 * fall);
+                if (Fx != null) { double x = w.X + w.DX * a, z = w.Z + w.DZ * a; Fx.Surf(x, z, w.DX, w.DZ, w.W + .45, h, a, fall, w.T + w.X); while (w.Drawn < (int)(w.T * 24)) { w.Drawn++; if (fall > .2) Fx.Surge(x, z, w.DX, w.DZ, w.W, h); } }
             }
         }
 
