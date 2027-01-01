@@ -145,7 +145,7 @@ namespace BattleSim.Core
                 Sketch.Cord(Solid, Jaw, 10, t => .032, iron, 1, 4);
                 for (int i = 0; i < 6; i++) { double t = .16 + i * .136; var p = Jaw(t); double dx = (u.X - p.x), dz = (u.Z - p.z); Effects.Dart(Solid, p.x + dx * .1, p.y + .05, p.z + dz * .1, dx * .5, .8, dz * .5, .075, .024, 0xc4c9d1, 1); }
             }
-            for (int i = 0; i < 6; i++) { var p = To(r + .14 + i * .1, .03, .04 * Math.Sin(i * 1.9)); Solid.Box(p.x, p.y, p.z, .1, i % 2 == 0 ? .02 : .05, i % 2 == 0 ? .05 : .02, 0x7a8089, own, kind: 1); } // the chain and its peg
+            for (int i = 0; i < 6; i++) { var p = To(r + .14 + i * .1, .03, .04 * Math.Sin(i * 1.9)); Put("xlink", p.x, p.y, p.z, own + Math.PI / 2, 0, i % 2 == 0 ? 0 : Math.PI / 2, .8); } // the chain and its peg
             var e = To(r + .78, .06, 0); Solid.Box(e.x, e.y, e.z, .06, .2, .06, 0x6b4a2c, own, .2);
         }
 

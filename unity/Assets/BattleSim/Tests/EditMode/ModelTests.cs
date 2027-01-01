@@ -1349,6 +1349,30 @@ namespace BattleSim.Tests
             Assert.That(back, Is.InRange(.2, .75)); Assert.That(ahead, Is.InRange(-1.55, -.2));
         }
 
+        /// <summary>The plague doctor's censer and the winchman's hook hang from the hand on a chain: straight down while he waits, thrown about in battle, never through his body, and on the ground when he lies; the hook is out while it pulls a friend.</summary>
+        [Test]
+        public void CenserAndHookSwingOnTheirChains()
+        {
+            foreach (var id in new[] { "plague", "winch" })
+            {
+                var m = models[id]; int a = m.Find("link0"), c = m.Find("link1"); Assert.That(a >= 0 && c >= 0, id); double whole = id == "winch" ? .49 : .44; var calm = new FighterMotion(m, id, 3);
+                for (int i = 0; i < 240; i++) { calm.Step(null, 1 / 60.0); if (i < 90) Assert.That(calm.BobY, Is.LessThan(-.9 * whole), id + " at ease"); }
+                double M(double[] x, int row) => x[row * 4 + 1]; var w = Places(m, calm); Assert.That(M(w[a], 1), Is.EqualTo(1).Within(.15), id + ": the bone stands upright");
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 6)); b.Add(new Placement("treant", 1, 0, -6)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var move = new FighterMotion(m, id, 3); double wide = 0, high = -9; int lain = 0;
+                for (int i = 0; i < 3600 && lain < 90; i++)
+                {
+                    b.Tick(); move.Step(f, Battle.Step); double l = Math.Sqrt(move.BobX * move.BobX + move.BobY * move.BobY + move.BobZ * move.BobZ); Assert.That(l, Is.LessThan(whole + .01), id + ": the chain does not stretch");
+                    if (f.Dead) { if (++lain > 80) Assert.That(move.BobHigh, Is.InRange(-.05, .3), id + " on the ground"); continue; }
+                    wide = Math.Max(wide, Math.Sqrt(move.BobX * move.BobX + move.BobZ * move.BobZ)); high = Math.Max(high, move.BobY);
+                }
+                Assert.That(f.Dead, id); Assert.That(wide, Is.GreaterThan(.5 * whole), id + " swings"); Assert.That(high, Is.GreaterThan(-.6 * whole), id + " swings up");
+            }
+            var g = new Battle(data, 5); for (int i = 0; i < 2; i++) g.Add(new Placement("winch", 0, i * 2 - 1, 10)); for (int i = 0; i < 3; i++) g.Add(new Placement("knight", 0, i * 1.5 - 1.5, 1)); for (int i = 0; i < 6; i++) g.Add(new Placement("brute", 1, i * 1.5 - 3.7, -1));
+            g.Tick(); var men = g.Fighters.Where(u => u.Def.Id == "winch").ToList(); var moves = men.Select(u => new FighterMotion(models["winch"], "winch", 3)).ToList(); int hook = models["winch"].Find("link0"), pulls = 0;
+            for (int i = 0; i < 900 && !g.Over; i++) { g.Tick(); for (int j = 0; j < 2; j++) { moves[j].Step(men[j], Battle.Step); if (men[j].Attacking > .6 && !men[j].Dead) { pulls++; Assert.That(moves[j].Bones[hook].Off, "the hook is with his friend"); } } }
+            Assert.That(pulls, Is.GreaterThan(5));
+        }
+
         /// <summary>A flag is cloth: a wave runs along it, the tails go farther than the pole's end, the wind turns it, and ice holds it still.</summary>
         [Test]
         public void FlagsWaveAndFollowTheWind()

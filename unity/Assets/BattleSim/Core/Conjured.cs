@@ -244,7 +244,9 @@ namespace BattleSim.Core
                 }
                 if (u.Arc != null && u.Arc.Resc && u.Arc.By != null && !u.Arc.By.Dead) // the winchman's chain
                 {
-                    var w = u.Arc.By; double dx = u.X - w.X, dy = u.Y - w.Y - .2, dz = u.Z - w.Z, l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-6; int n = Math.Min(60, (int)(l / .2)); double yaw = Math.Atan2(dx, dz), tilt = -Math.Asin(Math.Max(-1, Math.Min(1, dy / l))); for (int j = 0; j < n; j++) { double t = (j + .5) / n; Solid.Box(w.X + dx * t, w.Y + 1.1 + dy * t, w.Z + dz * t, j % 2 == 0 ? .13 : .045, j % 2 == 0 ? .045 : .13, .17, j % 2 == 0 ? 0x9aa0aa : 0x7c828c, yaw, tilt); }
+                    var w = u.Arc.By; double hx = w.X + .34 * Math.Cos(w.Face), hz = w.Z - .34 * Math.Sin(w.Face), dx = u.X - hx, dy = u.Y - w.Y - .2, dz = u.Z - hz, l = Math.Sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, l2 = Math.Max(.01, l - .22); int n = (int)Math.Min(36, Math.Ceiling(l2 / .155)); double one = l2 / n / .155;
+                    for (int j = 0; j < n; j++) { double t = (j + .5) / n * l2 / l, slack = -.1 * Math.Sin(t * Math.PI); Fly("xlink", hx + dx * t, w.Y + 1.1 + dy * t + slack, hz + dz * t, dx, dy, dz, j % 2 == 0 ? .4 : .4 + Math.PI / 2, one); }
+                    Fly("xcrook", u.X - dx / l * .08, w.Y + 1.1 + dy - dy / l * .08, u.Z - dz / l * .08, dx, dy, dz, 0, 1); // the hook has caught his belt
                 }
             }
         }
