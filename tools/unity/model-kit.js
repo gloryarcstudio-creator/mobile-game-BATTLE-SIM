@@ -227,7 +227,7 @@ window.ModelKit = (() => {
       const c = V().setFromMatrixPosition(p.R), sg = Math.sign(c.x), k = human ? HEAD : 1, side = sg < 0 ? 'L' : 'R', white = p.c0 !== 0 && (p.c0 & 255) > 200 && p.sx > .05;
       if(!white){ let i = by('goog' + side); if(i < 0) i = add('goog' + side, null, eyesB, V(c.x*k, 0, 0)); o.skin = () => [i, i, 1]; if(human && !LOD) emit(moved(turned([[0, 1], [p.sz*.6, .02]], type === 'zefir' ? 4 : 5, p.sx*.3, p.sy*.28), 0, 0, 0, Math.PI/2), I4().makeTranslation(c.x + p.sx*.3, c.y + p.sy*.4, c.z + p.sz*.85), p.bone, 0xffffff, 0xffffff, {head:o.head, skin:o.skin, team:0}); return; }
       const y = c.y + p.sy*1.28, z = c.z + p.sz*.3, b = add('brow' + side, null, human ? headB : p.bone, V(c.x*k, human ? (y - headW.neck)*k : y, human ? (z - headW.p.z)*k : z)), col = race === 'jelly' ? [TEAM_COL[0].dark, TEAM_COL[1].dark] : type === 'ginger' ? [0xfffaf0, 0xfffaf0] : [0x5a3020, 0x5a3020];
-      emit(moved(ball(p.sx*.95, p.sy*.17, Math.max(.012, p.sz*.45), LOD || race === 'candy' || type === 'jking' ? 0 : 1, ([a, b, d]) => [a, b - p.sy*.17*(1.9*(a/p.sx)**2 - .5), d]), 0, 0, 0, 0, 0, -sg*.12), I4().makeTranslation(c.x, y, z), p.bone, ...col, Object.assign({head:o.head, skin:() => [b, b, 1]}, race === 'jelly' ? {} : {team:0}));
+      emit(moved(ball(p.sx*.95, p.sy*.17, Math.max(.012, p.sz*.45), LOD || race === 'candy' || type === 'jking' ? 0 : 1, ([a, b, d]) => [a, b - p.sy*.17*(1.9*(a/p.sx)**2 - .5), d]), 0, 0, 0, 0, 0, -sg*.12), I4().makeTranslation(c.x, y, z), p.bone, ...col, Object.assign({head:o.head, skin:() => [b, b, 1]}, race === 'jelly' ? {} : {team:0})); if(type === 'ginger') p.c0 = p.c1 = 0xfff2e0; /* white icing round the chocolate, brows of the army's */
     };
     /* lamps for eyes: a ring of brass that stays, a dark hollow, glass that dims towards its rim and goes out to a slit, a lens that slides in it, a plate for a brow */
     const lamp = (p, o) => {
@@ -1179,6 +1179,8 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
       hull(x, hB, [[.5, -.02, .27, .2], [.72, -.04, .25, .155], [.92, -.06, .22, .125], [1.06, -.06, .2, .12], [1.14, -.075, .15, .08]], 14, [[C, C]]); const under = moved(pillow(.4, .12, .62, 2.6), 0, -.245, .82); x.emit(under, I4(), hB, low, low, Object.assign({skin:() => [jaw, jaw, 1]}, no));
       if(!LOD) for(const sg of [-1, 1]){ x.emit(moved(ball(.05, .035, .05, 1), sg*.1, .045, 1.03), I4(), hB, dark, dark, no); x.emit(moved(ball(.1, .05, .15, 1), sg*.235, .19, .6, .15, 0, -sg*.35), I4(), hB, dark, dark, no); for(let i = 0; i < 6; i++) for(const lowT of [0, 1]){ if(lowT && i === 5) continue; const z = .62 + i*.09 + lowT*.045, w = .245 - .05*Math.max(0, (z - .62)/.5), h = i === 4 && !lowT ? .1 : .065; x.emit(moved(cone5(.02, h), sg*(w - lowT*.02), lowT ? -.17 : -.17, z, lowT ? 0 : Math.PI), I4(), hB, 0xf4ecd8, 0xf4ecd8, Object.assign(lowT ? {skin:() => [jaw, jaw, 1]} : {}, no)); } }
     } else if(dog){ // a long skull with a brow, a pale muzzle over a jaw of its own, pricked ears, a collar with a tag
+      if(!LOD){ let k = 0; const H = i => { const v = Math.sin(i*41.7 + 3.3)*43758.5453; return v - Math.floor(v); }, tones = [C, mix(C, 0xffffff, .08), mul(C, .84), mul(C, 1.12)]; /* his coat: a thick ruff, tufts on the withers and the haunches */
+        for(const [z, n, l, w, o, a0, a1] of [[.335, 10, .1, .085, 0, 0, 6.283], [.29, 8, .12, .08, .5, 1.25, 5.03], [.235, 7, .13, .08, .5, 1.75, 4.53], [.16, 5, .12, .075, .5, 2.1, 4.18], [-.17, 8, .11, .075, .5, 0, 6.283], [-.24, 7, .12, .075, 0, 0, 6.283], [-.31, 6, .1, .06, .5, 0, 6.283]]) for(let i = 0; i < n; i++){ const a = a0 + (a1 - a0)*(i + o)/n, u = uAt(z + (H(k++) - .5)*.03), q = at2(u, a, -.006), O = at2(u, a, .05).sub(q).normalize(); lockOf(x, b, q, V(O.x*.08, -.24 - .1*Math.abs(Math.sin(a)), -1), O, l*(.85 + .35*H(k + 5)), w, Math.cos(a) < -.62 && z > 0 ? mix(BELLY, C, .12 + .2*H(k + 3)) : tones[Math.floor(H(k + 9)*4)], {}); } }
       const MUZ = 0xe3cfb0, DK = 0x6e5139, NOSE = 0x231e1e; for(const p of x.parts) if(p.bone === hB && !p.eye && !p.iris) p.skip = p.c0 !== 0x111111; look(0x111111, .98, .008, -.062, [.008, .012, .019]);
       hull(x, hB, [[-.085, -.01, .05, .055], [-.05, .015, .095, .095], [.01, .045, .122, .112], [.08, .055, .124, .112], [.14, .045, .11, .098], [.185, .028, .086, .076], [.23, .012, .066, .056]], 20, [[C, C]]);
       hull(x, hB, [[.15, .0, .06, .05], [.2, .004, .068, .056], [.27, .0, .06, .047], [.34, .0, .053, .042], [.375, .002, .042, .034], [.392, .004, .022, .018]], 14, [[MUZ, MUZ]]);
@@ -1986,7 +1988,7 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
   };
   /* gingerbread is cut out of dough: head and trunk are flat, pale in the middle and baked dark round the rim */
   function bake(x, out){
-    const m = out.mesh, face = x.bones.map(b => /^(headB|eyes|mouth)$/.test(b.name)), thin = x.bones.map(b => b.name === 'body' ? .74 : /^leg|^knee/.test(b.name) ? .9 : 1), H = .2, S = .21, flat = z => H*Math.tanh(z/S) + .06*z, n = m.t.length, dough = [];
+    const m = out.mesh, face = x.bones.map(b => /^(headB|eyes|mouth|(goog|brow)[LR])$/.test(b.name)), thin = x.bones.map(b => b.name === 'body' ? .74 : /^leg|^knee/.test(b.name) ? .9 : 1), H = .2, S = .21, flat = z => H*Math.tanh(z/S) + .06*z, n = m.t.length, dough = [];
     for(let i = 0; i < n; i++) if(face[m.b0[i]] && m.t[i] === 4) dough.push([m.p[i*3], m.p[i*3 + 1], m.p[i*3 + 2]]);
     const on = (X, Y, Z) => { let sum = 0, w = 0; for(const d of dough) if(d[2]*Z > 0){ const q = 1/((d[0] - X)**2 + (d[1] - Y)**2 + 1e-4)**2; sum += q*d[2]; w += q; } return sum/w; }; // where the dough lies under the icing
     for(let i = 0; i < n; i++){
@@ -1994,7 +1996,7 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
       m.p[i*3 + 2] = Z; const a = m.n[i*3], b = m.n[i*3 + 1], c = m.n[i*3 + 2]/f, l = Math.hypot(a, b, c) || 1; m.n[i*3] = a/l; m.n[i*3 + 1] = b/l; m.n[i*3 + 2] = c/l;
       if(m.t[i] !== 4 || m.k[i]) continue; const rim = 1 - Math.abs(c/l), k = Math.round(Math.min(1, Math.max(0, (rim - .2)/.6))*6)/6; m.c[i] = mix(mix(m.c[i], 0xd9924c, .4*(1 - k)), 0x6e3a18, .62*k);
     }
-    for(const b of out.bones) if((b.name === 'eyes' || b.name === 'mouth') && b.pos) b.pos[2] = flat(b.pos[2]);
+    for(const b of out.bones) if(/^(eyes|mouth|brow[LR])$/.test(b.name) && b.pos) b.pos[2] = flat(b.pos[2]);
   }
   function livery(x, out){
     const L = LIVERY[x.type]; if(!L) return; const m = out.mesh, near = (c, b, e) => [16, 8, 0].every(s => Math.abs((c >> s & 255) - (b >> s & 255)) < e);

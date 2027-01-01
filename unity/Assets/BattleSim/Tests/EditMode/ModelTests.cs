@@ -1966,5 +1966,17 @@ namespace BattleSim.Tests
                 Assert.That(n, Is.GreaterThan(24), id); Assert.That(y, Is.InRange(1.3, 1.6), id);
             }
         }
+
+        /// <summary>Pupils and brows lie on the face: none of them hangs in the air before it.</summary>
+        [Test]
+        public void PupilsAndBrowsLieOnTheFace()
+        {
+            foreach (var q in models) foreach (string name in new[] { "googL", "googR", "gazeL", "gazeR", "browL", "browR" })
+            {
+                var m = q.Value.Fine; int b = q.Value.Find(name); if (b < 0) continue; double least = 9; var mine = Enumerable.Range(0, m.Count).Where(v => m.Bone0[v] == b).ToList(); if (mine.Count == 0) continue;
+                for (int v = 0; v < m.Count && least > .045; v++) { string on = q.Value.Bones[m.Bone0[v]].Name; if (on.StartsWith("goog") || on.StartsWith("gaze") || on.StartsWith("brow")) continue; foreach (int u in mine) { double x = m.Pos[v * 3] - m.Pos[u * 3], y = m.Pos[v * 3 + 1] - m.Pos[u * 3 + 1], z = m.Pos[v * 3 + 2] - m.Pos[u * 3 + 2]; least = Math.Min(least, Math.Sqrt(x * x + y * y + z * z)); } }
+                Assert.That(least, Is.LessThan(.046), q.Key + " " + name);
+            }
+        }
     }
 }
