@@ -3803,8 +3803,9 @@ namespace BattleSim.Core
             if (d.Has("stealth") && !Dead)
             {
                 // a chameleon fades at the start of the fight and after each kill
-                if (!cloaked) { cloaked = true; Hidden = true; hideT = 0; b.Cue("fade"); }
-                if (hideT > 0 && (hideT -= dt) <= 0 && !Hidden) { b.Cue("fade"); Hidden = true; hideT = 0; }
+                if (b.Peace) { if (Hidden) { Hidden = false; b.Cue("fade"); } } // a victor shows himself
+                else if (!cloaked) { cloaked = true; Hidden = true; hideT = 0; b.Cue("fade"); }
+                if (!b.Peace && hideT > 0 && (hideT -= dt) <= 0 && !Hidden) { b.Cue("fade"); Hidden = true; hideT = 0; }
             }
             if (d.Stats.ContainsKey("stoneskin") && !Dead && !skinUsed && !(StoneT > 0) && Hp < MaxHp * d.Stat("stoneAt") && Y > -.2)
             {

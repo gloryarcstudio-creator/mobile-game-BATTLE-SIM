@@ -17,7 +17,14 @@ namespace BattleSim.Core
         /// <summary>The way a shaft held at grip may point, in the body's space: the way it does, or as far beside it as his head needs.</summary>
         Vec Clear(Vec grip, Vec d)
         {
-            if (brow < 0) Skull(); double s = Vec.Dot(Place(head) + Axes.Of(head).Y * .31 - grip, d); return Past(grip, d, ahead, brow + .04 + .6 * broadHead * Clamp((s - ahead * .5) / (ahead * .35)));
+            if (brow < 0) Skull(); double s = Vec.Dot(Place(head) + Axes.Of(head).Y * .31 - grip, d); return Floor(grip, Past(grip, d, ahead, brow + .04 + .6 * broadHead * Clamp((s - ahead * .5) / (ahead * .35))));
+        }
+
+        /// <summary>Nor does its point go into the ground: a blow stops on it.</summary>
+        Vec Floor(Vec grip, Vec d)
+        {
+            var b = Axes.Of(body); var o = b.Out(d); double floor = (.02 + Math.Min(.4, broadHead * .9) - Place(body).Y - b.Out(grip).Y) / ahead; if (floor > -.05 || o.Y >= floor) return d;
+            double flat = Math.Sqrt(o.X * o.X + o.Z * o.Z), k = Math.Sqrt(Math.Max(0, 1 - floor * floor)) / Math.Max(flat, .02); return b.In(new Vec(o.X * k, floor, o.Z * k + (flat < .02 ? .3 : 0)).Unit);
         }
 
         /// <summary>The same for a shaft of any length that must stay so far from the middle of his head.</summary>
@@ -45,7 +52,8 @@ namespace BattleSim.Core
         void Clear()
         {
             if (wriR == none) return; if (!sought) Shaft(); if (ahead < .45) return;
-            var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR)); var all = fore.Out(Axes.Of(wriR)); var grip = Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR)); var d = all.Out(along).Unit; var to = Clear(grip, d); if (Vec.Dot(d, to) > .99999) return; Set(wriR, fore.In(Veer(all, d, to)), 1);
+            var upper = Axes.Of(armR); var fore = upper.Out(Axes.Of(elbR)); var all = fore.Out(Axes.Of(wriR)); var grip = Place(armR) + upper.Y * -.27 + fore.Out(Place(wriR)); var d = all.Out(along).Unit; var to = Clear(grip, d);
+            if (Vec.Dot(d, to) > .99999) return; Set(wriR, fore.In(Veer(all, d, to)), 1);
         }
     }
 }

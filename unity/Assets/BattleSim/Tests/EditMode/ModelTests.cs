@@ -1801,6 +1801,30 @@ namespace BattleSim.Tests
             Assert.AreEqual(120, over, "he wins"); Assert.Greater(nearest, .24, "clear of his head"); Assert.Less(low, .7, "the last blow comes down"); Assert.Greater(last, 1.5, "then it goes back on his shoulder");
         }
 
+        /// <summary>A blow that misses stops on the ground: no blade, club or staff goes down into it, and a staff that is leaned on stands on it.</summary>
+        [Test]
+        public void WeaponsStopOnTheGround()
+        {
+            var bad = new List<string>(); foreach (string id in new[] { "knight", "ginger", "gatekeeper", "titan", "alpha", "troll", "tort", "headsman", "tidepriest", "flamepriest" })
+            {
+                var m = models[id]; int w = m.Find("wristR"); var fine = m.Fine; var held = Enumerable.Range(0, fine.Count).Where(i => fine.Bone0[i] == w).ToArray(); var rest = Inverse(Places(m, new FighterMotion(m, id, 3), true)[w]); var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement("brawler", 1, 0, 3)); var mo = new FighterMotion(m, id, 3) { Race = me.Def.Race }; double low = 9;
+                for (int n = 0; n < 720; n++)
+                {
+                    me.Hp = me.MaxHp = he.Hp = he.MaxHp = 9999; b.Tick(); mo.Step(me, Battle.Step); if (n % 4 != 0) continue; var at = Mul(Places(m, mo)[w], rest);
+                    foreach (int i in held) low = Math.Min(low, at[4] * fine.Pos[i * 3] + at[5] * fine.Pos[i * 3 + 1] + at[6] * fine.Pos[i * 3 + 2] + at[7]);
+                }
+                if (low / m.Scale < -.09) bad.Add(id + " " + (low / m.Scale).ToString("0.00"));
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
+        /// <summary>A chameleon that has won shows himself and is seen from then on.</summary>
+        [Test]
+        public void AChameleonShowsHimselfWhenItIsDecided()
+        {
+            var b = new Battle(data, 5); var me = b.Add(new Placement("chameleon", 0, 0, -6)); b.Add(new Placement("brawler", 1, 0, 6)); for (int i = 0; i < 30; i++) b.Tick(); Assert.That(me.Hidden, "he comes unseen"); b.Decide(); b.Peace = true; for (int i = 0; i < 90; i++) { b.Tick(); Assert.That(me.Hidden, Is.False, "the victor is seen"); }
+        }
+
         static double[][] Places(ModelData m, FighterMotion mo, bool rest = false)
         {
             var at = new double[m.Bones.Length][];
