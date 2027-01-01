@@ -304,14 +304,14 @@ namespace BattleSim.Core
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
-            Wary(f, dt); Weapons(f, dt, s, sw, u, z, br, fight); Kneel(f, dt);
+            Wary(f, dt); Depth(f); Weapons(f, dt, s, sw, u, z, br, fight); Kneel(f, dt);
             if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant();
             body.Y += (float)(held.Hop * (1 - Hit * .5));
             // the head stays level, looking at the foe or about
             head.RX += (float)(-body.RX * .75 + br * .015); head.RY += (float)(-body.RY * .8 + look * (1 - .8 * guard)); head.RZ -= (float)(body.RZ * .7);
             body.RY += (float)spun; // a whirl takes the head along
-            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt);
+            if (Pikes(k)) Pike(f, dt); else if (Hafts(k)) Haft(f, dt); else Pointed();
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; Bowstring(f, dt); }
         }
@@ -357,8 +357,8 @@ namespace BattleSim.Core
                     Strike(dt, sw, -.42, .9); break;
                 }
                 case "warden": { double b = f != null && atk > 0 && atkLen < .28 ? z : 0; Arm(armL, elbL, -1.35 - .25 * b, 0); body.Z -= (float)(.06 * b); if (b <= 0) Strike(dt, sw, -.4, .9); break; }
-                case "spear": case "spire": PikeStance(z); break;
-                case "angler": case "bamboo":
+                case "spear": case "spire": case "bamboo": PikeStance(z); break;
+                case "angler":
                     { if (f?.Target != null) { double tx = f.Target.X - f.X, tz = f.Target.Z - f.Z; z *= Clamp(.6 - 1.2 * (f.Def.Range - Math.Sqrt(tx * tx + tz * tz) + f.R + f.Target.R), .1, .6); } } // a foe who is close gets a short thrust, not the shaft through him
                     armL.RX = (float)(-.9 - sw * .15); elbL.RX = 0; armL.RZ = 0; Thrust(-1.0 + sw * .08, z); body.RY += (float)(-.12 * z + .1 * wind); legL.RX -= (float)(.25 * z); kneeL.RX += (float)(.25 * z); legR.RX += (float)(.2 * z); break;
                 case "triton":

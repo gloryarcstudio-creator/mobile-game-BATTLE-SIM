@@ -56,7 +56,7 @@ namespace BattleSim.Core
         /// <summary>A blow with what is in his hands: drawn back as it comes due, struck home, back to guard; which blow, his table says.</summary>
         void Strike(double dt, double sw, double rest = -.42, double heavy = 1)
         {
-            double u = 1 - atk; int n = atk > 0 ? blow : blow + 1; var s = Swings.Of(k, n); Poses(s, heavy, out var from, out var to); if (Swings.Left(k, n)) { from = from.Other(); to = to.Other(); }
+            double u = 1 - atk; int n = atk > 0 ? blow : blow + 1; var s = Swings.Of(k, n); Poses(s, heavy, out var from, out var to); if (s == Swing.Stab) Shorten(ref from, ref to); if (Swings.Left(k, n)) { from = from.Other(); to = to.Other(); }
             var guarding = new Stance { Arm = rest, Side = .06, Bend = .58, ArmL = to.ArmL, SideL = to.SideL, BendL = to.BendL, Way = to.Way };
             Stance want;
             if (atk > 0)

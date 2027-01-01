@@ -1100,7 +1100,7 @@ namespace BattleSim.Tests
         [Test]
         public void AShaftIsHeldInBothHandsAndStopsAtTheFoe()
         {
-            foreach (string id in new[] { "spear", "spire", "triton", "imp" })
+            foreach (string id in new[] { "spear", "spire", "triton", "imp", "bamboo" })
                 foreach (string foe in new[] { "brawler", "troll" })
                 {
                     var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -3)), he = b.Add(new Placement(foe, 1, 0, 3)); he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999;
@@ -1130,6 +1130,21 @@ namespace BattleSim.Tests
                     all++; if (!double.IsNaN(mo.HandOff)) { both++; worst = Math.Max(worst, mo.HandOff); }
                 }
                 Assert.That(all, Is.GreaterThan(300), id); Assert.That(both, Is.GreaterThan(all * .8), id + ": both hands"); Assert.That(worst, Is.LessThan(.03), id + ": the left hand is on the haft");
+            }
+        }
+
+        [Test]
+        public void AStabGoesIntoTheFoeNotOutOfHisBack()
+        {
+            foreach (string id in new[] { "knight", "brawler", "secondhand", "prism", "goblin", "sharper" })
+            {
+                var b = new Battle(data, 5); Fighter me = b.Add(new Placement(id, 0, 0, -2)), he = b.Add(new Placement("brawler", 1, 0, 2)); var mo = new FighterMotion(models[id], id, 3) { Race = me.Def.Race }; double worst = -9, back = 9, deep = -9; int seen = 0;
+                for (int i = 0; i < 1800; i++)
+                {
+                    he.Hp = he.MaxHp = me.Hp = me.MaxHp = 9999; b.Tick(); mo.Step(me, Battle.Step); double dx = he.X - me.X, dz = he.Z - me.Z, far = Math.Sqrt(dx * dx + dz * dz); if (far - me.R - he.R > .9 || double.IsNaN(mo.TipAhead)) continue;
+                    seen++; double tip = mo.TipAhead * models[id].Scale - far; worst = Math.Max(worst, tip); back = Math.Min(back, tip); deep = Math.Max(deep, tip);
+                }
+                Assert.That(seen, Is.GreaterThan(40), id); Assert.That(worst, Is.LessThan(he.R + .12), id + ": the point comes out of his back"); Assert.That(deep, Is.GreaterThan(-he.R - .25), id + ": the point reaches him");
             }
         }
 
