@@ -59,6 +59,39 @@ namespace BattleSim.Tests
             foreach (var f in fields.Values) foreach (var l in looks.Values) { var (snow, wet) = l.Fallen(f); Assert.That(wet > 0, Is.EqualTo(f.Storm), f.Id); if (l.Id != "frost" && !f.Blizzard) Assert.That(snow, Is.EqualTo(0), f.Id + " " + l.Id); }
         }
 
+        /// <summary>Water and lava that reach the side of an island pour over it in one sheet, clear of the turf and the rock, down to the sea; the tide does so only while it is in.</summary>
+        [Test]
+        public void RiversPourOverTheRim()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var keep = Battle.Map; var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            // the sheet, seen from the side: every height between the ground and the sea is covered, no step of the mesh wider than a few metres, and it faces out
+            void Sheet(Shape s, int from, int side, double rim, string what)
+            {
+                double low = 9, top = -99, near = 99; int down = 0, back = 0;
+                for (int i = from; i + 2 < s.Index.Count; i += 3)
+                {
+                    double P(int k, int a) => s.Pos[s.Index[i + k] * 3 + a]; double ux = P(1, 0) - P(0, 0), uy = P(1, 1) - P(0, 1), uz = P(1, 2) - P(0, 2), vx = P(2, 0) - P(0, 0), vy = P(2, 1) - P(0, 1), vz = P(2, 2) - P(0, 2), nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-6) continue;
+                    double y0 = Math.Min(P(0, 1), Math.Min(P(1, 1), P(2, 1))), y1 = Math.Max(P(0, 1), Math.Max(P(1, 1), P(2, 1))), x = (P(0, 0) + P(1, 0) + P(2, 0)) / 3, z = (P(0, 2) + P(1, 2) + P(2, 2)) / 3; if (x * side < 5 || y0 > -1.2) continue;
+                    down++; if (nx * side < 0 && l > .05) back++; low = Math.Min(low, y0); top = Math.Max(top, y1); near = Math.Min(near, rim > 20 ? Math.Sqrt(x * x + z * z) : x * side);
+                }
+                Assert.That(down, Is.GreaterThan(20), what); Assert.That(low, Is.LessThan(-13), what + " ends in the air"); Assert.That(top, Is.GreaterThan(-.8), what + " begins too low"); Assert.That(near, Is.GreaterThan(rim), what + " runs inside the rock"); Assert.That(back, Is.Zero, what + " shows its back");
+            }
+            try
+            {
+                foreach (var (id, rim) in new[] { ("ford", 9.1), ("lava", 26.3) })
+                {
+                    var f = Battle.Map = fields[id]; var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040); var falls = x.Pools.Where(q => q.shape.Pos.Where((v, i) => i % 3 == 1).Min() < -10).ToList(); Assert.That(falls.Count, Is.EqualTo(id == "ford" ? 2 : 1), id);
+                    foreach (var q in falls) { int side = q.shape.Pos.Where((v, i) => i % 3 == 0).Sum() > 0 ? 1 : -1; Sheet(q.shape, 0, side, rim, id); }
+                }
+                {
+                    var f = Battle.Map = fields["tide"]; var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040) { Fx = new Effects() }; var b = new Battle(data, 5); b.Add(new Placement("treant", 0, 0, 14)); b.Add(new Placement("treant", 1, 0, -14)); double dry = 0, wet = 0;
+                    while (b.Time < 9) { b.Tick(); double lv = Field.TideLv(b.Time); if (lv > 0 && lv < 1) continue; x.Pose(b, b.Time, Battle.Step); double low = x.Air.Count == 0 ? 0 : x.Air.Pos.Where((v, i) => i % 3 == 1).Min(); if (lv <= 0) dry = Math.Min(dry, low); else wet = Math.Min(wet, low); }
+                    Assert.That(dry, Is.GreaterThan(-5), "the falls run dry"); Assert.That(wet, Is.LessThan(-13), "the tide pours over the rim");
+                }
+            }
+            finally { Battle.Map = keep; }
+        }
+
         /// <summary>Bushes give way to whoever pushes through them (their tops are marked as bending, their feet are not), and torn leaves fly.</summary>
         [Test]
         public void BushesGiveWay()

@@ -256,6 +256,74 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) for (int k = 0; k < m; k++) { int a = i * (m + 1) + k, b = a + m + 1; s.Tri(a, a + 1, b); s.Tri(b, a + 1, b + 1); }
             return s;
         }
+        /// <summary>From here on to the open side of a ford the water bends over its lip, metres.</summary>
+        const double Lip = 1.9;
+        /// <summary>The way of the water over the lip: how far out of the lip it is, and how deep.</summary>
+        static readonly double[,] Over = { { -Lip, -.12 }, { -1, -.125 }, { -.5, -.15 }, { -.18, -.22 }, { .05, -.38 }, { .24, -.75 }, { .42, -1.6 }, { .58, -3.2 }, { .74, -6 }, { .88, -9.6 }, { 1, -13.8 } };
+        /// <summary>A point on that way, d metres along it from where the water begins to bend.</summary>
+        static void Along(double d, out double o, out double y)
+        {
+            int n = Over.GetLength(0); o = Over[n - 1, 0]; y = Over[n - 1, 1]; if (d < 0) { o = -Lip + d; y = -.12; return; }
+            for (int i = 0; i + 1 < n; i++) { double a = Over[i + 1, 0] - Over[i, 0], b = Over[i + 1, 1] - Over[i, 1], l = Math.Sqrt(a * a + b * b); if (d <= l) { o = Over[i, 0] + a * d / l; y = Over[i, 1] + b * d / l; return; } d -= l; }
+        }
+        /// <summary>The way of what pours over the rim of an island of 25.5 m: how far from its middle, how high. Clear of the turf and of the rock.</summary>
+        static readonly double[,] Brow = { { 25.3, 0 }, { 25.92, -.01 }, { 26.14, -.14 }, { 26.3, -.45 }, { 26.44, -1.2 }, { 26.64, -2.6 }, { 26.86, -5 }, { 27.02, -9 }, { 27.12, -14 } };
+        /// <summary>A sheet that pours over the rim at the end of the x axis (s: -1 or 1), half wide, lift above the ground at the top; it narrows and swells on its way. paint: a colour for every point, row by row; none is white.</summary>
+        static void Pour(Shape to, int s, double half, double lift, double narrow, int cols, int[] paint, int kind = 0)
+        {
+            int at = to.Count, m = Brow.GetLength(0);
+            for (int k = 0; k < m; k++) for (int i = 0; i <= cols; i++)
+            {
+                double v = i * 2.0 / cols - 1, down = k / (m - 1.0), a = half * (1 - narrow * down) * (v + .05 * Math.Sin(k * 1.7 + i * 2.1) * (1 - Math.Abs(v)) + (k > 1 ? .03 * Math.Sin(k * 2.3 + s) : 0)) / 25.5, d = Brow[k, 0] + (k > 1 ? .2 * (1 - v * v) + .07 * Math.Sin(i * 2.4 + s) : 0), nx = k < 2 ? .05 : k == 2 ? .5 : .95, side = k < 2 ? 0 : .45 * v, l = Math.Sqrt(1 + side * side);
+                to.Vertex(s * d * Math.Cos(a), Brow[k, 1] + lift * Math.Max(0, 1 - k * .3), d * Math.Sin(a), s * nx / l, Math.Sqrt(1 - nx * nx) / l, side / l, paint == null ? 0xffffff : paint[k * (cols + 1) + i], 1, kind);
+            }
+            for (int k = 0; k + 1 < m; k++) for (int i = 0; i < cols; i++) { int p = at + k * (cols + 1) + i, q = p + cols + 1; if (s > 0) { to.Tri(p, p + 1, q); to.Tri(q, p + 1, q + 1); } else { to.Tri(p, q, p + 1); to.Tri(q, q + 1, p + 1); } }
+        }
+        /// <summary>A point on that way, t from the top (0) to the sea (1).</summary>
+        static void Down(double t, out double d, out double y)
+        {
+            double k = Clamp(t) * (Brow.GetLength(0) - 1.001); int i = (int)k; k -= i; d = Brow[i, 0] + (Brow[i + 1, 0] - Brow[i, 0]) * k; y = Brow[i, 1] + (Brow[i + 1, 1] - Brow[i, 1]) * k;
+        }
+        /// <summary>
+        /// The open side of a ford (s: -1 or 1): the water quickens, bends over an uneven lip between boulders and falls into the sea in pale and white
+        /// threads. Streaks of foam run with it, spray hangs over the brink.
+        /// </summary>
+        void Falls(Area a, int s, int rgb)
+        {
+            double x0 = s > 0 ? a.X1 : a.X0, l = a.Z1 - a.Z0, h = s > 0 ? 3 : 7; int n = (int)Math.Ceiling(l / .3), m = Over.GetLength(0); var sheet = new Shape(); int deep = Look.Times(rgb, .86), pale = Look.Mix(rgb, 0xdff6f8, .62);
+            double Lips(double z) => .3 + .22 * Math.Sin(z * .9 + h) + .13 * Math.Sin(z * 2.3 + h * 2); // how far out the lip is there
+            for (int i = 0; i <= n; i++)
+            {
+                double z = a.Z0 + l * i / n, e = Lips(z), thread = H(i, (int)h) * .55 + .45 * (.5 + .5 * Math.Sin(z * 3.1 + h)), off = 9; foreach (var c in f.Circles) off = Math.Min(off, Math.Sqrt((x0 - c.X) * (x0 - c.X) + (z - c.Z) * (z - c.Z)) - c.R); double q = Clamp((off + .15) / Brim);
+                for (int k = 0; k < m; k++)
+                {
+                    double o = Over[k, 0], far = k == 0 ? 0 : k < 3 ? .5 : 1, t = Clamp((o + Lip) / (Lip + .2)), nx = k < 2 ? .05 : k < 4 ? .45 : .95;
+                    int c = Look.Mix(Look.Mix(rgb, deep, q), pale, t * t * .9); if (k > 3) c = Look.Mix(pale, 0xffffff, thread * Math.Min(1, (k - 3) * .45)); if (k > m - 4) c = Look.Mix(c, 0xeafafc, .5);
+                    sheet.Vertex(x0 + s * (o + e * far + (k > 4 ? .14 * thread : 0)), Over[k, 1], z, s * nx, Math.Sqrt(1 - nx * nx), 0, c, 1);
+                }
+            }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { int p = i * m + k, q = p + m; if (s > 0) { sheet.Tri(p, q, p + 1); sheet.Tri(q, q + 1, p + 1); } else { sheet.Tri(p, p + 1, q); sheet.Tri(q, p + 1, q + 1); } }
+            Pools.Add((sheet, 0xffffff, false));
+            var rocks = new List<(double z, double r)>(); for (int k = 0; k < 6; k++) { double z = a.Z0 + l * (k + .5 + R(-.3, .3)) / 6, r = R(.34, .62); rocks.Add((z, r)); int stone = Look.Mix(0xa39d92, look.Rock, .5); Effects.Ball(Stand, x0 + s * (Lips(z) - .25), -.3, z, r, stone, 0); Effects.Ball(Stand, x0 + s * (Lips(z) - .5), -.34, z + R(-.2, .2) + r * .9, r * .62, Look.Times(stone, .9), 0); }
+            int id = (int)h * 50;
+            moves.Add((b, t) =>
+            {
+                for (int k = 0; k < 40; k++) // streaks of foam that run to the brink and over it
+                {
+                    double u = Frac(now * (.3 + .1 * H(k, id)) + H(k, id + 1)), d = -2.6 + 3.4 * u + 5 * u * u * u, z = a.Z0 + .5 + (l - 1) * Frac((k + H(k, id + 2)) / 40), len = .9 + 2.6 * u * u, wide = (.022 + .03 * H(k, id + 3) + .07 * u * u) * Math.Min(1, u * 5); int at = Air.Count; const int parts = 6; double e = Lips(z);
+                    for (int i = 0; i <= parts; i++)
+                    {
+                        double v = i / (double)parts; Along(d - len * (1 - v), out double o, out double y); double half = wide * Math.Sin(Math.PI * (.08 + .84 * v)), x = x0 + s * (o + e * Clamp((o + Lip) / 1.5) + (y < -.3 ? .19 : .02)), sway = .1 * Math.Sin(d * 1.2 + k); int c = Look.Mix(rgb, 0xffffff, Math.Min(.95, .25 + .8 * u));
+                        Air.Vertex(x, y + .025, z + sway - half, s * .4, .9, 0, c, 1, 2); Air.Vertex(x, y + .025, z + sway + half, s * .4, .9, 0, c, 1, 2);
+                    }
+                    for (int i = 0; i < parts; i++) { int p = at + i * 2; if (s > 0) { Air.Tri(p, p + 1, p + 2); Air.Tri(p + 2, p + 1, p + 3); } else { Air.Tri(p, p + 2, p + 1); Air.Tri(p + 2, p + 3, p + 1); } }
+                }
+                foreach (var (z, r) in rocks) { double beat = .5 + .5 * Math.Sin(now * 2.1 + z * 3), q = r * .95 + .1 * beat, face = s > 0 ? Math.PI : 0; Arc(Air, x0 + s * (Lips(z) - .25), -.09, z, q, q + .05 + .05 * beat, face - 1.25, 2.5, 10, 0xeafbfd); } // it breaks at the boulders
+                for (int k = 0; k < 34; k++) { double v = .55 + .25 * H(k, id + 13), q = Frac(now * v + H(k, id + 14)), z = a.Z0 + .3 + (l - .6) * Frac((k + H(k, id + 15)) / 34), d = 3 + 12 * q * (.4 + .6 * q), len = 1 + 1.8 * q; Along(d, out double o, out double y); Streak(x0 + s * (o + Lips(z) + .2), y - len / 2, z, -s * .03, 1, 0, len, .022 + .02 * H(k, id + 16), 0xffffff, 2); }
+                for (int k = 0; k < 18; k++) { double q = Frac(now * (.22 + .08 * H(k, id + 9)) + H(k, id + 10)), z = a.Z0 + l * H(k, id + 11); Fx?.Wisp(x0 + s * (.7 + .5 * q), -1.1 + 1.7 * q, z + .3 * Math.Sin(now * .5 + k), .45 + .75 * q, 0xf2fbff, .24 * Math.Sin(Math.PI * q)); } // spray over the brink
+                for (int k = 0; k < 9; k++) { double q = Frac(now * .5 + H(k, id + 7)); Blob(x0 + s * (1 + q * 1.3), Battle.WaterY + .2 + q * 1.4, a.Z0 + 1 + (l - 2) * H(k, id + 8), .75 * Math.Sin(q * Math.PI), 0xf2fcff); }
+            });
+        }
         /// <summary>How far from the shore the waves still lap, metres.</summary>
         const double Brim = 2.5;
         /// <summary>Where the bottom of a lake drops away the water ruffles: short crooked ripples, thin at their ends, no two alike.</summary>
@@ -356,18 +424,8 @@ namespace BattleSim.Core
         {
             foreach (var a in f.Fords) // a flooded saddle between the islands, falling off its open sides
             {
-                double w = a.X1 - a.X0, l = a.Z1 - a.Z0, cx = (a.X0 + a.X1) / 2, cz = (a.Z0 + a.Z1) / 2; Stand.Box(cx, -7.3, cz, w, 13.6, l, look.Cliff, low: .5); Pools.Add((Saddle(a.X0 - .1, a.X1 + .1, a.Z0, a.Z1, -.12, 0x35b4cc), 0xffffff, false));
-                foreach (int s in new[] { -1, 1 })
-                {
-                    double x = s > 0 ? a.X1 : a.X0; for (int k = 0; k < 12; k++) { double z = a.Z0 + (k + .5) * l / 12, o = .16 + H(k) * .16; Stand.Box(x + s * o / 2, -6.9, z, o, 13.5, l / 12 + .02, Look.Mix(0x8fdbe6, 0xd6f4f8, H(k, 3)), shade: 1, low: .92); }
-                    int id = s;
-                    moves.Add((b, t) =>
-                    {
-                        Froth(x - id * .02, a.Z0, x - id * .02, a.Z1, -.1, .24);
-                        for (int k = 0; k < 26; k++) { double q = Frac(now * .75 + H(k, id)), y = -.2 - 13.4 * q * (.35 + .65 * q); Streak(x + id * (.3 + q * .3), y, a.Z0 + .4 + (l - .8) * H(k, id + 5), .06 * id, -1, 0, .9 + q, .07, 0xffffff); }
-                        for (int k = 0; k < 9; k++) { double q = Frac(now * .5 + H(k, id + 7)); Blob(x + id * (.7 + q * 1.3), Battle.WaterY + .2 + q * 1.4, a.Z0 + 1 + (l - 2) * H(k, id + 8), .75 * Math.Sin(q * Math.PI), 0xf2fcff); }
-                    });
-                }
+                double w = a.X1 - a.X0, l = a.Z1 - a.Z0, cx = (a.X0 + a.X1) / 2, cz = (a.Z0 + a.Z1) / 2; Stand.Box(cx, -7.3, cz, w, 13.6, l, look.Cliff, low: .5); Pools.Add((Saddle(a.X0 + Lip, a.X1 - Lip, a.Z0, a.Z1, -.12, 0x35b4cc), 0xffffff, false));
+                foreach (int s in new[] { -1, 1 }) Falls(a, s, 0x35b4cc);
                 foreach (var c in f.Circles) Beach(c, a);
                 for (int k = 0; k < 14; k++) { double x = R(a.X0 + .8, a.X1 - .8), z = R(-2.4, 2.4); Effects.Ball(Stand, x, -.12, z, R(.16, .34), Look.Mix(0xb9b3a6, look.Rock, .4), 0); } // stones one could step on
                 for (int k = 0; k < 8; k++) Set("reeds" + k % 3, (k % 2 == 0 ? -1 : 1) * R(5.4, 8.2), R(-3, 3), R(0, 6), 1, 1, 1, -.12);
@@ -436,11 +494,17 @@ namespace BattleSim.Core
                 int tide = Look.Mix(look.Water, 0x5fd0dc, .35), pale = Look.Mix(tide, 0xd8f0dc, .34), deep = Look.Times(tide, .82); double Edge(double x, int side) => w + .17 * Math.Sin(x * .7 + side) + .11 * Math.Sin(x * 1.7 + side * 2) + .05 * Math.Sin(x * 3.9); double[] off = { 0, .5, 1.3, w, w * 2 - 1.3, w * 2 - .5, w * 2 }; const int m = 7;
                 for (int i = 0; i <= 60; i++) { double x = -25.3 + 50.6 * i / 60; foreach (double o in off) { double z = (o - w) / w * Edge(x, o < w ? -1 : 1), lim = Math.Sqrt(25.4 * 25.4 - z * z), q = Math.Min(o, w * 2 - o); sea.Vertex(Math.Max(-lim, Math.Min(lim, x)), 0, z, 0, 1, 0, q < .1 ? pale : q < 1 ? Look.Mix(pale, tide, .5) : q < 1.6 ? tide : deep, Math.Min(1, q / Brim)); } }
                 for (int i = 0; i < 60; i++) for (int k = 0; k + 1 < m; k++) { int a = i * m + k, b = a + m; sea.Tri(a, a + 1, b); sea.Tri(b, a + 1, b + 1); }
-                Pools.Add((sea, 0xffffff, false)); int at = Pools.Count - 1; Level[at] = -.3;
+                Pools.Add((sea, 0xffffff, false)); int at = Pools.Count - 1; Level[at] = -.3; var threads = new int[Brow.GetLength(0) * 15]; for (int i = 0; i < threads.Length; i++) { int k = i / 15; threads[i] = k < 2 ? Look.Times(tide, k == 0 ? .66 : .76) : Look.Mix(pale, 0xf4fcfd, (.3 + .7 * H(i % 15, 4)) * Math.Min(1, (k - 1) * .4)); }
                 moves.Add((b, t) =>
                 {
                     double lv = t < 0 ? 0 : Field.TideLv(t), y = -.06 + lv * .24; Level[at] = lv > .01 ? y : -.5; if (lv < .03) return;
                     foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 20; k++) { double xa = -25 + 2.5 * k, xb = xa + 2.5; Froth(xa, s * Edge(xa, s), xb, s * Edge(xb, s), y + .02, .26 * lv); } // the foam along both its edges
+                    foreach (int s in new[] { -1, 1 }) // and over the rim on either side
+                    {
+                        double half = (w + .1) * (.25 + .75 * Math.Min(1, lv * 1.3)); Pour(Air, s, half, y + .01, .3 - .2 * lv, 14, threads);
+                        for (int k = 0; k < 22; k++) { double q = Frac(now * (.55 + .25 * H(k, s + 41)) + H(k, s + 42)), v = (k + .5) / 11 - 1, a = v * .9 * half / 25.5; Down(.15 + .85 * q * (.5 + .5 * q), out double d, out double yy); d += .26; Streak(s * d * Math.Cos(a), yy - .5, d * Math.Sin(a), -s * .05, 1, 0, .9 + 1.4 * q, .03, 0xffffff, 2); }
+                        for (int k = 0; k < 7; k++) { double q = Frac(now * .5 + H(k, s + 47)); Blob(s * (27.3 + q * 1.1), Battle.WaterY + .2 + q * 1.3, (H(k, s + 48) * 2 - 1) * half, .65 * Math.Sin(q * Math.PI) * lv, 0xf2fcff); }
+                    }
                     for (int k = 0; k < 26; k++) { double u = Frac(now * .13 + H(k)), s = k % 2 == 0 ? 1 : -1, x = s * (24 - 22 * u), z = (H(k, 1) - .5) * 2 * (w - .6), q = (.35 + .5 * H(k, 2)) * Math.Sin(u * Math.PI) * lv; if (q > .05) Sketch.Sickle(Air, x + s * 1.5, y + .02, z, 1.5, .16 * Math.Min(1, q * 2), (s > 0 ? Math.PI : 0) - q, q * 2, 9, 0xf2fbfc, 0xbfe6ea, 0, .03, 0, 0, 0); } // crests running in from the sea
                 });
             }
@@ -474,9 +538,9 @@ namespace BattleSim.Core
         {
             foreach (var l in f.Lava)
             {
-                Strip(l.X0 - .4, l.X1 - .7, 0, l.Z1 + .1, Look.Mix(Dim(.7), 0xff6a1a, .5), 1.7, .02, true); var q = new Shape(); double[][] fall = { new[] { 25.62, 0, 2.15 }, new[] { 25.45, -.55, 2.1 }, new[] { 20.5, -5.6, 1.85 }, new[] { 15.78, -10.6, 1.5 }, new[] { 12.78, -12.3, 1.3 }, new[] { 9.8, -14.05, 1.1 } }; int row = 0;
+                Strip(l.X0 - .4, l.X1 - .7, 0, l.Z1 + .1, Look.Mix(Dim(.7), 0xff6a1a, .5), 1.7, .02, true); var q = new Shape(); int row = 0;
                 void Row(double x, double y, double w, double nx, double ny) { q.Vertex(x, y, -w, nx, ny, 0, 0xffffff); q.Vertex(x, y, w, nx, ny, 0, 0xffffff); if (row++ > 0) { int a = q.Count - 4; q.Tri(a, a + 1, a + 2); q.Tri(a + 2, a + 1, a + 3); } }
-                for (double x = l.X0; x < 25.4; x += 1.5) Row(x, .045, l.Z1 * (x < l.X0 + 1 ? .7 : 1), 0, 1); foreach (var p in fall) Row(p[0] + .25, p[1] + (p[1] == 0 ? .045 : 0), p[2], .7, .7); Pools.Add((q, 0xff5a14, true));
+                for (double x = l.X0; x < 25.4; x += 1.5) Row(x, .045, l.Z1 * (x < l.X0 + 1 ? .7 : 1), 0, 1); Row(25.45, .048, l.Z1 * 1.01, 0, 1); Pour(q, 1, 2.2, .05, .22, 8, null); Pools.Add((q, 0xff5a14, true));
                 Set("vent", l.X0 - 1.4, 0); for (double x = l.X0 + 2.4; x < 24; x += 5) foreach (int s in new[] { -1, 1 }) Set("bank", x, s * (l.Z1 + .12), s > 0 ? 0 : Math.PI);
                 moves.Add((b, t) =>
                 {
@@ -487,7 +551,12 @@ namespace BattleSim.Core
                         double q = (u - .7) / .3; Fx?.Shine(x, z, big * (1.6 + 1.6 * q), 0xffe890, .75 * (1 - q)); for (int i = 0; i < 3; i++) { double a = i * 2.1 + n + k, far = big * (.6 + 1.5 * q) , y = .06 + q * (1 - q) * (2.2 + H((int)n, i)); Sketch.Bubble(Air, x + Math.Cos(a) * far, y, z + Math.Sin(a) * far, .06 * (1 - q * .6), .09 * (1 - q * .6), 0xffe58a, 0xff8a2a); }
                     }
                     for (int k = 0; k < 9; k++) { double v = now * .3 + H(k, 7), n = Math.Floor(v), u = v - n; Fx?.Ember(l.X0 + 1 + (l.X1 - l.X0 - 3) * H((int)n, k + 120) + Math.Sin(now * 1.3 + k * 2) * .3 * u, .1 + u * 2.6, (H((int)n, k + 160) - .5) * 3.6 + Math.Cos(now + k) * .25 * u, .075 * Math.Min(1, u * 8) * (1 - u * u), Look.Mix(0xffd25a, 0xff6a20, u)); }
-                    Wisp(l.X0 - 1.4, 1.3, 0, 5, 3, .38, 3.4, 0x6a5f5a, 0xa89f98, 3); Wisp(10.5, Battle.WaterY + .2, 0, 6, 3.4, .7, 3, 0xffffff, 0xe8f0f2, 5);
+                    Wisp(l.X0 - 1.4, 1.3, 0, 5, 3, .38, 3.4, 0x6a5f5a, 0xa89f98, 3); Wisp(27.4, Battle.WaterY + .2, 0, 6, 3.4, .7, 3, 0xffffff, 0xe8f0f2, 5);
+                    for (int k = 0; k < 16; k++) // clots, bright and cooling, slide down the fall
+                    {
+                        double q = Frac(now * (.16 + .06 * H(k, 21)) + H(k, 22)), v = (k + .5) / 8 - 1, e = Math.Min(1, q * 8) * Math.Min(1, (1 - q) * 8); Down(q * q * .55 + q * .45, out double d, out double y); double a = v * 1.85 * (1 - .2 * q) / 25.5, big = (.13 + .12 * H(k, 23)) * e;
+                        Effects.Ball(Air, (d + .2 * (1 - v * v) - big * .35) * Math.Cos(a), y + .03, d * Math.Sin(a), big, k % 3 == 0 ? 0x4a2a24 : Look.Mix(0xffe27a, 0xff6a1e, q), k % 3 == 0 ? 0 : 2);
+                    }
                 });
             }
             if (f.Braz) foreach (var (x, z) in Field.BrP)
