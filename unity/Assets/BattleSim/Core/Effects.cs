@@ -11,7 +11,7 @@ namespace BattleSim.Core
     /// </summary>
     public sealed partial class Effects
     {
-        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob, Scrap, Ripple }
+        enum Form : byte { Ball, Cloud, Chip, Ring, Cross, Star, Slash, Flame, Thrust, Clod, Ribbon, Glare, Gob, Scrap, Ripple, Call }
         struct Bit { public double X, Y, Z, VX, VY, VZ, Pull, Drag, Life, Age, S0, S1, Turn, Arc; public int C0, C1; public Form Form; public byte Kind; }
         sealed class Seen { public double Hp, Attacking, X, Y, Z, Far, Burn, Heal, Snort, Beat, Cold, Ember, Drip, Trod, Sear, Rustle; public bool Odd, Dead, Gone, Left, Ice, Stone, Hole; }
 
@@ -319,7 +319,7 @@ namespace BattleSim.Core
                     default:
                         {
                             double fx = ex - q.X, fy = ey - q.Y, fz = ez - q.Z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l; double rx = fz, rz = -fx, rl = Math.Sqrt(rx * rx + rz * rz) + 1e-6; rx /= rl; rz /= rl; double ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx; // across and up, as the eye sees it
-                            if (q.Form == Form.Slash || q.Form == Form.Star || q.Form == Form.Cross) { fronts.Add((q, k, size)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = l * l }); break; } // drawn among the puffs: see Front
+                            if (q.Form == Form.Slash || q.Form == Form.Star || q.Form == Form.Cross || q.Form == Form.Call) { fronts.Add((q, k, size)); puffs.Add(new Haze { Kind = 99 + fronts.Count, Far = l * l }); break; } // drawn among the puffs: see Front
                             break;
                         }
                 }
@@ -460,16 +460,16 @@ namespace BattleSim.Core
         }
         readonly List<(Bit q, double k, double r)> fronts = new List<(Bit, double, double)>();
         static readonly double[] crest = { .3, 0, -.32, -.95, -1.9 }, veil = { 0, 1, .74, .3, 0 };
-        /// <summary>A wave of light or sound: a clear crest with a veil behind it that thins out towards the middle. With Arc above 0 it is a voice: it trembles, so many lobes to it, and sinks to the ground as far as it is heard.</summary>
+        /// <summary>A wave of light or sound: a clear crest with a veil behind it that thins out towards the middle. With Arc above 0 it is a voice: it trembles, so many lobes to it. It runs along the ground, under the feet of those who fight: higher up it would hide them.</summary>
         void Front((Bit q, double k, double r) f)
         {
-            if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; } if (f.q.Form == Form.Ball) { Mote(f.q, f.k, f.r); return; } if (f.q.Form == Form.Cross) { Plus(f.q, f.k, f.r); return; }
+            if (f.q.Form == Form.Call) { Call(f.q, f.k); return; } if (f.q.Form == Form.Slash) { Slash(f.q, f.k); return; } if (f.q.Form == Form.Star) { Gleam(f.q, f.k, f.r); return; } if (f.q.Form == Form.Thrust) { Stab(f.q, f.k); return; } if (f.q.Form == Form.Ball) { Mote(f.q, f.k, f.r); return; } if (f.q.Form == Form.Cross) { Plus(f.q, f.k, f.r); return; }
             var (q, k, r) = f; bool voice = q.Arc > 0; int n = voice ? 72 : r < 3 ? 36 : 54; var s = Mist; int at = s.Count, rows = crest.Length; double m = voice ? q.Arc : q.Arc < 0 ? -q.Arc : 3, own = q.X * 7 + q.Z * 5 + q.S1, w = Math.Min(.2 + r * .2, .85), left = Math.Pow(1 - k, .8) * Math.Min(1, .3 + k * 8);
-            double low = voice ? Math.Max(.07, q.Y - (q.Y - .1) * k * k * .9) : q.Y; int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
+            int bright = Look.Mix(q.C0, q.C1, .12 + .3 * k), deep = Look.Mix(q.C0, q.C1, .7 + .3 * k);
             for (int i = 0; i < n; i++)
             {
                 double a = i * 2 * Math.PI / n, beat = .5 + .5 * Math.Sin(a * m + own + (voice ? k * 5 : -k * 3)), far = voice ? r * (1 + .024 * Math.Sin(a * m * 2 + own + k * 14) + .012 * Math.Sin(a * m * 3 - own - k * 9)) : r, thick = left * (voice ? .62 + .38 * beat : .3 + .7 * beat), c = Math.Cos(a), e = Math.Sin(a);
-                for (int j = 0; j < rows; j++) { double d = Math.Max(0, far + crest[j] * w); s.Vertex(q.X + c * d, low + (voice ? crest[j] * w * .22 : 0), q.Z + e * d, 0, 1, 0, j < 2 ? bright : deep, veil[j] * thick, 8); }
+                for (int j = 0; j < rows; j++) { double d = Math.Max(0, far + crest[j] * w); s.Vertex(q.X + c * d, q.Y, q.Z + e * d, 0, 1, 0, j < 2 ? bright : deep, veil[j] * thick, 8); }
             }
             for (int i = 0; i < n; i++) for (int j = 0; j + 1 < rows; j++) { int a = at + i * rows + j, b = at + (i + 1) % n * rows + j; s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
         }
@@ -553,6 +553,18 @@ namespace BattleSim.Core
             int P(double a, double d, double near, int rgb, double thick) => s.Vertex(q.X + (rx * Math.Cos(a) + ux * Math.Sin(a)) * d + fx * near, q.Y + uy * Math.Sin(a) * d + fy * near, q.Z + (rz * Math.Cos(a) + uz * Math.Sin(a)) * d + fz * near, fx, fy, fz, rgb, thick * left, 9);
             int m = P(0, 0, .08, rim, .6), at = s.Count; for (int i = 0; i < 12; i++) P(i * Math.PI / 6, w * .62, .08, rim, 0); for (int i = 0; i < 12; i++) s.Tri(m, at + i, at + (i + 1) % 12);
             m = P(0, 0, .1, core, 1); at = s.Count; for (int i = 0; i < 16; i++) { bool ray = i % 2 == 0; double far = i % 4 == 0 ? 1 : .66; P(q.Turn + i * Math.PI / 8, ray ? w * far : w * .17, .1, ray ? rim : core, ray ? .1 : .95); } for (int i = 0; i < 16; i++) s.Tri(m, at + i, at + (i + 1) % 16);
+        }
+        static readonly double[] brim = { -1, -.1, .25, 1 }, loud = { 0, 1, .9, 0 };
+        /// <summary>A cry: three short arcs, one behind another, that leave the mouth the way it is turned (Turn: round, Arc: up) and widen as they go; flat to the eye.</summary>
+        void Call(Bit q, double k)
+        {
+            Card(q); double c = Math.Cos(q.Arc), dx = Math.Sin(q.Turn) * c, dy = Math.Sin(q.Arc), dz = Math.Cos(q.Turn) * c, u = dx * crx + dz * crz, v = dx * cux + dy * cuy + dz * cuz, way = Math.Atan2(v, u); const int n = 10; var s = Mist;
+            for (int i = 0; i < 3; i++)
+            {
+                double t = k * 1.5 - i * .25; if (t <= 0 || t >= 1) continue; double d = q.S0 + (q.S1 - q.S0) * (1 - (1 - t) * (1 - t)), w = (.03 + .05 * q.S1) * (1 - .4 * t), left = Math.Min(1, t * 7) * Math.Min(1, (1 - t) * 1.7); int at = s.Count, rows = brim.Length, col = Look.Mix(q.C0, q.C1, t);
+                for (int j = 0; j <= n; j++) { double o = j * 2.0 / n - 1, a = way + o * .62, thin = Math.Sqrt(Math.Max(0, 1 - o * o)); for (int e = 0; e < rows; e++) Set(Math.Cos(a) * (d + brim[e] * w * thin), Math.Sin(a) * (d + brim[e] * w * thin), .15, col, loud[e] * left * Math.Min(1, thin * 1.6)); }
+                for (int j = 0; j < n; j++) for (int e = 0; e + 1 < rows; e++) { int a = at + j * rows + e, b = a + rows; s.Tri(a, a + 1, b); s.Tri(b, a + 1, b + 1); }
+            }
         }
         /// <summary>The trail of a spear or a sting: three streaks of light the way it went, clear at the point and thinning out behind it.</summary>
         void Stab(Bit q, double k)

@@ -23,6 +23,12 @@ namespace BattleSim.Core
         {
             for (int i = 0; i < n; i++) Put(Form.Ring, x, y + .02 * i, z, 0, 0, 0, life + .13 * i, r * .12, r * (1 - .2 * i), from, to, kind: kind, arc: arc);
         }
+        /// <summary>He cries out: a wave of it runs over the ground as far as it is heard, and short arcs leave his mouth (pitch: how far up he holds his head).</summary>
+        void Cry(double x, double y, double z, double r, double h, double face, double wide, int n, double lobes, int from, int to, double pitch, double size, double life = .5, double gap = 0)
+        {
+            for (int i = 0; i < n; i++) { wait = gap * i; Put(Form.Ring, x, y + .08 + .02 * i, z, 0, 0, 0, life + .13 * i, r * .12, r * (1 - .2 * i), from, to, kind: 2, arc: lobes); } wait = 0;
+            Put(Form.Call, x + Math.Sin(face) * wide, y + h * .9, z + Math.Cos(face) * wide, 0, 0, 0, .75, size * .25, size, Look.Mix(from, 0xffffff, .4), to, kind: 2, turn: face, arc: pitch);
+        }
         /// <summary>A puff of magic smoke that swallows someone up.</summary>
         void Poof(double x, double y, double z, double wide, double head, int from, int to, int n = 7, int kind = 0)
         {
@@ -63,12 +69,12 @@ namespace BattleSim.Core
                 case "slam": if (!land) break; Leave(Trace.Cracks, x, z, r, 4, R(0, 6.283)); Clods(x, z, 6, r, .12, Torn); Puff(x, .05, z, 6, 2.6, .2, Dust, .8); Put(Form.Ring, x, .06, z, 0, 0, 0, .3, .3, r * 1.3, Look.Mix(Dust, 0xffffff, .3), Dust); jolt = Math.Max(jolt, .45); break;
                 case "topple": // a giant falls full length
                     for (int i = 0; i < 4; i++) { double d = r * (i + .7) / 4.2, X = x + sin * d, Z = z + cos * d; if (!Battle.OnGround(X, Z)) break; Billow(X, 0, Z, 5, 1.5, Look.Mix(Dust, 0x8a7458, .2), Look.Mix(Dust, 0xffffff, .2), .8, 1.1); Clods(X, Z, 4, 1.4, .17, Torn); if (i % 2 == 1) Leave(Trace.Cracks, X, Z, 1.7, 6, R(0, 6.283)); } jolt = 1; break;
-                case "roar": Rings(x, y + h * .7, z, r, 3, 0xfff4d8, 0xff9a3a, arc: 3); if (land) { Rings(x, .06, z, r, 1, Look.Mix(Dust, 0xffffff, .4), Dust, 0); Billow(x, 0, z, 8, r * .5, Dust, Look.Mix(Dust, 0xffffff, .3), .4, .8); } jolt = Math.Max(jolt, .5); break;
-                case "dare": Rings(x, y + h * .8, z, r, 2, 0xfff0c0, 0xff7a4a, arc: 4); Put(Form.Star, x + sin * .5, y + h, z + cos * .5, 0, 0, 0, .2, .4, .8, 0xffffff, 0xff9a4a, kind: 2, turn: R(0, 1)); break;
-                case "howl": for (int i = 0; i < 3; i++) { wait = .16 * i; Put(Form.Ring, x, y + h * .9, z, 0, 0, 0, .7 + .13 * i, r * .12, r * (1 - .2 * i), 0xe6e0ff, 0x7a6ad0, kind: 2, arc: 2); } wait = 0; break;
-                case "chime": Rings(x, y + h * .6, z, r, 3, 0xfff6c0, 0xf2c94c, 2, .55, -4); Motes(x, y, z, .5, h, 5, 0xfff6c0, 0xffd23f); break;
+                case "roar": Cry(x, y, z, r, h, q.Face, .35, 2, 3, 0xfff4d8, 0xff9a3a, .15, 1.5); if (land) { Rings(x, .06, z, r, 1, Look.Mix(Dust, 0xffffff, .4), Dust, 0); Billow(x, 0, z, 8, r * .5, Dust, Look.Mix(Dust, 0xffffff, .3), .4, .8); } jolt = Math.Max(jolt, .5); break;
+                case "dare": Cry(x, y, z, r, h, q.Face, .5, 2, 4, 0xfff0c0, 0xff7a4a, .1, 1.5); Put(Form.Star, x + sin * .5, y + h, z + cos * .5, 0, 0, 0, .2, .4, .8, 0xffffff, 0xff9a4a, kind: 2, turn: R(0, 1)); break;
+                case "howl": Cry(x, y, z, r, h, q.Face, .3, 3, 2, 0xe6e0ff, 0x7a6ad0, 1.15, 1.35, .7, .16); break;
+                case "chime": Rings(x, y + .08, z, r, 2, 0xfff6c0, 0xf2c94c, 2, .55, -4); foreach (double side in new[] { -1.57, 1.57 }) Put(Form.Call, x, y + h * .7, z, 0, 0, 0, .7, .35, 1.25, 0xfffbe0, 0xf2c94c, kind: 2, turn: q.Face + side); Motes(x, y, z, .5, h, 5, 0xfff6c0, 0xffd23f); break;
                 case "moon": Rings(x, .08, z, r, 2, 0xffffff, 0x7090ff, 2, .8, -5); Motes(x, y, z, r * .5, h, 12, 0xffffff, 0xc8d4ff, 1.1); break;
-                case "hush": Rings(x, y + h * .7, z, r, 2, 0xd8d0ff, 0x8a7ac8, 2, .5); Poof(x, y + h * .4, z, .4, h * .5, 0xc8c0e8, 0xe8e4f8, 4); break;
+                case "hush": Rings(x, y + .08, z, r, 2, 0xd8d0ff, 0x8a7ac8, 2, .5); Poof(x, y + h * .4, z, .4, h * .5, 0xc8c0e8, 0xe8e4f8, 4); break;
                 case "bless": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xffd23f, 0xfff6c0, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 8, 0xfffbe0, 0xffd23f); break;
                 case "charm": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xff6fb5, 0xffd0e6, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 6, 0xffe0f0, 0xff6fb5); break;
                 case "turn": Turned(q.By, x, y, z, h, land); break;

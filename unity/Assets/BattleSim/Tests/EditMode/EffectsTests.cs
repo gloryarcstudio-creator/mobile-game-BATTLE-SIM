@@ -140,6 +140,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A roar, a howl, a dare, a screech and a bell run along the ground, where they hide no one; higher up there are only short arcs near him who cries.</summary>
+        [Test]
+        public void CriesRunUnderTheFeetAndNotOverTheHeads()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
+            foreach (var n in new[] { "roar", "howl", "dare", "chime", "hush" })
+            {
+                var b = new Battle(data, 1); b.Add(new Placement("brawler", 0, 30, 30)); b.Flares = new List<Battle.Flare> { new Battle.Flare(n, 0, 0, 0, 5, 0, 1.6) }; var fx = new Effects(); int high = 0;
+                for (int i = 0; i < 70; i++)
+                {
+                    fx.Step(b, 1 / 60.0); fx.Draw(3, 8, 12); var m = fx.Mist;
+                    for (int v = 0; v < m.Count; v++) { double x = m.Pos[v * 3], y = m.Pos[v * 3 + 1], z = m.Pos[v * 3 + 2]; if (m.Kind[v] % 16 == 7 || x * x + z * z > 400 || y < .8) continue; high++; if (m.Colour[v * 4 + 3] > 20) Assert.That(Math.Sqrt(x * x + z * z), Is.LessThan(2.6), $"{n}: light over their heads at {i}"); }
+                }
+                if (n != "hush") Assert.That(high, Is.GreaterThan(100), n + ": nothing leaves his mouth"); // the screech is heard where it strikes, not where the owl is
+            }
+        }
+
         /// <summary>A werewolf who turns bursts out of his coat, and nothing wide is drawn over those who fight round him.</summary>
         [Test]
         public void TheWerewolfTurnsInACloudOfFur()
