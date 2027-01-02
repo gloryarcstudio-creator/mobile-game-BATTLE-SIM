@@ -110,6 +110,31 @@ namespace BattleSim.Core
             }
         }
 
+        /* what hangs over the edge of an island: a shoot with leaves, a chain, a string of paper flags, gumdrops, seaweed ... a = which way it looks */
+        void Vine(double x, double y, double z, double a, double len, int leaf, double tone, int id)
+        {
+            double cx = Math.Cos(a), cz = Math.Sin(a); Shape g = Ground; double[] At(double side, double down, double o) => new[] { x + cx * o - cz * side, y - down, z + cz * o + cx * side }; double Sway(double t) => Math.Sin(t * 1.5 + id) * .13 * Math.Min(1, t);
+            void Quad(double[] p, double[] q, double[] r, double[] s, int c, double up, double low, int kind = 0) { double ox = x - cx * 3, oz = z - cz * 3; g.Facet(p, q, r, c, up, up, low, ox, p[1], oz, kind); g.Facet(p, r, s, c, up, low, low, ox, p[1], oz, kind); }
+            void Stem(int c, double w, int kind = 0) { int n = Math.Max(2, (int)(len / .7)); for (int k = 0; k < n; k++) { double t0 = len * k / n, t1 = len * (k + 1) / n, w0 = w * (1 - .6 * k / n), w1 = w * (1 - .6 * (k + 1) / n); Quad(At(Sway(t0) - w0, t0, .01), At(Sway(t0) + w0, t0, .01), At(Sway(t1) + w1, t1, .01), At(Sway(t1) - w1, t1, .01), c, 1, .9, kind); } }
+            /* a leaf from its stalk: two halves with a ridge between them */
+            void Leaf(double side, double down, double dx, double dy, double l, double w, int c) { double d = Math.Sqrt(dx * dx + dy * dy); dx /= d; dy /= d; double mx = side + dx * l * .42, my = down + dy * l * .42; double[] root = At(side, down, .03), tip = At(side + dx * l, down + dy * l, .09), e = At(mx - dy * w, my + dx * w, .02), f = At(mx + dy * w, my - dx * w, .02); double ox = x - cx * 3, oz = z - cz * 3; g.Facet(root, e, tip, c, .85, 1, 1, ox, e[1], oz); g.Facet(root, tip, f, Look.Times(c, .84), .85, 1, .95, ox, f[1], oz); }
+            void Leaves(double gap, double l, double w, int[] hues, double droop) { int k = 0; for (double t = .12; t < len; t += gap, k++) { double s = 1 - .45 * t / len, sg = k % 2 == 0 ? 1 : -1, v = Hash(id * 31 + k, 411); Leaf(Sway(t), t, sg * (.9 - droop * .5), .35 + droop * v, l * s * (.85 + .3 * v), w * s, Look.Times(Of(hues, Hash(id + k * 7, 412)), tone * (.9 + .25 * v))); } Leaf(Sway(len), len - .05, .05, 1, l * .55, w * .5, Look.Times(hues[0], tone)); }
+            int stalk = Look.Mix(leaf, look.Trunk, .6);
+            switch (look.Id)
+            {
+                case "clockwork": case "junk": { int c = look.Id == "junk" ? 0x8a6a52 : 0xc8963c; int k = 0; for (double t = 0; t < len; t += .24, k++) { bool flat = k % 2 == 0; double w = flat ? .085 : .03, s = Sway(t) * .4; Quad(At(s, t, .05), At(s + w, t + .1, flat ? .05 : .11), At(s, t + .3, .05), At(s - w, t + .1, flat ? .05 : .0), Look.Times(c, flat ? 1.08 : .8), 1, .9, 1); } double e = len + .1; if (id % 3 == 0) { Quad(At(-.16, e, .05), At(.16, e, .05), At(.1, e + .34, .07), At(-.1, e + .34, .07), Look.Times(c, .8), 1, .8, 1); } break; } // a chain, now and then with a weight
+                case "paper": { Stem(0xb8a080, .018); int k = 0; for (double t = .05; t < len; t += .34, k++) { double s = Sway(t), w = .15 * (1 - .3 * t / len); int c = Of(new[] { 0xe05a48, 0x4f86d0, 0xf2c24a, 0x58a870, 0xf8f0e0 }, Hash(id + k * 5, 413)); var tip = At(s + (k % 2 == 0 ? .3 : -.3), t + .17, .06); g.Facet(At(s, t, .03), At(s, t + .3, .03), tip, c, 1, .9, 1, x - cx * 3, y - t, z - cz * 3); } break; } // flags on a thread
+                case "candy": { Stem(0xffffff, .016); int k = 0; for (double t = .1; t < len; t += .36, k++) Tuft(g, x + cx * .05 - cz * Sway(t), y - t, z + cz * .05 + cx * Sway(t), .13, .15, Of(new[] { 0xff5f8f, 0xffc83a, 0x5ad0c0, 0xb07af0, 0xfff4f0 }, Hash(id + k * 5, 413))); break; }
+                case "jelly": { int k = 0; for (double t = 0; t < len; t += .3, k++) { double w = .07 + .1 * t / len; Tuft(g, x - cz * Sway(t), y - t, z + cx * Sway(t), w, w * 1.5, Look.Mix(leaf, 0xffffff, .2 + .1 * (k % 2))); } break; }
+                case "reef": Leaves(.26, .5, .07, new[] { leaf, 0x3fa88a, 0x8ab84a }, 1.2); Stem(stalk, .03); break;
+                case "desert": case "crags": case "volcano": Stem(Look.Times(look.Trunk, .9), .035); Leaves(.5, .26, .05, new[] { leaf }, .9); break; // dry, with few leaves
+                case "frost": case "glacier": case "peaks": Stem(stalk, .025); Leaves(.3, .34, .085, new[] { leaf, leaf, 0xeaf4fb }, .7); break;
+                case "crystal": case "starfall": { Stem(stalk, .02); int k = 0; for (double t = .15; t < len; t += .4, k++) { double s = Sway(t), w = .09 * (1 - .4 * t / len); int c = Of(new[] { 0xc8a8ff, 0x9fdcff, 0xffc4ec }, Hash(id + k * 5, 413)); Quad(At(s, t - .14, .04), At(s + w, t, .09), At(s, t + .2, .04), At(s - w, t, .02), c, 1.1, .9, 6); } break; }
+                case "roses": case "bloom": case "fae": { Stem(stalk, .025); Leaves(.3, .32, .09, new[] { leaf, Look.Times(leaf, 1.12) }, .6); int c = look.Id == "roses" ? 0xe04a62 : look.Id == "fae" ? 0xf2c4ff : 0xffb4d0; for (double t = .45; t < len; t += .9) Tuft(g, x + cx * .07 - cz * Sway(t), y - t, z + cz * .07 + cx * Sway(t), .11, .1, c); break; }
+                default: Stem(stalk, .025); Leaves(.27, .36, .1, new[] { leaf, Look.Times(leaf, 1.14), Look.Times(leaf, .86) }, .7); break;
+            }
+        }
+
         static int Of(int[] set, double p) => set[Math.Min(set.Length - 1, (int)(p * set.Length))];
 
         /* the layers of a layered rock, from the top down */

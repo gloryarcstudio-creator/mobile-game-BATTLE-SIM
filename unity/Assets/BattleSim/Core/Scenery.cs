@@ -184,7 +184,8 @@ namespace BattleSim.Core
             {
                 double a = Rnd(0, 6.283), x = c.X + Math.Cos(a) * (r + .3), z = c.Z + Math.Sin(a) * (r + .3); if (Covered(x, z, me, -.4) || Crossed(x, z, 2)) continue;
                 double len = Rnd(1.2, 4), y = -.5; int leaf = look.Leaves[(int)(Rnd() * look.Leaves.Length)];
-                int bead = 0; for (double t = 0; t < len; t += .36) { double w = .26 * (1 - .6 * t / len), sw = Math.Sin(t * 1.7 + i) * .12 + (bead++ % 2 == 0 ? .09 : -.09); Tuft(Ground, x + Math.Cos(a) * .14 - Math.Sin(a) * sw, y - t, z + Math.Sin(a) * .14 + Math.Cos(a) * sw, w, w * .9, Look.Times(leaf, .8 + .25 * Rnd())); }
+                double tone = .8; for (double t = 0; t < len; t += .36) tone = .8 + .25 * Rnd(); /* the dice fall as often as they always did: nothing behind them moves */
+                Vine(x + Math.Cos(a) * .14, y, z + Math.Sin(a) * .14, a, len, leaf, tone, i);
             }
             /* rocks standing in the sea round about */
             for (int i = 0, m = (int)Math.Max(2, Math.Round(r / 4)), tries = 0; i < m && tries < 40; tries++)
