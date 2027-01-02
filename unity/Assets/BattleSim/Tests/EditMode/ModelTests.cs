@@ -55,6 +55,21 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The clasps of the belts tell the trades apart: what sits in the middle of the belt differs in its colours and corners.</summary>
+        [Test]
+        public void TheClaspsOfTheBeltsDiffer()
+        {
+            var seen = new HashSet<string>(); int n = 0;
+            foreach (var id in "brawler shield archer bomber bee netter banner falcon houndsman drummer hooker hammer spear chief brute shaman axer headsman heaver duelist ranger dancer hawkeye imp storm whirl".Split(' '))
+            {
+                var m = ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); var g = m.Fine; int body = m.Find("body"); double far = 0; var c = new Dictionary<int, int>();
+                for (int v = 0; v < g.Count; v++) if (g.Bone0[v] == body && Math.Abs(g.Pos[v * 3]) < .1 && g.Pos[v * 3 + 1] > .7 && g.Pos[v * 3 + 1] < .86) far = Math.Max(far, g.Pos[v * 3 + 2]);
+                for (int v = 0; v < g.Count; v++) { if (g.Bone0[v] != body || Math.Abs(g.Pos[v * 3]) > .1 || g.Pos[v * 3 + 1] < .68 || g.Pos[v * 3 + 1] > .88 || g.Pos[v * 3 + 2] < far - .035) continue; var p = g.Palette[g.Colour[v]]; if (p[3] == 0) { int k = p[0] << 16 | p[1] << 8 | p[2]; c[k] = (c.TryGetValue(k, out int q) ? q : 0) + 1; } }
+                n++; seen.Add(string.Join(" ", c.OrderBy(q => q.Key).Select(q => q.Key.ToString("x6") + ":" + q.Value)));
+            }
+            Assert.That(seen.Count, Is.GreaterThan(n - 4), string.Join("\n", seen));
+        }
+
         /// <summary>The braid on the hem of a gown covers the gown: nowhere does the cloth come out through it.</summary>
         [Test]
         public void TheBraidLiesOverTheGown()
