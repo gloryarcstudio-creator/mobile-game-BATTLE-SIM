@@ -413,10 +413,36 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < n; i++) { int a = at + i * 2; Air.Tri(a, a + 1, a + 2); Air.Tri(a + 2, a + 1, a + 3); Air.Tri(a, a + 2, a + 1); Air.Tri(a + 2, a + 3, a + 1); }
         }
+        /// <summary>The sand of a shore in this place: greyer where the rock is grey, rimed in the snow.</summary>
+        int Sand(int rgb) { int g = look.Grass; return (g >> 8 & 255) > Math.Max(g >> 16 & 255, g & 255) ? Look.Mix(rgb, look.Rock, look.Id == "meadow" || look.Id == "bloom" ? .1 : .38) : Look.Mix(rgb, g, .62); }
+        /// <summary>Stones round a pool as water leaves them: in heaps with bare shore between, a big one with small ones at its side, of this place's rock; the ground has crept over the heads of the big ones.</summary>
+        void Stones(double x, double z, double r)
+        {
+            int key = (int)(x * 7 + z * 13 + r * 31), n = (int)(r * 3.3) + 4; int rock = Look.Mix(look.Rock, 0xe6e0d2, .35), crept = Look.Times(look.Grass, .92);
+            for (int i = 0; i < n; i++)
+            {
+                double h = H(key + i, 3), a = (i + .7 * H(key + i, 1)) / n * Tau; if (H(key + i, 2) < .24) continue; double big = .2 + .3 * h * h, q = r + .12 + .3 * H(key + i, 4);
+                Stone(x + Math.Cos(a) * q, z + Math.Sin(a) * q, big, key + i * 7, rock, h > .45 ? crept : -1);
+                for (int k = 0, m = (int)(H(key + i, 5) * 3.4); k < m; k++) { double b = a + (k % 2 == 0 ? 1 : -1) * (big * 1.5 + .16 * k) / r, e = q + (H(key + i, 6 + k) - .6) * .4; Stone(x + Math.Cos(b) * e, z + Math.Sin(b) * e, big * (.34 + .2 * H(key + i, 9 + k)), key + i * 7 + k + 1, rock, -1); }
+            }
+        }
+        /// <summary>A stone of eighteen facets, set a little into the ground.</summary>
+        void Stone(double x, double z, double w, int seed, int rgb, int cap)
+        {
+            const int n = 6; double yaw = H(seed, 20) * Tau, tall = w * (.55 + .35 * H(seed, 21)), lx = (H(seed, 22) - .5) * w * .5, lz = (H(seed, 23) - .5) * w * .5; int hue = Look.Times(rgb, .86 + .26 * H(seed, 24));
+            double[] P(int row, int i) { i %= n; double a = yaw + (i + (row == 1 ? .5 : 0)) * Tau / n, k = w * (row == 0 ? 1.06 : row == 1 ? .98 : .56) * (.82 + .34 * H(seed + i, 25 + row)); return new[] { x + Math.Cos(a) * k * 1.15 + (row == 2 ? lx : 0), row == 0 ? -.05 : tall * (row == 1 ? .48 : .92 + .14 * H(seed + i, 30)), z + Math.Sin(a) * k + (row == 2 ? lz : 0) }; }
+            var top = new[] { x + lx, tall * 1.06, z + lz }; double oy = tall * .3;
+            for (int i = 0; i < n; i++)
+            {
+                double[] a = P(0, i), b = P(0, i + 1), c = P(1, i), d = P(1, i + 1), e = P(2, i), g = P(2, i + 1); int lit = Look.Mix(hue, 0xffffff, .1);
+                Stand.Facet(a, b, c, hue, .62, .62, .95, x, oy, z); Stand.Facet(b, d, c, hue, .62, .95, .95, x, oy, z); Stand.Facet(c, g, e, lit, .95, 1, 1, x, oy, z); Stand.Facet(c, d, g, lit, .95, .95, 1, x, oy, z); Stand.Facet(e, g, top, cap < 0 ? lit : cap, 1, 1, 1, x, oy, z);
+                if (cap >= 0 && H(seed + i, 31) > .45) { double[] m = { c[0] + (g[0] - c[0]) * .5, c[1] + (g[1] - c[1]) * .5 + .012, c[2] + (g[2] - c[2]) * .5 }; double f = 1.04; m[0] = x + (m[0] - x) * f; m[2] = z + (m[2] - z) * f; Stand.Facet(e, g, m, cap, 1, 1, .95, x, oy, z); } // a tongue of it hangs down the side
+            }
+        }
         void Shore(double x, double z, double r, int reeds, int lilies)
         {
-            Lay("stones", x, z, R(0, 6), r); for (int i = 0; i < reeds; i++) { double a = R(0, Tau), q = r + R(-.1, .5); Set("reeds" + i % 3, x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.15)); }
-            for (int i = 0; i < lilies; i++) { double a = R(0, Tau), q = r * Math.Sqrt(R(.2, .8)); Lay(i % 3 == 1 ? "lilyflower" : "lily", x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.2), 0xffffff, .07); }
+            R(0, 6); Stones(x, z, r); for (int i = 0; i < reeds; i++) { double a = R(0, Tau), q = r + R(-.1, .5); Set("reeds" + i % 3, x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.15)); }
+            for (int i = 0; i < lilies; i++) { double a = R(0, Tau), q = r * Math.Sqrt(R(.2, .8)); Lay(i % 3 == 1 ? "lilyflower" : "lily", x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.2), look.Id == "gloom" || look.Id == "glacier" || look.Id == "frost" || look.Id == "volcano" ? Look.Mix(0xffffff, look.Rock, .5) : 0xffffff, .07); } // paler where the sun is pale
         }
 
         /* ---- water and ice ---- */
@@ -432,7 +458,7 @@ namespace BattleSim.Core
             }
             foreach (var l in f.Lakes)
             {
-                Patch(l.x, l.z, l.r + .7, 0xe6d3a0, .9, .02, .02); Water(l.x, l.z, l.r, Look.Mix(look.Water, 0x8fe6e0, .42), .045, l.deep, Look.Times(look.Water, .8)); Shore(l.x, l.z, l.r, f.Whirl ? 5 : 16, f.Whirl ? 0 : 9);
+                Patch(l.x, l.z, l.r + .7, Sand(0xe6d3a0), .9, .02, .02); Water(l.x, l.z, l.r, Look.Mix(look.Water, 0x8fe6e0, .42), .045, l.deep, Look.Times(look.Water, .8)); Shore(l.x, l.z, l.r, f.Whirl ? 5 : 16, f.Whirl ? 0 : 9);
                 if (!f.Whirl) { var lip = Put("lip", Named("lip", () => Riffle(l.deep)), l.x, .065, l.z, 0, 1, Look.Mix(Look.Mix(look.Water, 0x8fe6e0, .42), 0xffffff, .5), null, false); moves.Add((b, t) => lip.Yaw = .07 * Math.Sin(now * .35)); }
             }
             if (f.Whirl)

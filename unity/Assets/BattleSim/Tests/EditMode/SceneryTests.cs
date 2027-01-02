@@ -14,6 +14,18 @@ namespace BattleSim.Tests
         static Dictionary<string, Look> Looks => looks ?? (looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json"))));
         static Scenery Build(string field, string look) { Battle.Map = Fields[field]; try { return new Scenery(Fields[field], Looks[look], PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + look + ".bytes")))); } finally { Battle.Map = Field.Island; } }
 
+        /// <summary>Grass is fresh on a meadow and straw in the desert and on the crags: nobody waters it there.</summary>
+        [Test]
+        public void GrassIsDryWhereTheGroundIsDry()
+        {
+            foreach (var (look, fresh) in new[] { ("meadow", true), ("insects", true), ("desert", false), ("crags", false) })
+            {
+                var c = Build("island", look).Cover; int green = 0, all = 0;
+                for (int v = 0; v < c.Count; v++) { if (c.Kind[v] % 16 != 4 || c.Kind[v] < 32) continue; all++; int r = c.Colour[v * 4], g = c.Colour[v * 4 + 1]; if (g > r + 20) green++; }
+                Assert.That(all, Is.GreaterThan(500), look); if (fresh) Assert.That(green, Is.GreaterThan(all / 2), look); else Assert.That(green, Is.LessThan(all / 50 + 1), look + " " + green + " of " + all);
+            }
+        }
+
         /// <summary>How many faces are wound against the way their corners say they look, and how many there are.</summary>
         internal static (int against, int all) InsideOut(Shape s)
         {
