@@ -2280,6 +2280,25 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The camera looks down on a throng, so that heads are most of what is seen: hats, hoods, the trim of helmets or a ribbon round the brow tell whose man he is.</summary>
+        [Test]
+        public void HeadsTellWhoseTheyAre()
+        {
+            var ids = "archer lumber shield miner thunder winch clock huckster lender trapper sharper headhunter reaper necro headsman dawn weaver cloudmaid storm zarnica gustlash hawkeye ranger luna siren icewitch enchant whisper were werewolf alpha bouncer troll brute goblin genie walker bones titan comet starspin pixie gatekeeper owl sunpriest flamepriest kindler prism spire shard diamond icegolem burdock pendulum tidepriest snaketooth hooker harpy triton varan skeleton".Split(' '); var bad = new List<string>();
+            foreach (string id in ids) foreach (bool far in new[] { false, true })
+            {
+                var q = ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); var m = far ? q.Plain : q.Fine; int head = q.Find("headB"); double all = 0, army = 0;
+                for (int i = 0; i < m.Index.Length; i += 3)
+                {
+                    int a = m.Index[i], b = m.Index[i + 1], c = m.Index[i + 2]; if (m.Bone0[a] != head) continue; double P(int v, int e) => m.Pos[v * 3 + e];
+                    double ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2), wx = P(c, 0) - P(a, 0), wy = P(c, 1) - P(a, 1), wz = P(c, 2) - P(a, 2), nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, size = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+                    all += size; int whose = m.Palette[m.Colour[a]][3]; if (whose > 0 && whose < 4) army += size;
+                }
+                if (army < all * (far ? .03 : .04)) bad.Add($"{id}{(far ? " from afar" : "")}: {army / all:0.000}");
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         /// <summary>No closed part of a fighter, be it a head or a bolt of lightning, is turned inside out: it would be lit from the wrong side.</summary>
         [Test]
         public void NoPartIsInsideOut()
