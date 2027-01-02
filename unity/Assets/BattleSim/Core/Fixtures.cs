@@ -69,7 +69,7 @@ namespace BattleSim.Core
 
         /* ---- laying things down ---- */
         readonly Dictionary<string, ModelData.Mesh> fitted = new Dictionary<string, ModelData.Mesh>();
-        static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "frog", "x" };
+        static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "pad", "frog", "x" };
         /// <summary>A piece in the stone and the wood of this world.</summary>
         ModelData.Mesh Kit(string name)
         {
@@ -439,7 +439,7 @@ namespace BattleSim.Core
         /// <summary>Running water: clear and light, of the sea of this place.</summary>
         int Stream => look.Id == "meadow" ? 0x35b4cc : (look.Water >> 16 & 255) > (look.Water & 255) ? Look.Mix(look.Water, 0xffffff, .12) : Look.Mix(0x35b4cc, look.Water, .62);
         /// <summary>The sand of a shore in this place: greyer where the rock is grey, rimed in the snow.</summary>
-        int Sand(int rgb) { int g = look.Grass; return (g >> 8 & 255) > Math.Max(g >> 16 & 255, g & 255) ? Look.Mix(rgb, look.Rock, look.Id == "meadow" || look.Id == "bloom" ? .1 : .38) : Look.Mix(rgb, g, .62); }
+        int Sand(int rgb) => look.Sand(rgb);
         /// <summary>Stones round a pool as water leaves them: in heaps with bare shore between, a big one with small ones at its side, of this place's rock; the ground has crept over the heads of the big ones.</summary>
         void Stones(double x, double z, double r)
         {
@@ -633,12 +633,12 @@ namespace BattleSim.Core
         {
             if (f.Wall)
             {
-                double r = f.Circles[0].R; Set("arena", 0, 0); Crowd.Seats(Stand); var crowd = new Crowd(); double left = 0, gone = 0; People = new Shape(); moves.Add((b, t) =>
+                double r = f.Circles[0].R; Set("arena", 0, 0); int seats = Stand.Count; Crowd.Seats(Stand); Stand.Recolour(seats, c => look.Fit(c, .3)); var crowd = new Crowd(); double left = 0, gone = 0; People = new Shape(); moves.Add((b, t) =>
                 {
                     gone += dt; if ((left -= dt) > 0 && People.Count > 0) { Moved = false; return; } left = Calm ? .1 : .03; if (Fx != null) { crowd.Colours[0] = Fx.Colours[0]; crowd.Colours[1] = Fx.Colours[1]; } // thirty times a second is enough for them
                     crowd.Step(b, now, gone); gone = 0; People.Clear(); crowd.Draw(People, now); crowd.Cloths(People, now); Moved = true;
                 });
-                int sand = 0xd9c18c, rake = 0xcbb07a; Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, 0xb98a5a); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
+                bool dry = look.Strewn == 0xd9c18c; int sand = look.Strewn, rake = dry ? 0xcbb07a : Look.Times(sand, .9); Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, look.Fit(0xb98a5a)); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
             }
             if (f.Wind)
             {

@@ -67,6 +67,11 @@ namespace BattleSim.Core
             for (int q = 0; q < 24; q += 4) { Half(walls[q], walls[q + 1], walls[q + 2]); Half(walls[q], walls[q + 2], walls[q + 3]); }
         }
 
+        /// <summary>Gives everything laid down from this corner on another colour; what glows keeps its own.</summary>
+        public void Recolour(int from, Func<int, int> to)
+        {
+            for (int v = from; v < Count; v++) { if (Kind[v] % 16 == 2) continue; int o = v * 4, n = to(Colour[o] << 16 | Colour[o + 1] << 8 | Colour[o + 2]); Colour[o] = (byte)(n >> 16); Colour[o + 1] = (byte)(n >> 8); Colour[o + 2] = (byte)n; }
+        }
         /// <summary>Something made elsewhere, set down here. tint: its colours multiplied so; paint: a colour for what was left white.</summary>
         public void Add(ModelData.Mesh m, double x, double y, double z, double yaw, double size, double tint = 1, double tall = 1, int paint = 0xffffff, double sway = 0)
         {

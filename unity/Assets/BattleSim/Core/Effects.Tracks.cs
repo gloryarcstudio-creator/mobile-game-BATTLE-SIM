@@ -32,7 +32,7 @@ namespace BattleSim.Core
         }
         public static int PrintOf(Look look, Field field = null)
         {
-            if (field != null && field.Id == "arena") return 0xa9824a; // its floor is strewn with sand
+            if (field != null && field.Id == "arena") return look.Strewn == 0xd9c18c ? 0xa9824a : Look.Times(look.Strewn, .8); // its floor is strewn with sand
             switch (look.Id)
             {
                 case "frost": case "glacier": return Look.Mix(Look.Times(look.Grass, .6), 0x7893c0, .5);

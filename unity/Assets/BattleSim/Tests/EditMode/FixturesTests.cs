@@ -62,6 +62,15 @@ namespace BattleSim.Tests
             foreach (string id in new[] { "spires", "towers", "grave" }) { var seen = new HashSet<string>(); foreach (string look in new[] { "meadow", "candy", "glacier", "volcano", "crystal", "paper" }) seen.Add(Mean(id, look)); Assert.That(seen.Count, Is.GreaterThan(4), id + ": " + string.Join("; ", seen)); }
         }
 
+        /// <summary>The arena's floor is the dust of its own world, never so bright that fighters are lost on it nor the same in two of them.</summary>
+        [Test]
+        public void TheArenaIsStrewnWithTheDustOfItsWorld()
+        {
+            var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var seen = new HashSet<int>();
+            foreach (var look in looks.Values) { int c = look.Strewn, l = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10; Assert.That(l, Is.InRange(95, 222), look.Id); seen.Add(c); }
+            Assert.That(seen.Count, Is.GreaterThan(looks.Count - 5));
+        }
+
         /// <summary>Reeds grow only where reeds can: a pond of sweets is set about with sticks of candy, one of scrap with pipes, and each world has its own; none is heavier than reeds are.</summary>
         [Test]
         public void EveryWorldHasItsOwnPlantsAtTheWater()

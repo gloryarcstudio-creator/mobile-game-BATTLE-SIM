@@ -56,12 +56,16 @@ namespace BattleSim.Core
         static double Light(int c) => .299 * (c >> 16 & 255) + .587 * (c >> 8 & 255) + .114 * (c & 255);
         static int Lit(int c, double k) => k <= 1 ? Times(c, k) : Mix(c, 0xffffff, Math.Min(.7, (k - 1) * .6));
         /// <summary>The colour of a thing people built, as it is in this world: grey stone becomes the stone of the place and brown wood its wood, each as light or dark as it was; paint, iron and gold stay.</summary>
-        public int Fit(int rgb)
+        public int Fit(int rgb, double grey = .2)
         {
             if (!Builds.TryGetValue(Id, out var own)) return rgb; int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255, hi = Math.Max(r, Math.Max(g, b)), lo = Math.Min(r, Math.Min(g, b)); if (hi == 0) return rgb; double full = (hi - lo) / (double)hi, l = Light(rgb);
-            if (full < .2) return l > 78 && l < 225 ? Lit(own.Stone, l / 150) : rgb; double warm = (g - b) / (double)(hi - lo); // 0 red, .5 orange, 1 yellow
+            if (full < grey) return l > 78 && l < 225 ? Lit(own.Stone, l / 150) : rgb; double warm = (g - b) / (double)(hi - lo); // 0 red, .5 orange, 1 yellow
             return r == hi && b == lo && warm > .22 && warm < .68 && full < .76 && l < 190 && l > 30 ? Lit(own.Wood, l / 115) : rgb;
         }
+        /// <summary>Sand as it is in this world: sugar, snow, ash or the dust of the place where the ground is no meadow, and mixed with its stone where it is.</summary>
+        public int Sand(int rgb) => (Grass >> 8 & 255) > Math.Max(Grass >> 16 & 255, Grass & 255) ? Mix(rgb, Rock, Id == "meadow" || Id == "bloom" ? .1 : .38) : Mix(rgb, Grass, .62);
+        /// <summary>What the floor of the arena is strewn with.</summary>
+        public int Strewn => Id == "meadow" || Id == "autumn" || Id == "desert" ? 0xd9c18c : Times(Mix(Sand(0xd9c18c), (Grass >> 8 & 255) > Math.Max(Grass >> 16 & 255, Grass & 255) ? Rock : Grass, .45), .9);
         /// <summary>The same for a spire of layered rock.</summary>
         public int Layer(int rgb) => Builds.TryGetValue(Id, out var own) && own.Dark >= 0 ? Mix(own.Dark, own.Light, (Light(rgb) - 92) / 100) : rgb;
     }
