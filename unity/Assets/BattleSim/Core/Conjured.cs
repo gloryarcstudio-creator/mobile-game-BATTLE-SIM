@@ -20,10 +20,12 @@ namespace BattleSim.Core
         public Effects Fx;
         public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); frogs.Clear(); figures.Clear(); b = null; End = null; }
 
+        /// <summary>The dials of the slowed drawn so far in this frame: where, how wide, how clear (1: whole).</summary>
+        readonly List<(double x, double z, double r, double clear)> dials = new List<(double, double, double, double)>();
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
-            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); casts.Clear(); frogs.Clear(); figures.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
+            Solid.Clear(); Light.Clear(); dials.Clear(); if (b != battle) { grips.Clear(); casts.Clear(); frogs.Clear(); figures.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
             Flying(); Ground(); Sky(); Holding(); Nets(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
@@ -321,7 +323,16 @@ namespace BattleSim.Core
             if (u.CnstT > 0) { double life = Fading(u), beat = 1 + .1 * Math.Sin(t * 3.1) + .5 * Struck(u); Put("xstar", x, StarAt(u), z, yaw, 0, .25 * Math.Sin(t * 1.1), .17 * beat * life, 0xffe68a, true); Sparkle(x, StarAt(u), z, yaw, (.36 + .05 * Math.Sin(t * 4.3)) * beat * life, 0xc9baff, life); } // his star in a constellation
             if (u.Def.Stats.ContainsKey("orbitDmg")) { double far = u.Def.Stat("orbitR"), a = u.OrbA; Put("xmoon", x + Math.Sin(a) * far, u.Y + 1.3, z + Math.Cos(a) * far, now, .2, 0, 1.45); if (Fx != null) { for (int j = 12; j >= 0; j--) { double q = a - j * .11; Fx.Via(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far); } Fx.End(.42, 0xfff0b8, .85, true); } else for (int j = 1; j < 7; j++) { double q = a - j * .14; Blob(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far, .1 * (1 - j / 7.0), 0xfff6cf, 2); } } // a moon-keeper's little moon
             bool low = Fx != null && u.Y < .3; if (low && u.BurnT > 0 && !u.Dead) Fx.Shine(x, z, u.R * 1.6 + 1 + .1 * Math.Sin(now * 13 + own), 0xff9a3a, .5 * Clamp(u.BurnT * 3)); if (u.MoonT > 0) { if (low) Fx.Glow(x, z, u.R + .42, .13, 0x90a8ff, .9, 3, now * 1.3 + own); else for (int j = 0; j < 3; j++) Sketch.Sickle(Light, x, u.Y + .05, z, u.R + .45, .15, now * 1.3 + own + j * Tau / 3, 1.75, 10, 0x7090ff, 0xffffff); for (int j = 0; j < 5; j++) { double k = Frac(now * .5 + H(j) + own), a = j * 2.4 + own; Blob(x + Math.Cos(a) * (u.R + .3), u.Y + k * Fighter.HeadH(u), z + Math.Sin(a) * (u.R + .3), .05 * Math.Sin(k * Math.PI), 0xeef2ff, 2); } }
-            if (u.LagT > 0) { double r = u.R + .45; if (low) Fx.Glow(x, z, r + .1, .07, 0xf0b040, .9); for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; if (low) { double c = Math.Cos(d), e = Math.Sin(d), r0 = r - (j % 3 == 0 ? .2 : .08); Fx.Ray(x + c * r0, z + e * r0, x + c * (r + .06), z + e * (r + .06), .045, 0xf0b040, .9); } else Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); } double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow
+            if (u.LagT > 0) // his time runs slow: a dial round his feet and two hands turning back on it
+            {
+                double r = u.R + .45, clear = Math.Min(1, u.LagT * 4); foreach (var d in dials) clear *= 1 - d.clear * (1 - Clamp((Math.Sqrt((x - d.x) * (x - d.x) + (z - d.z) * (z - d.z)) / (r + d.r) - .6) / .35)); dials.Add((x, z, r, clear)); // in a throng one dial does for those standing on it, the rest keep their hands
+                if (clear > .04)
+                {
+                    if (low) Fx.Glow(x, z, r + .1, .07, 0xf0b040, .9 * clear);
+                    for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; if (low) { double c = Math.Cos(d), e = Math.Sin(d), r0 = r - (j % 3 == 0 ? .2 : .08); Fx.Ray(x + c * r0, z + e * r0, x + c * (r + .06), z + e * (r + .06), .045, 0xf0b040, .9 * clear); } else if (clear > .5) Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); }
+                }
+                double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0);
+            }
             if (u.BribeT > 0) Coins(u);
             if (u.Rooted) Put("xroots", x, u.Y, z, own, 0, 0, u.R + .55);
         }

@@ -152,11 +152,28 @@ float BsTrodden(float3 world, float3 n)
     return lerp(1.0, smoothstep(0.44, 0.66, BsNoise(world.xz * float2(0.8, 1.7) + 5.0) * 0.7 + BsNoise(world.xz * 3.1) * 0.3) * 0.9, step(abs(world.y), 0.13) * smoothstep(0.9, 0.97, n.y));
 }
 
-float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float flash, float lie)
+// what holds him fast. Turned to stone (the coat that is 0.94 thick, see Materials.Body): blotches of darker and lighter rock, cracks that run over him, lichen and dust on what looks up. He does not stir, so the pattern may hang on the world.
+float4 BsHeld(float4 coat, float3 w, float3 n, float3 v) // and the coat's colour made linear
+{
+    coat.rgb = BsProp(coat.rgb);
+    if (abs(coat.a - 0.84) < 0.015) // in ice (the coat that is 0.84 thick): his own colours show through it, blue, and hoar lies on what looks up and round his edges
+    {
+        float hoar = smoothstep(0.42, 0.78, n.y * 0.42 + 0.3 + 0.5 * (BsNoise(n.xz * 4.0 + n.y * 3.0 + 11.0) - 0.4) + 0.3 * (1.0 - abs(dot(n, v))));
+        return float4(lerp(coat.rgb * float3(0.62, 0.88, 1.0), float3(0.95, 1.0, 1.04), hoar), lerp(0.56, 0.93, hoar));
+    }
+    if (abs(coat.a - 0.94) > 0.02) return coat;
+    float blot = BsNoise(w.xy * 3.1 + w.z * 2.3) * 0.6 + BsNoise(w.zy * 8.0 + w.x * 5.0 + 9.0) * 0.4, vein = abs(BsNoise(w.xy * float2(4.2, 3.0) + w.z * 3.3 + 3.0) + 0.25 * BsNoise(w.zy * 13.0 + w.x * 9.0) - 0.62), up = smoothstep(0.25, 0.8, n.y);
+    float3 c = coat.rgb * lerp(float3(0.58, 0.60, 0.60), float3(1.16, 1.18, 1.12), smoothstep(0.22, 0.78, blot));
+    c = lerp(c, float3(0.20, 0.23, 0.10), up * smoothstep(0.56, 0.66, BsNoise(w.xz * 9.0 + 4.0)) * 0.65);
+    c *= 1.0 + 0.22 * smoothstep(0.022, 0.04, vein) * (1.0 - smoothstep(0.04, 0.08, vein)); // the lip of a crack catches the light
+    return float4(c * lerp(0.34, 1.0, smoothstep(0.006, 0.026, vein)), coat.a);
+}
+
+float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, float sh, float4 coat, float stone, float flash, float lie)
 {
     if (abs(kind - 3.0) < 0.5) return a;
-    float metal = step(0.5, kind) * step(kind, 1.5), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a), clear = step(4.5, kind) * (1.0 - coat.a);
-    a = lerp(a * (1.0 - 0.16 * metal), BsProp(coat.rgb) * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
+    float metal = step(0.5, kind) * step(kind, 1.5) * (1.0 - stone), glow = step(1.5, kind) * step(kind, 2.5) * (1.0 - coat.a), clear = step(4.5, kind) * (1.0 - coat.a);
+    a = lerp(a * (1.0 - 0.16 * metal), coat.rgb * (0.55 + 0.45 * dot(a, float3(0.3, 0.5, 0.2)) + 0.1), coat.a); // ice, stone, ash: over his own colours, their light and dark still showing
     float solid = step(kind, 1.5) * (1.0 - step(0.2, kind) * step(kind, 0.3)), wet = _BsFallen.y * solid; // cloth, skin, wood, metal
     a = lerp(a, float3(0.78, 0.85, 0.94), solid * lie * saturate(_BsFallen.x * 3.0) * smoothstep(0.0, 0.32, n.y + (BsNoise(n.xz * 5.0 + 7.0) - 0.5) * 0.4 - lerp(1.0, 0.42, _BsFallen.x)) * (1.0 - 0.5 * metal)); a *= 1.0 - 0.24 * wet; // snow on heads and shoulders; what is wet is darker
     float3 skyC = lerp(float3(0.52, 0.62, 0.78), BsLinear(_BsSky.rgb), _BsLookOn), groundC = lerp(float3(0.30, 0.26, 0.24), BsLinear(_BsGround.rgb), _BsLookOn), sunC = lerp(float3(1.11, 1.02, 0.86), BsLinear(_BsSun.rgb) * 1.25, _BsLookOn);

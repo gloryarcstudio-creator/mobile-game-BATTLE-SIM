@@ -63,7 +63,7 @@ namespace BattleSim
             if (bodies.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(LowPoly);
             Color c = coat == Coat.Stone ? BattleView.Hex(0xb4b6bd) : coat == Coat.Ice ? BattleView.Hex(0xbfe6ff) : coat == Coat.Ash ? BattleView.Hex(0x8a8580) : coat == Coat.Fire ? BattleView.Hex(0x5a2a14) : coat == Coat.Rage ? BattleView.Hex(0xe0301a) : coat == Coat.Gold ? BattleView.Hex(0xffe2a0) : coat == Coat.Venom ? BattleView.Hex(0x7fb23a) : coat == Coat.Worn ? BattleView.Hex(0x4e4034) : BattleView.Hex(0xfbf7ee);
-            c.a = coat == Coat.None ? 0 : h / 5f * (coat == Coat.Ash ? .55f : coat == Coat.Fire ? .5f : coat == Coat.Venom ? .3f : coat == Coat.Rage ? .28f : coat == Coat.Worn ? .5f : coat == Coat.Paper ? 1 : .88f);
+            c.a = coat == Coat.None ? 0 : h / 5f * (coat == Coat.Ash ? .55f : coat == Coat.Fire ? .5f : coat == Coat.Venom ? .3f : coat == Coat.Rage ? .28f : coat == Coat.Worn ? .5f : coat == Coat.Paper ? 1 : coat == Coat.Stone ? .94f : coat == Coat.Ice ? .84f : .88f);
             if (m.HasProperty(CoatId)) { m.SetColor(CoatId, c); m.SetFloat(FlashId, k / 5f); m.SetFloat(FadeId, s / 5f); if (s < 5) m.EnableKeyword("_FADE_ON"); }
             return bodies[key] = m;
         }

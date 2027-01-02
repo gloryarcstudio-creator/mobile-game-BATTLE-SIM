@@ -125,5 +125,13 @@ namespace BattleSim.Tests
             }
             Assert.That(full.Distinct().Count(), Is.EqualTo(3));
         }
+        /// <summary>When a whole throng is slowed, one dial lies under it, not one over another; each keeps the two hands that turn back at his feet. Those who stand apart have a dial each.</summary>
+        [Test]
+        public void OneDialDoesForAThrong()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            int Size(int n, double gap) { var b = new Battle(data, 3); for (int i = 0; i < n; i++) b.Add(new Placement("shield", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var draw = new Conjured(kit); for (int i = 0; i < n; i++) { b.Fighters[i].X = i * gap; b.Fighters[i].Z = 8; } draw.Draw(b, 1, 0, 10, 20); int bare = draw.Light.Count; foreach (var f in b.Fighters.Take(n)) f.LagT = 2; draw.Draw(b, 1, 0, 10, 20); return draw.Light.Count - bare; }
+            int one = Size(1, 0), four = Size(4, .5), apart = Size(4, 4); Assert.That(one, Is.GreaterThan(0)); Assert.That(apart, Is.EqualTo(one * 4)); Assert.That(four, Is.LessThan(one * 2.5)); Assert.That(four, Is.GreaterThan(one));
+        }
     }
 }
