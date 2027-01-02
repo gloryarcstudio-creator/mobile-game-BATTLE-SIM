@@ -2659,5 +2659,23 @@ namespace BattleSim.Tests
                 if (foe == "brute") { Assert.That(seen, Is.Zero); Assert.That(most, Is.Zero); } else { Assert.That(seen, Is.GreaterThan(.95)); Assert.That(ducked, Is.GreaterThan(20)); Assert.That(late, Is.Zero, "ducks without having seen it"); }
             }
         }
+
+        [Test]
+        public void TheRibbonLiesOverTheHair()
+        {
+            foreach (var id in new[] { "luna", "harpy", "varan", "flamepriest", "storm", "owl", "were", "triton", "spire", "comet" })
+            {
+                var m = models[id]; int head = m.Find("headB"); var g = m.Fine; var ribbon = new System.Collections.Generic.List<int>(); double cx = 0, cz = 0; var hair = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < g.Colour.Length; i++) if (g.Bone0[i] == head) { int whose = g.Palette[g.Colour[i]][3]; if (whose == 1) { ribbon.Add(i); cx += g.Pos[i * 3]; cz += g.Pos[i * 3 + 2]; } else if (whose == 0 || whose >= 4) hair.Add(i); }
+                Assert.That(ribbon.Count, Is.GreaterThan(60), id); cx /= ribbon.Count; cz /= ribbon.Count; int near = 0, over = 0;
+                foreach (int h in hair)
+                {
+                    double x = g.Pos[h * 3] - cx, y = g.Pos[h * 3 + 1], z = g.Pos[h * 3 + 2] - cz, r = System.Math.Sqrt(x * x + z * z), top = 0; if (r < .05 || z > 0) continue; // seen from behind
+                    foreach (int b in ribbon) { double u = g.Pos[b * 3] - cx, w = g.Pos[b * 3 + 2] - cz, q = System.Math.Sqrt(u * u + w * w); if (System.Math.Abs(g.Pos[b * 3 + 1] - y) < .02 && (u * x + w * z) / (q * r) > .99) top = System.Math.Max(top, q); }
+                    if (top == 0 || r > top * 1.25) continue; near++; if (r > top + .01) over++;
+                }
+                Assert.That(over, Is.LessThanOrEqualTo(near * .1), id + ": " + over + " of " + near + " points of the hair stick out of the ribbon");
+            }
+        }
     }
 }

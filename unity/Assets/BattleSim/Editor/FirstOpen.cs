@@ -26,4 +26,14 @@ namespace BattleSim.EditorTools
             AssetDatabase.SaveAssets(); Debug.Log("BattleSim: проект настроен для телефонов.");
         }
     }
+
+#if !ENABLE_LEGACY_INPUT_MANAGER
+    /// <summary>A build that hears no taps is no use to anyone: better to stop and say why.</summary>
+    class DeafBuild : IPreprocessBuildWithReport
+    {
+        public int callbackOrder => 0;
+        public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report) =>
+            throw new BuildFailedException("BattleSim: кнопки не будут нажиматься. Поставьте Project Settings → Player → Active Input Handling = Both (меню BattleSim → Подготовить проект).");
+    }
+#endif
 }
