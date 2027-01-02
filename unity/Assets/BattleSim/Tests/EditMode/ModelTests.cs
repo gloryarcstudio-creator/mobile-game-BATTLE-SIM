@@ -971,7 +971,7 @@ namespace BattleSim.Tests
         {
             foreach (var k in data.Order)
             {
-                string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6 }), k);
+                string race = data.Unit(k).Race ?? "people"; var kinds = models[k].Fine.Palette.Select(p => (int)p[4]).Distinct().ToArray(); Assert.That(kinds, Is.SubsetOf(new[] { 0, 1, 2, 5, 6, 7 }), k);
                 bool jelly = race == "jelly", hard = race == "gem" || race == "ice"; Assert.That(kinds.Contains(5), Is.EqualTo(jelly || k == "icegolem" || k == "gummer" || k == "toffee" || k == "tort" || k == "deathcap" || k == "ghost"), k); /* gum, caramel, glaze, dew, a ghost */ Assert.That(kinds.Contains(6), Is.EqualTo(hard && k != "mammoth" || k == "healer"), k); if (!hard || k == "mammoth") continue; // his own is fur
                 var own = models[k].Fine.Palette.Where(p => p[3] == 4).OrderByDescending(p => p[0] + p[1] + p[2]).First();
                 for (int i = 0; i < 40; i++) { var t = Kin.Of(race, k, Kin.Seed(i * .7, i % 5, 0), models[k]).Skin; double Lit(int c) => Math.Pow(own[c] / 255.0, 2.2) * t[c]; if (race == "ice") Assert.That(Lit(2), Is.GreaterThan(Lit(0)), k + " stays cold"); else { int top = Enumerable.Range(0, 3).OrderByDescending(c => (int)own[c]).First(); Assert.That(Lit(top), Is.GreaterThan(.8 * Enumerable.Range(0, 3).Max(Lit)), k + " keeps the colour of his stone"); } }
@@ -2065,6 +2065,15 @@ namespace BattleSim.Tests
                 if (held < 45) continue; double behind = (x - h.X) * Math.Sin(h.Face) + (z - h.Z) * Math.Cos(h.Face); Assert.That(behind, Is.LessThan(0), "behind him"); foreach (int a in new[] { armL, armR }) Assert.That(q.Bones[a].RX, Is.InRange(-2.2, -1.2), "arms round his neck"); foreach (int a in new[] { legL, legR }) Assert.That(q.Bones[a].RX, Is.InRange(-1.7, -.8), "legs round him"); if (held > 90) break;
             }
             Assert.That(held, Is.GreaterThan(45), "she is up there"); Assert.That(high, Is.GreaterThan(1.6), "she leaps over him"); Assert.That(far, Is.LessThan(.6), "how far she gets in one step");
+        }
+
+        /// <summary>Wings of skin, panes and fins are a film the sun comes through (kind 7); feathers and bodies are not, and in the scenery, where 7 is something else, a film is plain.</summary>
+        [Test]
+        public void WingsAreThin()
+        {
+            int Films(string id) { var g = models[id].Fine; int n = 0; for (int i = 0; i < g.Count; i++) if (g.Palette[g.Colour[i]][4] == 7) n++; return n; }
+            foreach (string id in new[] { "dragon", "drakeling", "imp", "enchant", "pixie", "wasp", "cicada", "scale", "siren", "triton" }) Assert.That(Films(id), Is.GreaterThan(60), id); foreach (string id in new[] { "griffin", "harpy", "knight", "horse" }) if (models.ContainsKey(id)) Assert.That(Films(id), Is.Zero, id);
+            var s = new Shape(); s.Add(models["wasp"].Fine, 0, 0, 0, 0, 1); Assert.That(s.Kind.Count(k => k % 16 == 7), Is.Zero);
         }
 
         /// <summary>No limb and no weapon is suddenly somewhere else: what was still does not leap in one step and stand still again in the next.</summary>

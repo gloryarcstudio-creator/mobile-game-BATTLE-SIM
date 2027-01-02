@@ -25,8 +25,8 @@ float4 _BsWornAt;
 // 1 on a slow phone: turf without strokes, no shadows of clouds; set by Materials.Plain
 float _BsPlain;
 
-// A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it, skin as 0.4, for light goes a little way into it, hair as 0.1, for it shines in a band (BsLook).
-float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; if (abs(who - 1.0) < 0.5 && kind < 0.5) kind = 0.4; else if (who > 1.5 && kind < 0.5) kind = 0.1; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
+// A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it, skin as 0.4, for light goes a little way into it, hair as 0.1, for it shines in a band (BsLook). + 30 is a film, 0.47: the skin of a wing, thin enough for the sun to come through.
+float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; if (who > 2.5) { kind = 0.47; return float3(1, 1, 1); } if (abs(who - 1.0) < 0.5 && kind < 0.5) kind = 0.4; else if (who > 1.5 && kind < 0.5) kind = 0.1; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
 float3 BsLinear(float3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float3 BsOut(float3 c)
 {
@@ -164,6 +164,8 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     about = lerp(about, dot(about, float3(0.3, 0.5, 0.2)) * float3(1.36, 1.1, 0.98), flesh * 0.7); // skin is warm in the shade, not the colour of the grass below it; bone and paper, which are pale, are not
     float3 c = a * (about * lerp(0.35, 1.0, ao) + sunC * lam * lerp(0.6, 1.0, ao));
     c += a * sunC * float3(0.35, 0.11, 0.06) * (flesh * smoothstep(-0.65, 0.0, nl) * (1.0 - smoothstep(0.1, 0.75, nl)) * lerp(0.35, 1.0, sh)); // and light comes through it where the sun's side ends
+    float film = step(0.455, kind) * step(kind, 0.49) * (1.0 - coat.a) * smoothstep(-0.15, 0.75, -nl); // a wing against the sun lights up in its own colour
+    c += film * sunC * a * lerp(a / max(max(a.r, max(a.g, a.b)), 0.02), float3(1, 1, 1), 0.35) * 0.95 * lerp(0.55, 1.0, sh);
     float rim = pow(1.0 - saturate(dot(n, v)), 3.0) * (0.35 + 0.65 * up);
     c += rim * 0.22 * lerp(a, float3(0.75, 0.88, 1.0), 0.55) * ao;
     float ry = 2.0 * dot(n, v) * n.y - v.y; // metal mirrors what is about it: the ground from below, a bright band over the horizon, a deeper sky above

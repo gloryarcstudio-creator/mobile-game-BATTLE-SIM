@@ -76,10 +76,11 @@ namespace BattleSim.Core
                 double px = m.Pos[i * 3] * size, py = m.Pos[i * 3 + 1] * size * tall, pz = m.Pos[i * 3 + 2] * size, nx = m.Normal[i * 3], ny = m.Normal[i * 3 + 1], nz = m.Normal[i * 3 + 2]; var p = m.Palette[m.Colour[i]];
                 int rgb = p[0] << 16 | p[1] << 8 | p[2]; if (tint != 1 && p[4] != 2) rgb = Look.Times(rgb, tint);
                 if (paint != 0xffffff) rgb = (rgb >> 16 & 255) * (paint >> 16 & 255) / 255 << 16 | (rgb >> 8 & 255) * (paint >> 8 & 255) / 255 << 8 | (rgb & 255) * (paint & 255) / 255;
-                Vertex(x + px * c + pz * s, y + py, z - px * s + pz * c, nx * c + nz * s, ny, -nx * s + nz * c, rgb, m.Shade[i], sway > 0 && p[4] < 3 ? Bent(sway * Math.Max(0, Math.Min(1, (py - .7) / 3)), p[4]) : p[4]);
+                Vertex(x + px * c + pz * s, y + py, z - px * s + pz * c, nx * c + nz * s, ny, -nx * s + nz * c, rgb, m.Shade[i], sway > 0 && p[4] < 3 ? Bent(sway * Math.Max(0, Math.Min(1, (py - .7) / 3)), p[4]) : Plain(p[4]));
             }
             foreach (var i in m.Index) Index.Add(from + i);
         }
+        static int Plain(int kind) => kind == 7 ? 0 : kind; // the film of a wing: in the scenery 7 is something else
         /// <summary>The same, turned every way (about the upright, then its own x, then its own z) and stretched along each of its sides.</summary>
         public void Put(ModelData.Mesh m, double x, double y, double z, double yaw, double tilt, double roll, double sx, double sy, double sz, int paint = 0xffffff)
         {
@@ -88,7 +89,7 @@ namespace BattleSim.Core
             {
                 double a = m.Pos[i * 3] * sx, b = m.Pos[i * 3 + 1] * sy, c = m.Pos[i * 3 + 2] * sz, x1 = a * cr - b * sr, y1 = a * sr + b * cr, y2 = y1 * ct - c * st, z2 = y1 * st + c * ct;
                 double u = m.Normal[i * 3] / sx, v = m.Normal[i * 3 + 1] / sy, w = m.Normal[i * 3 + 2] / sz, l = 1 / Math.Sqrt(u * u + v * v + w * w + 1e-12), u1 = (u * cr - v * sr) * l, v1 = (u * sr + v * cr) * l, v2 = v1 * ct - w * l * st, w2 = v1 * st + w * l * ct; var p = m.Palette[m.Colour[i]];
-                Vertex(x + x1 * cy + z2 * sn, y + y2, z - x1 * sn + z2 * cy, u1 * cy + w2 * sn, v2, -u1 * sn + w2 * cy, paint == 0xffffff ? p[0] << 16 | p[1] << 8 | p[2] : p[0] * pr / 255 << 16 | p[1] * pg / 255 << 8 | p[2] * pb / 255, m.Shade[i], p[4]);
+                Vertex(x + x1 * cy + z2 * sn, y + y2, z - x1 * sn + z2 * cy, u1 * cy + w2 * sn, v2, -u1 * sn + w2 * cy, paint == 0xffffff ? p[0] << 16 | p[1] << 8 | p[2] : p[0] * pr / 255 << 16 | p[1] * pg / 255 << 8 | p[2] * pb / 255, m.Shade[i], Plain(p[4]));
             }
             if (sx * sy * sz >= 0) foreach (var i in m.Index) Index.Add(from + i); else for (int i = 0; i < m.Index.Length; i += 3) { Index.Add(from + m.Index[i]); Index.Add(from + m.Index[i + 2]); Index.Add(from + m.Index[i + 1]); } // a mirrored one is turned inside out again
         }

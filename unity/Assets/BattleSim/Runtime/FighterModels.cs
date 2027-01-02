@@ -72,7 +72,7 @@ namespace BattleSim
         static Mesh Build(string name, ModelData.Mesh m, Matrix4x4[] binds, ArmyColours army)
         {
             int n = m.Count; var pal = new Color32[m.Palette.Length]; var kind = new float[pal.Length];
-            for (int i = 0; i < pal.Length; i++) { var p = m.Palette[i]; pal[i] = p[3] == 1 ? army.Main : p[3] == 2 ? army.Dark : p[3] == 3 ? army.Light : new Color32(p[0], p[1], p[2], 255); kind[i] = p[4] + (p[3] > 3 ? (p[3] - 3) * 10 : 0); } // skin and hair: + 10, + 20 (BsKin in the shader)
+            for (int i = 0; i < pal.Length; i++) { var p = m.Palette[i]; pal[i] = p[3] == 1 ? army.Main : p[3] == 2 ? army.Dark : p[3] == 3 ? army.Light : new Color32(p[0], p[1], p[2], 255); kind[i] = p[4] == 7 ? 30 : p[4] + (p[3] > 3 ? (p[3] - 3) * 10 : 0); } // skin and hair: + 10, + 20, a wing's film 30 (BsKin in the shader)
             var pos = new Vector3[n]; var nor = new Vector3[n]; var col = new Color32[n]; var what = new Vector2[n]; var hang = new BoneWeight[n];
             for (int i = 0; i < n; i++)
             {
