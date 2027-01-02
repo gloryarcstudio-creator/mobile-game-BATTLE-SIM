@@ -248,5 +248,20 @@ namespace BattleSim.Tests
                 Assert.That(edge, Is.GreaterThan(.999), "it could have come nearer");
             }
         }
+
+        /// <summary>When the camera comes down to the winners it does not stop behind a tree, and does not wander where nothing is in its way.</summary>
+        [Test]
+        public void TheWinnersAreNotHiddenByATree()
+        {
+            var who = new List<(double x, double y, double z)>(); for (int i = -2; i <= 2; i++) { who.Add((i, 0, 0)); who.Add((i, 1.9, 1)); who.Add((i, 0, -1)); }
+            double Part(double turn, double across, List<(double x, double z, double h, double r)> woods) => Framing.Hidden(Framing.Eye(who, 27, 40, 2, .9, .35, .74, 9, across, turn), who, woods);
+            foreach (double across in new[] { .5, .25 }) foreach (double turn in new[] { 0.0, -40, -90 })
+                {
+                    var eye = Framing.Eye(who, 27, 40, 2, .9, .35, .74, 9, across, turn); var woods = new List<(double x, double z, double h, double r)> { (eye.x * .6, eye.z * .6, 5, 1.8) };
+                    double way = Framing.Aside(who, 27, 40, 2, .9, .35, .74, 9, across, turn, woods); Assert.That(Part(turn, across, woods), Is.GreaterThan(.3)); Assert.That(Part(turn + way, across, woods), Is.LessThan(.1)); Assert.That(Math.Abs(way), Is.InRange(8, 64));
+                    Assert.That(Framing.Aside(who, 27, 40, 2, .9, .35, .74, 9, across, turn, new List<(double x, double z, double h, double r)> { (-eye.x, -eye.z, 5, 1.8) }), Is.EqualTo(0), "a tree behind them");
+                }
+            var s = Build("island", "autumn"); Assert.That(s.Woods.Count, Is.EqualTo(s.Trees)); foreach (var t in s.Woods) { Assert.That(t.h, Is.InRange(1, 14)); Assert.That(t.r, Is.InRange(.2, 6)); }
+        }
     }
 }

@@ -487,10 +487,10 @@ namespace BattleSim
         {
             var cam = Camera.main; if (cam == null) return; float dt = Time.deltaTime;
             bool show = Showing, fight = show || mode == Mode.Battle && battle != null; WatchEase(fight && !show);
-            if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide, 238, 12); // his face is to be seen
+            rig.Woods = scenery.Scenery?.Woods; if (show) rig.Stage(cam, stageX, stageAt, dt, showX, showZ, showWide, 238, 12); // his face is to be seen
             else if (fight)
             {
-                if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt); // the last blow, close by
+                if (pace.Decided && !pace.Done && battle.LastFall is (double fx, double fz)) rig.Near(cam, fx, 0, fz, 3, 8.5f, 2.6f, dt, true); // the last blow, close by
                 else if (follow != null) rig.Near(cam, follow.X, Math.Max(0, Math.Min(follow.Y, 5)), follow.Z, 2.4 + follow.R, 8, 3.4f, dt); else rig.Fight(cam, battle, pace.Done, resultTo, resultX, dt);
             }
             else if (mode == Mode.Place) rig.Zones(cam, Battle.Map, cardsAt, dt); else rig.Stage(cam, mode == Mode.Options ? .5f : stageX, mode == Mode.Options ? .84f : stageAt, dt, 0, 0, (float)Diorama.Far);

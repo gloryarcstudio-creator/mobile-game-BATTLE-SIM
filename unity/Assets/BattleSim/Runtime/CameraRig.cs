@@ -12,7 +12,9 @@ namespace BattleSim
     {
         const float NearZoom = .45f, FarZoom = 1.7f;
         readonly List<(double x, double y, double z)> points = new List<(double, double, double)>();
-        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, spin, side, shake, pinch, twist; Vector2 last, from, held; bool sliding; Battle seen;
+        Vector3 at, slide; Quaternion turn; bool placed; float zoom = 1, spin, side, shake, pinch, twist; Vector2 last, from, held; bool sliding; Battle seen; float aside; int shown;
+        /// <summary>The trees of this field: for the winners and for the last blow the camera comes down among them and steps aside from one that would hide them.</summary>
+        public IReadOnlyList<(double x, double z, double h, double r)> Woods;
         /// <summary>The player has moved it.</summary>
         public bool Taken => zoom != 1 || spin != 0 || slide != Vector3.zero;
 
@@ -62,20 +64,21 @@ namespace BattleSim
             if (left == 0) { points.Add((-4, 0, -4)); points.Add((4, 1.7, 4)); }
             float pitch = over ? Tall ? 34 : 27 : Tall ? 46 : 36; bool below = over && under < .8f && across == .5f;
             if (b != seen) { seen = b; side = (float)Framing.Side(points, Tall ? 46 : 36, Fov, Mathf.Max(.3f, cam.aspect), .9, .8, .74, 13, Battle.Map.Tall(), Tall ? 60 : 90, Tall ? 0 : side); } // once a battle: it does not wander about later
-            Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f, over ? across : .5f);
+            Look(cam, points, pitch, .9f, below ? .96f - under * 2 : over ? .35f : .8f, below ? .92f : .74f, over ? 9 : 13, dt, over ? 1.1f : 1.7f, over ? across : .5f, over ? 2 + Mathf.RoundToInt(across * 20) : 0);
         }
 
         /// <summary>Close to one place: round metres about it, never nearer than nearest.</summary>
-        public void Near(Camera cam, double x, double y, double z, double round, float nearest, float quick, float dt)
+        public void Near(Camera cam, double x, double y, double z, double round, float nearest, float quick, float dt, bool still = false)
         {
             points.Clear(); points.Add((x - round, y, z)); points.Add((x + round, y, z)); points.Add((x, y, z - round)); points.Add((x, y, z + round)); points.Add((x, y + 2.4, z));
-            Look(cam, points, Tall ? 40 : 31, .9f, .6f, .6f, nearest, dt, quick);
+            Look(cam, points, Tall ? 40 : 31, .9f, .6f, .6f, nearest, dt, quick, .5f, still ? 1 : 0);
         }
 
-        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float wide, float top, float bottom, float nearest, float dt, float quick, float across = .5f)
+        void Look(Camera cam, IReadOnlyList<(double x, double y, double z)> who, float pitch, float wide, float top, float bottom, float nearest, float dt, float quick, float across = .5f, int shot = 0)
         {
-            float fov = Fov; cam.fieldOfView = fov; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide * Mathf.Min(across, 1 - across) * 2, top, bottom, nearest, side + spin);
-            var q = Quaternion.Euler(0, side + spin, 0) * Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
+            float fov = Fov; cam.fieldOfView = fov; if (shot != shown) { shown = shot; aside = shot == 0 ? 0 : (float)Framing.Aside(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide, top, bottom, nearest, across, side, Woods); } // once for each shot, and again when the window of the result moves them aside
+            float round = side + aside + spin; var (x, y, z) = Framing.Fit(who, pitch, fov, Mathf.Max(.3f, cam.aspect), wide * Mathf.Min(across, 1 - across) * 2, top, bottom, nearest, round);
+            var q = Quaternion.Euler(0, round, 0) * Quaternion.LookRotation(new Vector3(0, -Mathf.Sin(pitch * Mathf.Deg2Rad), -Mathf.Cos(pitch * Mathf.Deg2Rad))); var p = new Vector3((float)x, (float)y, (float)z);
             float far = p.y / Mathf.Sin(pitch * Mathf.Deg2Rad); p -= q * Vector3.forward * far * (zoom - 1); // nearer or farther by the player's hand
             if (across != .5f) p += q * Vector3.right * ((1 - 2 * across) * Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * cam.aspect * far * zoom); // off the middle
             Go(cam, p + slide, q, dt, quick);

@@ -54,5 +54,41 @@ namespace BattleSim.Core
             }
             return turn;
         }
+
+        /// <summary>
+        /// How many degrees to step aside from turn so that no tree hides those at the points: for a camera that has come down low among the trees. The rest is as for Fit;
+        /// across: where on the screen they stand, from the left. woods: where each tree is, how high, how broad. 0: he sees them well from here.
+        /// </summary>
+        public static double Aside(IReadOnlyList<(double x, double y, double z)> points, double pitch, double fov, double aspect, double side, double top, double bottom, double nearest, double across, double turn, IReadOnlyList<(double x, double z, double h, double r)> woods, int most = 64)
+        {
+            if (woods == null || woods.Count == 0 || points.Count == 0) return 0; double best = double.MaxValue, aside = 0;
+            for (int a = 0; a <= most; a += 8) foreach (int way in a == 0 ? new[] { 1 } : new[] { -1, 1 })
+                {
+                    double cost = Hidden(Eye(points, pitch, fov, aspect, side, top, bottom, nearest, across, turn + a * way), points, woods) + a * .004; if (cost < best - 1e-9) { best = cost; aside = a * way; }
+                }
+            return aside;
+        }
+        /// <summary>Where the eye is, when those at the points stand at across on the screen.</summary>
+        public static (double x, double y, double z) Eye(IReadOnlyList<(double x, double y, double z)> points, double pitch, double fov, double aspect, double side, double top, double bottom, double nearest, double across, double turn)
+        {
+            var (x, y, z) = Fit(points, pitch, fov, aspect, side * Math.Min(across, 1 - across) * 2, top, bottom, nearest, turn); if (across == .5) return (x, y, z);
+            double off = (1 - 2 * across) * Math.Tan(fov * Math.PI / 360) * aspect * y / Math.Sin(pitch * Math.PI / 180), a = turn * Math.PI / 180; return (x - Math.Cos(a) * off, y, z + Math.Sin(a) * off);
+        }
+        /// <summary>What part of the points is hidden by trees from this eye, 0 to 1.</summary>
+        public static double Hidden((double x, double y, double z) eye, IReadOnlyList<(double x, double y, double z)> points, IReadOnlyList<(double x, double z, double h, double r)> woods)
+        {
+            double lost = 0; int step = Math.Max(1, points.Count / 24), n = 0;
+            for (int i = 0; i < points.Count; i += step)
+            {
+                var p = points[i]; double dx = p.x - eye.x, dz = p.z - eye.z, l = dx * dx + dz * dz, py = Math.Min(Math.Max(p.y * .5, .8), 2), shut = 0; n++; if (l < 1e-6) continue;
+                foreach (var t in woods)
+                {
+                    double u = Math.Max(0, Math.Min(1, ((t.x - eye.x) * dx + (t.z - eye.z) * dz) / l)); if (u > .96 || eye.y + (py - eye.y) * u > t.h) continue; // it stands behind them, or he looks over it
+                    double ox = eye.x + dx * u - t.x, oz = eye.z + dz * u - t.z, d = Math.Sqrt(ox * ox + oz * oz); if (d < t.r) shut = Math.Max(shut, Math.Min(1, (1 - d / t.r) * 2.5));
+                }
+                lost += shut;
+            }
+            return n == 0 ? 0 : lost / n;
+        }
     }
 }

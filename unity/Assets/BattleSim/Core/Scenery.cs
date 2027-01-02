@@ -380,7 +380,7 @@ namespace BattleSim.Core
             for (int tries = 0; want > 0 && tries < 900 && props.Trees.Count > 0; tries++)
             {
                 double a = Rnd(0, 6.2832), r = Rnd(c.R * .35, c.R - 1), x = c.X + Math.Cos(a) * r, z = c.Z + Math.Sin(a) * r; var prop = props.Trees[(int)(Rnd() * props.Trees.Count)]; if (Stand.Triangles + prop.Index.Length / 3 > Weight) prop = props.Trees.OrderBy(t => t.Index.Length).First(); double s = Rnd(.8, 1.35), m = Math.Max(0, Reach(prop) * s - 1.4); if (!Free(x, z, 1, x0 - m, x1 + m, z0 - m, z1 + m) || open != null && open(x, z)) continue; if (stand.Any(o => Near(x, z, o.x, o.z, 1.1 * (s + o.r)))) { if (tries % 4 != 0) continue; }
-                want--; Trees++; stand.Add((x, z, s)); taken.Add((x, z, Reach(prop) * s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
+                want--; Trees++; stand.Add((x, z, s)); woods.Add(Crown(prop, x, z, s)); taken.Add((x, z, Reach(prop) * s)); Stand.Add(prop, x, 0, z, Rnd(0, 6.283), s, Rnd(.94, 1.06), Rnd(.92, 1.12), 0xffffff, .55);
                 Pool(x, z, 1.1 * s); Skirt(x, z, .5 * s, 5); // the shade at its foot
             }
             for (int i = 0; i < 16 * area + 2; i++)
@@ -422,6 +422,13 @@ namespace BattleSim.Core
             for (int k = 0; k < n; k++) { double a = Rnd(0, 6.283), d = r * Rnd(.8, 1.25), px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d; if (Plain(px, pz)) Grass(px, pz, Rnd(1.05, 1.5), 4, k); }
         }
         readonly Func<double, double, bool> open;
+        readonly List<(double x, double z, double h, double r)> woods = new List<(double x, double z, double h, double r)>();
+        /// <summary>The trees: where each stands, how high it is and how broad its crown.</summary>
+        public IReadOnlyList<(double x, double z, double h, double r)> Woods => woods;
+        static (double x, double z, double h, double r) Crown(ModelData.Mesh m, double x, double z, double s)
+        {
+            double h = 0, r = 0; for (int i = 0; i < m.Count; i++) { h = Math.Max(h, m.Pos[i * 3 + 1]); r = Math.Max(r, Math.Sqrt(m.Pos[i * 3] * m.Pos[i * 3] + m.Pos[i * 3 + 2] * m.Pos[i * 3 + 2])); } return (x, z, h * s, r * s * .9);
+        }
         /// <summary>How far a thing reaches about its foot, below a fighter's waist.</summary>
         double Reach(ModelData.Mesh m)
         {
