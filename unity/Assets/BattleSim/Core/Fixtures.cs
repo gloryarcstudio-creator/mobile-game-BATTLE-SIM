@@ -69,7 +69,18 @@ namespace BattleSim.Core
 
         /* ---- laying things down ---- */
         ModelData.Mesh Kit(string name) => kit.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException("no such piece: " + name);
-        void Set(string name, double x, double z, double yaw = 0, double size = 1, double tall = 1, double tint = 1, double y = 0) => Stand.Add(Kit(name), x, y, z, yaw, size, tint, tall);
+        void Set(string name, double x, double z, double yaw = 0, double size = 1, double tall = 1, double tint = 1, double y = 0) { if (name.StartsWith("reeds", StringComparison.Ordinal)) Weed(name[5], x, z, yaw, size, y); else Stand.Add(Kit(name), x, y, z, yaw, size, tint, tall); }
+        /// <summary>What grows at the water's edge in each world, and what floats there: reeds and lilies, or sticks of candy and slices of marmalade, crystals, pipes, cogs, pencils and paper boats, jelly.</summary>
+        static readonly Dictionary<string, (string Edge, string Leaf, int Paint)> Weeds = new Dictionary<string, (string, string, int)>
+        {
+            ["candy"] = ("canes", "slice", 0xffffff), ["crystal"] = ("shoots", "plate", 0xffffff), ["junk"] = ("scrap", "lid", 0xffffff), ["clockwork"] = ("works", "float", 0xffffff), ["paper"] = ("pencils", "boat", 0xffffff), ["jelly"] = ("jellies", "ring", 0xffffff),
+            ["frost"] = ("rushes", null, 0xffffff), ["glacier"] = ("rushes", null, 0xffffff), ["desert"] = ("straws", null, 0xffffff), ["crags"] = ("straws", null, 0xffffff), ["dusk"] = ("straws", null, 0xe8c8b0), ["autumn"] = ("straws", null, 0xf0d0a0), ["gloom"] = ("straws", null, 0x9c98a8), ["volcano"] = ("straws", null, 0x6e5c58),
+        };
+        void Weed(char kind, double x, double z, double yaw, double size, double y) { bool own = Weeds.TryGetValue(look.Id, out var w); Stand.Add(Kit((own ? w.Edge : "reeds") + kind), x, y, z, yaw, size, 1, 1, own ? w.Paint : 0xffffff); }
+        void Lily(int i, double x, double z, double yaw, double size, int paint)
+        {
+            if (Weeds.TryGetValue(look.Id, out var w) && w.Leaf != null) Lay(w.Leaf + (i & 1), x, z, yaw, size, 0xffffff, .05); else Lay(i % 3 == 1 ? "lilyflower" : "lily", x, z, yaw, size, paint, .07);
+        }
         void Lay(string name, double x, double z, double yaw = 0, double size = 1, int paint = 0xffffff, double y = 0) => Flat.Add(Kit(name), x, y, z, yaw, size, 1, 1, paint);
         Part Put(string name, double x, double y, double z, double yaw = 0, double size = 1, int tint = 0xffffff, Part on = null, bool casts = true)
         {
@@ -444,7 +455,7 @@ namespace BattleSim.Core
         void Shore(double x, double z, double r, int reeds, int lilies)
         {
             R(0, 6); Stones(x, z, r); for (int i = 0; i < reeds; i++) { double a = R(0, Tau), q = r + R(-.1, .5); Set("reeds" + i % 3, x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.15)); }
-            for (int i = 0; i < lilies; i++) { double a = R(0, Tau), q = r * Math.Sqrt(R(.2, .8)); Lay(i % 3 == 1 ? "lilyflower" : "lily", x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.2), look.Id == "gloom" || look.Id == "glacier" || look.Id == "frost" || look.Id == "volcano" ? Look.Mix(0xffffff, look.Rock, .5) : 0xffffff, .07); } // paler where the sun is pale
+            for (int i = 0; i < lilies; i++) { double a = R(0, Tau), q = r * Math.Sqrt(R(.2, .8)); Lily(i, x + Math.Cos(a) * q, z + Math.Sin(a) * q, R(0, 6), R(.8, 1.2), look.Id == "gloom" || look.Id == "glacier" || look.Id == "frost" || look.Id == "volcano" ? Look.Mix(0xffffff, look.Rock, .5) : 0xffffff); } // paler where the sun is pale
         }
 
         /* ---- water and ice ---- */
@@ -470,7 +481,7 @@ namespace BattleSim.Core
             }
             foreach (var m in f.Marsh)
             {
-                Patch(m.X, m.Z, m.R + .35, Look.Mix(0x5e5236, Look.Times(look.Grass, .55), .35), .7, .02, .05); Water(m.X, m.Z, m.R, Look.Mix(0x4f8a6a, look.Water, .3), .045); Shore(m.X, m.Z, m.R, (int)(m.R * 3), (int)(m.R * 2.2)); if (m.R > 2.8) { double a = R(0, 6); Set("stump", m.X + Math.Cos(a) * m.R * .45, m.Z + Math.Sin(a) * m.R * .45, a, 1.15); }
+                Patch(m.X, m.Z, m.R + .35, Look.Mix(0x5e5236, Look.Times(look.Grass, .55), .35), .7, .02, .05); Water(m.X, m.Z, m.R, Look.Mix(0x4f8a6a, look.Water, Weeds.TryGetValue(look.Id, out var own) && own.Leaf != null ? .8 : .3), .045); Shore(m.X, m.Z, m.R, (int)(m.R * 3), (int)(m.R * 2.2)); if (m.R > 2.8) { double a = R(0, 6); Set("stump", m.X + Math.Cos(a) * m.R * .45, m.Z + Math.Sin(a) * m.R * .45, a, 1.15); }
                 int id = (int)(m.X * 7 + m.Z * 3); moves.Add((b, t) => { for (int k = 0; k < 2; k++) { double q = Frac(now * .4 + H(id, k)), i = Math.Floor(now * .4 + H(id, k)), a = H((int)i, id + k) * 6, r = m.R * .8 * H((int)i, k + 4); Blob(m.X + Math.Cos(a) * r, .04 + .05 * q, m.Z + Math.Sin(a) * r, .13 * Math.Sin(q * Math.PI), 0xa9cf8a); } }); // it bubbles
             }
             foreach (var p in f.Bush)

@@ -51,6 +51,19 @@ namespace BattleSim.Tests
             Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
         /// <summary>Shores are not the same yellow everywhere, and no two worlds of different seas have the same stream.</summary>
+        /// <summary>Reeds grow only where reeds can: a pond of sweets is set about with sticks of candy, one of scrap with pipes, and each world has its own; none is heavier than reeds are.</summary>
+        [Test]
+        public void EveryWorldHasItsOwnPlantsAtTheWater()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            int Brown(string id, string look, out int all) { var s = new Fixtures(fields[id], looks[look], kit, (a, c) => looks[look].Grass) { Fx = new Effects() }.Stand; int n = 0; for (int v = 0; v < s.Count; v++) if (s.Colour[v * 4] == 0x8a && s.Colour[v * 4 + 1] == 0x58 && s.Colour[v * 4 + 2] == 0x34) n++; all = s.Triangles; return n; } // the heads of the reeds
+            foreach (string id in new[] { "lake", "swamp", "ford" })
+            {
+                Assert.That(Brown(id, "meadow", out int usual), Is.GreaterThan(20), id); Assert.That(Brown(id, "glacier", out _), Is.GreaterThan(20), id);
+                foreach (string look in new[] { "candy", "crystal", "junk", "clockwork", "paper", "jelly" }) { Assert.That(Brown(id, look, out int own), Is.EqualTo(0), id + " " + look); Assert.That(own, Is.LessThan(usual * 1.15), id + " " + look); }
+            }
+        }
+
         [Test]
         public void ShoresAndStreamsTakeTheColourOfTheirWorld()
         {
