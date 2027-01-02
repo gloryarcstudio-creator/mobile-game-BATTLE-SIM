@@ -2744,5 +2744,16 @@ namespace BattleSim.Tests
                 Assert.That(seen, Is.GreaterThan(200), id); Assert.That(through, Is.Zero, id + ": the tunic shows through its own hem");
             }
         }
+
+        [Test]
+        public void ARobeIsGirtRoundTheWaist()
+        {
+            foreach (var id in new[] { "luna", "stargazer", "flamepriest", "gatekeeper" })
+            {
+                var g = models[id].Fine; int body = models[id].Find("body"); double best = 0;
+                for (double y = .7; y < 1.1; y += .01) { int own = 0; for (int a = 0; a < 40; a++) { int c = Outermost(g, 0, 0, a / 40.0 * System.Math.PI * 2 + .01, y, new[] { body }); if (c >= 0 && g.Palette[c][3] != 1 && g.Palette[c][3] != 2) own++; } best = System.Math.Max(best, own / 40.0); }
+                Assert.That(best, Is.GreaterThan(.95), id + ": a sash of another colour all the way round");
+            }
+        }
     }
 }
