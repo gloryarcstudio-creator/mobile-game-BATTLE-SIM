@@ -80,6 +80,11 @@ namespace BattleSim
             if (Event.current.type != EventType.Repaint || alpha <= 0) return; int size = Mathf.Max(8, Mathf.RoundToInt(painted * U)); string key = name + size; if (!icons.TryGetValue(key, out var t) || t == null) { icons[key] = t = Texture(Paintbox.Icon(name, size)); made.Add(t); }
             var old = GUI.color; GUI.color = new Color(1, 1, 1, alpha); GUI.DrawTextureWithTexCoords(new Rect(r.x * U, r.y * U, r.width * U, r.height * U), t, new Rect(flipX ? 1 : 0, flipY ? 1 : 0, flipX ? -1 : 1, flipY ? -1 : 1)); GUI.color = old;
         }
+        /// <summary>A medal with what it is given for on it; one not yet won is dark.</summary>
+        public static void Award(Rect r, Medals.Medal m, bool won, ArmyColours army)
+        {
+            Icon(r, won ? m.Plate : "noaward"); bool face = Array.IndexOf(Paintbox.Icons, m.Icon) < 0; float s = r.width * (face ? .6f : .5f), cx = r.center.x, cy = r.y + r.height * (face ? .44f : .447f); var q = new Rect(cx - s / 2, cy - s / 2, s, s); if (face) Face(q, m.Icon, army, won ? 1 : .45f); else Icon(q, m.Icon, won ? 1 : .45f);
+        }
         /// <summary>Three stars, so many of them won; the middle one may stand higher.</summary>
         public static void Stars(Rect r, int won, float raise = 0) { float s = r.width / 3; for (int i = 0; i < 3; i++) Icon(new Rect(r.x + i * s, r.y - (i == 1 ? raise : 0), s, s), i < won ? "star" : "nostar"); }
 

@@ -71,7 +71,7 @@ namespace BattleSim
             y += ch; Ui.Title(new Rect(x, y, w, 36), $"Получено {medalsGot.Count} из {Medals.All.Length}", 17, Ui.White); y += 44;
             foreach (var m in Medals.All)
             {
-                if (y < view.height && y + row > 0) { bool got = medalsGot.TryGetValue(m.Id, out var day); Ui.Panel(new Rect(x, y, w, row - Gap), got ? Ui.Kind.Hot : Ui.Kind.Shut); Ui.Icon(new Rect(x + 12, y + 9, 42, 42), "medal", got ? 1 : .35f); Ui.Title(new Rect(x + 66, y + 5, w - 150, 26), m.Name, m.Name.Length > 20 ? 13 : 15.5f, Ui.White, TextAnchor.MiddleLeft); Ui.Text(new Rect(x + 66, y + 30, w - 78, 28), m.How, 11.5f, got ? Ui.White : Ui.Pale, TextAnchor.UpperLeft, true, true); if (got) Ui.Text(new Rect(x + w - 88, y + 6, 76, 24), Dotted(day), 11, Ui.White, TextAnchor.MiddleRight, true); }
+                if (y < view.height && y + row > 0) { bool got = medalsGot.TryGetValue(m.Id, out var day); Ui.Panel(new Rect(x, y, w, row - Gap), got ? Ui.Kind.Hot : Ui.Kind.Shut); Ui.Award(new Rect(x + 7, y + 4, 56, 56), m, got, Blue); Ui.Title(new Rect(x + 70, y + 5, w - 154, 26), m.Name, m.Name.Length > 20 ? 13 : 15.5f, Ui.White, TextAnchor.MiddleLeft); Ui.Text(new Rect(x + 70, y + 30, w - 82, 28), m.How, 11.5f, got ? Ui.White : Ui.Pale, TextAnchor.UpperLeft, true, true); if (got) Ui.Text(new Rect(x + w - 88, y + 6, 76, 24), Dotted(day), 11, Ui.White, TextAnchor.MiddleRight, true); }
                 y += row;
             }
             medalList.End();

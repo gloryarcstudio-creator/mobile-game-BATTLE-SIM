@@ -39,7 +39,7 @@ namespace BattleSim
         /// <summary>The medals won (id to the day), the career totals, and the line about medals won in the battle just over.</summary>
         Dictionary<string, string> medalsGot;
         Chronicle chron;
-        string medalLine;
+        string medalLine; readonly List<Medals.Medal> medalsNew = new List<Medals.Medal>(); // those won by the battle just fought
         const string SparksKey = "battlesim-sparks", ShopKey = "battlesim-shop", AdsKey = "battlesim-ads", IapKey = "battlesim-iap";
         /// <summary>The wallet, the shop, the ads and the paid items; this battle's pay (for the ×2 video); a stand-in video or payment on screen.</summary>
         Sparks sparks; Shop shop; Ads ads; Iap iap;
@@ -131,7 +131,7 @@ namespace BattleSim
                 c.Race = true; c.RaceDiff = raceRec.Fight.Diff; c.RaceCup = cupDone; c.RaceRaces = ns.Count(n => n > 0); c.RaceBest = ns.Count > 0 ? ns.Max() : 0; c.RaceCount = GameDataLoader.RaceWar.List.Count;
             }
             var fresh = Medals.Check(c, medalsGot, today);
-            if (fresh.Count > 0) { PlayerPrefs.SetString(MedalsKey, Medals.Save(medalsGot)); medalLine = (fresh.Count > 1 ? "Новые награды: " : "Новая награда: ") + string.Join(", ", fresh.Select(m => m.Icon + " " + m.Name)); }
+            if (fresh.Count > 0) { PlayerPrefs.SetString(MedalsKey, Medals.Save(medalsGot)); medalLine = (fresh.Count > 1 ? "Новые награды: " : "Новая награда: ") + string.Join(", ", fresh.Select(m => m.Name)); medalsNew.AddRange(fresh); }
             PlayerPrefs.Save();
             return fresh.Count;
         }

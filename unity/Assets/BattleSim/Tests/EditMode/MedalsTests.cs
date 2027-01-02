@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using BattleSim.Core;
 using NUnit.Framework;
@@ -11,6 +12,14 @@ namespace BattleSim.Tests
 
         [OneTimeSetUp]
         public void Load() => data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
+
+        [Test]
+        public void EveryMedalShowsWhatItIsGivenFor()
+        {
+            var faces = Portraits.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/portraits.bytes")));
+            foreach (var m in Medals.All) { Assert.That(Paintbox.Icons, Does.Contain(m.Plate), m.Name); Assert.That(Paintbox.Icons.Contains(m.Icon) || faces.Has(m.Icon), Is.True, $"{m.Name}: nothing to draw for {m.Icon}"); }
+            Assert.That(Medals.All.Select(m => m.Plate + m.Icon).Distinct().Count(), Is.EqualTo(Medals.All.Length), "two medals look the same");
+        }
 
         [Test]
         public void TwentyEightMedalsAsInThePrototype()

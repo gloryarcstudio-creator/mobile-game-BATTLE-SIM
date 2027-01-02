@@ -26,7 +26,7 @@ static class Screens
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; Resources.Root = Environment.GetEnvironmentVariable("RESOURCES") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../unity/Assets/BattleSim/Resources")); Screen.width = int.Parse(a[1]); Screen.height = int.Parse(a[2]); var shots = new List<string>(); var steps = a[3].Split(';').Select(s => s.Trim()).Where(s => s != "").ToList();
         foreach (var s in steps.Where(s => s.StartsWith("stars="))) { var levels = Level.FromJson(System.Text.Encoding.UTF8.GetString(Resources.Load<TextAsset>("BattleSim/levels").bytes), GameDataLoader.Data).ToArray(); var c = new Campaign(levels); for (int i = 0; i < int.Parse(s.Substring(6)); i++) if (!levels[i].IsSandbox) c.Record(i, 1 + i % 3); PlayerPrefs.SetString("battlesim-stars", c.Save()); }
-        foreach (var s in steps.Where(s => s.StartsWith("pref="))) { int i = s.IndexOf(':'); PlayerPrefs.SetString(s.Substring(5, i - 5), s.Substring(i + 1)); }
+        foreach (var s in steps.Where(s => s.StartsWith("pref="))) { int i = s.IndexOf(':'); PlayerPrefs.SetString(s.Substring(5, i - 5), s.Substring(i + 1).Replace('|', ';')); }
         view = new GameObject("Game").AddComponent<BattleView>(); Call("Start"); Frame();
         foreach (var s in steps)
         {
