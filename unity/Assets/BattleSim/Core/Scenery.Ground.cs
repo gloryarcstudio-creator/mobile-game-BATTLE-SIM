@@ -18,6 +18,7 @@ namespace BattleSim.Core
             if (look.Id == "crags") for (int i = 0; i < 14 * area + 1; i++) { var (x, z) = Spot(1.5); Crack(x, z, Rnd(0, 6.283), Rnd(.04, .07), 5 + (int)(Rnd() * 4), false, 2); }
             if (look.Id == "frost" || look.Id == "glacier") for (int i = 0; i < (look.Id == "frost" ? 32 : 10) * area + 1; i++) { var (x, z) = Spot(1.6); Drift(x, z, Rnd(.7, 1.7)); }
             if (f.Blizzard) for (int i = 0; i < 22; i++) { var (x, z) = Spot(3); if (Math.Abs(z) > 14 || Math.Abs(z) < 2 || Math.Abs(x) > 11) Drift(x, z, Rnd(1.8, 2.8)); } // high drifts where nobody is placed
+            Floors(c, area);
             if (props.Patches.Count == 0) return;
             for (int i = 0; i < 26 * area + 1; i++) // a look's own ground cover
             {
@@ -101,18 +102,18 @@ namespace BattleSim.Core
         }
 
         /// <summary>A jagged crack with branches, charred at the brim; hot: molten rock shows in it.</summary>
-        void Crack(double x, double z, double way, double w, int n, bool hot, int forks)
+        void Crack(double x, double z, double way, double w, int n, bool hot, int forks, int[] vein = null)
         {
-            var path = new List<(double x, double z, double w)>(); double px = x, pz = z; int g = GroundAt(x, z), burnt = Look.Mix(g, 0x1c1418, hot ? .72 : .6);
+            var path = new List<(double x, double z, double w)>(); double px = x, pz = z; int g = GroundAt(x, z), burnt = vein != null ? Look.Mix(g, 0x4a3a78, .6) : Look.Mix(g, 0x1c1418, hot ? .72 : .6), dull = vein == null ? 0xc8320c : vein[0], warm = vein == null ? 0xff8a1e : vein[1], core = vein == null ? 0xffd75a : vein[2];
             for (int i = 0; i <= n; i++)
             {
                 if (!Plain(px, pz) || f.HillY(px, pz) > 0) break; double t = i / (double)n; path.Add((px, pz, w * (.12 + Math.Pow(Math.Sin(Math.PI * Math.Min(1, .12 + t * .88)), .7)) * Rnd(.75, 1.2)));
                 double turn = way + Rnd(-.75, .75), l = Rnd(.35, .75); px += Math.Cos(turn) * l; pz += Math.Sin(turn) * l;
             }
             if (path.Count < 4) return; var end = path[path.Count - 1]; path[path.Count - 1] = (end.x, end.z, .006); var first = path[0]; path[0] = (first.x, first.z, forks > 0 ? .006 : first.w);
-            if (hot) { Strip(path, new (double, double, int, double)[] { (-2.8, 0, -1, 0), (-1.25, 0, burnt, 0), (1.25, 0, burnt, 0), (2.8, 0.0, -1, 0) }, 0, .011); Strip(path, new (double, double, int, double)[] { (-1.0, 0, 0xc8320c, 0), (-.34, 0, 0xff8a1e, 0), (.1, 0, 0xffd75a, 0), (.45, 0, 0xff8a1e, 0), (1.0, 0.0, 0xc8320c, 0) }, 2, .019); }
+            if (hot) { Strip(path, new (double, double, int, double)[] { (-2.8, 0, -1, 0), (-1.25, 0, burnt, 0), (1.25, 0, burnt, 0), (2.8, 0.0, -1, 0) }, 0, .011); Strip(path, new (double, double, int, double)[] { (-1.0, 0, dull, 0), (-.34, 0, warm, 0), (.1, 0, core, 0), (.45, 0, warm, 0), (1.0, 0.0, dull, 0) }, 2, .019); }
             else Strip(path, new (double, double, int, double)[] { (-2.2, 0, -1, 0), (-.7, 0, burnt, 0), (.7, 0, burnt, 0), (2.2, 0.0, -1, 0) }, 0, .02);
-            for (int k = 0; k < forks; k++) { var o = path[1 + (int)(Rnd() * (path.Count - 2))]; Crack(o.x, o.z, way + (k % 2 == 0 ? 1 : -1) * Rnd(.7, 1.3), o.w * .7, 3 + (int)(Rnd() * 3), hot, 0); }
+            for (int k = 0; k < forks; k++) { var o = path[1 + (int)(Rnd() * (path.Count - 2))]; Crack(o.x, o.z, way + (k % 2 == 0 ? 1 : -1) * Rnd(.7, 1.3), o.w * .7, 3 + (int)(Rnd() * 3), hot, 0, vein); }
         }
 
         /// <summary>A low drift of snow, long across the wind and bent by it: a gentle back that comes out of the ground, a crisp brow, a short steep lee side in blue shade; often with a smaller one behind it.</summary>

@@ -114,7 +114,7 @@ namespace BattleSim.Tests
         [Test]
         public void GrassIsGreenUnderBlossoms()
         {
-            foreach (var look in new[] { "bloom", "candy", "meadow" })
+            foreach (var look in new[] { "bloom", "roses", "meadow" })
             {
                 var c = Build("island", look).Cover; int blades = 0, green = 0; for (int i = 0; i < c.Count; i++) if (c.Kind[i] > 15 && c.Kind[i] % 16 == 4) { blades++; if (c.Colour[i * 4 + 1] >= Math.Max(c.Colour[i * 4], c.Colour[i * 4 + 2])) green++; }
                 Assert.That(blades, Is.GreaterThan(3000), look); Assert.That(green, Is.GreaterThan(blades * .97), look);
@@ -130,6 +130,19 @@ namespace BattleSim.Tests
                 int glow = s.Cover.Kind.Count(k => (k & 15) == 2), white = Enumerable.Range(0, s.Cover.Count).Count(i => s.Cover.Kind[i] == 0 && s.Cover.Pos[i * 3 + 1] > .06 && s.Cover.Colour[i * 4] > 225 && s.Cover.Colour[i * 4 + 2] > 225);
                 if (look == "volcano") { Assert.That(glow, Is.GreaterThan(400), "molten rock in the cracks"); for (int i = 0; i < s.Cover.Count; i++) if ((s.Cover.Kind[i] & 15) == 2) Assert.That(s.Cover.Pos[i * 3 + 1], Is.LessThan(.05), "it lies in the ground"); }
                 if (look == "frost" || look == "glacier") Assert.That(white, Is.GreaterThan(150), look + ": snowdrifts");
+            }
+        }
+
+        /// <summary>The made-up worlds do not stand on a lawn: their ground is of another colour and carries things of its own, which lie flat enough to walk over.</summary>
+        [Test]
+        public void EveryMadeUpWorldHasAGroundOfItsOwn()
+        {
+            var hues = new List<(string id, int rgb)>();
+            foreach (var look in new[] { "clockwork", "paper", "crystal", "fae", "junk", "jelly", "candy" })
+            {
+                int g = Looks[look].Grass; foreach (var (id, rgb) in hues) Assert.That(System.Math.Abs((g >> 16) - (rgb >> 16)) + System.Math.Abs((g >> 8 & 255) - (rgb >> 8 & 255)) + System.Math.Abs((g & 255) - (rgb & 255)), Is.GreaterThan(30), look + " looks like " + id); hues.Add((look, g));
+                var s = Build("island", look); TestContext.WriteLine($"{look}: cover {s.Cover.Triangles}, floor {s.Floor.to - s.Floor.from} corners"); Assert.That(s.Floor.to - s.Floor.from, Is.GreaterThan(1200), look); double high = 0, far = 0; for (int v = s.Floor.from; v < s.Floor.to; v++) { high = System.Math.Max(high, s.Cover.Pos[v * 3 + 1]); far = System.Math.Max(far, System.Math.Abs(s.Cover.Pos[v * 3])); }
+                Assert.That(high, Is.LessThan(look == "paper" || look == "fae" ? .6 : .2), look); Assert.That(far, Is.LessThan(25.5), look);
             }
         }
 

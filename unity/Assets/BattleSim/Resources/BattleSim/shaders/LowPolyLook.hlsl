@@ -107,7 +107,8 @@ float3 BsGrain(float3 a, float2 p, float eye, float px, float wide)
     float hi = max(a.r, max(a.g, a.b)), sat = 1.0 - min(a.r, min(a.g, a.b)) / max(hi, 0.001), sward = max(smoothstep(0.71, 0.77, sat) * step(a.b, a.g), step(max(a.r, a.b) * 1.04, a.g) * smoothstep(0.25, 0.4, sat));
     float pale = 1.0 - smoothstep(0.2, 0.42, sat), snow = pale * smoothstep(0.4, 0.6, hi), ash = pale - snow;
     float m = BsDab(p, 0.36, px, 3.0) * smoothstep(0.25, 0.6, wide) + BsDab(float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8), 0.25, px, 31.0) * 0.7; a *= 1.0 + sward * near * m * float3(0.24, 0.2, 0.1);
-    float r = sin((p.x * 0.5 + p.y * 0.86) * 15.0 + sin(p.x * 1.7 - p.y * 0.6) * 1.6 + wide * 7.0), e = smoothstep(0.42, 0.62, wide) * (1.0 - snow * 0.55) * (1.0 - ash);
+    float r = sin((p.x * 0.5 + p.y * 0.86) * 15.0 + sin(p.x * 1.7 - p.y * 0.6) * 1.6 + wide * 7.0), e = smoothstep(0.42, 0.62, wide) * (1.0 - snow * 0.55) * (1.0 - ash) * (1.0 - saturate(_BsFallen.z));
+    if (_BsFallen.z > 1.5) { r = sin((p.x * 0.97 + p.y * 0.24) * 24.0); e = 0.45; } // the flutes of card
     a *= 1.0 + (1.0 - sward) * near * e * (smoothstep(0.55, 1.0, r) * 0.09 - smoothstep(0.5, 1.0, -r) * 0.12);
     float2 i = floor(p * 5.5), q = p * 5.5 - i - 0.5; float h = BsHash(i + 7.0), g = frac(h * 91.7); q -= (float2(g, frac(h * 33.1)) - 0.5) * 0.6;
     float z = 0.05 + 0.1 * g + ash * 0.2 * g * g, s = saturate((z - length(q * float2(1, 1.25))) / (px * 5.5) + 0.5) * step(h, 0.16 + 0.14 * snow + 0.34 * ash); // lit from the side of the sun
