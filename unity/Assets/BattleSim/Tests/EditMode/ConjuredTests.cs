@@ -133,5 +133,13 @@ namespace BattleSim.Tests
             int Size(int n, double gap) { var b = new Battle(data, 3); for (int i = 0; i < n; i++) b.Add(new Placement("shield", 0, 0, 14)); b.Add(new Placement("shield", 1, 0, -14)); var draw = new Conjured(kit); for (int i = 0; i < n; i++) { b.Fighters[i].X = i * gap; b.Fighters[i].Z = 8; } draw.Draw(b, 1, 0, 10, 20); int bare = draw.Light.Count; foreach (var f in b.Fighters.Take(n)) f.LagT = 2; draw.Draw(b, 1, 0, 10, 20); return draw.Light.Count - bare; }
             int one = Size(1, 0), four = Size(4, .5), apart = Size(4, 4); Assert.That(one, Is.GreaterThan(0)); Assert.That(apart, Is.EqualTo(one * 4)); Assert.That(four, Is.LessThan(one * 2.5)); Assert.That(four, Is.GreaterThan(one));
         }
+        /// <summary>The shader tells stone, ice and hoar by how thick the coat is: each of the three has a thickness of its own, the same in the materials and in the shader, and no other coat comes near it at any strength.</summary>
+        [Test]
+        public void StoneIceAndHoarAreToldByTheirThickness()
+        {
+            string look = TestFiles.Read("Resources/BattleSim/shaders/LowPolyLook.hlsl"), sheets = TestFiles.Read("Runtime/Materials.cs"); var own = new[] { ("Stone", .94), ("Ice", .84), ("Hoar", .74) };
+            foreach (var (coat, thick) in own) { string n = thick.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); Assert.That(look, Does.Contain("abs(coat.a - " + n + ")"), coat); Assert.That(sheets, Does.Contain("coat == Coat." + coat + " ? " + n.Substring(1) + "f"), coat); }
+            foreach (double whole in new[] { .55, .5, .3, .28, 1, .88 }) for (int step = 1; step <= 5; step++) foreach (var (coat, thick) in own) Assert.That(Math.Abs(whole * step / 5 - thick), Is.GreaterThan(.02), coat + " against " + whole * step / 5);
+        }
     }
 }

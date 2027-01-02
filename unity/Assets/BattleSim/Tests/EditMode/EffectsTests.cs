@@ -427,7 +427,7 @@ namespace BattleSim.Tests
         [Test]
         public void ABubbleShinesAtItsEdge()
         {
-            var fx = new Effects(); fx.Bubble(0, 1, 0, .8, 1.1, 0x7f98ff); fx.Draw(0, 8, 12); var m = fx.Mist; Assert.That(m.Triangles, Is.InRange(80, 160)); double middle = 0, edge = 0;
+            var fx = new Effects(); fx.Bubble(0, 1, 0, .8, 1.1, 0x7f98ff); fx.Draw(0, 8, 12); var m = fx.Mist; Assert.That(m.Triangles, Is.InRange(80, 220)); double middle = 0, edge = 0;
             for (int i = 0; i < m.Count; i++) { double x = m.Pos[i * 3], d = System.Math.Abs(x) / .8, a = m.Colour[i * 4 + 3] / 255.0; if (d < .05 && System.Math.Abs(m.Pos[i * 3 + 1] - 1.4) < .5) middle = System.Math.Max(middle, a); if (d > .93 && d < 1) edge = System.Math.Max(edge, a); }
             Assert.That(edge, Is.GreaterThan(.5)); Assert.That(middle, Is.LessThan(.3)); fx.Draw(0, 8, 12); Assert.That(fx.Mist.Triangles, Is.Zero, "said anew for each frame");
         }

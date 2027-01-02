@@ -236,6 +236,7 @@ namespace BattleSim
             if (f.BurnT > 0) return Materials.Body(Coat.Fire, .35f + .65f * Mathf.PerlinNoise(Time.time * 9, turn * 3.7f), hit);
             if (f.Paper) return Materials.Body(Coat.Paper, 1, hit);
             if (f.VenomT > 0) return Materials.Body(Coat.Venom, 1, hit); // green about the gills
+            if (f.FrostT > 0) return Materials.Body(Coat.Hoar, 1, hit); // chilled: hoar on him
             if (f.Raged) return Materials.Body(Coat.Rage, motion.Flush, hit); // red with rage
             double worn = f.MoonT > 0 || type == "ghost" ? 0 : FighterMotion.Worn(f); if (worn > .05) return Materials.Body(Coat.Worn, (float)worn, hit); // dust and soot of the fight
             return Materials.Body(Coat.None, 1, hit, f.MoonT > 0 ? .8f : type == "ghost" ? .8f : 1);

@@ -161,6 +161,8 @@ float4 BsHeld(float4 coat, float3 w, float3 n, float3 v) // and the coat's colou
         float hoar = smoothstep(0.42, 0.78, n.y * 0.42 + 0.3 + 0.5 * (BsNoise(n.xz * 4.0 + n.y * 3.0 + 11.0) - 0.4) + 0.3 * (1.0 - abs(dot(n, v))));
         return float4(lerp(coat.rgb * float3(0.62, 0.88, 1.0), float3(0.95, 1.0, 1.04), hoar), lerp(0.56, 0.93, hoar));
     }
+    if (abs(coat.a - 0.74) < 0.015) // chilled (0.74): hoar in patches, thickest on head and shoulders, the rest of him as he was
+        return float4(coat.rgb, 0.85 * smoothstep(0.72, 0.9, n.y * 0.42 + 0.2 + 0.62 * BsNoise(n.xz * 3.3 + n.y * 2.7 + 23.0) + 0.22 * (1.0 - abs(dot(n, v)))));
     if (abs(coat.a - 0.94) > 0.02) return coat;
     float blot = BsNoise(w.xy * 3.1 + w.z * 2.3) * 0.6 + BsNoise(w.zy * 8.0 + w.x * 5.0 + 9.0) * 0.4, vein = abs(BsNoise(w.xy * float2(4.2, 3.0) + w.z * 3.3 + 3.0) + 0.25 * BsNoise(w.zy * 13.0 + w.x * 9.0) - 0.62), up = smoothstep(0.25, 0.8, n.y);
     float3 c = coat.rgb * lerp(float3(0.58, 0.60, 0.60), float3(1.16, 1.18, 1.12), smoothstep(0.22, 0.78, blot));

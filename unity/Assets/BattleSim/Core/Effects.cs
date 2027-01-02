@@ -591,11 +591,16 @@ namespace BattleSim.Core
         public void Bubble(double x, double y, double z, double wide, double tall, int rgb, double thick = 1) { if (films.Count < 24 && wide > .05 && thick > .02) films.Add((x, y, z, wide, tall, rgb, Math.Min(1, thick))); }
         void Film(Haze q)
         {
-            const int n = 16; Card(q.X, q.Y, q.Z); double near = q.R * .8; int light = Look.Mix(q.Col, 0xffffff, .42), m = Set(0, 0, near, q.Col, .13 * q.Thick), at = Mist.Count;
+            const int n = 22; Card(q.X, q.Y, q.Z); double near = q.R * .8; int light = Look.Mix(q.Col, 0xffffff, .42), m = Set(0, 0, near, q.Col, .13 * q.Thick), at = Mist.Count;
             for (int ring = 0; ring < 4; ring++) for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n, d = ring == 0 ? .68 : ring == 1 ? .88 : ring == 2 ? .975 : 1.03; Set(Math.Cos(a) * d * q.R, Math.Sin(a) * d * q.Turn, near, ring > 1 ? light : q.Col, q.Thick * (ring == 0 ? .17 : ring == 1 ? .42 : ring == 2 ? .72 + .2 * Math.Sin(a * 2 + q.X) : 0)); }
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; Mist.Tri(m, at + i, at + j); for (int ring = 0; ring < 3; ring++) { int p = at + ring * n; Mist.Tri(p + i, p + n + i, p + j); Mist.Tri(p + j, p + n + i, p + n + j); } }
-            at = Mist.Count; for (int i = 0; i < 5; i++) { double a = 2.05 + i * .24, w = i == 0 || i == 4 ? 0 : i == 2 ? .075 : .055; for (int e = -1; e <= 1; e += 2) Set(Math.Cos(a) * (.74 + w * e) * q.R, Math.Sin(a) * (.74 + w * e) * q.Turn, near + .02, 0xffffff, .85 * q.Thick); } // the glint
-            for (int i = 0; i < 4; i++) { int p = at + i * 2; Mist.Tri(p, p + 1, p + 2); Mist.Tri(p + 2, p + 1, p + 3); }
+            void Glint(int parts, double from, double over, double d, double wide, double how) // soft at its sides and ends, curved as the film is
+            {
+                int o = Mist.Count;
+                for (int i = 0; i <= parts; i++) { double v = i / (double)parts, body = Math.Sin(Math.PI * v), a = from + over * v, w = wide * (.25 + .75 * body); for (int e = -1; e <= 1; e++) Set(Math.Cos(a) * (d + w * e) * q.R, Math.Sin(a) * (d + w * e) * q.Turn, near + .02, 0xffffff, e == 0 ? how * body * q.Thick : 0); }
+                for (int i = 0; i < parts; i++) for (int e = 0; e < 2; e++) { int p = o + i * 3 + e; Mist.Tri(p, p + 1, p + 3); Mist.Tri(p + 3, p + 1, p + 4); }
+            }
+            Glint(8, 1.95, 1.05, .8, .1, .95); Glint(2, 3.18, .2, .8, .07, .8); Glint(5, 4.9, 1, .86, .07, .4); // the sun in it, and its light come through on the other side
         }
         readonly List<(double x, double y, double z, double r, int rgb)> embers = new List<(double, double, double, double, int)>();
         /// <summary>A soft spark hangs here in this frame. To be said anew for each.</summary>

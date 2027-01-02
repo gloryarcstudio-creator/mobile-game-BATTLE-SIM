@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BattleSim
 {
     /// <summary>What covers a fighter from head to foot for a while.</summary>
-    enum Coat { None, Stone, Ice, Ash, Fire, Paper, Gold, Venom, Worn, Rage }
+    enum Coat { None, Stone, Ice, Ash, Fire, Paper, Gold, Venom, Worn, Rage, Hoar }
 
     /// <summary>Shared materials, all of the game's own low-poly shader (Resources/BattleSim/shaders), which suits either pipeline.</summary>
     static class Materials
@@ -62,8 +62,8 @@ namespace BattleSim
             int h = coat == Coat.None ? 0 : Mathf.Clamp(Mathf.CeilToInt(how * 5), 0, 5), k = Mathf.Clamp(Mathf.RoundToInt(flash * 5), 0, 5), s = Mathf.Clamp(Mathf.CeilToInt(seen * 5), 1, 5), key = (int)coat * 216 + h * 36 + k * 6 + s;
             if (bodies.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(LowPoly);
-            Color c = coat == Coat.Stone ? BattleView.Hex(0xb4b6bd) : coat == Coat.Ice ? BattleView.Hex(0xbfe6ff) : coat == Coat.Ash ? BattleView.Hex(0x8a8580) : coat == Coat.Fire ? BattleView.Hex(0x5a2a14) : coat == Coat.Rage ? BattleView.Hex(0xe0301a) : coat == Coat.Gold ? BattleView.Hex(0xffe2a0) : coat == Coat.Venom ? BattleView.Hex(0x7fb23a) : coat == Coat.Worn ? BattleView.Hex(0x4e4034) : BattleView.Hex(0xfbf7ee);
-            c.a = coat == Coat.None ? 0 : h / 5f * (coat == Coat.Ash ? .55f : coat == Coat.Fire ? .5f : coat == Coat.Venom ? .3f : coat == Coat.Rage ? .28f : coat == Coat.Worn ? .5f : coat == Coat.Paper ? 1 : coat == Coat.Stone ? .94f : coat == Coat.Ice ? .84f : .88f);
+            Color c = coat == Coat.Stone ? BattleView.Hex(0xb4b6bd) : coat == Coat.Ice ? BattleView.Hex(0xbfe6ff) : coat == Coat.Hoar ? BattleView.Hex(0xebfcff) : coat == Coat.Ash ? BattleView.Hex(0x8a8580) : coat == Coat.Fire ? BattleView.Hex(0x5a2a14) : coat == Coat.Rage ? BattleView.Hex(0xe0301a) : coat == Coat.Gold ? BattleView.Hex(0xffe2a0) : coat == Coat.Venom ? BattleView.Hex(0x7fb23a) : coat == Coat.Worn ? BattleView.Hex(0x4e4034) : BattleView.Hex(0xfbf7ee);
+            c.a = coat == Coat.None ? 0 : h / 5f * (coat == Coat.Ash ? .55f : coat == Coat.Fire ? .5f : coat == Coat.Venom ? .3f : coat == Coat.Rage ? .28f : coat == Coat.Worn ? .5f : coat == Coat.Paper ? 1 : coat == Coat.Stone ? .94f : coat == Coat.Ice ? .84f : coat == Coat.Hoar ? .74f : .88f);
             if (m.HasProperty(CoatId)) { m.SetColor(CoatId, c); m.SetFloat(FlashId, k / 5f); m.SetFloat(FadeId, s / 5f); if (s < 5) m.EnableKeyword("_FADE_ON"); }
             return bodies[key] = m;
         }
