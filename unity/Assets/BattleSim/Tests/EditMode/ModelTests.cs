@@ -2566,6 +2566,17 @@ namespace BattleSim.Tests
 
         /// <summary>Beasts rejoice after their own kind: no two of them move alike, none sinks into the ground while rolling or leaping, and a dog howls at the sky.</summary>
         [Test]
+        public void NothingLargeIsLeftBare() // what is broad and seen from the front carries a drawing: shields, drums, breastplates, aprons, a mirror
+        {
+            foreach (var (id, bone, lo, hi, hues) in new[] { ("duelist", "armL", -9.0, 9.0, 6), ("drummer", "body", .6, 1.4, 6), ("colossus", "body", .95, 1.8, 4), ("titan", "body", .6, 1.5, 4), ("bee", "body", .7, 1.35, 6), ("falcon", "body", .7, 1.35, 5), ("houndsman", "body", .7, 1.35, 5), ("smith", "body", .3, 1.1, 6), ("hammer", "body", .7, 1.35, 4), ("iron", "body", .5, 1.1, 4), ("owl", "body", .8, 1.3, 4), ("weaver", "hook", -9, 9, 4) })
+            {
+                var m = models[id]; int b = m.Find(bone); var seen = new HashSet<int>(); Assert.That(b, Is.GreaterThanOrEqualTo(0), id);
+                for (int v = 0; v < m.Fine.Count; v++) if (m.Fine.Bone0[v] == b && m.Fine.Pos[v * 3 + 1] > lo && m.Fine.Pos[v * 3 + 1] < hi && (bone != "body" || m.Fine.Pos[v * 3 + 2] > .1)) { var p = m.Fine.Palette[m.Fine.Colour[v]]; seen.Add(p[0] >> 4 << 8 | p[1] >> 4 << 4 | p[2] >> 4); }
+                TestContext.WriteLine($"{id}: {seen.Count}"); Assert.That(seen.Count, Is.GreaterThanOrEqualTo(hues), id + ": bare from the front");
+            }
+        }
+
+        [Test]
         public void BeastsRejoiceEachInTheirWay()
         {
             var ways = new HashSet<string>(); var ids = new[] { "hound", "rider", "beast", "mammoth", "basilisk", "griffin", "drakeling", "ant", "wasp", "kraken", "sandworm", "slime" };
