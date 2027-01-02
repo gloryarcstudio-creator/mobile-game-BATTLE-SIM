@@ -2799,5 +2799,15 @@ namespace BattleSim.Tests
             }
             Assert.That(blind, Is.Empty, string.Join(", ", blind));
         }
+
+        [Test]
+        public void TheKegRollsOffAndItsSparkGoesOut()
+        {
+            var m = models["bomber"]; int keg = m.Find("keg"), ember = m.Find("ember"); Assert.That(keg, Is.GreaterThan(0)); Assert.That(ember, Is.GreaterThan(0));
+            var b = new Battle(data, 5); b.Add(new Placement("bomber", 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0; var q = new FighterMotion(m, "bomber", 3) { Race = f.Def.Race, Ordered = true };
+            for (int i = 0; i < 30; i++) q.Step(f, 1 / 60.0); double y = q.Bones[keg].Y; Assert.That(y, Is.EqualTo(2.05).Within(.01)); Assert.That(q.Bones[ember].Off, Is.False);
+            f.Hp = 0; f.Dead = true; for (int i = 0; i < 150; i++) q.Step(f, 1 / 60.0);
+            Assert.That(q.Bones[ember].Off, Is.True); var at = q.Bones[keg]; Assert.That(Math.Abs(at.X) + Math.Abs(at.Y - 2.05) + Math.Abs(at.Z), Is.GreaterThan(.4), "it lies apart from him"); Assert.That(q.DropLowLeft, Is.InRange(-.02, .5));
+        }
     }
 }

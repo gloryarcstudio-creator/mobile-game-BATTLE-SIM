@@ -44,8 +44,8 @@ namespace BattleSim.Core
             var b = Model.Bones[a]; var turn = Axes.Of(new Pose { RX = b.Rot[0], RY = b.Rot[1], RZ = b.Rot[2] }); var wrist = new Vec(b.Pos[0], b.Pos[1], b.Pos[2]) + turn.Y * -.55; return Measure(g, w, turn, wrist);
         }
 
-        /// <summary>The harp before her, on a bone of its own.</summary>
-        Loss Harp() { var g = new Loss { Side = 0, Wrist = harp, None = true }; int w = Model.Find("harp"); return w < 0 ? g : Measure(g, w, new Axes(new Vec(1, 0, 0), new Vec(0, 1, 0), new Vec(0, 0, 1)), new Vec(harp.X, harp.Y, harp.Z)); }
+        /// <summary>The harp before her, the keg on his head: each on a bone of its own.</summary>
+        Loss Harp() { string what = k == "bomber" ? "keg" : "harp"; int w = Model.Find(what); var on = w < 0 ? harp : Bones[w]; var g = new Loss { Side = 0, Wrist = on, None = true }; return w < 0 ? g : Measure(g, w, new Axes(new Vec(1, 0, 0), new Vec(0, 1, 0), new Vec(0, 0, 1)), new Vec(on.X, on.Y, on.Z)); }
 
         Loss Measure(Loss g, int w, Axes turn, Vec wrist)
         {
@@ -66,6 +66,7 @@ namespace BattleSim.Core
         {
             if (rig != "human") return; if (lostR == null) { lostR = RightHand(); lostL = LeftHand(); lostH = Harp(); }
             if (bow != none) nock.Off = true; // no arrow on the string any more
+            if (k == "bomber") { int e = Model.Find("ember"); if (e >= 0) Bones[e].Off = true; } // the spark is out: this one will not go off
             if (!lostR.None) { double low = DropLow; Drop(f, dt, lostR, ref low); DropLow = low; } if (!lostL.None) { double low = DropLowLeft; Drop(f, dt, lostL, ref low); DropLowLeft = low; } if (!lostH.None) { double low = DropLowLeft; Drop(f, dt, lostH, ref low); DropLowLeft = low; }
         }
 
@@ -77,7 +78,7 @@ namespace BattleSim.Core
             if (g.T < 0)
             {
                 double h = Sin(born * 78.233 + k.Length * 3.7 + k[0] + (g.Side < 0 ? 5.1 : 0)) * 43758.5453, h2; h -= Math.Floor(h); h2 = h * 97 - Math.Floor(h * 97);
-                if (h < .25 || f.InPit || f.Inside != null || f.WaterHere > 0 || f.MireHere > 0 || f.LavaHere || f.Def.Has("fly")) { g.T = -2; return; }
+                if (h < .25 && k != "bomber" || f.InPit || f.Inside != null || f.WaterHere > 0 || f.MireHere > 0 || f.LavaHere || f.Def.Has("fly")) { g.T = -2; return; }
                 var w = fore.Out(Axes.Of(g.Wrist)); g.At = elbow + fore.Out(Place(g.Wrist)) + w.Out(g.Mid) + new Vec(0, over, 0); Vec d = w.Out(g.Along), o = w.Out(g.Thin);
                 g.By = new Vec((.7 + .9 * h2) * (g.Side != 0 ? g.Side : h2 < .5 ? -1 : 1), 1.6 + 1.5 * h, fallBack < 0 ? .5 * h2 : -.5 * h2); g.Long = (g.By.Y + Math.Sqrt(g.By.Y * g.By.Y + 2 * G * Math.Max(0, g.At.Y - g.Rest))) / G;
                 double lx = (g.At.X + g.By.X * g.Long) * size, lz = (g.At.Z + g.By.Z * g.Long) * size, s = Sin(f.Face), c = Math.Cos(f.Face); if (!Battle.Map.OnGround(f.X + lx * c + lz * s, f.Z - lx * s + lz * c)) { g.T = -2; return; } // not over the edge

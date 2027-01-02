@@ -58,7 +58,7 @@ namespace BattleSim.Core
             double x = q.X, y = q.Y, z = q.Z, r = q.R, h = q.Head, sin = Math.Sin(q.Face), cos = Math.Cos(q.Face); bool land = y < .3 && Battle.OnGround(x, z);
             switch (q.What)
             {
-                case "blast": Blast(x, y, z, Math.Max(1.2, r), 0xffb02e, 0xb4aaa2, true); break;
+                case "blast": Blast(x, y, z, Math.Max(1.2, r), 0xffb02e, 0xb4aaa2, true); Staves(x, y + 1.6, z); break;
                 case "fire": Blast(x, y, z, Math.Max(.9, r * .7), 0xffc93a, 0xa89a90, true); break;
                 case "steam": Blast(x, y, z, Math.Max(1.2, r * .8), 0xffd89a, 0xe6e8ea, true); Billow(x, y + 1, z, 6, r * .9, 0xffffff, 0xf0f4f6, 3, 1.4); Spray(x, y + 1, z, 9, 4, 5, .13, new[] { 0x8a8f98, 0xc8964a }, 1, 1.2); break;
                 case "star": // a falling star strikes

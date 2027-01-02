@@ -123,5 +123,11 @@ namespace BattleSim.Core
                 default: Dart(s, q.X, q.Y, q.Z, ax, ay, az, size, size * .8, q.C0, q.Kind); break; // a lump
             }
         }
+
+        /// <summary>What is left of a keg that went off: staves and bits of its hoops, all round.</summary>
+        void Staves(double x, double y, double z)
+        {
+            for (int i = 0; i < 13; i++) { double a = i * .4833 + R(-.2, .2), v = R(2.2, 5.5); int c = i % 4 == 3 ? 0x3a3330 : Look.Times(0xb07444, R(.75, 1.1)); Put(Form.Scrap, x + Math.Cos(a) * .25, y + R(-.3, .3), z + Math.Sin(a) * .25, Math.Cos(a) * v, R(2.5, 7), Math.Sin(a) * v, R(1.3, 2.2), i % 4 == 3 ? .2 : R(.3, .42), .2, c, c, 9.5, .5, 0, R(0, 6.283), (int)Stuff.Splinter); }
+        }
     }
 }
