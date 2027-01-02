@@ -45,7 +45,7 @@ namespace BattleSim
         public void Zones(Camera cam, Field f, float low, float dt)
         {
             points.Clear(); foreach (var z in f.Zones) foreach (double x in new[] { z.X0 - .6, z.X1 + .6 }) { points.Add((x, 0, z.Z0 - .6)); points.Add((x, 0, z.Z1 + .6)); points.Add((x, 1.7, z.Z0)); }
-            seen = null; float pitch = Tall ? 58 : 42, foot = Mathf.Clamp(low * 2 - 1, .1f, .95f); side = Tall ? 0 : (float)Framing.Side(points, pitch, Fov, cam.aspect, .97, .66, foot, 12, f.Tall(), 90); Look(cam, points, pitch, .97f, Tall ? .72f : .66f, foot, 12, dt, 4); // a wide screen shows the field from the side, as the battle will
+            seen = null; float pitch = Tall ? 58 : 42, foot = Mathf.Clamp(low * 2 - 1, .1f, .95f); side = Tall ? 0 : (float)Framing.Side(points, pitch, Fov, cam.aspect, .97, .66, foot, 12, null, 90); Look(cam, points, pitch, .97f, Tall ? .72f : .66f, foot, 12, dt, 4); // a wide screen shows the field from the side, as the battle will
         }
 
         static bool Near(Fighter a, Fighter b, double d) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z) < d * d;

@@ -394,7 +394,7 @@ namespace BattleSim.Core
         /// <summary>Where the ground is sand, rock or snow the grass is not fresh: straw, or stalks under rime.</summary>
         static readonly Dictionary<string, int> Parched = new Dictionary<string, int> { { "desert", 0xc9ac54 }, { "reef", 0xbcb660 }, { "crags", 0xbda24c }, { "dusk", 0xbf9c50 }, { "glacier", 0xa9c4c4 } };
         /// <summary>A blade's colour: the leaves' of this place, but where these are blossoms and the ground is green, a fresher green (pink on green made grey grass).</summary>
-        static int Blade(int leaf, int ground, string id)
+        internal static int Blade(int leaf, int ground, string id)
         {
             bool Green(int c) => (c >> 8 & 255) > Math.Max(c >> 16 & 255, c & 255) + 6; return Green(ground) && !Green(leaf) ? Look.Mix(ground, 0xe2f59a, .3) : Green(leaf) && Parched.TryGetValue(id, out int straw) ? Look.Mix(Look.Mix(leaf, straw, .58), ground, .14) : Look.Mix(leaf, ground, .2);
         }

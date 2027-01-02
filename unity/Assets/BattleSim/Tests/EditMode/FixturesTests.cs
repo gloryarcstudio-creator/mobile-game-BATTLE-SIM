@@ -19,6 +19,18 @@ namespace BattleSim.Tests
         static void Sound(Shape s, string what) { Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what); }
 
         [Test]
+        public void GrassOnFallingLandIsThatOfItsWorld()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            foreach (string look in new[] { "dusk", "desert", "meadow" })
+            {
+                var x = new Fixtures(fields["crumble"], looks[look], kit, (a, c) => looks[look].Grass); x.Pose(null, 0, 0); var arc = x.Parts.First(p => p.Name == "arc").Shape; int tips = 0; double red = 0, green = 0;
+                for (int v = 0; v < arc.Count; v++) if (arc.Pos[v * 3 + 1] > .2) { tips++; red += arc.Colour[v * 4]; green += arc.Colour[v * 4 + 1]; }
+                Assert.That(tips, Is.GreaterThan(20), look); Assert.That((red + green) / 2 / tips, Is.GreaterThan(120), look + ": dark thorns"); if (look != "meadow") Assert.That(red, Is.GreaterThan(green * .95), look + ": straw");
+            }
+        }
+
+        [Test]
         public void EveryFieldsThingsStandMoveAndLeaveTheBattleAlone()
         {
             var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var fields = Field.FromJson(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/maps.json"))); var looks = Look.ReadAll(File.ReadAllText(TestFiles.PathOf("Resources/BattleSim/themes.json")));

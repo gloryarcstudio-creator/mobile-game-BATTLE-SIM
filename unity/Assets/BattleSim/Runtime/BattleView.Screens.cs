@@ -24,7 +24,7 @@ namespace BattleSim
         void ToastGUI()
         {
             if (toastFor <= 0 || string.IsNullOrEmpty(toast)) return; float w = Mathf.Min(Ui.Safe.width - 40, Mathf.Min(420, Ui.Wide(toast, 14, true) + 30)), h; float a = Mathf.Clamp01(toastFor / .25f); var old = GUI.color; GUI.color = new Color(1, 1, 1, a);
-            bool aside = mode == Mode.Place && Ui.W > Ui.H, high = mode == Mode.Place && !level.IsSandbox && !rushOn; if (high && !aside) w = Mathf.Min(Ui.Safe.width - 20, 520); if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); h = Ui.Tall(toast, 14, w - 26) + 18; var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, mode == Mode.Battle && !pace.Done ? Ui.Safe.yMax - 74 - h : Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside || high ? 60 : mode == Mode.Place ? 112 : 62), w, h); briefAt = brief ? r : default; // in battle at the foot, clear of the counts and the bright moments
+            bool aside = mode == Mode.Place && Ui.W > Ui.H, high = mode == Mode.Place && !level.IsSandbox && !rushOn; if (high && !aside) w = Mathf.Min(Ui.Safe.width - 20, 520); if (aside) w = Mathf.Min(Mathf.Min(high ? 760 : 420, Ui.Wide(toast, 14, true) + 30), Ui.Safe.width - 340); h = Ui.Tall(toast, 14, w - 26) + 18; var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, mode == Mode.Battle && !pace.Done ? Ui.Safe.yMax - 74 - h : Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside || high ? 60 : mode == Mode.Place ? 112 : 62), w, h); briefAt = brief ? r : default; // in battle at the foot, clear of the counts and the bright moments
             Ui.Panel(r, Ui.Kind.Dark); Ui.Text(new Rect(r.x + 13, r.y, r.width - 26, h - 4), toast, 14, Ui.White, TextAnchor.MiddleCenter, true, true); GUI.color = old;
         }
 
@@ -128,6 +128,7 @@ namespace BattleSim
             if (Tool("undo", false)) Undo(); if (Tool("bin", false)) { army.Units.RemoveAll(u => u.Team == editTeam); undo.Clear(); }
             goAt = new Rect(right - go, wide ? y + 12 : y - 2, go, wide ? 62 : 54); if (Ui.Button(goAt, "В бой!", Ui.Kind.Green, 21, "swords", 28)) { StartBattle(); return; }
             float cy = wide ? y : y - ch - 12, step = cw + 6, reach = wide ? tx - 8 : Ui.W; var deck = Deck();
+            if (left + deck.Count * step > reach) { float row = reach - left, part = .45f, n = Mathf.Round(row / step - part) + part; step = row / n; if (step < cw + 3) step = row / (n - 1); } // the last one in sight is cut in half: there are more behind it
             cardList.Begin(new Rect(0, cy - 8, reach, ch + 14), left + deck.Count * step + 6 + (wide ? 0 : Ui.W - right), true);
             for (int i = 0; i < deck.Count; i++) { float cx = left + i * step - cardList.At; if (cx > reach || cx + cw < 0) continue; if (deck[i] == FirstCard) cardAt = new Rect(cx, cy, cw, ch); if (Card(new Rect(cx, 8, cw, ch), deck[i])) { selected = deck[i]; erase = false; asked = null; if (wide) folded = false; coach.Card(selected == FirstCard); } } cardList.End(); float high = cy - 8;
             if (level.IsSandbox) // the peoples, to leaf through the cards faster
