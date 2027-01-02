@@ -2080,13 +2080,13 @@ namespace BattleSim.Tests
         [Test]
         public void EachTradeHasItsOwnTunic()
         {
-            var shares = new HashSet<string>(); foreach (string id in new[] { "brawler", "netter", "hooker", "hammer", "spear", "bomber", "chief", "headhunter", "dancer", "archer" })
+            var shares = new HashSet<string>(); foreach (string id in new[] { "brawler", "netter", "hooker", "hammer", "spear", "bomber", "chief", "headhunter", "dancer", "archer", "shaman", "duelist", "changeling", "snaketooth", "storm", "burdock", "deathcap" })
             {
                 var g = models[id].Fine; double all = 0, woven = 0; for (int i = 0; i < g.Index.Length; i += 3) { int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2]; int whose = g.Palette[g.Colour[a]][3]; if (whose < 1 || whose > 3 || models[id].Bones[g.Bone0[a]].Name != "body") continue;
                     double ux = g.Pos[b * 3] - g.Pos[a * 3], uy = g.Pos[b * 3 + 1] - g.Pos[a * 3 + 1], uz = g.Pos[b * 3 + 2] - g.Pos[a * 3 + 2], vx = g.Pos[c * 3] - g.Pos[a * 3], vy = g.Pos[c * 3 + 1] - g.Pos[a * 3 + 1], vz = g.Pos[c * 3 + 2] - g.Pos[a * 3 + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.Sqrt(nx * nx + ny * ny + nz * nz); all += area; if (whose > 1) woven += area; }
                 Assert.That(woven / all, Is.InRange(.12, .8), id); shares.Add(Math.Round(woven / all, 2).ToString());
             }
-            Assert.That(shares.Count, Is.GreaterThan(6));
+            Assert.That(shares.Count, Is.GreaterThan(9));
         }
 
         /// <summary>Wings of skin, panes and fins are a film the sun comes through (kind 7); feathers and bodies are not, and in the scenery, where 7 is something else, a film is plain.</summary>
