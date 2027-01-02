@@ -2621,6 +2621,23 @@ namespace BattleSim.Tests
             Assert.That(ways.Count, Is.EqualTo(ids.Length));
         }
 
+        /// <summary>In the whirlpool he wades to the knees and leans against the current, which on dry land far from it has no hold on him.</summary>
+        [Test]
+        public void TheWhirlpoolHasThemByTheLegs()
+        {
+            var was = Battle.Map; try
+            {
+                Battle.Map = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"))["whirl"];
+                foreach (double at in new[] { 4.0, 17.0 })
+                {
+                    var b = new Battle(data, 5); b.Add(new Placement("brawler", 0, 0, 17)); b.Add(new Placement("brawler", 1, 0, -17)); var f = b.Fighters.First(u => u.Team == 0); f.X = 0; f.Z = at; f.Face = 0; var q = new FighterMotion(models["brawler"], "brawler", 3);
+                    for (int i = 0; i < 90; i++) q.Step(f, Battle.Step); double lean = Math.Abs(q.Bones[models["brawler"].Find("body")].RZ);
+                    TestContext.WriteLine($"{at}: sunk {q.Sunk:0.00}, towed {q.Towed:0.00}, leans {lean:0.00}"); if (at < 5) { Assert.That(q.Sunk, Is.InRange(.3, .6)); Assert.That(q.Towed, Is.GreaterThan(.8)); Assert.That(lean, Is.GreaterThan(.12)); } else { Assert.That(q.Sunk, Is.Zero); Assert.That(q.Towed, Is.Zero); }
+                }
+            }
+            finally { Battle.Map = was; }
+        }
+
         /// <summary>A boulder or a star on its way down is looked at, and ducked under just before it lands; where nothing falls, nobody ducks.</summary>
         [Test]
         public void TheyDuckUnderWhatFallsFromAbove()
