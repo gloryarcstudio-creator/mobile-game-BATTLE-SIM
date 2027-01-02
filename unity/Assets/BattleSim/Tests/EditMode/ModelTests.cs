@@ -2863,5 +2863,22 @@ namespace BattleSim.Tests
             }
             Assert.That(many, Is.GreaterThan(75));
         }
+
+        [Test]
+        public void PoliteOnesBowWithTheHatInHand()
+        {
+            foreach (string id in new[] { "huckster", "gardener" }) for (int seed = 0; seed < 3; seed++)
+            {
+                var m = models[id]; int hat = m.Find("hat"), body = m.Find("body"); var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0;
+                var q = new FighterMotion(m, id, seed) { Race = f.Def.Race, Ordered = true }; for (int i = 0; i < 30; i++) q.Step(f, 1 / 60.0); var p = q.Bones[hat]; double x = p.X, y = p.Y, z = p.Z, px = x, py = y, pz = z, deep = 0; int bows = 0; double was = 0;
+                for (int i = 0; i < 540; i++)
+                {
+                    q.Step(f, 1 / 60.0, true); double step = Math.Sqrt((p.X - px) * (p.X - px) + (p.Y - py) * (p.Y - py) + (p.Z - pz) * (p.Z - pz)); Assert.That(step, Is.LessThan(.12), id + " " + i + ": it leaps"); px = p.X; py = p.Y; pz = p.Z;
+                    if (q.Bared > .9) deep = Math.Max(deep, q.Bones[body].RX); if (was < .5 && q.Bared >= .5) bows++; was = q.Bared; Assert.That(q.HatUp, Is.EqualTo(0), id);
+                    if (q.Bared == 0) Assert.That(Math.Abs(p.X - x) + Math.Abs(p.Y - y) + Math.Abs(p.Z - z), Is.LessThan(.02), id + ": on the head again");
+                }
+                Assert.That(bows, Is.EqualTo(3), id); Assert.That(deep, Is.GreaterThan(.45), id + " bows");
+            }
+        }
     }
 }
