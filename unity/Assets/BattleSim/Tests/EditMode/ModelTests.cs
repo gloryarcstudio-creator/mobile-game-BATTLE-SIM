@@ -2157,6 +2157,15 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The colossus wears a cloak of his army with a golden pillar on it: it hangs behind the cuirass and swings on a bone of its own.</summary>
+        [Test]
+        public void TheColossusWearsACloak()
+        {
+            var m = models["colossus"]; int cape = m.Find("cape"); Assert.That(cape, Is.GreaterThan(0)); var g = m.Fine; int cloth = 0, gold = 0;
+            for (int v = 0; v < g.Count; v++) { if (g.Bone0[v] != cape) continue; var c = g.Palette[g.Colour[v]]; Assert.That(g.Pos[v * 3 + 2], Is.LessThan(-.1f), "behind him"); if (c[3] == 1) cloth++; else if (c[3] == 0 && c[0] > 235 && c[1] > 190 && c[2] < 90) gold++; }
+            Assert.That(cloth, Is.GreaterThan(60)); Assert.That(gold, Is.GreaterThan(30));
+        }
+
         /// <summary>No plain backs: the alpha's claws, the bear's paw, the angler's woven coat and the crystal folk's cut cloth are seen from behind.</summary>
         [Test]
         public void BacksCarrySignsAndPatterns()

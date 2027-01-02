@@ -4,13 +4,13 @@
 //   head: the head's bone: a skull under a helmet or hair is pushed in, never seen through it
 // mesh: of the same columns: p n (x3), c t k a b0 b1 w, i
 /* leaves out what nobody can see: a triangle from which every look outward meets something else on the same bone near by (hair under a helmet, a shirt under a breastplate) */
-function bare(T, P, B, near = .3){
+function bare(T, P, B, seen = () => false, strict = false, near = .3){ // seen: what one can look through; strict: for the fine figure, which is looked at closely
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]], dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }, on = new Map();
-  for(const t of T){ const b = B[t.v[0]]; if(B[t.v[1]] !== b || B[t.v[2]] !== b) continue; const [x, y, z] = t.v.map(v => P[v]); t.one = true; t.o = x; t.e = sub(y, x); t.f = sub(z, x); t.m = [0, 1, 2].map(k => (x[k] + y[k] + z[k])/3); t.r = Math.max(...[x, y, z].map(q => Math.hypot(...sub(q, t.m)))); if(!on.has(b)) on.set(b, []); on.get(b).push(t); }
+  for(const t of T){ const b = B[t.v[0]]; if(B[t.v[1]] !== b || B[t.v[2]] !== b) continue; const [x, y, z] = t.v.map(v => P[v]); t.one = true; t.o = x; t.e = sub(y, x); t.f = sub(z, x); t.m = [0, 1, 2].map(k => (x[k] + y[k] + z[k])/3); t.r = Math.max(...[x, y, z].map(q => Math.hypot(...sub(q, t.m)))); if(!on.has(b)) on.set(b, []); if(!seen(t)) on.get(b).push(t); }
   const meets = (o, d, L, near) => { for(const t of L){ const e = t.e, f = t.f, px = d[1]*f[2] - d[2]*f[1], py = d[2]*f[0] - d[0]*f[2], pz = d[0]*f[1] - d[1]*f[0], q = e[0]*px + e[1]*py + e[2]*pz; if(q < 1e-12 && q > -1e-12) continue; const sx = o[0] - t.o[0], sy = o[1] - t.o[1], sz = o[2] - t.o[2], u = (sx*px + sy*py + sz*pz)/q; if(u < 0 || u > 1) continue;
     const rx = sy*e[2] - sz*e[1], ry = sz*e[0] - sx*e[2], rz = sx*e[1] - sy*e[0], v = (d[0]*rx + d[1]*ry + d[2]*rz)/q; if(v < 0 || u + v > 1) continue; const w = (f[0]*rx + f[1]*ry + f[2]*rz)/q; if(w > 0 && w < near) return true; } return false; };
   const open = new Set(); let L, from, ways; const left = T.filter(t => { if(!t.one){ for(const v of t.v) open.add(v); return true; } const n = unit(cross(t.e, t.f)), a = unit(Math.abs(n[1]) < .9 ? cross(n, [0, 1, 0]) : cross(n, [1, 0, 0])), b = cross(n, a); L = on.get(B[t.v[0]]).filter(q => { const x = q.m[0] - t.m[0], y = q.m[1] - t.m[1], z = q.m[2] - t.m[2], r = near + q.r + t.r; return q !== t && x*x + y*y + z*z < r*r; });
-    from = [t.m, ...t.v.map(v => P[v].map((x, k) => x*.9 + t.m[k]*.1))].map(p => p.map((x, k) => x + n[k]*.002)); ways = [n]; for(let k = 0; k < 8; k++){ const u = k*Math.PI/4, c = k % 2 ? 1.5 : .8; ways.push(unit(n.map((x, j) => x + c*(Math.cos(u)*a[j] + Math.sin(u)*b[j])))); }
+    from = [t.m, ...t.v.map(v => P[v].map((x, k) => x*(strict ? .97 : .9) + t.m[k]*(strict ? .03 : .1)))].map(p => p.map((x, k) => x + n[k]*.002)); ways = [n]; for(let k = 0; k < (strict ? 24 : 8); k++){ const u = k*Math.PI/4, c = k > 15 ? 5 : k > 7 ? 2.6 : k % 2 ? 1.5 : .8; ways.push(unit(n.map((x, j) => x + c*(Math.cos(u)*a[j] + Math.sin(u)*b[j])))); }
     t.v.forEach((v, j) => { if(!open.has(v) && !ways.every(d => meets(from[j + 1], d, L, near))) open.add(v); }); /* corners that are seen */
     if(!ways.every(d => from.every(o => meets(o, d, L, near)))) return true; /* and from its back too: some sheets are seen from either side */ const back = p => p.map((x, k) => x - n[k]*.004), all = on.get(B[t.v[0]]).filter(q => q !== t); return !ways.every(d => meets(back(t.m.map((x, k) => x + n[k]*.002)), d.map(x => -x), all, 1.5)); });
   return [left, open];
@@ -52,7 +52,7 @@ function thin(m, want, face = new Set(), head = -1){
     const to = new Map(); for(const b of box.values()) if(Math.max(...b.hi.map((x, k) => x - b.lo[k])) < .035){ const [a, ...rest] = b.n; for(const v of rest) if(B[v] === B[a]) to.set(v, a); }
     if(to.size){ for(let i = 0; i < N; i++) if(to.has(at[i])) at[i] = to.get(at[i]); for(const t of T) t.v = t.v.map(v => to.has(v) ? to.get(v) : v); T = T.filter(t => t.v[0] !== t.v[1] && t.v[1] !== t.v[2] && t.v[0] !== t.v[2]); } }
   const whole = groups(T, V), top = layers(T, P, v => whole[v]);
-  const all = T.length; let open; [T, open] = bare(T, P, B); if(process.env.TELL) console.log("hidden", all - T.length);
+  const all = T.length; let open; [T, open] = bare(T, P, B, t => t.c.some(i => m.k[i] === 5 || m.k[i] === 7)); if(process.env.TELL) console.log("hidden", all - T.length);
   const wedges = Array.from({length:V}, () => []); for(let i = 0; i < N; i++) wedges[at[i]].push(i);
   const of = Array.from({length:V}, () => new Set()); T.forEach((t, k) => t.v.forEach(v => of[v].add(k)));
   /* how far a place may go from the planes it lies in: the faces round it, and walls that stand on open edges and where one colour meets another */
@@ -94,4 +94,21 @@ function thin(m, want, face = new Set(), head = -1){
   const spots = out.b0.map((_, v) => spot(v)); spots.forEach((q, v) => { if(!kept.has(q) && friend.has(q)) [out.b0[v], out.b1[v], out.w[v]] = friend.get(q); });
   return out;
 }
-module.exports = {thin};
+/* numbers of the triangles that are seen from any of 26 sides */
+function looked(T, P, W = 420){
+  const out = new Set(), mid = [0, 1, 2].map(k => { let lo = 9, hi = -9; for(const p of P){ lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return (lo + hi)/2; }), r = Math.max(...P.map(p => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]))), X = new Float64Array(P.length), Y = X.slice(), D = X.slice();
+  for(const [e, n] of [[.1, 8], [.6, 6], [1.2, 4], [-.3, 6], [-.9, 2]]) for(let k = 0; k < n; k++){ const a = k*2*Math.PI/n + e*3, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), Z = new Float64Array(W*W).fill(-99), I = new Int32Array(W*W).fill(-1);
+    P.forEach((p, v) => { const x = p[0] - mid[0], y = p[1] - mid[1], z = p[2] - mid[2], f = x*sa + z*ca; X[v] = ((x*ca - z*sa)/r + 1)/2*W; Y[v] = ((y*ce - f*se)/r + 1)/2*W; D[v] = f*ce + y*se; });
+    T.forEach((t, i) => { const [p, q, s] = t.v, d = (X[q] - X[p])*(Y[s] - Y[p]) - (X[s] - X[p])*(Y[q] - Y[p]); if(Math.abs(d) < 1e-9) return; const y1 = Math.max(Y[p], Y[q], Y[s]), x1 = Math.max(X[p], X[q], X[s]);
+      for(let v = Math.max(0, Math.ceil(Math.min(Y[p], Y[q], Y[s]) - .5)); v < W && v + .5 <= y1; v++) for(let u = Math.max(0, Math.ceil(Math.min(X[p], X[q], X[s]) - .5)); u < W && u + .5 <= x1; u++){ const px = u + .5 - X[p], py = v + .5 - Y[p], g = (px*(Y[s] - Y[p]) - (X[s] - X[p])*py)/d, h = ((X[q] - X[p])*py - px*(Y[q] - Y[p]))/d; if(g < 0 || h < 0 || g + h > 1) continue; const w = D[p]*(1 - g - h) + D[q]*g + D[s]*h; if(w > Z[v*W + u]){ Z[v*W + u] = w; I[v*W + u] = i; } } });
+    for(const i of I) if(i >= 0) out.add(i); }
+  return out;
+}
+/* the fine figure without what nobody ever sees: only what hangs wholly on one bone, and so do the things over it */
+function spare(m){
+  const N = m.b0.length, P = [], B = []; for(let i = 0; i < N; i++){ P.push([m.p[i*3], m.p[i*3 + 1], m.p[i*3 + 2]]); B.push(m.w[i] > .999 || m.b0[i] === m.b1[i] ? m.b0[i] : m.w[i] < .001 ? m.b1[i] : -1 - i); }
+  const T = []; for(let k = 0; k < m.i.length; k += 3){ const v = [m.i[k], m.i[k + 1], m.i[k + 2]]; T.push({v, c:v}); } const shows = looked(T, P), free = new Set(bare(T, P, B, t => t.c.some(i => m.k[i] === 5 || m.k[i] === 7), true)[0]), keep = T.filter((t, i) => free.has(t) || shows.has(i));
+  const to = new Int32Array(N).fill(-1), out = {p:[], n:[], c:[], t:[], k:[], a:[], b0:[], b1:[], w:[], i:[]}; for(const t of keep) for(const v of t.v){ if(to[v] < 0){ to[v] = out.b0.length; out.p.push(...P[v]); out.n.push(m.n[v*3], m.n[v*3 + 1], m.n[v*3 + 2]); for(const q of ['c', 't', 'k', 'a', 'b0', 'b1', 'w']) out[q].push(m[q][v]); } out.i.push(to[v]); }
+  return out;
+}
+module.exports = {thin, spare};

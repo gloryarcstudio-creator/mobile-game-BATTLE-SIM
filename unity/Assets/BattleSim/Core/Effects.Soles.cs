@@ -33,7 +33,7 @@ namespace BattleSim.Core
         static readonly Dictionary<string, Sole> shod = new Dictionary<string, Sole>
         {
             { "steppe", Sole.Hoof }, { "rider", Sole.Hoof }, { "stag", Sole.Cloven }, { "beast", Sole.Cloven }, { "devourer", Sole.Cloven }, { "mammoth", Sole.Round }, { "basilisk", Sole.Claw }, { "hound", Sole.Paw }, { "pdragon", Sole.Dot }, { "drakeling", Sole.Claw }, { "dragon", Sole.Claw }, { "griffin", Sole.Claw }, { "harpy", Sole.Claw }, { "owl", Sole.Claw },
-            { "skater", Sole.Skate }, { "skeleton", Sole.Bare }, { "bones", Sole.Bare }, { "reaper", Sole.Bare }, { "were", Sole.Paw }, { "werewolf", Sole.Paw }, { "alpha", Sole.Paw }, { "bear", Sole.Paw }, { "skunk", Sole.Paw }, { "wolverine", Sole.Paw }, { "treant", Sole.Claw }, { "turtle", Sole.Round }, { "triton", Sole.Claw }, { "tidepriest", Sole.Claw }, { "remora", Sole.Claw }, { "troll", Sole.Bare }, { "hurler", Sole.Bare }, { "slinger", Sole.Bare }
+            { "skater", Sole.Skate }, { "skeleton", Sole.Bare }, { "bones", Sole.Bare }, { "reaper", Sole.Bare }, { "were", Sole.Paw }, { "werewolf", Sole.Paw }, { "alpha", Sole.Paw }, { "bear", Sole.Paw }, { "skunk", Sole.Paw }, { "wolverine", Sole.Paw }, { "treant", Sole.Claw }, { "turtle", Sole.Round }, { "triton", Sole.Claw }, { "tidepriest", Sole.Claw }, { "remora", Sole.Claw }, { "troll", Sole.Bare }, { "colossus", Sole.Bare }, { "avenger", Sole.Bare }, { "hurler", Sole.Bare }, { "slinger", Sole.Bare }
         };
         static Sole SoleOf(UnitDef d, Tread t)
         {

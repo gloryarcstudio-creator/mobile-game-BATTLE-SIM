@@ -1,7 +1,7 @@
 // The fighters' models for the Unity game, made finer from the prototype's own (see model-kit.js).
 //   node tools/unity/export-models.js <prototype index.html> <out dir> [type,type,...]
 // Writes <type>.bytes for each fighter (format: see Runtime/FighterModel.cs). THREE_PATH: a local three.min.js r128.
-const {chromium} = require('playwright'), fs = require('fs'), path = require('path'), {thin} = require('./thin.js');
+const {chromium} = require('playwright'), fs = require('fs'), path = require('path'), {thin, spare} = require('./thin.js');
 const [,, proto, outDir, only] = process.argv, THREE_PATH = process.env.THREE_PATH, JOBS = +process.env.JOBS || 3;
 function patched(src = proto){
   let h = fs.readFileSync(src, 'utf8'); const sub = (a, b) => { if(!h.includes(a)) throw new Error('not in the prototype: ' + a.slice(0, 60)); h = h.replace(a, () => b); };
@@ -32,7 +32,7 @@ if(require.main === module) (async () => {
   const b = await chromium.launch({args:['--use-gl=swiftshader', '--enable-unsafe-swiftshader']}), html = patched(), first = await open(b, html);
   const types = only ? only.split(',') : await first.evaluate(() => ModelKit.types()), queue = types.slice(), pages = [first]; while(pages.length < Math.min(JOBS, types.length)) pages.push(await open(b, html));
   fs.mkdirSync(outDir, {recursive:true}); let tris = 0, low = 0, verts = 0, bytes = 0, done = 0;
-  const err = []; await Promise.all(pages.map(async p => { for(let t; (t = queue.shift());){ let m; try { const fine = JSON.parse(await p.evaluate(t => JSON.stringify(ModelKit.build(t, 0)), t)); m = [fine, crowd(fine)]; } catch(e){ err.push(t); console.error(t, e.message.split('\n').slice(0, 3).join(' | ')); continue; }
+  const err = []; await Promise.all(pages.map(async p => { for(let t; (t = queue.shift());){ let m; try { const fine = JSON.parse(await p.evaluate(t => JSON.stringify(ModelKit.build(t, 0)), t)); fine.mesh = spare(fine.mesh); fine.tris = fine.mesh.i.length/3; m = [fine, crowd(fine)]; } catch(e){ err.push(t); console.error(t, e.message.split('\n').slice(0, 3).join(' | ')); continue; }
     if(process.env.JSON_OUT) fs.writeFileSync(path.join(process.env.JSON_OUT, t + '.json'), JSON.stringify(m[+process.env.LOD || 0]));
     const d = pack(m[0], m[1]); fs.writeFileSync(path.join(outDir, t + '.bytes'), d); bytes += d.length; tris += m[0].tris; low += m[1].tris; verts = Math.max(verts, m[0].mesh.b0.length); done++; } }));
   if(err.length) process.exitCode = 1; console.log(done + ' of ' + types.length + ' models, ' + Math.round(tris/done) + ' triangles each on average (' + Math.round(low/done) + ' from afar), at most ' + verts + ' vertices, ' + Math.round(bytes/1024) + ' KB'); await b.close();
@@ -45,7 +45,7 @@ if(require.main === module) (async () => {
    bone's share; indices u32, then each one's step from the last (u16: a column of low bytes, a column of high ones). */
 /* the same fighter for a crowd, of a quarter of the triangles: see thin.js */
 function crowd(fine){
-  const face = new Set(fine.bones.flatMap((b, i) => /^(eyes|gaze|brow|mouth|goog|smile)/.test(b.name) ? [i] : [])), mesh = thin(fine.mesh, Math.round(Math.max(1000, Math.min(1900, fine.tris*.26))), face, fine.bones.findIndex(b => b.name === 'headB' || b.name === 'headP'));
+  const face = new Set(fine.bones.flatMap((b, i) => /^(eyes|gaze|brow|mouth|goog|smile)/.test(b.name) ? [i] : [])), mesh = thin(fine.mesh, Math.round(Math.max(1000, Math.min(1900, fine.tris*.28))), face, fine.bones.findIndex(b => b.name === 'headB' || b.name === 'headP'));
   return Object.assign({}, fine, {mesh, tris:mesh.i.length/3});
 }
 function pack(fine, plain){
