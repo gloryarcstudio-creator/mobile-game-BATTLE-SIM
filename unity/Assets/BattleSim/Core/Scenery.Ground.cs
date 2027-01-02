@@ -57,10 +57,11 @@ namespace BattleSim.Core
             return new ModelData.Mesh { Palette = m.Palette, Pos = Three(m.Pos), Normal = Three(m.Normal), Shade = keep.Select(i => m.Shade[i]).ToArray(), Colour = keep.Select(i => m.Colour[i]).ToArray(), Index = m.Index.Select(i => (ushort)to[i]).ToArray() };
         }
 
+        int pools; // two pools that overlap lie one clearly above the other
         /// <summary>A stain on the ground, uneven at the rim, that passes into the grass about it; water and ice have a sharper edge and a pale brim.</summary>
         void Blot(double x, double z, double rx, double rz, double turn, int rgb, int layer)
         {
-            bool wet = look.Id == "bog" || look.Id == "glacier"; const int n = 16; double y = .012 + layer * .0025, p = Rnd(0, 6.283), q = Rnd(0, 6.283), co = Math.Cos(turn), si = Math.Sin(turn); rgb = Look.Times(rgb, .92); var s = Cover;
+            bool wet = look.Id == "bog" || look.Id == "glacier"; const int n = 16; double y = wet ? .012 + pools++ % 8 * .0042 : .012 + layer * .0025, p = Rnd(0, 6.283), q = Rnd(0, 6.283), co = Math.Cos(turn), si = Math.Sin(turn); rgb = Look.Times(rgb, .92); var s = Cover;
             (double x, double z) At(double a, double k) { double w = k * (1.04 + .11 * Math.Sin(2 * a + p) + .08 * Math.Sin(3 * a + q)), u = Math.Cos(a) * rx * w, v = Math.Sin(a) * rz * w; return (x + u * co - v * si, z + u * si + v * co); }
             var rings = wet ? new[] { .55, .84, .93, 1.1 } : new[] { .5, .8, 1.15 }; int m = s.Vertex(x, y, z, 0, 1, 0, wet ? Look.Times(rgb, .86) : rgb, 1, wet ? 0 : Shape.Turf), prev = 0;
             for (int j = 0; j < rings.Length; j++)

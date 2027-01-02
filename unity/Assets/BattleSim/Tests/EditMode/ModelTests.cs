@@ -2048,7 +2048,7 @@ namespace BattleSim.Tests
             foreach (var id in new[] { "spike", "firetail" })
             {
                 var q = models[id]; body = q.Find("body"); double far = 0, cloth = 0; int plates = 0;
-                for (int v = 0; v < q.Fine.Count; v++) { if (q.Fine.Bone0[v] != body) continue; var c = q.Fine.Palette[q.Fine.Colour[v]]; double z = q.Fine.Pos[v * 3 + 2], y = q.Fine.Pos[v * 3 + 1]; if (y < .8) continue; if (c[3] == 0 && c[0] > 210 && c[1] > 150 && c[1] < 190 && c[2] < 90) { plates++; far = Math.Max(far, z); } else if (c[3] > 0 && c[3] < 4) cloth = Math.Max(cloth, z); }
+                for (int v = 0; v < q.Fine.Count; v++) { if (q.Fine.Bone0[v] != body) continue; var c = q.Fine.Palette[q.Fine.Colour[v]]; double z = q.Fine.Pos[v * 3 + 2], y = q.Fine.Pos[v * 3 + 1]; if (y < .8) continue; if (c[3] == 0 && c[0] > 210 && (c[1] > 150 && c[1] < 190 && c[2] < 90 || c[1] > 205 && c[2] > 150 && c[2] < 175)) { plates++; far = Math.Max(far, z); } else if (c[3] > 0 && c[3] < 4) cloth = Math.Max(cloth, z); }
                 Assert.That(plates, Is.GreaterThan(100), id); Assert.That(far, Is.LessThan(cloth + .07), id + " " + far + " " + cloth);
             }
         }
@@ -2188,6 +2188,23 @@ namespace BattleSim.Tests
                 Assert.That(top, Is.GreaterThanOrEqualTo(0), id); var own = g.Palette[top];
                 foreach (var o in skins) Assert.That(Math.Abs(o[0] - own[0]) + Math.Abs(o[1] - own[1]) + Math.Abs(o[2] - own[2]), Is.GreaterThan(15), id);
                 skins.Add(own);
+            }
+        }
+
+        /// <summary>Lizards and dragon men are told apart by their hides: no two of them on foot have the same one.</summary>
+        [Test]
+        public void EveryLizardAndDrakeHasAHideOfHisOwn()
+        {
+            foreach (var folk in new[] { new[] { "darter", "chameleon", "varan", "snaketooth", "boa" }, new[] { "scale", "spike", "flamepriest", "firetail" } })
+            {
+                var hides = new List<byte[]>();
+                foreach (string id in folk)
+                {
+                    var g = models[id].Fine; var n = new int[g.Palette.Length]; for (int v = 0; v < g.Count; v++) if (g.Palette[g.Colour[v]][3] == 4) n[g.Colour[v]]++;
+                    int top = 0; for (int i = 1; i < n.Length; i++) if (n[i] > n[top]) top = i; var own = g.Palette[top]; Assert.That(n[top], Is.GreaterThan(200), id);
+                    foreach (var o in hides) Assert.That(Math.Abs(o[0] - own[0]) + Math.Abs(o[1] - own[1]) + Math.Abs(o[2] - own[2]), Is.GreaterThan(60), id);
+                    hides.Add(own);
+                }
             }
         }
 
