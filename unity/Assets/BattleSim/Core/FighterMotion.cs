@@ -627,7 +627,7 @@ namespace BattleSim.Core
             Plight(f, dt);
             if (f.Cold) root.RZ += (float)(Sin(idle * 40) * .015);
             if (f.QkT > 0) root.RZ += (float)(f.QkSd * 1.25 * Math.Min(Math.Min(1, (Field.QkT - f.QkT) * 7), f.QkT * 4)); // thrown down by a quake
-            if (f.Arc != null && !f.Arc.Ride) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first
+            Lands(f, dt); // hurled: tumbling head first
             Hoisted(f); Heaves(); Clings(f, dt);
         }
 

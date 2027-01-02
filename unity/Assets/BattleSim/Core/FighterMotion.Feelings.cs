@@ -83,14 +83,22 @@ namespace BattleSim.Core
             if (rig == "human" && turning > .02) { double l = Math.Max(0, Sin(cheerT * 15)) * turning, r = Math.Max(0, -Sin(cheerT * 15)) * turning; legL.RX -= (float)(.5 * l); kneeL.RX += (float)(.9 * l); legR.RX -= (float)(.5 * r); kneeR.RX += (float)(.9 * r); } // he steps round
         }
 
+        double swerve, faceWas = double.NaN, faceX, faceZ; // he means to look elsewhere at once: how far he still has to turn
+        void Swerves(Fighter f, double dt)
+        {
+            if (dt <= 0) return; double by = double.IsNaN(faceWas) ? 0 : Round(f.Face - faceWas); bool leapt = Battle.Hypot(f.X - faceX, f.Z - faceZ) > 1.5; faceWas = f.Face; faceX = f.X; faceZ = f.Z;
+            if (leapt || f.Dead || f.Arc != null || f.ClingTo != null || f.Inside != null || k == "sandworm" || f.SegP != null) { swerve = 0; return; }
+            if (Math.Abs(by) > .8) swerve = Round(swerve - by); double left = Math.Abs(swerve), step = (5 + 7 * Math.Min(1, left)) * dt; swerve = left <= step ? 0 : swerve - Math.Sign(swerve) * step;
+        }
+
         double about, turning; // how far a winner has turned to the watcher, and how briskly he is turning now (0 to 1)
         /// <summary>Which way he is to be seen facing: where he looks in the battle, and once it is won, more and more towards whoever watches from (eyeX, eyeZ). Call it once a frame.</summary>
         public double Facing(Fighter f, double dt, bool won, double eyeX, double eyeZ)
         {
-            const double Brisk = 4.2; double want = 0; if (bitten > 0 && !f.Dead) { about = Round(Math.Atan2(trapX - f.X, trapZ - f.Z) - f.Face) * Ease(bitten); return f.Face + about; } if (won && !f.Dead && rig != "engine" && k != "sandworm" && f.SegP == null) { if (cheerT < .25) return f.Face + about; want = Round(Math.Atan2(eyeX - f.X, eyeZ - f.Z) - f.Face) * .88; }
-            else if (about == 0) return f.Face;
+            const double Brisk = 4.2; double want = 0; Swerves(f, dt); if (bitten > 0 && !f.Dead) { about = Round(Math.Atan2(trapX - f.X, trapZ - f.Z) - f.Face) * Ease(bitten); return f.Face + about + swerve; } if (won && !f.Dead && rig != "engine" && k != "sandworm" && f.SegP == null) { if (cheerT < .25) return f.Face + about + swerve; want = Round(Math.Atan2(eyeX - f.X, eyeZ - f.Z) - f.Face) * .88; }
+            else if (about == 0) return f.Face + swerve;
             double by = Math.Max(-Brisk * dt, Math.Min(Brisk * dt, Round(want - about) * (1 - Math.Exp(-5 * dt)))); about = Round(about + by); if (want == 0 && Math.Abs(about) < .002) about = 0;
-            turning = dt > 0 ? Math.Min(1, Math.Abs(by) / dt / Brisk * 1.4) : 0; return f.Face + about;
+            turning = dt > 0 ? Math.Min(1, Math.Abs(by) / dt / Brisk * 1.4) : 0; return f.Face + about + swerve;
         }
         static double Round(double a) => Math.Atan2(Sin(a), Math.Cos(a));
 

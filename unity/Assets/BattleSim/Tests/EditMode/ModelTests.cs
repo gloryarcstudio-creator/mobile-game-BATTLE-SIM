@@ -2067,21 +2067,34 @@ namespace BattleSim.Tests
             Assert.That(held, Is.GreaterThan(45), "she is up there"); Assert.That(high, Is.GreaterThan(1.6), "she leaps over him"); Assert.That(far, Is.LessThan(.6), "how far she gets in one step");
         }
 
+        /// <summary>He who sees a foe behind him turns round: he is not turned in one step, and it does not take him long.</summary>
+        [Test]
+        public void NobodyIsTurnedRoundInOneStep()
+        {
+            foreach (var id in new[] { "brawler", "winch", "horse", "kraken" }.Where(k => models.ContainsKey(k)))
+            {
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 2)); b.Add(new Placement("brute", 1, 0, -9)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var q = new FighterMotion(models[id], id, 3); double was = q.Facing(f, Battle.Step, false, 0, 0), most = 0; double Apart(double x, double y) => Math.Abs(Math.Atan2(Math.Sin(x - y), Math.Cos(x - y)));
+                Assert.That(was, Is.EqualTo(f.Face)); f.Face += 3; int n = 0; for (; n < 60; n++) { double a = q.Facing(f, Battle.Step, false, 0, 0); most = Math.Max(most, Apart(a, was)); was = a; if (Apart(a, f.Face) < 1e-6) break; }
+                Assert.That(most, Is.LessThan(.25), id + " in one step"); Assert.That(n, Is.InRange(8, 24), id + " in all");
+            }
+        }
+
         /// <summary>The orc who throws his own people lifts the friend over his head first: nobody is seen to leap from the ground into the air.</summary>
         [Test]
         public void TheThrownFriendIsLiftedFirst()
         {
             var b = new Battle(data, 5); b.Add(new Placement("heaver", 0, 0, 4)); b.Add(new Placement("brawler", 0, 1.1, 4.6)); b.Add(new Placement("archer", 1, 0, -5)); b.Add(new Placement("archer", 1, 1.5, -5)); b.Tick();
             var who = b.Fighters.First(f => f.Def.Id == "brawler"); var orc = b.Fighters.First(f => f.Def.Id == "heaver"); var q = new FighterMotion(models["brawler"], "brawler", 3); var o = new FighterMotion(models["heaver"], "heaver", 4);
-            double far = 0, near = 99, px = double.NaN, py = 0, pz = 0, arms = 9; int flown = 0, arm = models["heaver"].Find("armL"), elbow = models["heaver"].Find("elbowL");
+            double far = 0, near = 99, px = double.NaN, py = 0, pz = 0, arms = 9; double lean = 0, tips = 0; bool after = false; int flown = 0, arm = models["heaver"].Find("armL"), elbow = models["heaver"].Find("elbowL");
             for (int n = 0; n < 480 && !b.Over && !who.Dead; n++)
             {
                 b.Tick(); q.Step(who, Battle.Step); o.Step(orc, Battle.Step); var r = q.Bones[models["brawler"].Find("root")]; double k = models["brawler"].Scale, c = Math.Cos(who.Face), s = Math.Sin(who.Face);
                 double x = who.X + (r.X * c + r.Z * s) * k, y = who.Y + r.Y * k, z = who.Z + (r.Z * c - r.X * s) * k; bool up = who.Arc != null; if (up) { flown++; if (!double.IsNaN(px)) far = Math.Max(far, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))); }
                 if (up && who.Arc.Time > .22 && who.Arc.Time < .27) { near = Math.Min(near, Math.Sqrt((x - orc.X) * (x - orc.X) + (z - orc.Z) * (z - orc.Z))); Assert.That(y, Is.GreaterThan(2).And.LessThan(3)); arms = Math.Min(arms, o.Bones[arm].RX + o.Bones[elbow].RX); }
+                if (up) after = true; if (after) tips = Math.Max(tips, Math.Abs(r.RX - lean)); lean = r.RX;
                 px = x; py = y; pz = z;
             }
-            Assert.That(flown, Is.GreaterThan(20), "he is thrown"); Assert.That(far, Is.LessThan(.55), "how far he is carried in one step"); Assert.That(near, Is.LessThan(1.3), "over the orc"); Assert.That(arms, Is.LessThan(-2.6), "in both hands");
+            Assert.That(flown, Is.GreaterThan(20), "he is thrown"); Assert.That(tips, Is.LessThan(.35), "he gets up, he is not stood up in one step"); Assert.That(far, Is.LessThan(.55), "how far he is carried in one step"); Assert.That(near, Is.LessThan(1.3), "over the orc"); Assert.That(arms, Is.LessThan(-2.6), "in both hands");
         }
 
         /// <summary>Somebody has had a bite of the gingerbread giant's head: light crumb on one side of it, and the dough is gone there.</summary>

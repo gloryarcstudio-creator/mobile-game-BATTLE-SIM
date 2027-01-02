@@ -22,6 +22,15 @@ namespace BattleSim.Core
             root.RX -= (float)((Math.PI * .5 * up - Math.PI / 2 * a.Progress) * (1 - go)); // he lies on the two hands
         }
 
+        double leant, landT = 9; const double Rises = .42;
+        /// <summary>He who flies through the air turns over on his back; come down, he rolls up on his feet out of a crouch.</summary>
+        void Lands(Fighter f, double dt)
+        {
+            if (f.Arc != null && !f.Arc.Ride) { leant = Math.PI / 2 * f.Arc.Progress; landT = 0; root.RX -= (float)leant; return; }
+            if (landT >= Rises || dead) return; landT += dt; double u = Clamp(landT / Rises), left = 1 - Ease(u), low = Sin(Math.Sqrt(u) * Math.PI); root.RX -= (float)(leant * left); root.Y += (float)(.14 * left * Sin(leant));
+            if (rig == "human") { Knees(.9 * low); armL.RX += (float)((-.9 - armL.RX) * low * .7); armR.RX += (float)((-.9 - armR.RX) * low * .7); armL.RZ -= (float)(.5 * low); armR.RZ += (float)(.5 * low); } else root.Y -= (float)(.05 * low);
+        }
+
         /// <summary>The orc: down for him, up with both arms, and with the whole back after him.</summary>
         void Heaves()
         {
