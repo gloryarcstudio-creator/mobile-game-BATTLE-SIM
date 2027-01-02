@@ -2135,6 +2135,16 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The moon-keeper has one moon: his own before the battle, the one that strikes during it. The jelly king wears a woven mantle with a golden crown on it.</summary>
+        [Test]
+        public void OneMoonAndAWovenMantle()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var m = models["luna"]; int moon = m.Find("hook"); var q = new FighterMotion(m, "luna", 3) { Race = "star", Ordered = true }; q.Step(null, 1 / 60.0); Assert.That(q.Bones[moon].Off, Is.False, "on the placing screen");
+            var b = new Battle(data, 5); var f = b.Add(new Placement("luna", 0, 0, 8)); b.Add(new Placement("shield", 1, 0, -8)); for (int i = 0; i < 30; i++) { b.Tick(); q.Step(f, Battle.Step, false); Assert.That(q.Bones[moon].Off, Is.True, "in battle, step " + i); }
+            var g = models["jking"].Fine; var worn = new int[4]; int gold = 0; for (int v = 0; v < g.Count; v++) { var c = g.Palette[g.Colour[v]]; if (c[3] > 0 && c[3] < 4) worn[c[3]]++; if (c[3] == 0 && c[0] > 235 && c[1] > 175 && c[1] < 195 && c[2] < 70 && g.Pos[v * 3 + 2] < -.5) gold++; }
+            Assert.That(worn[1], Is.GreaterThan(60)); Assert.That(worn[2], Is.GreaterThan(60)); Assert.That(worn[3], Is.GreaterThan(30)); Assert.That(gold, Is.GreaterThan(60));
+        }
+
         /// <summary>However a rider leans, strikes or is shaken, his boots stay by the stirrups on either side of the horse.</summary>
         [Test]
         public void BootsStayInTheStirrups()

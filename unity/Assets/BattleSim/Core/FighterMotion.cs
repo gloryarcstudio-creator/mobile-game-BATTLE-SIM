@@ -474,7 +474,7 @@ namespace BattleSim.Core
                 case "windup": hook.RZ += (float)(wing += dt * (f == null ? .6 : f.RwT > 0 ? 16 : 1 + 3 * f.Spr)); break;
                 case "pendulum": hook.RZ = (float)(Sin(idle * 3.2) * (.22 + Math.Min(.55, (f?.PndS ?? 0) / 80))); break;
                 case "alarm": hook.RY = (float)(-idle * 2 % 6.2832); break;
-                case "luna": if (f != null) hook.RY = (float)(f.OrbA - f.Face); break;
+                case "luna": if (f != null) hook.RY = (float)(f.OrbA - f.Face); if (f != null && !f.Dead) hook.Off = true; break; // in battle his moon is drawn where it strikes (Conjured)
                 case "spike": case "firetail": if (f != null && f.TailA > 0) spun += (1 - f.TailA / .4) * Math.PI * 2; break;
                 case "brute": if (f != null && f.Raged) body.RZ += (float)(Sin(idle * 22) * .07); break;
                 case "wolverine": if (f != null && f.CnN > 0) body.RZ += (float)(Sin(idle * 26) * .025 * f.CnN); break;
