@@ -202,6 +202,26 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A boot leaves a sole and a heel, a paw its toes, a horse its shoes: no two kinds of feet leave the same print, and every print is about as large as the foot.</summary>
+        [Test]
+        public void EveryFootLeavesAPrintOfItsOwn()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var keep = Battle.Map;
+            try
+            {
+                Battle.Map = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"))["island"]; var seen = new System.Collections.Generic.Dictionary<string, string>();
+                foreach (var id in new[] { "knight", "were", "varan", "rider", "stag", "skater", "skeleton", "catapult", "mammoth" })
+                {
+                    var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, id == "catapult" ? 15 : 9)); b.Add(new Placement("ghost", 1, 0, id == "catapult" ? -15 : -9)); var fx = new Effects { Print = Effects.PrintOf(looks["frost"]) }; var f = b.Fighters[0]; b.Tick(); int first = 0; double x0 = 99, x1 = -99, z0 = 99, z1 = -99;
+                    for (int i = 0; i < 400 && first == 0; i++) { b.Tick(); fx.Step(b, Battle.Step); if (fx.PrintCount > 0 && fx.NewPrints && fx.Prints.Count > 0) first = fx.PrintCount; }
+                    Assert.That(first, Is.GreaterThan(0), id); for (int v = 0; v < fx.Prints.Count; v++) if (fx.Prints.Colour[v * 4 + 3] > 2) { x0 = System.Math.Min(x0, fx.Prints.Pos[v * 3]); x1 = System.Math.Max(x1, fx.Prints.Pos[v * 3]); z0 = System.Math.Min(z0, fx.Prints.Pos[v * 3 + 2]); z1 = System.Math.Max(z1, fx.Prints.Pos[v * 3 + 2]); }
+                    string print = $"{fx.Prints.Count / first} corners, {fx.Prints.Triangles / first} triangles"; Assert.That(fx.Prints.Triangles / first, Is.LessThan(45), id); Assert.That(seen.TryGetValue(print, out var other), Is.False, $"{id} and {other}"); seen[print] = id;
+                    if (first == 1) Assert.That(System.Math.Max(x1 - x0, z1 - z0), Is.InRange(.15, id == "skater" ? 1.1 : .75), id);
+                }
+            }
+            finally { Battle.Map = keep; }
+        }
+
         [Test]
         public void SnowKeepsTheirTracksForAWhile()
         {
