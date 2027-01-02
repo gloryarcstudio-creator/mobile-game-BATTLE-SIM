@@ -26,6 +26,20 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TheyDoNotSitInOneAnother()
+        {
+            foreach (var look in Looks.Values) for (int visit = 0; visit < 6; visit++)
+            {
+                var c = new Critters(); for (int i = 0; i <= visit; i++) c.Set(look, Fields["island"]);
+                for (int i = 0; i < 1800; i++)
+                {
+                    c.Step(1 / 30.0, Nobody); if (i % 10 != 0) continue; var on = c.All.Where(o => o.Form != Critters.Form.Moth && (o.Doing == Critters.Doing.Rest || o.Doing == Critters.Doing.Stroll)).ToList();
+                    for (int a = 0; a < on.Count; a++) for (int b = 0; b < a; b++) Assert.That(Math.Sqrt((on[a].X - on[b].X) * (on[a].X - on[b].X) + (on[a].Z - on[b].Z) * (on[a].Z - on[b].Z)), Is.GreaterThan(.7), $"{look.Id}: a {on[a].Form} in a {on[b].Form}");
+                }
+            }
+        }
+
+        [Test]
         public void OnEveryFieldTheyKeepToFirmGroundAndRunFromTheFighters()
         {
             var was = Battle.Map; int ran = 0, dived = 0, flew = 0, back = 0;

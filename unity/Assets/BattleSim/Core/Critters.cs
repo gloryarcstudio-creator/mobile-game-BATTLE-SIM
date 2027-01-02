@@ -100,10 +100,21 @@ namespace BattleSim.Core
         static double Far(double x0, double z0, double x1, double z1) => Math.Sqrt((x0 - x1) * (x0 - x1) + (z0 - z1) * (z0 - z1));
         double Alone(double x, double z) { double d = 99; foreach (var f in foes) d = Math.Min(d, Far(f.x, f.z, x, z) - f.r); return d; }
         double Ground(double x, double z) => field?.HillY(x, z) ?? 0;
+        static bool Flies(One c) => c.Form == Form.Moth || c.Form == Form.Bird && c.Doing == Doing.Flee;
+        /// <summary>Nobody else of them sits there, or is about to alight there. One that is too near already may always go farther off.</summary>
+        bool Apart(One c, double x, double z)
+        {
+            const double room = 1; if (Flies(c)) return true;
+            foreach (var o in All)
+            {
+                if (o == c || !o.Seen || Flies(o)) continue; bool comes = o.Form == Form.Bird && o.Doing == Doing.Back; double ox = comes ? o.GoX : o.X, oz = comes ? o.GoZ : o.Z, d = Far(ox, oz, x, z); if (d < room && d < Far(ox, oz, c.X, c.Z)) return false;
+            }
+            return true;
+        }
 
         bool Spot(One c, double away)
         {
-            for (int i = 0; i < 40; i++) { double x = R(-Home, Home), z = R(-Home, Home); if (!Free(x, z) || Alone(x, z) < away) continue; c.X = x; c.Z = z; c.Y = Ground(x, z); return true; }
+            for (int i = 0; i < 40; i++) { double x = R(-Home, Home), z = R(-Home, Home); if (!Free(x, z) || Alone(x, z) < away || !Apart(c, x, z)) continue; c.X = x; c.Z = z; c.Y = Ground(x, z); return true; }
             return false;
         }
 
@@ -139,7 +150,7 @@ namespace BattleSim.Core
                 case Doing.Rest:
                     if (near < way.See) { Scare(c); break; } if (!field?.OnGround(c.X, c.Z) ?? false) { Do(c, Doing.Hide); break; } // the ground went from under it
                     if ((c.Left -= dt) > 0) break;
-                    for (int i = 0; i < 6; i++) { double a = R(0, 6.3), d = R(1, 3.2); c.GoX = c.X + Math.Sin(a) * d; c.GoZ = c.Z + Math.Cos(a) * d; if (Free(c.GoX, c.GoZ) && Alone(c.GoX, c.GoZ) > way.See + 1) { Do(c, Doing.Stroll); break; } }
+                    for (int i = 0; i < 6; i++) { double a = R(0, 6.3), d = R(1, 3.2); c.GoX = c.X + Math.Sin(a) * d; c.GoZ = c.Z + Math.Cos(a) * d; if (Free(c.GoX, c.GoZ) && Apart(c, c.GoX, c.GoZ) && Alone(c.GoX, c.GoZ) > way.See + 1) { Do(c, Doing.Stroll); break; } }
                     if (c.Doing == Doing.Rest) Settle(c); break;
                 case Doing.Stroll:
                     if (near < way.See) { Scare(c); break; } if (Far(c.X, c.Z, c.GoX, c.GoZ) < .12 || c.T > 7 || !Go(c, Math.Atan2(c.GoX - c.X, c.GoZ - c.Z), way.Slow, way.Stride, 7, dt)) Settle(c); break;
@@ -162,7 +173,7 @@ namespace BattleSim.Core
         bool Go(One c, double to, double fast, double stride, double quick, double dt)
         {
             c.Face = Turn(c.Face, to, quick * dt); c.Step += dt / stride; double v = fast; if (c.Form == Form.Hare || c.Form == Form.Frog || c.Form == Form.Bird) { double u = c.Step - Math.Floor(c.Step); v *= u < .7 ? 1.35 : .18; } // by leaps
-            double x = c.X + Math.Sin(c.Face) * v * dt, z = c.Z + Math.Cos(c.Face) * v * dt; if (!Free(x, z)) return false; c.X = x; c.Z = z; return true;
+            double x = c.X + Math.Sin(c.Face) * v * dt, z = c.Z + Math.Cos(c.Face) * v * dt; if (!Free(x, z) || c.Doing == Doing.Stroll && !Apart(c, x, z)) return false; c.X = x; c.Z = z; return true;
         }
 
         /// <summary>A bird in the air, off or back again. False: it is on the ground.</summary>
