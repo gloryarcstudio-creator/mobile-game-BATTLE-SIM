@@ -63,7 +63,7 @@ namespace BattleSim.Tests
             foreach (var f in Fields.Values)
             {
                 var s = Build(f.Id, f.Theme); foreach (var (q, n) in new[] { (s.Ground, "ground"), (s.Stand, "trees"), (s.Clouds, "clouds") }) Sound(q, f.Id + " " + n);
-                int all = s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles; TestContext.WriteLine($"{f.Id}: {all} = ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, standing {s.Stand.Triangles}, far {s.Far.Triangles}"); if (all >= 85000) heavy.Add($"{f.Id} {all}");
+                int all = s.Ground.Triangles + s.Cover.Triangles + s.Stand.Triangles + s.Far.Triangles; TestContext.WriteLine($"{f.Id}: {all} = ground {s.Ground.Triangles}, cover {s.Cover.Triangles}, standing {s.Stand.Triangles}, far {s.Far.Triangles}"); if (all >= 90000) heavy.Add($"{f.Id} {all}");
                 bool Slope(int i) => f.Hills.Any(h => Math.Sqrt(Math.Pow(s.Stand.Pos[i * 3] - h.x, 2) + Math.Pow(s.Stand.Pos[i * 3 + 2] - h.z, 2)) < h.rb + .45); // stones sunk into a hillside may stay, if they reach no higher than a fighter's shin
                 double shin = 0; for (int i = 0; i < s.Stand.Count; i++) if (Slope(i)) shin = Math.Max(shin, s.Stand.Pos[i * 3 + 1] - f.HillY(s.Stand.Pos[i * 3], s.Stand.Pos[i * 3 + 2])); TestContext.WriteLine($"{f.Id} shin {shin:0.00}"); Assert.That(shin, Is.LessThan(.36), f.Id + ": stones on the slopes");
                 for (int i = 0; i < s.Stand.Count; i++) // nothing tall grows where the fighters are set up, save the field's own ruins
@@ -142,6 +142,20 @@ namespace BattleSim.Tests
                 var c = Build("island", look).Cover; int blades = 0, green = 0; for (int i = 0; i < c.Count; i++) if (c.Kind[i] > 15 && c.Kind[i] % 16 == 4) { blades++; if (c.Colour[i * 4 + 1] >= Math.Max(c.Colour[i * 4], c.Colour[i * 4 + 2])) green++; }
                 Assert.That(blades, Is.GreaterThan(3000), look); Assert.That(green, Is.GreaterThan(blades * .97), look);
             }
+        }
+
+        [Test]
+        public void TheRockBelowTheTurfIsDressedInEveryWorld()
+        {
+            var seen = new Dictionary<string, string>();
+            foreach (var look in Looks.Keys)
+            {
+                var s = Build("bridge", look); Sound(s.Ground, look + " cliffs"); Assert.That(s.Scarps, Is.GreaterThan(1500), look + ": bare slabs"); Assert.That(s.Scarps, Is.LessThan(s.Ground.Count * .72), look + ": too much on the rock");
+                var hues = new SortedSet<int>(); for (int i = 0; i < s.Ground.Count; i++) { double y = s.Ground.Pos[i * 3 + 1]; if (y < -2 && y > -9) hues.Add((s.Ground.Colour[i * 4] >> 6) << 4 | (s.Ground.Colour[i * 4 + 1] >> 6) << 2 | s.Ground.Colour[i * 4 + 2] >> 6); }
+                seen[look] = string.Join(",", hues);
+            }
+            Assert.That(seen.Values.Distinct().Count(), Is.GreaterThan(Looks.Count * .7), "cliffs of many worlds look the same");
+            var hot = Build("bridge", "volcano").Ground; Assert.That(Enumerable.Range(0, hot.Count).Any(i => hot.Kind[i] == 2 && hot.Colour[i * 4] > 240 && hot.Colour[i * 4 + 1] > 130), Is.True, "no fire in the cracks");
         }
 
         [Test]

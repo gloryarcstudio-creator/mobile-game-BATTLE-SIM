@@ -176,6 +176,7 @@ namespace BattleSim.Core
                             Ground.Facet(P[k][q], P[k][q + 1], P[k + 1][q + 1], col, sl, sr, sr * low, mid[0], hy, mid[2], kind); Ground.Facet(P[k][q], P[k + 1][q + 1], P[k + 1][q], col, sl, sr * low, sl * low, mid[0], hy, mid[2], kind);
                         }
                     int cap = Look.Mix(look.Grass, look.Grass2, .3 + .5 * Hash(i, own + 16)); foreach (int q in new[] { 1, 2 }) Ground.Facet(P[0][0], P[0][q], P[0][q + 1], cap, .6, q == 1 ? .95 : .95, q == 1 ? .95 : .6, mid[0], top - 9, mid[2]);
+                    Dress(P, mid[0], mid[2], stone, v, own, i, tier, kind, c.X, c.Z);
                 }
             }
             /* vines from the rim */
