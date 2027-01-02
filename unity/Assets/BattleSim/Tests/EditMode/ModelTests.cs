@@ -55,6 +55,29 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The braid on the hem of a gown covers the gown: nowhere does the cloth come out through it.</summary>
+        [Test]
+        public void TheBraidLiesOverTheGown()
+        {
+            foreach (var (id, hue) in new[] { ("healer", 0x8fb0f0), ("duster", 0x8fb0f0), ("weaver", 0x8fb0f0), ("comet", 0x8fb0f0), ("starspin", 0x8fb0f0), ("sunpriest", 0xf2c94c), ("stargazer", 0xf2c94c), ("gardener", 0x8fb0f0) })
+            {
+                var m = ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); var g = m.Fine; int body = m.Find("body"), seen = 0, bare = 0; var cloth = new List<int>(); var braid = new List<int>(); double foot = 9;
+                for (int t = 0; t < g.Index.Length; t += 3) { int v = g.Index[t]; if (g.Bone0[v] == body) foot = Math.Min(foot, g.Pos[v * 3 + 1]); }
+                for (int t = 0; t < g.Index.Length; t += 3) { int v = g.Index[t]; if (g.Bone0[v] != body || g.Pos[v * 3 + 1] > foot + .35) continue; var p = g.Palette[g.Colour[v]]; ((p[0] << 16 | p[1] << 8 | p[2]) == hue ? braid : cloth).Add(t); }
+                foreach (int t in braid) for (int at = 0; at < 7; at++)
+                {
+                    double x = 0, y = 0, z = 0; for (int e = 0; e < 3; e++) { int v = g.Index[t + e] * 3; double k = at == 0 ? 1 / 3.0 : at < 4 ? (e == at - 1 ? .6 : .2) : e == at - 4 ? .06 : .47; x += g.Pos[v] * k; y += g.Pos[v + 1] * k; z += g.Pos[v + 2] * k; } double r = Math.Sqrt(x * x + z * z), dx = x / r, dz = z / r; double[] A = new double[3], B = new double[3]; for (int e = 0; e < 3; e++) { A[e] = g.Pos[g.Index[t + 1] * 3 + e] - g.Pos[g.Index[t] * 3 + e]; B[e] = g.Pos[g.Index[t + 2] * 3 + e] - g.Pos[g.Index[t] * 3 + e]; } double nx = A[1] * B[2] - A[2] * B[1], ny = A[2] * B[0] - A[0] * B[2], nz = A[0] * B[1] - A[1] * B[0], nl = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (y > foot + .1 || (nx * dx + nz * dz) / nl < .6) continue; seen++; // its lips turn inwards
+                    foreach (int q in cloth)
+                    {
+                        double[] u = new double[3], h = new double[3], w = new double[3]; for (int e = 0; e < 3; e++) { int v = g.Index[q + e] * 3; u[e] = g.Pos[v] * dx + g.Pos[v + 2] * dz; h[e] = g.Pos[v + 1] - y; w[e] = g.Pos[v] * dz - g.Pos[v + 2] * dx; }
+                        double d = (h[1] - h[0]) * (w[2] - w[0]) - (h[2] - h[0]) * (w[1] - w[0]); if (Math.Abs(d) < 1e-9) continue; double a = (-h[0] * (w[2] - w[0]) + (h[2] - h[0]) * w[0]) / d, b = (-(h[1] - h[0]) * w[0] + h[0] * (w[1] - w[0])) / d; if (a < 0 || b < 0 || a + b > 1) continue;
+                        double far = u[0] + (u[1] - u[0]) * a + (u[2] - u[0]) * b; if (far > r + .0005 && far < r + .05) { bare++; break; }
+                    }
+                }
+                Assert.That(seen, Is.GreaterThan(20), id); Assert.That(bare, Is.LessThan(1), id + " " + bare + " of " + seen);
+            }
+        }
+
         /// <summary>No two trades of the people stand in the same boots: what they wear below the knee differs in its colours.</summary>
         [Test]
         public void EveryTradeHasBootsOfItsOwn()
