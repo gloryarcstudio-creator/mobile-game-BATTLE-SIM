@@ -119,7 +119,7 @@ namespace BattleSim.Core
             else if (f != null && !dead && soft >= 1 && rig == "human") Hold();
             if (f != null && idled) { idled = false; if (!dead && !f.Dead) { Keep(); ready = 0; } setT = 9; goT = -1; } // the battle begins: from the pose he waited in
             stepNo++; Gathered = 0; double struck = atk, drawn = wind; Rest();
-            if (f == null) { idled |= dt > 0; idle += dt; watch = To(watch, Ordered ? 1 : 0, dt, 6); guard = watch; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05 + .9 * Placing(dt), 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Laps(null, dt); Flags(null, dt); Links(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); return; }
+            if (f == null) { idled |= dt > 0; idle += dt; watch = To(watch, Ordered ? 1 : 0, dt, 6); guard = watch; atk = 0; m = 0; Stand(null, dt); Drape(dt, .05 + .9 * Placing(dt), 0); Wag(null, dt); Vanes(null, dt); Ears(null, dt); Feelers(null, dt); Petals(null, dt); Brim(null, dt); Lizard(null, dt); Sea(null, dt); Hair(null, dt); Laps(null, dt); Flags(null, dt); Links(null, dt); Quills(null, dt); Hell(null, dt); Paunch(null, dt); Grave(null, dt); Sand(null, dt); Fae(null, dt); Flora(null, dt); Gems(null, dt); Look(null, dt, false); Tossed(dt, true); return; }
             Follow(f, dt); Edge(f, dt);
             double wet = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : f.LavaHere ? .34 : Math.Max(f.WaterHere, f.MireHere); bool water = wet > 0 && !f.LavaHere && f.MireHere <= 0; double top = water ? f.WaterTop : 0; /* no deeper than his knees, and the fallen float, rocking a little */ bool melts = dead && wet > 0 && (f.LavaHere || f.MireHere > 0); Sunk = (float)To(Sunk, f.PlgT > 0 && !dead ? Fighter.HeadH(f) * .36 : melts ? f.Def.Radius * 1.5 + .2 : water ? dead ? Clamp(wet * 6) * Math.Max(0, f.Def.Radius * .3 + .04 - top + .035 * Sin(f.DeadT * 1.7 + f.X * 2)) : Math.Min(wet * 1.38, Fighter.HeadH(f) * .24 - top) : Math.Min(wet, Fighter.HeadH(f) * .17) * (dead ? .45 : 1), dt, melts ? .7 : f.MireHere > 0 ? 2.5 : 9); // lava and quicksand swallow the fallen by and by; // in an ice hole he stands to the waist
             double stair = f.Y > .1 || f.Def.Has("fly") || f.Under || f.Inside != null ? 0 : Battle.Map.Stair(f.X, f.Z); if (stair > 0 || Sunk < 0) Sunk = (float)To(Sunk, -stair, dt, 14);
@@ -139,7 +139,7 @@ namespace BattleSim.Core
             Settle(f, dt);
             Maw(f, dt); Grasp(f, dt); Weather(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Laps(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
-            Look(f, dt, won); Tossed();
+            Look(f, dt, won); Tossed(dt);
         }
 
         /// <summary>How far his blow has gone, 0 to 1; 1 when he strikes none. At about .2 the blade is where the foe stands.</summary>

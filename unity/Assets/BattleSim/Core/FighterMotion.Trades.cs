@@ -18,7 +18,7 @@ namespace BattleSim.Core
         static Dictionary<string, Fidget[]> Shared(params (Fidget[] What, string Who)[] all) { var d = new Dictionary<string, Fidget[]>(); foreach (var q in all) foreach (string id in q.Who.Split(' ')) d[id] = q.What; return d; }
 
         /// <summary>How long one of these takes, in seconds.</summary>
-        static double Lasts(Fidget h) => h == Fidget.Whet ? 4.2 : h == Fidget.Stroke ? 3.6 : h == Fidget.Brush ? 3.2 : h == Fidget.Swat ? 3.6 : h == Fidget.Squat ? 3.9 : h == Fidget.Stomp ? 3.4 : h == Fidget.Oath ? 3 : h == Fidget.Bless ? 4.2 : h == Fidget.March ? 3.4 : h == Fidget.Howl ? 3 : h == Fidget.Hum ? 4.2 : 0;
+        static double Lasts(Fidget h) => h == Fidget.Whet ? 4.2 : h == Fidget.Stroke ? 3.6 : h == Fidget.Brush ? 3.2 : h == Fidget.Swat ? 3.6 : h == Fidget.Squat ? 3.9 : h == Fidget.Stomp ? 3.4 : h == Fidget.Oath ? 3 : h == Fidget.Bless ? 4.2 : h == Fidget.March ? 3.4 : h == Fidget.Howl ? 3 : h == Fidget.Hum ? 4.2 : h == Fidget.Fan ? Fans : 0;
 
         /// <summary>One moment of it; false if this is not one of them.</summary>
         bool Ply(double t)

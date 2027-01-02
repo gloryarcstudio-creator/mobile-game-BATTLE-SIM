@@ -6,7 +6,7 @@ namespace BattleSim.Core
     /// <summary>What he does with himself while he waits for the battle: scratches his head, tries his blade, nods off, looks into the distance.</summary>
     public sealed partial class FighterMotion
     {
-        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel, Sit, Itch, Bow, Track, Graze, Nip, Listen, Kneel, Dust, Trumpet, Bask, Yawn, Preen, Spread, Clean, Rear, Dart, Wave, Bob, Tall, Melt, Paw, Shake, Whet, Oath, Stroke, Brush, Swat, Squat, Stomp, Bless, March, Howl, Hum }
+        enum Fidget { Scratch, Peer, Test, Swing, Stretch, Tap, Crack, Doze, Hop, Twirl, Sniff, Rattle, Reel, Sit, Itch, Bow, Track, Graze, Nip, Listen, Kneel, Dust, Trumpet, Bask, Yawn, Preen, Spread, Clean, Rear, Dart, Wave, Bob, Tall, Melt, Paw, Shake, Whet, Oath, Stroke, Brush, Swat, Squat, Stomp, Bless, March, Howl, Hum, Fan }
 
         static readonly Dictionary<string, Fidget[]> Habits = new Dictionary<string, Fidget[]>
         {
@@ -44,6 +44,7 @@ namespace BattleSim.Core
                     if (laden && (habit == Fidget.Scratch || habit == Fidget.Crack || habit == Fidget.Tap || habit == Fidget.Peer)) habit = whim.Next(2) == 0 ? Fidget.Test : Fidget.Swing;
                     if (gowned && habit == Fidget.Sniff) habit = Fidget.Peer;
                     if (Trades.TryGetValue(k, out var trade) && (Busy.Contains(k) || whim.Next(5) < 3)) habit = trade[whim.Next(trade.Length)];
+                    if (Hatless() && (!laden || OnRight) && whim.Next(4) == 0) habit = Fidget.Fan;
                 }
                 else { var was = habit; habit = Ways.TryGetValue(k, out var ways) ? ways[whim.Next(ways.Length)] : Fidget.Shake; if (habit == was && ways != null) habit = ways[whim.Next(ways.Length)]; }
                 restLen = rig != "human" ? Spells.TryGetValue(habit, out var spell) ? spell : 2.2 : Lasts(habit) > 0 ? Lasts(habit) : habit == Fidget.Doze ? 5 : habit == Fidget.Swing ? 1.9 : habit == Fidget.Twirl ? 1.5 : habit == Fidget.Hop || habit == Fidget.Crack ? 2.2 : 3;
@@ -58,6 +59,7 @@ namespace BattleSim.Core
         {
             switch (habit)
             {
+                case Fidget.Fan: Fan(t); break;
                 case Fidget.Scratch: // the back of his head
                     Arm(armL, elbL, -3.75 + .09 * Sin(t * 17), 2.25); armL.RZ = -.5f; head.RX = .22f; head.RZ = (float)(-.16 + .02 * Sin(t * 17)); head.RY = .25f; body.RZ += .03f; break;
                 case Fidget.Peer: // the hand over his eyes, from one side to the other

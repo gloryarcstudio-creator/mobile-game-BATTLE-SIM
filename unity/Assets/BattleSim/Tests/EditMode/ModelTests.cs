@@ -2880,5 +2880,21 @@ namespace BattleSim.Tests
                 Assert.That(bows, Is.EqualTo(3), id); Assert.That(deep, Is.GreaterThan(.45), id + " bows");
             }
         }
+
+        [Test]
+        public void HeFansHimselfWithHisHatWhileHeWaits()
+        {
+            foreach (string id in new[] { "archer", "brawler", "healer", "netter", "huckster", "gardener", "trapper" })
+            {
+                var m = models[id]; int hat = m.Find("hat"); var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0;
+                var q = new FighterMotion(m, id, 3) { Race = f.Def.Race }; q.Step(null, 1 / 60.0); var p = q.Bones[hat]; double x = p.X, y = p.Y, z = p.Z, px = x, py = y, pz = z; int fans = 0, called = -1; double was = 0;
+                for (int i = 0; i < 60 * 240 && (called < 0 || i < called + 40); i++)
+                {
+                    q.Step(called < 0 ? null : f, 1 / 60.0); double step = Math.Sqrt((p.X - px) * (p.X - px) + (p.Y - py) * (p.Y - py) + (p.Z - pz) * (p.Z - pz)); Assert.That(step, Is.LessThan(.13), id + " " + i + ": it leaps"); px = p.X; py = p.Y; pz = p.Z;
+                    if (was < .5 && q.Bared >= .5) fans++; was = q.Bared; if (fans == 2 && q.Bared > .95 && called < 0) called = i; // the battle begins while he has it off
+                }
+                Assert.That(called, Is.GreaterThan(0), id + " never took it off"); Assert.That(Math.Abs(p.X - x) + Math.Abs(p.Y - y) + Math.Abs(p.Z - z), Is.LessThan(.01), id + ": on his head again");
+            }
+        }
     }
 }
