@@ -128,7 +128,7 @@ namespace BattleSim.Core
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Lie(false, dt); if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Laps(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); Lie(true, dt); return; }
             if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
-            Reel(dt); Stand(f, dt);
+            Reel(dt); Stand(f, dt); if (rig != "human") { Heed(f, dt); Shield(); }
             if (won) Cheer(f, dt); else joyful = false;
             if (f.IceT <= 0 && f.StoneT <= 0) Shaken();
             WarCry(f, dt); Rage(f, dt); State(f, dt); Plunge(f);
@@ -163,6 +163,7 @@ namespace BattleSim.Core
                 else if (Hit > .3f) { to = .3; rate = 34; }
                 else if (f.FearT > 0) to = 1.22;
                 else if (won) to = .62;
+                else if (heed > .2) to = cover > .5 ? .5 : 1.25;
                 else if (atk > 0) to = .78; else to = 1 - .34 * worn - .4 * Math.Max(0, -galeZ); // heavy lids; the wind in his eyes
             }
             else if (drowsy > .05) { to = 1 - .92 * drowsy; rate = 9; }
@@ -307,7 +308,7 @@ namespace BattleSim.Core
             double bend = .28 + .6 * m + .15 * st + .5 * way.Hang;
             Arm(armL, elbL, -.12 - .3 * m - way.Hang - sw * .8, bend); Arm(armR, elbR, -.12 - .3 * m - way.Hang + sw * .8, bend);
             armL.RZ = (float)(-.07 - .02 * br - way.Spread); armR.RZ = (float)(.07 + .02 * br + way.Spread);
-            Wary(f, dt); Depth(f); Weapons(f, dt, s, sw, u, z, br, fight); Crowd(f, dt); Carried(dt); Kneel(f, dt);
+            Wary(f, dt); Heed(f, dt); Depth(f); Weapons(f, dt, s, sw, u, z, br, fight); Crowd(f, dt); Carried(dt); Kneel(f, dt);
             if (watch > .01 && k != "bomber" && k != "banner") { double w = watch * (1 - m) * (1 - wind) * (atk > 0 ? 0 : 1) * (1 - aim); armR.RX -= (float)(.22 * w); elbR.RX -= (float)(.3 * w); armL.RX -= (float)(.22 * w); elbL.RX -= (float)(.26 * w); } // hands up, ready
             Hold(s, f != null && f.SpinT > 0); if (f == null || !f.Def.Has("fly")) Plant(); Bounce();
             body.Y += (float)(held.Hop * (1 - Hit * .5));
@@ -319,6 +320,7 @@ namespace BattleSim.Core
             if (!dead && !Prowls.ContainsKey(k)) { ribs = To(ribs, f == null || Fit(f) ? 1 : 0, dt, 9); Ribs(armR, elbR, 1); if (bow == none) Ribs(armL, elbL, -1); if (!Pikes(k)) Clear(f); }
             if (Prowls.ContainsKey(k)) OnFours(f, dt);
             if (f == null) Bearing(dt);
+            Shield();
             if (bow != none) { bow.RX = -(armL.RX + elbL.RX) - body.RX - (float)raised; bow.RZ += (float)(.45 * aim); /* held aslant, clear of his face */ Bowstring(f, dt); }
         }
 

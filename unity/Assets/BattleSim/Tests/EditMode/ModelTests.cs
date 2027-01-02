@@ -2620,5 +2620,27 @@ namespace BattleSim.Tests
             }
             Assert.That(ways.Count, Is.EqualTo(ids.Length));
         }
+
+        /// <summary>A boulder or a star on its way down is looked at, and ducked under just before it lands; where nothing falls, nobody ducks.</summary>
+        [Test]
+        public void TheyDuckUnderWhatFallsFromAbove()
+        {
+            foreach (var foe in new[] { "catapult", "brute" })
+            {
+                var b = new Battle(data, 5); foreach (var x in new[] { -3, 0, 3 }) { b.Add(new Placement("shield", 0, x, 9)); b.Add(new Placement("brawler", 0, x, 6)); b.Add(new Placement(foe, 1, x, -9)); }
+                b.Tick(); var men = b.Fighters.Where(f => f.Team == 0).ToList(); var moves = men.Select((f, i) => new FighterMotion(models[f.Def.Id], f.Def.Id, i)).ToList(); int ducked = 0; double most = 0, seen = 0, late = 0;
+                for (int i = 0; i < 900 && !b.Over; i++)
+                {
+                    b.Tick();
+                    for (int k = 0; k < men.Count; k++)
+                    {
+                        var q = moves[k]; q.Step(men[k], Battle.Step); seen = Math.Max(seen, q.Heeds); most = Math.Max(most, q.Covers); if (q.Covers > .8) ducked++;
+                        if (q.Covers > .8 && q.Heeds < .5) late++; foreach (var p in q.Bones) Assert.That(double.IsNaN(p.RX + p.RY + p.RZ + p.X + p.Y + p.Z), Is.False);
+                    }
+                }
+                TestContext.WriteLine($"{foe}: seen {seen:0.00}, ducked {ducked}, most {most:0.00}, unseen {late}");
+                if (foe == "brute") { Assert.That(seen, Is.Zero); Assert.That(most, Is.Zero); } else { Assert.That(seen, Is.GreaterThan(.95)); Assert.That(ducked, Is.GreaterThan(20)); Assert.That(late, Is.Zero, "ducks without having seen it"); }
+            }
+        }
     }
 }

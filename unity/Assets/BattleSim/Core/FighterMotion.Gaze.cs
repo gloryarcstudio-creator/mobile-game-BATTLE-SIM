@@ -24,6 +24,7 @@ namespace BattleSim.Core
                 double x = gazeToX, y = gazeToY; var t = f?.Target;
                 if (f != null && f.FearT > 0) { x = Sin(idle * 7 + born) * .9; y = Sin(idle * 4.3) * .3; }
                 else if (t != null) { double dx = t.X - f.X, dz = t.Z - f.Z, a = Math.IEEERemainder(Math.Atan2(dx, dz) - f.Face, Math.PI * 2) - head.RY - body.RY, far = Math.Max(.6, Math.Sqrt(dx * dx + dz * dz)); x = Clamp(a * 2.2, -1, 1) + gazeToX * .12; y = Clamp((t.Y + 1.5 * t.R / .4 - f.Y - 1.5 * f.R / .4) / far * .9 + head.RX + body.RX, -1, 1); }
+                if (heed > .3) { x = Clamp((heedA - head.RY - body.RY) * 2, -1, 1); y = 1; } // up at what comes down
                 gazeX = To(gazeX, Clamp(x, -1, 1), dt, 24); gazeY = To(gazeY, Clamp(y, -1, 1), dt, 24);
             }
             if (goggling) { Goggle(f, dt, still); return; }

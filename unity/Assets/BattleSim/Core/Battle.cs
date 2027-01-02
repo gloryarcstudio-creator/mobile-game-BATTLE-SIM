@@ -1022,8 +1022,8 @@ namespace BattleSim.Core
         }
 
         /// <summary>A star aimed and not fallen yet.</summary>
-        sealed class Star { public double X, Z, Th; }
-        readonly List<Star> stars = new List<Star>();
+        internal sealed class Star { public double X, Z, Th; }
+        internal readonly List<Star> stars = new List<Star>();
         static bool StarHits(Fighter v) => !v.Dead && !v.Removed && !v.Under && v.Inside == null && !v.Def.Has("decoy");
 
         /// <summary>
@@ -2720,6 +2720,23 @@ namespace BattleSim.Core
                 int at = n < into.Length ? n++ : into.Length; while (at > 0 && Off(into[at - 1]) > d) { if (at < into.Length) into[at] = into[at - 1]; at--; } if (at < into.Length) into[at] = o;
             }
             return n;
+        }
+        /// <summary>What is about to come down by him, for the drawing: a falling star, or a boulder, a bomb, a hive or a net of the other army. Where it is now, in how many seconds it lands, and how near to him, 1 under it and 0 far from it.</summary>
+        internal double Overhead(out double x, out double y, out double z, out double left)
+        {
+            double near = 0; x = y = z = 0; left = 9; if (Under || Inside != null) return 0;
+            double Near(double tx, double tz, double wide) { double d = Math.Sqrt((tx - X) * (tx - X) + (tz - Z) * (tz - Z)) - R - wide; return d <= 0 ? 1 : Math.Max(0, 1 - d / 3); }
+            for (int i = 0; i < b.stars.Count; i++)
+            {
+                var s = b.stars[i]; double l = s.Th - b.Time, n = Near(s.X, s.Z, Field.StarR * .9); if (n <= 0 || l >= left || l < 0) continue;
+                near = n; left = l; double h = Math.Min(l, .8) * 26; x = s.X - h * .32; y = h + .4; z = s.Z - h * .18; // as Fixtures draws it
+            }
+            for (int i = 0; i < b.Arrows.Count; i++)
+            {
+                var a = b.Arrows[i]; if (a.Team == Team || a.Kind != "boulder" && a.Kind != "bomb" && a.Kind != "hive" && a.Kind != "net") continue; double k = a.Progress, l = a.T - a.Time, n = Near(a.TX, a.TZ, Math.Max(.5, a.Aoe * .8)); if (n <= 0 || l >= left) continue;
+                near = n; left = l; x = a.SX + (a.TX - a.SX) * k; y = a.SY * (1 - k) + a.Peak * 4 * k * (1 - k); z = a.SZ + (a.TZ - a.SZ) * k;
+            }
+            return near;
         }
         /// <summary>How high the water's face lies where he is.</summary>
         internal double WaterTop { get { b.WaterAt(X, Z, out double top); return top; } }
