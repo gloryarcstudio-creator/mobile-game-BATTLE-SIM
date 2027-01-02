@@ -18,12 +18,12 @@ namespace BattleSim.Core
         public Conjured(PropData pieces) { kit = pieces.All; }
         /// <summary>Takes what is soft: spores that hang in the air.</summary>
         public Effects Fx;
-        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); frogs.Clear(); b = null; End = null; }
+        public void Clear() { Solid.Clear(); Light.Clear(); grips.Clear(); casts.Clear(); frogs.Clear(); figures.Clear(); b = null; End = null; }
 
         /// <summary>All of it as it is now, seen from (eyeX, eyeY, eyeZ); clock: any steadily running time.</summary>
         public void Draw(Battle battle, double clock, double eyeX, double eyeY, double eyeZ)
         {
-            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); casts.Clear(); frogs.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
+            Solid.Clear(); Light.Clear(); if (b != battle) { grips.Clear(); casts.Clear(); frogs.Clear(); figures.Clear(); last = double.NaN; } b = battle; now = clock; ex = eyeX; ey = eyeY; ez = eyeZ; dozed = dozing; dozing = 0;
             Flying(); Ground(); Sky(); Holding(); Nets(); Flags(); foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null) Signs(u);
         }
 
@@ -49,6 +49,36 @@ namespace BattleSim.Core
             if (Fx == null) { Sketch.Rope(Light, x0, y0, z0, x1, y1, z1, sag, w, rgb, 6, 2, 3); return; }
             for (int pass = 0; pass < 2; pass++) { for (int i = 0; i <= 8; i++) { double k = i / 8.0; Fx.Via(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - sag * 4 * k * (1 - k), z0 + (z1 - z0) * k); } Fx.End(pass == 0 ? w * 4.5 : w * 1.5, pass == 0 ? rgb : Look.Mix(rgb, 0xffffff, .6), pass == 0 ? .5 : 1); }
         }
+        /// <summary>A line of starlight between two stars: a fine thread that stops short of both, stardust that twinkles along it. grown: how much of it is drawn already; life: how bright; hot: how fresh a blow is that runs along it from its beginning.</summary>
+        void Starlight(double x0, double y0, double z0, double x1, double y1, double z1, double gap, double grown, double life, double hot, int glow, int seed)
+        {
+            double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); if (l < gap * 2 + .1 || grown <= 0 || life <= .02) return; double a = gap / l, e = a + (1 - 2 * a) * Math.Min(1, grown);
+            if (Fx == null) { Sketch.Rope(Light, x0 + dx * a, y0 + dy * a, z0 + dz * a, x0 + dx * e, y0 + dy * e, z0 + dz * e, 0, .012 * life, Look.Mix(glow, 0xffffff, .5), 2, 2, 3); return; }
+            for (int pass = 0; pass < 2; pass++) { for (int i = 0; i <= 4; i++) { double k = a + (e - a) * i / 4; Fx.Via(x0 + dx * k, y0 + dy * k, z0 + dz * k); } Fx.End(pass == 0 ? .085 + .07 * hot : .02 + .012 * hot, pass == 0 ? glow : Look.Mix(glow, 0xffffff, .72), (pass == 0 ? .34 + .3 * hot : .8) * life); }
+            int n = Math.Min(6, 1 + (int)(l * 1.1)); for (int j = 0; j < n; j++)
+            {
+                double k = Frac((j + .5 * H(seed, j)) / n + now * .03), w = Math.Sin(now * (2.2 + 1.6 * H(seed, j + 9)) + j * 2.1 + seed); if (w < .05 || k < a || k > e) continue; double off = .09 * (H(seed, j + 20) - .5); Fx.Ember(x0 + dx * k + off, y0 + dy * k + .05 * Math.Sin(now * 1.3 + j * 1.9), z0 + dz * k - off, (.03 + .045 * w * H(seed, j + 30)) * life, Look.Mix(glow, 0xffffff, .55));
+            }
+            if (hot > 0) { double k = a + (e - a) * (1 - hot); Fx.Ember(x0 + dx * k, y0 + dy * k, z0 + dz * k, .07 * Math.Min(1, hot * 3) * life, 0xfff2b8); }
+        }
+        /// <summary>In which order the stars of a constellation are joined: along the shortest way through all of them, found once.</summary>
+        readonly Dictionary<Battle.Constellation, Fighter[]> figures = new Dictionary<Battle.Constellation, Fighter[]>();
+        Fighter[] Figure(Battle.Constellation g)
+        {
+            if (figures.TryGetValue(g, out var found)) return found; if (figures.Count > 40) figures.Clear(); var at = g.M.ToArray(); Fighter[] best = at; double least = double.MaxValue;
+            void Go(int i, double way) { if (way >= least) return; if (i == at.Length) { least = way; best = (Fighter[])at.Clone(); return; } for (int j = i; j < at.Length; j++) { (at[i], at[j]) = (at[j], at[i]); Go(i + 1, i == 0 ? 0 : way + Math.Sqrt((at[i].X - at[i - 1].X) * (at[i].X - at[i - 1].X) + (at[i].Z - at[i - 1].Z) * (at[i].Z - at[i - 1].Z))); (at[i], at[j]) = (at[j], at[i]); } }
+            if (at.Length <= 6) Go(0, 0); return figures[g] = best;
+        }
+        /// <summary>A star that sparkles: rays over and across it.</summary>
+        void Sparkle(double x, double y, double z, double yaw, double r, int rgb, double thick)
+        {
+            if (Fx == null) return; double c = Math.Cos(yaw), s = Math.Sin(yaw); // four fine rays that thin out, turned to the eye
+            for (int j = 0; j < 4; j++) { double u = j == 0 ? 1 : j == 1 ? -1 : 0, v = j == 2 ? 1.25 : j == 3 ? -1.25 : 0; Fx.Via(x + c * u * r, y + v * r, z - s * u * r); Fx.Via(x + c * u * r * .5, y + v * r * .5, z - s * u * r * .5); Fx.Via(x, y, z); Fx.End(.07, rgb, .85 * thick, true); }
+        }
+        /// <summary>Where the star of one who is joined into a constellation hangs, how bright it is, and how fresh the last blow is that he took (1 at once, 0 after a third of a second).</summary>
+        static double StarAt(Fighter u) => u.Y + Fighter.HeadH(u) + .6;
+        static double Fading(Fighter u) => Clamp(u.CnstT / .5);
+        static double Struck(Fighter u) => Clamp((u.HitT - 2.5) / .35 + 1);
         /// <summary>What a thing that flies level leaves behind it: a thread of light so long, from (x, y, z) backwards.</summary>
         void Wake(double x, double y, double z, double ux, double uz, double len, double w, int rgb)
         {
@@ -228,11 +258,14 @@ namespace BattleSim.Core
                 if (u.Dead || u.Removed) continue;
                 if (u.ThrP != null && !u.ThrP.Dead) // a thread of starlight to a friend
                 {
-                    var v = u.ThrP; Beam(u.X, u.Y + 1.15, u.Z, v.X, v.Y + 1.15, v.Z, .05, .03, 0xfff4c0); double l = Math.Sqrt((v.X - u.X) * (v.X - u.X) + (v.Z - u.Z) * (v.Z - u.Z)); for (int j = 0; j < (int)l + 1; j++) { double t = Frac(now * .35 + j / (l + 1)); Put("xstar", u.X + (v.X - u.X) * t, u.Y + 1.15 + .05 * Math.Sin(now * 6 + j), u.Z + (v.Z - u.Z) * t, Facing(u.X, u.Z), 0, now * 3 + j, .11, 0xffffff, true); }
+                    var v = u.ThrP; Starlight(u.X, u.Y + 1.15, u.Z, v.X, v.Y + 1.15, v.Z, .3, 1, 1, 0, 0xffd978, 3); double l = Math.Sqrt((v.X - u.X) * (v.X - u.X) + (v.Z - u.Z) * (v.Z - u.Z)); int many = (int)(l / 2) + 1; for (int j = 0; j < many; j++) { double t = Frac(now * .35 + (double)j / many); Put("xstar", u.X + (v.X - u.X) * t, u.Y + 1.15 + (v.Y - u.Y) * t + .05 * Math.Sin(now * 6 + j), u.Z + (v.Z - u.Z) * t, Facing(u.X, u.Z), 0, now * 3 + j, .1 * Math.Sin(Math.PI * t), 0xfff2b0, true); }
                 }
                 if (u.CnstG != null && u.CnstT > 0 && u.CnstG != last) // the lines of a constellation
                 {
-                    last = u.CnstG; Fighter from = null; foreach (var v in last.M) { if (v.Dead || v.Removed || v.CnstT <= 0) continue; if (from != null) Beam(from.X, from.Y + Fighter.HeadH(from) + .55, from.Z, v.X, v.Y + Fighter.HeadH(v) + .55, v.Z, 0, .018, 0xfff3c4); from = v; }
+                    last = u.CnstG; Fighter from = null; int j = 0; double whole = last.By.Def.Stat("cnst"); foreach (var v in Figure(last))
+                    {
+                        if (v.Dead || v.Removed || v.CnstT <= 0) continue; if (from != null) { bool back = Struck(v) > Struck(from); Fighter p = back ? v : from, q = back ? from : v; Starlight(p.X, StarAt(p), p.Z, q.X, StarAt(q), q.Z, .24, (whole - v.CnstT) * 2.4 - j * .35 + .2, Math.Min(Fading(u), Fading(v)), Struck(p), 0xa590ff, j * 7); j++; } from = v; // drawn star by star
+                    }
                 }
                 if (u.GrabT > 0 && u.GrabBy != null && !u.GrabBy.Dead && !u.GrabBy.Removed) // a kraken's tentacle, coiled round his middle
                 {
@@ -278,7 +311,7 @@ namespace BattleSim.Core
             for (int j = 0; j < Math.Min(7, u.gN); j++) { double a = u.Face + j * 2.4, s = .32 + .05 * u.gN; Put("xcrystal", x + Math.Sin(a) * u.R * .5, u.Y + Fighter.HeadH(u) * (.62 + .1 * (j % 3)), z + Math.Cos(a) * u.R * .5, a, .7, 0, s, j % 2 == 0 ? Violet : 0xe0a8ff); } // what a druse has grown
             if (u.WardHp > 0 && u.WardMax > 0) { double k = u.WardHp / u.WardMax, r = u.R + .45; double h = u.Y + Fighter.HeadH(u) * .5; double tall = Fighter.HeadH(u) * .56 + .12, breath = 1 + .015 * Math.Sin(t * 3); if (Fx != null) Fx.Bubble(x, h + .04, z, (r + .1) * breath, tall * breath, 0x7f98ff, .45 + .55 * k); else Sketch.Hoop(Light, x, h, z, r, .012 + .016 * k, 0xcdd6ff, 24, 2, .1, t * 1.4); Round("xstar", Math.Max(1, (int)Math.Ceiling(k * 5)), r, h, 1.4, .12, 0xffe9a0); } // a star shield
             if (u.GumT > 0 && Fx != null) { double top_ = Fighter.HeadH(u), r = u.R * 1.1 + top_ * .36, w = .04 * Math.Sin(t * 5); Fx.Bubble(x, u.Y + top_ * .5, z, r * (1 + w), r * (1 - w), 0xff4fa4, 1); } // of gum: up he goes in it
-            if (u.CnstT > 0) Put("xstar", x, top + .55, z, yaw, 0, t, .22, 0xfff0a0, true);
+            if (u.CnstT > 0) { double life = Fading(u), beat = 1 + .1 * Math.Sin(t * 3.1) + .5 * Struck(u); Put("xstar", x, StarAt(u), z, yaw, 0, .25 * Math.Sin(t * 1.1), .17 * beat * life, 0xffe68a, true); Sparkle(x, StarAt(u), z, yaw, (.36 + .05 * Math.Sin(t * 4.3)) * beat * life, 0xc9baff, life); } // his star in a constellation
             if (u.Def.Stats.ContainsKey("orbitDmg")) { double far = u.Def.Stat("orbitR"), a = u.OrbA; Put("xmoon", x + Math.Sin(a) * far, u.Y + 1.3, z + Math.Cos(a) * far, now, 0, 0, 1.15); if (Fx != null) { for (int j = 12; j >= 0; j--) { double q = a - j * .11; Fx.Via(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far); } Fx.End(.42, 0xfff0b8, .85, true); } else for (int j = 1; j < 7; j++) { double q = a - j * .14; Blob(x + Math.Sin(q) * far, u.Y + 1.3, z + Math.Cos(q) * far, .1 * (1 - j / 7.0), 0xfff6cf, 2); } } // a moon-keeper's little moon
             bool low = Fx != null && u.Y < .3; if (low && u.BurnT > 0 && !u.Dead) Fx.Shine(x, z, u.R * 1.6 + 1 + .1 * Math.Sin(now * 13 + own), 0xff9a3a, .5 * Clamp(u.BurnT * 3)); if (u.MoonT > 0) { if (low) Fx.Glow(x, z, u.R + .42, .13, 0x90a8ff, .9, 3, now * 1.3 + own); else for (int j = 0; j < 3; j++) Sketch.Sickle(Light, x, u.Y + .05, z, u.R + .45, .15, now * 1.3 + own + j * Tau / 3, 1.75, 10, 0x7090ff, 0xffffff); for (int j = 0; j < 5; j++) { double k = Frac(now * .5 + H(j) + own), a = j * 2.4 + own; Blob(x + Math.Cos(a) * (u.R + .3), u.Y + k * Fighter.HeadH(u), z + Math.Sin(a) * (u.R + .3), .05 * Math.Sin(k * Math.PI), 0xeef2ff, 2); } }
             if (u.LagT > 0) { double r = u.R + .45; if (low) Fx.Glow(x, z, r + .1, .07, 0xf0b040, .9); for (int j = 0; j < 12; j++) { double d = j * Tau / 12, w = j % 3 == 0 ? .15 : .09; if (low) { double c = Math.Cos(d), e = Math.Sin(d), r0 = r - (j % 3 == 0 ? .2 : .08); Fx.Ray(x + c * r0, z + e * r0, x + c * (r + .06), z + e * (r + .06), .045, 0xf0b040, .9); } else Sketch.Arc(Light, x, u.Y + .05, z, r - (j % 3 == 0 ? .16 : .07), r + .06, d - w / 2 / r, w / r, 1, 0xd89a2a, 2); } double a = -now * .7; foreach (var (l, q) in new[] { (r * .85, a), (r * .55, a * 3) }) Streak(x + Math.Cos(q) * l / 2, u.Y + .07, z + Math.Sin(q) * l / 2, Math.Cos(q), 0, Math.Sin(q), l / 2, .04, 0xffe2a0); } // his time runs slow

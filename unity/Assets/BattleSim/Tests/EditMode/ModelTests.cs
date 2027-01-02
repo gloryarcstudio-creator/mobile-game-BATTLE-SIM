@@ -2125,6 +2125,16 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>A staff is topped by a thing and not by a ball: a wool-wound distaff, a comet, the sun, a storm cloud, a flower, a skull with teeth; a clock's hand serves the clock for a sword.</summary>
+        [Test]
+        public void StavesAreToppedByThingsNotByBalls()
+        {
+            foreach (var (id, colours) in new[] { ("starspin", new[] { 0xb9a8ea, 0xffe27a }), ("comet", new[] { 0xfff2b8, 0x8fdcff }), ("dawn", new[] { 0xf2b632, 0xfff0b8 }), ("zarnica", new[] { 0x5b62a8, 0xffe04a }), ("enchant", new[] { 0xff8fd8, 0x57b84c }), ("puffball", new[] { 0xb99a63 }), ("necro", new[] { 0x1d1822, 0x7dffc4 }), ("shaman", new[] { 0x1d1822, 0xff7a3a }), ("pendulum", new[] { 0x35446e, 0xb9c6e6 }) })
+            {
+                var g = models[id].Fine; foreach (int rgb in colours) { int n = 0; for (int v = 0; v < g.Count; v++) { var c = g.Palette[g.Colour[v]]; if (c[3] == 0 && Math.Abs(c[0] - (rgb >> 16)) < 4 && Math.Abs(c[1] - (rgb >> 8 & 255)) < 4 && Math.Abs(c[2] - (rgb & 255)) < 4) n++; } Assert.That(n, Is.GreaterThan(11), id + " " + rgb.ToString("x6")); }
+            }
+        }
+
         /// <summary>However a rider leans, strikes or is shaken, his boots stay by the stirrups on either side of the horse.</summary>
         [Test]
         public void BootsStayInTheStirrups()

@@ -58,6 +58,17 @@ namespace BattleSim.Tests
             Assert.That(sat, Is.GreaterThan(150)); Assert.That(flew, Is.GreaterThan(20)); Assert.That(high, Is.GreaterThan(.12)); f.FrogT = 0; draw.Draw(b, t += 1 / 60.0, 12, 9, 20); Assert.That(draw.Solid.Triangles, Is.LessThan(500));
         }
 
+        /// <summary>A constellation is drawn star by star, hangs over those it joins, and is gone with its time.</summary>
+        [Test]
+        public void AConstellationIsDrawnStarByStar()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var draw = new Conjured(PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))));
+            var b = new Battle(data, 5); var by = b.Add(new Placement("stargazer", 0, 0, 14)); var joined = new List<Fighter>(); foreach (double x in new[] { 0.0, 3, -3, 6 }) joined.Add(b.Add(new Placement("shield", 1, x, -10))); b.Tick();
+            var g = new Battle.Constellation { By = by, M = joined }; double whole = by.Def.Stat("cnst"); int At(double age) { foreach (var u in joined) { u.CnstG = g; u.CnstT = whole - age; } draw.Draw(b, 3 + age, 12, 9, 20); Sound(draw.Light, "stars"); return draw.Light.Triangles; }
+            int first = At(.01), some = At(.2), all = At(1); Assert.That(some, Is.GreaterThan(first)); Assert.That(all, Is.GreaterThan(some)); double low = 99; for (int v = 1; v < draw.Light.Pos.Count; v += 3) low = Math.Min(low, draw.Light.Pos[v]); Assert.That(low, Is.GreaterThan(joined[0].Y + 1.7), "over their heads");
+            At(whole + .1); Assert.That(draw.Light.Triangles, Is.LessThan(first), "gone");
+        }
+
         [Test]
         public void WhateverIsThrownOrConjuredIsDrawnAndTheBattleIsLeftAlone()
         {
