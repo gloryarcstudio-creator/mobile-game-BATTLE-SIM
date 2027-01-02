@@ -2710,13 +2710,13 @@ namespace BattleSim.Core
         readonly Battle b;
         /// <summary>How deep the water is where he stands, for the drawing.</summary>
         internal double WaterHere => b.WaterAt(X, Z, out _);
-        /// <summary>The nearest of his own people, for the drawing: no farther than so many metres; how many there are of them (the array is filled from its start).</summary>
+        /// <summary>The nearest fighters of either army, for the drawing: no farther than so many metres; how many there are of them (the array is filled from its start).</summary>
         internal int Beside(Fighter[] into, double far)
         {
             int n = 0; Array.Clear(into, 0, into.Length); double Off(Fighter o) => (o.X - X) * (o.X - X) + (o.Z - Z) * (o.Z - Z);
             foreach (var o in b.Fighters)
             {
-                if (o == this || o.Team != Team || o.Dead || o.Under || o.Hidden || o.Inside != null) continue; double d = Off(o); if (d > far * far) continue;
+                if (o == this || o.Dead || o.Under || o.Hidden || o.Inside != null) continue; double d = Off(o); if (d > far * far) continue;
                 int at = n < into.Length ? n++ : into.Length; while (at > 0 && Off(into[at - 1]) > d) { if (at < into.Length) into[at] = into[at - 1]; at--; } if (at < into.Length) into[at] = o;
             }
             return n;
