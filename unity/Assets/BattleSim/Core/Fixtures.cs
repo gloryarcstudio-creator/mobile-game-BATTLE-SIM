@@ -70,14 +70,28 @@ namespace BattleSim.Core
         /* ---- laying things down ---- */
         readonly Dictionary<string, ModelData.Mesh> fitted = new Dictionary<string, ModelData.Mesh>();
         static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "pad", "frog", "x" };
+        /// <summary>The hide of the sleeping dragon and the skin of its wings in each world; in the others it is green with amber wings.</summary>
+        static readonly Dictionary<string, (int Hide, int Wing)> Hides = new Dictionary<string, (int, int)>
+        {
+            ["volcano"] = (0xa8352a, 0x4a3440), ["frost"] = (0x6fa8d6, 0xcfe8f8), ["glacier"] = (0x5a9ccc, 0xd8f0ff), ["taiga"] = (0x7c8a96, 0xc8503c), ["gloom"] = (0x6a6086, 0x58c8a4), ["dusk"] = (0x7a4f8e, 0xf0a05a), ["desert"] = (0xd09a48, 0x9a4630), ["crags"] = (0xb8683c, 0x3f7f86),
+            ["autumn"] = (0xb6502c, 0xf2c04a), ["bloom"] = (0xd0709a, 0xfff0f4), ["bog"] = (0x5f7440, 0xb0884a), ["reef"] = (0x2a94a8, 0xff8a6a), ["peaks"] = (0x58708e, 0xf0c060), ["junk"] = (0xa8683c, 0x6a9a96), ["clockwork"] = (0xc0904a, 0x57a088), ["shrooms"] = (0x9a4450, 0xf0d8b0), ["insects"] = (0x3a8a3a, 0xffc83a),
+            ["starfall"] = (0x3f4c9c, 0xc09af4), ["crystal"] = (0x8a62d0, 0xb8f0ff), ["fae"] = (0x2f9c9a, 0xf090d8), ["roses"] = (0x2f8a62, 0xe25a78), ["jelly"] = (0xd860b0, 0x9ae85a), ["paper"] = (0xd8dce4, 0xe8604a), ["candy"] = (0xf088b0, 0x8ad8f8)
+        };
+        static readonly string[] Drake = { "drbody", "drneck", "drhead", "drjaw", "drwing" };
+        /// <summary>A colour of the green dragon in another coat: green becomes hide, the orange of the wings their skin; horn, belly, teeth and tongue stay.</summary>
+        internal static int Hide(int c, (int Hide, int Wing) coat)
+        {
+            int r = c >> 16, g = c >> 8 & 255, b = c & 255; double light = (.3 * r + .6 * g + .1 * b) / 255; int In(int to, double of) { double k = light / of; return k <= 1 ? Look.Times(to, .25 + .75 * k) : Look.Mix(to, 0xffffff, Math.Min(.5, (k - 1) * .5)); }
+            if (g > r * 1.15 && g > b * 1.05) return In(coat.Hide, .42); return r > b * 1.9 && r > g * 1.25 && r > 100 ? In(coat.Wing, .62) : c;
+        }
         /// <summary>A piece in the stone and the wood of this world.</summary>
         ModelData.Mesh Kit(string name)
         {
             if (fitted.TryGetValue(name, out var m)) return m; if (!kit.TryGetValue(name, out m)) throw new KeyNotFoundException("no such piece: " + name);
             if (!Same.Any(q => name.StartsWith(q, StringComparison.Ordinal)))
             {
-                bool rock = name.StartsWith("spire", StringComparison.Ordinal); var old = m;
-                m = new ModelData.Mesh { Pos = old.Pos, Normal = old.Normal, Shade = old.Shade, Share = old.Share, Colour = old.Colour, Bone0 = old.Bone0, Bone1 = old.Bone1, Index = old.Index, Palette = old.Palette.Select(p => { if (p[4] == 2) return p; int c = p[0] << 16 | p[1] << 8 | p[2]; c = rock ? look.Layer(c) : look.Fit(c); var q = (byte[])p.Clone(); q[0] = (byte)(c >> 16); q[1] = (byte)(c >> 8); q[2] = (byte)c; return q; }).ToArray() };
+                bool rock = name.StartsWith("spire", StringComparison.Ordinal), drake = Array.IndexOf(Drake, name) >= 0; var coat = drake && Hides.TryGetValue(look.Id, out var own) ? own : default; var old = m;
+                m = new ModelData.Mesh { Pos = old.Pos, Normal = old.Normal, Shade = old.Shade, Share = old.Share, Colour = old.Colour, Bone0 = old.Bone0, Bone1 = old.Bone1, Index = old.Index, Palette = old.Palette.Select(p => { if (p[4] == 2) return p; int c = p[0] << 16 | p[1] << 8 | p[2]; c = drake ? coat.Hide == 0 ? c : Hide(c, coat) : name == "lair" && p[0] < 150 && p[0] > p[2] && p[0] - p[2] < 60 ? Look.Mix(c, Look.Times(look.Rock, (.3 * p[0] + .6 * p[1] + .1 * p[2]) / 84), .72) : rock ? look.Layer(c) : look.Fit(c); var q = (byte[])p.Clone(); q[0] = (byte)(c >> 16); q[1] = (byte)(c >> 8); q[2] = (byte)c; return q; }).ToArray() };
             }
             return fitted[name] = m;
         }

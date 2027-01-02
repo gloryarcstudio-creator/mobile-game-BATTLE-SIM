@@ -19,6 +19,18 @@ namespace BattleSim.Tests
         static void Sound(Shape s, string what) { Assert.That(s.Pos.All(v => !float.IsNaN(v) && Math.Abs(v) < 400), Is.True, what + ": a corner is nowhere"); Assert.That(s.Index.All(i => i >= 0 && i < s.Count), Is.True, what); }
 
         [Test]
+        public void TheDragonOfEveryWorldHasACoatOfItsOwn()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); var coats = new List<(string look, double r, double g, double b)>();
+            foreach (var look in looks.Values)
+            {
+                var x = new Fixtures(fields["lair"], look, kit, (a, c) => 0x60a040) { Fx = new Effects() }; var s = x.Parts.First(p => p.Name == "drbody").Shape; double r = 0, g = 0, b = 0; for (int v = 0; v < s.Count; v++) { r += s.Colour[v * 4]; g += s.Colour[v * 4 + 1]; b += s.Colour[v * 4 + 2]; }
+                coats.Add((look.Id, r / s.Count, g / s.Count, b / s.Count)); Assert.That((r + g + b) / s.Count / 3, Is.GreaterThan(45), look.Id + ": too dark to see");
+            }
+            int like = 0; for (int i = 0; i < coats.Count; i++) for (int k = 0; k < i; k++) if (Math.Abs(coats[i].r - coats[k].r) + Math.Abs(coats[i].g - coats[k].g) + Math.Abs(coats[i].b - coats[k].b) < 12) like++; Assert.That(like, Is.LessThan(14), "too many dragons of one colour");
+        }
+
+        [Test]
         public void GrassOnFallingLandIsThatOfItsWorld()
         {
             var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(System.IO.File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
