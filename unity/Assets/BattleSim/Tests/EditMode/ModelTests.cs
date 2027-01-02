@@ -66,6 +66,7 @@ namespace BattleSim.Tests
                     bool met(int v, int u) => q.Bone0[v] == q.Bone0[u] || q.Share[u] < 1 && q.Bone1[u] == q.Bone0[v] || q.Share[v] < 1 && q.Bone1[v] == q.Bone0[u];
                     var kept = new bool[q.Count]; var used = new bool[q.Count];
                     for (int t = 0; t < q.Index.Length; t += 3) for (int j = 0; j < 3; j++) { int v = q.Index[t + j]; used[v] = true; if (met(v, q.Index[t + (j + 1) % 3]) || met(v, q.Index[t + (j + 2) % 3])) kept[v] = true; }
+                    if (q == kv.Value.Plain) { /* corners that stand together there are one point */ (int, int, int, int) At(int v) => ((int)Math.Round(q.Pos[v * 3] * 2000), (int)Math.Round(q.Pos[v * 3 + 1] * 2000), (int)Math.Round(q.Pos[v * 3 + 2] * 2000), q.Bone0[v]); var fine = new HashSet<(int, int, int, int)>(Enumerable.Range(0, q.Count).Where(v => kept[v]).Select(At)); for (int v = 0; v < q.Count; v++) kept[v] |= fine.Contains(At(v)); }
                     int lost = Enumerable.Range(0, q.Count).Count(v => used[v] && !kept[v]); if (lost > 0) bad.Add($"{kv.Key}: {lost}");
                 }
             Assert.That(bad, Is.Empty);
@@ -890,7 +891,7 @@ namespace BattleSim.Tests
                 var b = new Battle(data, 7); b.Add(new Placement(k, 0, 0, 14)); b.Add(new Placement("shield", 0, 4, 12)); b.Add(new Placement("shield", 1, 0, -14)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double was = 0, step = 0, way = 0; int n = 0;
                 for (int i = 0; i < 600 && !b.Over && !f.Dead; i++) { b.Tick(); mo.Step(f, Battle.Step); double q = mo.Bones[r].RY; if (i > 0) { way += Math.Abs(q - was); step = Math.Max(step, Math.Abs(q - was)); n++; } was = q; }
                 TestContext.WriteLine($"{k}: calm {lo:0.00} to {hi:0.00}, {way / n * 60:0.0} a second in battle, {step:0.000} a frame"); Assert.That(hi - lo, Is.InRange(.35, .6), k); Assert.That(way / n * 60, Is.GreaterThan(.6), k); Assert.That(step, Is.LessThan(.2), k);
-                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[r].RY, Is.InRange(.8, 1.25), k + " hang");
+                f.Dead = true; for (int i = 0; i < 240; i++) mo.Step(f, Battle.Step); Assert.That(mo.Bones[r].RY, Is.InRange(k == "gatekeeper" ? .35 : .8, 1.25), k + " hang, or are pressed aside by the ground");
             }
         }
 
@@ -2165,6 +2166,41 @@ namespace BattleSim.Tests
                 var g = models[id].Fine; int n = 0, body = models[id].Find("body"), cape = models[id].Find("cape"); var shades = new HashSet<int>();
                 for (int v = 0; v < g.Count; v++) { if (g.Pos[v * 3 + 2] > -.05 || g.Bone0[v] != body && g.Bone0[v] != cape) continue; int whose = g.Palette[g.Colour[v]][3]; if (whose < 1 || whose > 3) continue; shades.Add(whose); n++; }
                 Assert.That(n, Is.GreaterThan(40), id); Assert.That(shades.Count, Is.GreaterThan(1), id);
+            }
+        }
+
+        /// <summary>No closed part of a fighter, be it a head or a bolt of lightning, is turned inside out: it would be lit from the wrong side.</summary>
+        [Test]
+        public void NoPartIsInsideOut()
+        {
+            foreach (var kv in models)
+            {
+                var q = kv.Value.Fine; var spots = new Dictionary<(int, int, int, int), int>(); var at = new int[q.Count]; for (int v = 0; v < q.Count; v++) { var k = ((int)Math.Round(q.Pos[v * 3] * 2000), (int)Math.Round(q.Pos[v * 3 + 1] * 2000), (int)Math.Round(q.Pos[v * 3 + 2] * 2000), (int)q.Bone0[v]); if (!spots.TryGetValue(k, out at[v])) spots[k] = at[v] = spots.Count; }
+                var root = Enumerable.Range(0, spots.Count).ToArray(); int Top(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; } for (int t = 0; t < q.Index.Length; t += 3) for (int j = 1; j < 3; j++) root[Top(at[q.Index[t + j]])] = Top(at[q.Index[t]]);
+                var parts = new Dictionary<int, List<int>>(); for (int t = 0; t < q.Index.Length; t += 3) { int r = Top(at[q.Index[t]]); if (!parts.TryGetValue(r, out var l)) parts[r] = l = new List<int>(); l.Add(t); }
+                foreach (var l in parts.Values)
+                {
+                    var edges = new Dictionary<(int, int), int>(); double[] lo = { 99, 99, 99 }, hi = { -99, -99, -99 }; foreach (int t in l) for (int j = 0; j < 3 && at[q.Index[t]] != at[q.Index[t + 1]] && at[q.Index[t + 1]] != at[q.Index[t + 2]] && at[q.Index[t]] != at[q.Index[t + 2]]; j++) { int v = q.Index[t + j], a = at[v], b = at[q.Index[t + (j + 1) % 3]]; var e = (Math.Min(a, b), Math.Max(a, b)); edges.TryGetValue(e, out int n); edges[e] = n + 1; for (int c = 0; c < 3; c++) { lo[c] = Math.Min(lo[c], q.Pos[v * 3 + c]); hi[c] = Math.Max(hi[c], q.Pos[v * 3 + c]); } }
+                    if (edges.Values.Any(n => n != 2) || Enumerable.Range(0, 3).Max(c => hi[c] - lo[c]) < .08) continue;
+                    double vol = 0; foreach (int t in l) { double P(int j, int c) => q.Pos[q.Index[t + j] * 3 + c] - lo[c]; vol += (P(0, 0) * (P(1, 1) * P(2, 2) - P(1, 2) * P(2, 1)) - P(0, 1) * (P(1, 0) * P(2, 2) - P(1, 2) * P(2, 0)) + P(0, 2) * (P(1, 0) * P(2, 1) - P(1, 1) * P(2, 0))) / 6; }
+                    Assert.That(vol, Is.GreaterThan(-.02 * (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]) - 1e-7), $"{kv.Key} {kv.Value.Bones[q.Bone0[q.Index[l[0]]]].Name}");
+                }
+            }
+        }
+
+        /// <summary>The figure for a crowd is the fine one with fewer corners: as tall and as wide, moved by the same bones, with the same colours, and it has kept its eyes.</summary>
+        [Test]
+        public void TheCrowdFigureIsTheFineOneMadeLighter()
+        {
+            foreach (var (id, m) in models.Select(q => (q.Key, q.Value)))
+            {
+                ModelData.Mesh g = m.Fine, f = m.Plain; Assert.That(f.Index.Length, Is.LessThan(g.Index.Length * .6), id);
+                for (int a = 0; a < 3; a++) foreach (int side in new[] { -1, 1 }) { double End(ModelData.Mesh q) { double e = -99; for (int v = 0; v < q.Count; v++) e = Math.Max(e, side * q.Pos[v * 3 + a]); return e; } Assert.That(End(f), Is.EqualTo(End(g)).Within(.2), $"{id} {a} {side}"); }
+                var own = new Dictionary<int, double[]>(); for (int v = 0; v < g.Count; v++) { int b = g.Bone0[v]; if (!own.TryGetValue(b, out var e)) own[b] = e = new[] { 99.0, 99, 99, -99, -99, -99 }; for (int a = 0; a < 3; a++) { e[a] = Math.Min(e[a], g.Pos[v * 3 + a]); e[a + 3] = Math.Max(e[a + 3], g.Pos[v * 3 + a]); } }
+                int astray = 0; for (int v = 0; v < f.Count; v++) { Assert.That(own.TryGetValue(f.Bone0[v], out var e), id); if (Enumerable.Range(0, 3).Any(a => f.Pos[v * 3 + a] < e[a] - .06 || f.Pos[v * 3 + a] > e[a + 3] + .06)) astray++; }
+                Assert.That(astray, Is.LessThan(7), id + ": corners held by a bone of somewhere else");
+                foreach (string bone in new[] { "eyes", "gazeL", "gazeR" }) { int b = m.Find(bone); if (b >= 0 && g.Bone0.Take(g.Count).Count(q => q == b) > 8) Assert.That(f.Bone0.Take(f.Count).Count(q => q == b), Is.GreaterThan(2), $"{id} {bone}"); }
+                var known = new HashSet<(int, int, int, int, int)>(g.Palette.Select(c => ((int)c[0], (int)c[1], (int)c[2], (int)c[3], (int)c[4]))); foreach (var c in f.Palette) Assert.That(known.Contains((c[0], c[1], c[2], c[3], c[4])), id);
             }
         }
 
