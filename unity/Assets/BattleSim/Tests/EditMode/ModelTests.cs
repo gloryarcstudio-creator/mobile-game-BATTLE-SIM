@@ -2677,5 +2677,16 @@ namespace BattleSim.Tests
                 Assert.That(over, Is.LessThanOrEqualTo(near * .1), id + ": " + over + " of " + near + " points of the hair stick out of the ribbon");
             }
         }
+
+        [Test]
+        public void WhatHangsFromTheHeadSwings()
+        {
+            foreach (var id in new[] { "tidepriest", "weaver", "trapper", "snaketooth" })
+            {
+                var m = models[id]; int root = m.Find("hair0"), tip = m.Find("hair1"); Assert.That(root, Is.GreaterThanOrEqualTo(0), id); Assert.That(tip, Is.GreaterThanOrEqualTo(0), id);
+                int loose = 0; for (int i = 0; i < m.Fine.Bone0.Length; i++) if (m.Fine.Bone0[i] == root || m.Fine.Bone0[i] == tip) loose++;
+                Assert.That(loose, Is.GreaterThan(20), id);
+            }
+        }
     }
 }
