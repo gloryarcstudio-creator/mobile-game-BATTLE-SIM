@@ -21,11 +21,13 @@ function patched(src = proto){
   sub('window.__game = {', 'window.__mdl = {THEMES, MAPS, part, pivot, ruinParts, look:k => { T = THEMES[k]; themeKeyNow = k; return T; }, GEO, TEAM_COL, PIVOTS, rigOf, DEFS, template, raw:(t, k) => { window.__raw = true; try { return template(t, k); } finally { window.__raw = false; } }};\nwindow.__game = {');
   return h;
 }
+// two functions of one name: the later silently takes the place of the first, and the fighters of the first are no longer made
+function once(f){ const seen = new Set(); for(const [, n] of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(/^  function ([A-Za-z0-9_]+)\(/gm)){ if(seen.has(n)) throw new Error(f + ' has two functions named ' + n); seen.add(n); } }
 async function open(browser, html){
   const p = await browser.newPage(); p.on('pageerror', e => console.error('page:', e.message));
   await p.route('**/three.min.js', r => r.fulfill({path:THREE_PATH, contentType:'text/javascript'})); await p.route('**/fonts.g*/**', r => r.abort());
   await p.route('http://proto.local/', r => r.fulfill({body:html, contentType:'text/html; charset=utf-8'})); await p.goto('http://proto.local/');
-  await p.waitForFunction(() => window.__mdl, null, {timeout:15000}); for(const f of ['model-kit.js', 'prop-kit.js']) await p.addScriptTag({path:path.join(__dirname, f)}); return p;
+  await p.waitForFunction(() => window.__mdl, null, {timeout:15000}); for(const f of ['model-kit.js', 'prop-kit.js']){ once(f); await p.addScriptTag({path:path.join(__dirname, f)}); } return p;
 }
 module.exports = {patched, open, meshBytes, crowd};
 if(require.main === module) (async () => {

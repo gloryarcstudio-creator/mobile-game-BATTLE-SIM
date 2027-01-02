@@ -2699,5 +2699,39 @@ namespace BattleSim.Tests
                 Assert.That(band, Is.GreaterThan(.5), id + ": a light band of the army's colour round the chest");
             }
         }
+
+        [Test]
+        public void NoHoseShowsBetweenTheShaftAndTheFoot()
+        {
+            foreach (var id in new[] { "titan", "knight", "brawler", "hooker", "chief", "archer", "shield", "warden" })
+            {
+                var g = models[id].Fine; int seen = 0, hose = 0; double low = 9, cx = 0, cz = 0; int n = 0, leg = -1;
+                for (int i = 0; i < g.Colour.Length; i++) low = System.Math.Min(low, g.Pos[i * 3 + 1]);
+                int knee = models[id].Find("kneeL"); for (int i = 0; i < g.Colour.Length; i++) if (g.Bone0[i] == knee) { cx += g.Pos[i * 3]; cz += g.Pos[i * 3 + 2]; n++; }
+                cx /= n; cz /= n; double top = 0; for (int i = 0; i < g.Colour.Length; i++) if (g.Bone0[i] == knee) top = System.Math.Max(top, g.Pos[i * 3 + 1]);
+                leg = Outermost(g, cx, cz, System.Math.PI, top + .04, null); // what the leg wears at the knee
+                for (double y = low + .09; y < low + (top - low) * .6; y += .01) for (int a = 0; a < 40; a++) { int c = Outermost(g, cx, cz, a / 40.0 * System.Math.PI * 2, y, new[] { knee, models[id].Find("footL") }); if (c < 0) continue; seen++; if (c == leg) hose++; }
+                Assert.That(leg, Is.GreaterThanOrEqualTo(0), id); Assert.That(seen, Is.GreaterThan(150), id); Assert.That(hose, Is.Zero, id + ": hose shows through the boot");
+            }
+        }
+
+        /* the colour that is seen first when one looks at the leg from the side a, at the height y */
+        static int Outermost(ModelData.Mesh g, double cx, double cz, double a, double y, int[] bones)
+        {
+            double dx = System.Math.Sin(a), dz = System.Math.Cos(a), best = 0; int colour = -1;
+            for (int t = 0; t < g.Index.Length; t += 3)
+            {
+                if (bones != null && System.Array.IndexOf(bones, (int)g.Bone0[g.Index[t]]) < 0) continue; double far = -1; int hits = 0; double x0 = 0, x1 = 0, r0 = 0, r1 = 0;
+                for (int j = 0; j < 3; j++)
+                {
+                    int p = g.Index[t + j], q = g.Index[t + (j + 1) % 3]; double ya = g.Pos[p * 3 + 1], yb = g.Pos[q * 3 + 1]; if (ya < y == yb < y) continue;
+                    double u = (y - ya) / (yb - ya), x = g.Pos[p * 3] + (g.Pos[q * 3] - g.Pos[p * 3]) * u - cx, z = g.Pos[p * 3 + 2] + (g.Pos[q * 3 + 2] - g.Pos[p * 3 + 2]) * u - cz, side = x * dz - z * dx, along = x * dx + z * dz;
+                    if (hits++ == 0) { x0 = side; r0 = along; } else { x1 = side; r1 = along; }
+                }
+                if (hits == 2 && x0 * x1 < 0) far = r0 + (r1 - r0) * x0 / (x0 - x1);
+                if (far > best && (bones != null || far < .2)) { best = far; colour = g.Colour[g.Index[t]]; }
+            }
+            return colour;
+        }
     }
 }
