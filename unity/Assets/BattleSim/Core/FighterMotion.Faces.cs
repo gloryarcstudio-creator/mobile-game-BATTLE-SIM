@@ -5,14 +5,14 @@ namespace BattleSim.Core
     /// <summary>What a face says: the mouth on its bone `mouth` (made open in the model, shut to nothing here while he is calm; the calm mouth is drawn on the face), or the lower half of a muzzle on its bone `jaw`.</summary>
     public sealed partial class FighterMotion
     {
-        Pose mouth, jaw, smile, beard; double swing, swingV, sideways, sidewaysV, yawn, cry = -1, ran, talk; bool loud; int heard = -1, tusked; double grit;
+        Pose mouth, grin, jaw, smile, beard; double swing, swingV, sideways, sidewaysV, yawn, cry = -1, ran, talk; bool loud; int heard = -1, tusked; double grit, merry;
         /// <summary>How far his mouth is open, 0 to 1.</summary>
         public float Gape { get; private set; }
 
         /// <summary>He shouts as he charges and at about every other blow, cries out when he is hit, gasps in fear, cheers, yawns; the fallen lie with their lips apart.</summary>
         void Speak(Fighter f, double dt, bool won)
         {
-            if (mouth == null) { Pose Bone(string n) { int i = Model.Find(n); return i < 0 ? none : Bones[i]; } mouth = Bone("mouth"); jaw = Bone("jaw"); smile = Bone("smile"); beard = Bone("beard"); talk = rnd.NextDouble() * 6; cry = rnd.NextDouble() < .6 ? .1 + rnd.NextDouble() * .5 : 99; }
+            if (mouth == null) { Pose Bone(string n) { int i = Model.Find(n); return i < 0 ? none : Bones[i]; } mouth = Bone("mouth"); grin = Bone("grin"); jaw = Bone("jaw"); smile = Bone("smile"); beard = Bone("beard"); talk = rnd.NextDouble() * 6; cry = rnd.NextDouble() < .6 ? .1 + rnd.NextDouble() * .5 : 99; }
             if (mouth == none && jaw == none && smile == none && beard == none) return;
             double to = 0, wide = 1, rate = 15; talk += dt;
             if (f == null) { to = yawn; rate = 9; }
@@ -34,6 +34,8 @@ namespace BattleSim.Core
             smile.SY *= 1 + .75f * Gape; smile.SX *= (float)(1 + .1 * Gape * (wide > 1 ? 1 : -1));
             if (beard != none) Beard(f, dt);
             head.RX -= .1f * Math.Max(0, Gape - .4f); // the chin goes up with a shout
+            merry = To(merry, grin != none && f != null && won && !dead && Hit <= .3f && f.FearT <= 0 && f.SleepT <= 0 ? 1 : 0, dt, 9); // a winner grins from ear to ear between his shouts
+            if (merry < .3) grin.SX = grin.SY = grin.SZ = .001f; else { grin.SX *= (float)((.8 + .3 * merry) * (1 + .06 * Gape)); grin.SY *= (float)(merry * (.5 + .55 * Gape)); mouth.SX = mouth.SY = mouth.SZ = .001f; return; }
             if (Gape < .05f) { mouth.SX = mouth.SY = mouth.SZ = .001f; return; }
             mouth.SX *= (float)((.62 + .38 * Math.Min(1, Gape * 1.6)) * wide); mouth.SY *= Gape * 1.05f;
         }

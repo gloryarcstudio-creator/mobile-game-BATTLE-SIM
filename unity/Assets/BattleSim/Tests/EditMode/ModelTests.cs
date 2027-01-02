@@ -2847,5 +2847,21 @@ namespace BattleSim.Tests
             }
             Assert.That(threw, Is.InRange(14, 32));
         }
+
+        [Test]
+        public void WinnersGrin()
+        {
+            int many = 0;
+            foreach (var pair in models)
+            {
+                string id = pair.Key; var m = pair.Value; int grin = m.Find("grin"), mouth = m.Find("mouth"); if (grin < 0) continue; many++; Assert.That(mouth, Is.GreaterThan(0), id); var g = m.Fine;
+                double left = 9, right = -9, atLeft = 0, atRight = 0, low = 9; for (int v = 0; v < g.Count; v++) if (g.Bone0[v] == grin) { double x = g.Pos[v * 3], y = g.Pos[v * 3 + 1]; if (x < left) { left = x; atLeft = y; } if (x > right) { right = x; atRight = y; } low = Math.Min(low, y); }
+                Assert.That(Math.Min(atLeft, atRight) - low, Is.GreaterThan((right - left) * .3), id + ": its corners are up");
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; var q = new FighterMotion(m, id, 3) { Race = f.Def.Race, Ordered = true };
+                for (int i = 0; i < 20; i++) q.Step(f, 1 / 60.0); Assert.That(q.Bones[grin].SX, Is.LessThan(.01), id + ": no grin in a battle");
+                for (int i = 0; i < 120; i++) { q.Step(f, 1 / 60.0, true); if (i > 60) { Assert.That(q.Bones[grin].SY, Is.GreaterThan(.4), id); Assert.That(q.Bones[mouth].SX, Is.LessThan(.01), id + ": one mouth is enough"); } }
+            }
+            Assert.That(many, Is.GreaterThan(75));
+        }
     }
 }

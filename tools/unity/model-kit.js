@@ -2235,7 +2235,7 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
   /* gingerbread is cut out of dough: head and trunk are flat, pale in the middle and baked dark round the rim */
   const CRUMB = 0xe9bd7e;
   function bake(x, out){
-    const m = out.mesh, face = x.bones.map(b => /^(headB|eyes|mouth|(goog|brow)[LR])$/.test(b.name)), thin = x.bones.map(b => b.name === 'body' ? .74 : /^leg|^knee/.test(b.name) ? .9 : 1), H = .2, S = .21, flat = z => H*Math.tanh(z/S) + .06*z, n = m.t.length;
+    const m = out.mesh, face = x.bones.map(b => /^(headB|eyes|mouth|grin|(goog|brow)[LR])$/.test(b.name)), thin = x.bones.map(b => b.name === 'body' ? .74 : /^leg|^knee/.test(b.name) ? .9 : 1), H = .2, S = .21, flat = z => H*Math.tanh(z/S) + .06*z, n = m.t.length;
     const hd = x.parts.find(p => p.tag === 'head'), o = V().setFromMatrixPosition(hd.R), on = (X, Y, Z) => Math.sign(Z)*hd.sz*Math.sqrt(Math.max(.02, 1 - ((X - o.x)/hd.sx)**2 - ((Y - o.y)/hd.sy)**2)); // where the dough lies under the icing
     for(let i = 0; i < n; i++){
       let Z = m.p[i*3 + 2], f; if(face[m.b0[i]]){ if(m.t[i] === 4 || m.c[i] === CRUMB){ const t = Math.tanh(Z/S); f = H/S*(1 - t*t) + .06; Z = flat(Z); } else { const z = on(m.p[i*3], m.p[i*3 + 1], Z), k = Math.min(1, Math.abs(z)/.12); Z = k*(flat(z) + (Z - z)*.85) + (1 - k)*flat(Z); f = 1; } } else { f = thin[m.b0[i]]*m.w[i] + thin[m.b1[i]]*(1 - m.w[i]); Z *= f; }
@@ -3172,6 +3172,10 @@ HIDES.rider = HIDES.steppe = {n:14, m:13, e:2.2, from:1, L:[[1.27, -.86, .05, .0
     const at = (X, y, up) => { const z = depth(X, Y*h + y); return V(X, Y*h + y, (z < 0 ? z0 : z) + up*r); }, put = (q, k) => { outward(q, V(0, 0, 1)); smooth(q); x.emit(q, p.R, p.bone, k, k, on); }, W = w*r, low = u => Math.sqrt(Math.max(0, 1 - u*u));
     put(sheet(LOD ? 1 : 2, n, (i, j) => { const u = -Math.cos(j/n*Math.PI), t = LOD ? i : i/2, y0 = .28*W*low(u), y1 = -1.25*W*low(u); return at(u*W, y0 + (y1 - y0)*t, .035); }), 0x3a0f1a);
     if(!LOD && !/^(goblin|demon|shroom|paper|candy|undead)$/.test(x.race)){ const L = sheet(1, 6, (i, j) => { const u = j/6*2 - 1, y = Y*h + W*((x.race === 'orc' ? .02 - .26*u*u : -.2 + .22*u*u) + (i ? -.075 : .075)*(1.15 - u*u)); return V(u*W*.82, y, depth(u*W*.82, y) + .012*r); }); outward(L, V(0, 0, 1)); smooth(L); const k = mul(p.c0, .55); x.emit(L, p.R, p.bone, k, k, {head:x.head, team:0}); } // the calm one
+    if(!/^(orc|undead)$/.test(x.race)){ /* the winners' one: corners up, a row of teeth, on the bone `grin` */
+      const g = x.add('grin', null, x.headB, V(0, (c.y + Y*h - x.headW.neck)*1.3, (c.z + z0 - x.headW.p.z)*1.3)), lay = (q, k) => { outward(q, V(0, 0, 1)); smooth(q); x.emit(q, p.R, p.bone, k, k, {head:x.head, team:0, skin:() => [g, g, 1]}); }, top = u => .12 + .3*u*u, deep = u => top(u) - 1.16*(1 - u*u);
+      lay(sheet(1, LOD ? 4 : 8, (i, j) => { const u = -Math.cos(j/(LOD ? 4 : 8)*Math.PI); return at(u*W*1.08, W*(i ? deep(u) : top(u)), .037); }), 0x3a0f1a);
+      lay(sheet(1, 4, (i, j) => { const u = (j/4*2 - 1)*.82; return at(u*W*1.08, W*(i ? top(u) - .36*(1 - .7*u*u) : top(u) - .02), .052); }), 0xf6f0e4); if(!LOD && !TIGHT[x.type]) lay(sheet(1, 4, (i, j) => { const u = (j/4*2 - 1)*.52; return at(u*W*1.08, W*(i ? deep(u) + .05 : deep(u) + .05 + .3*(1 - u*u*3)), .05); }), 0xe0506a); }
     if(LOD) return;
     if(!TIGHT[x.type]) put(sheet(1, 6, (i, j) => { const u = -Math.cos(j/6*Math.PI); return at(u*W*.62, i ? -1.12*W*Math.sqrt(1 - u*u*.62) : -.62*W - .14*W*low(u), .05); }), 0xe0506a);
     if(x.race !== 'goblin' && x.race !== 'demon' && x.race !== 'orc') put(sheet(1, 4, (i, j) => { const u = (j/4*2 - 1)*.72; return at(u*W, i ? -.12*W : .26*W*low(u), .05); }), 0xf6f0e4); // the upper teeth

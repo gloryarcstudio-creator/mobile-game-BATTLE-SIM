@@ -49,7 +49,7 @@ if(require.main === module) (async () => {
 function crowd(fine, type){
   const bones = name => new Set(fine.bones.flatMap((b, i) => name.test(b.name) ? [i] : [])), [head = -1] = bones(/^(headB|headP|crewH)$/), crew = bones(/^crewH$/).size > 0; /* an engine has a man on it, who needs his share */
   const want = Math.round(Math.max(1000, crew ? Math.min(2300, fine.tris*.42) : Math.min(1900, fine.tris*.28)));
-  const mesh = thin(fine.mesh, want, bones(/^(eyes|gaze|brow|mouth|goog|smile)/), head, bones({gustlash:/^((wrist|elbow)R|crest)$/, chimer:/^bloom$/, harpy:/^crest$/, storm:/^crest$/, zarnica:/^crest$/, cloudmaid:/^crest$/}[type] || /^(nock|string)$/));
+  const mesh = thin(fine.mesh, want, bones(/^(eyes|gaze|brow|mouth|grin|goog|smile)/), head, bones({gustlash:/^((wrist|elbow)R|crest)$/, chimer:/^bloom$/, harpy:/^crest$/, storm:/^crest$/, zarnica:/^crest$/, cloudmaid:/^crest$/}[type] || /^(nock|string)$/));
   return Object.assign({}, fine, {mesh, tris:mesh.i.length/3});
 }
 function pack(fine, plain){
