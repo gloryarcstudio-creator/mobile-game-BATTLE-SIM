@@ -12,7 +12,7 @@ namespace BattleSim.Core
         public int SkyTop, SkyBot, Grass, Grass2, Cliff, Water, Rock, Trunk;
         public int[] Leaves;
         /// <summary>What lies round the islands of this world: 0 water; 3 lava, 4 clouds, 5 water with ice, 6 with stars mirrored in it, 7 with duckweed, 8 cream (the shader's _Pool).</summary>
-        public int Bed => Id == "paper" ? 2 : Id == "clockwork" || Id == "crystal" || Id == "candy" || Id == "junk" || Id == "jelly" ? 1 : 0; // bare ground: 0 sand that the wind ripples, 1 stone, sugar or trodden earth, 2 card with its flutes
+        public int Bed => Id == "paper" ? 2 : Id == "desert" || Id == "reef" || Id == "dusk" || Id == "frost" || Id == "glacier" || Id == "volcano" ? 0 : 1; // bare ground: 0 sand, ash and snow that the wind ripples, 1 stone, sugar or trodden earth, 2 card with its flutes
         public int Sea => Id == "volcano" ? 3 : Id == "peaks" ? 4 : Id == "frost" || Id == "glacier" ? 5 : Id == "starfall" ? 6 : Id == "bog" ? 7 : Id == "candy" ? 8 : 0;
 
         public static Dictionary<string, Look> ReadAll(string json)

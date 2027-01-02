@@ -362,9 +362,9 @@ namespace BattleSim.Core
         void Dress(Circle c)
         {
             double area = c.R * c.R / (25.5 * 25.5); (double x, double z) Spot(double rim) { double a = Rnd(0, 6.2832), r = Math.Sqrt(Rnd()) * (c.R - rim); return (c.X + Math.Cos(a) * r, c.Z + Math.Sin(a) * r); }
-            var L = look.Leaves; bool bare = f.Wall;
+            var L = look.Leaves; bool bare = f.Wall; trail = (c.X, c.Z, look.Id == "meadow" && !bare && c.R >= 12 ? c.R - 2.2 : 0, Hash((int)(c.X * 9), (int)(c.Z * 9) + f.Id.Length * 31 + f.Id[0]) * 6.283);
             int cr = look.Grass >> 16 & 255, cg = look.Grass >> 8 & 255, cb = look.Grass & 255; lush = cg > Math.Max(cr, cb) || flowers.ContainsKey(look.Id); // sand, ash and snow bear little
-            for (int i = 0; i < (bare ? 60 : lush ? 620 : 380) * area; i++) // tufts of grass, in drifts where the grass is dark
+            for (int i = 0; i < (bare ? 60 : look.Id == "gloom" || look.Id == "peaks" || look.Id == "giants" ? 510 : lush ? 620 : 380) * area; i++) // tufts of grass, in drifts where the grass is dark
             {
                 var (x, z) = Spot(.7); if (!Plain(x, z)) continue; double thick = Noise(x * .16 + 40, z * .16 + 11) * .68 + Noise(x * .43 + 7, z * .43 + 90) * .32; if (thick < .4 && Rnd() < .65 || thick < .52 && Rnd() < .35) continue;
                 double tall = Rnd(.6, 1.05) + .35 * Step(.5, .7, thick); Grass(x, z, tall, 4 + (int)(Rnd() * 3), i);
@@ -399,6 +399,7 @@ namespace BattleSim.Core
         /// <summary>A tuft of curved blades that bend in the wind: dark at the foot as the ground, pale at the tip; on sand, ash and snow, dry stalks.</summary>
         void Grass(double x, double z, double s, int n, int tone)
         {
+            if (OnTrail(x, z)) return; // the path is bare
             var L = look.Leaves; double y = f.HillY(x, z); int g = GroundAt(x, z);
             for (int k = 0; k < n; k++)
             {
@@ -433,6 +434,7 @@ namespace BattleSim.Core
         }
         void Flower(double x, double y, double z, int col, int leaf)
         {
+            if (OnTrail(x, z)) return;
             double h = Rnd(.16, .34), a0 = Rnd(0, 6.283), r = Rnd(.095, .145), tx = Rnd(-.3, .3), tz = Rnd(-.3, .3); var s = Cover; int q = s.Vertex(x - .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted + 4), w = s.Vertex(x + .015, y, z, 0, 1, 0, leaf, .7, Shape.Rooted + 4), sway = Shape.Bent(h * 1.1), t = s.Vertex(x, y + h, z, 0, 1, 0, leaf, 1, Shape.Bent(h * 1.1, 4)); s.Tri(q, w, t);
             for (int k = 0; k < 5; k++)
             {

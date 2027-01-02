@@ -133,6 +133,18 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Every other world too has something of its own on the ground, and no grass or flower grows on the path over the meadow.</summary>
+        [Test]
+        public void EveryLawnHasSomethingOfItsOwn()
+        {
+            foreach (var look in new[] { "meadow", "bloom", "autumn", "taiga", "roses", "insects", "giants", "starfall", "peaks", "gloom", "shrooms" })
+            {
+                var s = Build("island", look); int n = s.Floor.to - s.Floor.from; Assert.That(n, Is.InRange(500, 7000), look); double high = 0; for (int v = s.Floor.from; v < s.Floor.to; v++) high = System.Math.Max(high, s.Cover.Pos[v * 3 + 1]); Assert.That(high, Is.LessThan(.7), look);
+            }
+            var m = Build("island", "meadow"); var road = new List<(float x, float z)>(); for (int v = m.Floor.from; v < m.Floor.to; v++) { int c = v * 4; if (m.Cover.Kind[v] == Shape.Turf && m.Cover.Colour[c] > m.Cover.Colour[c + 1] + 8) road.Add((m.Cover.Pos[v * 3], m.Cover.Pos[v * 3 + 2])); } Assert.That(road.Count, Is.GreaterThan(150), "a path");
+            int grown = 0; for (int v = 0; v < m.Floor.from; v++) if (m.Cover.Kind[v] == Shape.Rooted + 4) foreach (var (x, z) in road) if (System.Math.Abs(m.Cover.Pos[v * 3] - x) < .12 && System.Math.Abs(m.Cover.Pos[v * 3 + 2] - z) < .12) { grown++; break; } Assert.That(grown, Is.LessThan(12));
+        }
+
         /// <summary>The made-up worlds do not stand on a lawn: their ground is of another colour and carries things of its own, which lie flat enough to walk over.</summary>
         [Test]
         public void EveryMadeUpWorldHasAGroundOfItsOwn()

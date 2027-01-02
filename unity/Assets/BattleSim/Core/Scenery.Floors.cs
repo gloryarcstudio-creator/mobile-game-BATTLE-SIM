@@ -20,9 +20,21 @@ namespace BattleSim.Core
         void Floors(Circle c, double area)
         {
             bool Find(double r, double apart, double about, out double x, out double z) { for (int i = 0; i < 24; i++) { double a = Rnd(0, 6.2832), d = Math.Pow(Rnd(), .68) * about * Math.Max(0, c.R - r - 1); x = c.X + Math.Cos(a) * d; z = c.Z + Math.Sin(a) * d; if (!Room(x, z, r, apart)) continue; laid.Add((x, z, r)); return true; } x = z = 0; return false; }
-            void Many(double n, double r0, double r1, double apart, Action<double, double, double, int> lay) { for (int i = 0; i < n * area + .5; i++) { double r = i == 0 ? r1 : Rnd(r0, r1); if (Find(r, apart, i == 0 ? .35 : 1, out double x, out double z)) lay(x, z, r, i); } }
+            bool green = (look.Grass >> 8 & 255) > (look.Grass >> 16 & 255) && look.Id != "fae"; int before = Cover.Triangles; double most = green ? 2300 : 7000; // a lawn costs enough by itself
+            void Many(double n, double r0, double r1, double apart, Action<double, double, double, int> lay) { for (int i = 0; i < n * area + .5 && Cover.Triangles - before < most * area; i++) { double r = i == 0 ? r1 : Rnd(r0, r1); if (Find(r, apart, i == 0 ? .35 : 1, out double x, out double z)) lay(x, z, r, i); } }
             int from = Cover.Count; var kept = dice; dice = dice * 69069 + 12345 | 1; /* trees and stones stay where they would stand without all this */ switch (look.Id)
             {
+                case "meadow": Trail(c); Many(9, .8, 1.5, 1.5, (x, z, r, i) => Carpet(x, z, r, Look.Mix(GroundAt(x, z), 0x3f9a3a, .5), i % 2 == 0 ? daisies : clover, .075)); break;
+                case "bloom": Many(13, 1.2, 2.6, .5, (x, z, r, i) => Carpet(x, z, r, Look.Mix(GroundAt(x, z), 0xffb4d0, .72), petals, .12)); break;
+                case "autumn": Many(13, 1, 2.3, .6, (x, z, r, i) => Carpet(x, z, r, Look.Mix(GroundAt(x, z), i % 2 == 0 ? 0xc8502a : 0xa8642a, .6), fallen, .2)); break;
+                case "taiga": Many(12, 1.1, 2.4, .6, (x, z, r, i) => Carpet(x, z, r, Look.Mix(GroundAt(x, z), i % 3 == 0 ? 0x3f6a34 : 0x9a6236, .6), needles, .17)); break;
+                case "roses": Many(8, 1.5, 2.3, 1, (x, z, r, i) => Tiles(x, z, r)); break;
+                case "insects": Many(13, 1.1, 2.3, .7, (x, z, r, i) => Leaf(x, z, r, i)); break;
+                case "giants": Walk(c); break;
+                case "starfall": Many(8, 1, 2.1, 1.5, (x, z, r, i) => Crater(x, z, r)); break;
+                case "peaks": Many(8, 1.1, 2, 1, (x, z, r, i) => Carpet(x, z, r, Look.Mix(GroundAt(x, z), 0xf4f9ff, .88), rime, .07)); Many(7, .9, 1.8, .4, (x, z, r, i) => Scree(x, z, r)); break;
+                case "gloom": Many(8, 1.2, 1.9, 1.5, (x, z, r, i) => Crack(x, z, Rnd(0, 6.283), Rnd(.06, .09), 6 + (int)(Rnd() * 4), true, 1, ghostly)); Many(9, 1.1, 2, .3, (x, z, r, i) => Scree(x, z, r)); break;
+                case "shrooms": Many(8, 1.2, 2.2, 1, (x, z, r, i) => FairyRing(x, z, r, i, 1.7)); Many(8, 1.2, 1.9, .8, (x, z, r, i) => Crack(x, z, Rnd(0, 6.283), Rnd(.04, .06), 7 + (int)(Rnd() * 4), true, 2, threads)); break;
                 case "clockwork": Many(9, 1.3, 2.5, .5, (x, z, r, i) => Cogs(x, z, r)); Many(12, 1.2, 2.4, .1, (x, z, r, i) => Pave(x, z, r)); break;
                 case "paper": Many(7, 4, 7, -4, (x, z, r, i) => Fold(x, z, r)); laid.Clear(); Many(20, 1.1, 1.9, .2, (x, z, r, i) => Sheet(x, z, r, i)); break;
                 case "crystal": Many(20, 1.2, 1.9, 1.2, (x, z, r, i) => Crack(x, z, Rnd(0, 6.283), Rnd(.07, .12), 7 + (int)(Rnd() * 4), true, 2, veins[i % veins.Length])); Many(13, .9, 1.8, .2, (x, z, r, i) => Columns(x, z, r)); break;
@@ -35,6 +47,78 @@ namespace BattleSim.Core
         }
         static readonly int[][] veins = { new[] { 0x6a4ae0, 0xb18cff, 0xf4e8ff }, new[] { 0x2f7ad8, 0x7ad0ff, 0xecfcff }, new[] { 0xc84ab8, 0xff9ce4, 0xfff0fa } };
         static readonly int[] jellies = { 0xff7eb6, 0x6ad8b0, 0xff9a4a, 0x9a8cff, 0x7acb4a };
+
+        static readonly int[] rime = { 0xffffff, 0xe4f0ff }, ghostly = { 0x1f6a58, 0x4fd8a8, 0xdcffee }, threads = { 0x8a9a80, 0xc8d8b0, 0xf6ffe8 }, daisies = { 0xffffff, 0xfff4b8, 0xffffff }, clover = { 0xd8f09a, 0xf2b8e0, 0xc8e888 }, petals = { 0xffd8e6, 0xff9cc2, 0xfff2f6, 0xffb8d2 }, fallen = { 0xd8402a, 0xf2a032, 0xf6c84a, 0xa83a24, 0xe8702a }, needles = { 0x7a4a28, 0xb87a44, 0x5a3a20, 0x4a7a3a };
+
+        /* ---- woods and gardens ---- */
+        /// <summary>What fell from the trees or grows close: a soft stain and a lot of small flat bits on it, thicker in the middle.</summary>
+        void Carpet(double x, double z, double r, int rgb, int[] bits, double size)
+        {
+            Blot(x, z, r, r * Rnd(.7, .95), Rnd(0, 3.14), rgb, laid.Count % 5); int n = (int)(r * 22);
+            for (int i = 0; i < n; i++)
+            {
+                double a = Rnd(0, 6.283), d = Math.Pow(Rnd(), .6) * r * 1.15, px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d, b = Rnd(0, 6.283), l = size * Rnd(.7, 1.2), w = bits == needles ? l * .22 : l * .62, co = Math.Cos(b), si = Math.Sin(b), y = .028 + .0006 * i % .02, up = Rnd(0, .05); if (!Plain(px, pz)) continue; int c = bits[i % bits.Length], at = Cover.Count;
+                Cover.Vertex(px - co * l, y, pz - si * l, 0, 1, 0, Look.Times(c, .85)); Cover.Vertex(px - si * w, y + up, pz + co * w, 0, 1, 0, c); Cover.Vertex(px + co * l, y + up * .4, pz + si * l, 0, 1, 0, Look.Mix(c, 0xffffff, .15)); Cover.Vertex(px + si * w, y, pz - co * w, 0, 1, 0, c); Cover.Tri(at, at + 1, at + 2); Cover.Tri(at, at + 2, at + 3);
+            }
+        }
+        /// <summary>A trodden path from one camp to the other; no grass grows on it.</summary>
+        void Trail(Circle c)
+        {
+            if (trail.reach <= 0) return; var run = new List<(double x, double z, double w)>(); int n = (int)((c.R - 2.2) * 2 / .7); int earth = Look.Mix(0xcaa673, look.Grass, .18), light = Look.Mix(earth, 0xfff0cc, .28), edge = Look.Mix(earth, look.Grass2, .5);
+            void Lay() { if (run.Count > 3) { run[0] = (run[0].x, run[0].z, .05); run[run.Count - 1] = (run[run.Count - 1].x, run[run.Count - 1].z, .05); Strip(run, new (double, double, int, double)[] { (-1.5, 0, -1, 0), (-1.02, 0, edge, 0), (-.72, 0, earth, 0), (-.3, 0, light, 0), (.05, 0, earth, 0), (.42, 0, light, 0), (.78, 0, earth, 0), (1.04, 0, edge, 0), (1.5, 0.0, -1, 0) }, Shape.Turf, .011); } run.Clear(); }
+            for (int i = 0; i <= n; i++) { double z = c.Z - trail.reach + i * .7, x = TrailX(z); if (!Plain(x, z) || !Plain(x - 1, z) || !Plain(x + 1, z) || f.HillY(x, z) > 0) { Lay(); continue; } run.Add((x, z, .72 + .14 * Math.Sin(z * .9 + trail.p) + Rnd(-.06, .06))); laid.Add((x, z, .8)); } Lay();
+        }
+        (double x, double z, double reach, double p) trail;
+        bool OnTrail(double x, double z) => trail.reach > 0 && Math.Abs(z - trail.z) < trail.reach && Math.Abs(x - TrailX(z)) < .85;
+        double TrailX(double z) => trail.x + 2.6 * Math.Sin((z - trail.z) * .17 + trail.p) + 1.1 * Math.Sin((z - trail.z) * .41 + trail.p * 2);
+        /// <summary>Slabs of marble, white and rose by turns, as in the garden of a palace.</summary>
+        void Tiles(double x, double z, double r)
+        {
+            const double q = .46; int n = (int)(r / q / 2); double turn = .12; double co = Math.Cos(turn), si = Math.Sin(turn); (double, double) At(double u, double v) => (x + u * co - v * si, z + u * si + v * co);
+            for (int j = -n; j <= n; j++) for (int i = -n; i <= n; i++) { if (Math.Abs(i) + Math.Abs(j) > n * 1.5 + .1) continue; double u = i * q * 2, v = j * q * 2, k = q * .95; Flag(new[] { At(u - k, v - k), At(u + k, v - k), At(u + k, v + k), At(u - k, v + k) }, Rnd(.024, .036), (i + j & 1) == 0 ? 0xe9e0d0 : 0xd9a7a4, .035); }
+        }
+        /// <summary>A leaf as long as a man: here the fighters are no larger than beetles.</summary>
+        void Leaf(double x, double z, double r, int no)
+        {
+            double turn = Rnd(0, 6.283), co = Math.Cos(turn), si = Math.Sin(turn), wide = Rnd(.36, .5), arch = Rnd(.04, .13) * r; int c = no % 4 == 1 ? 0xd8b23a : no % 4 == 3 ? 0xc8643a : no % 4 == 2 ? 0x4fa83a : 0x3a8f3a, rib = Look.Mix(c, 0xf6ffd0, .55), g = GroundAt(x, z), dim = Look.Times(g, .6); const int m = 10; var s = Cover;
+            double W(double t) => r * wide * Math.Pow(Math.Sin(Math.PI * Math.Pow(t, .75)), .8) + .01; double Y(double t) => .03 + arch * Math.Sin(Math.PI * t); int at = s.Count;
+            for (int i = 0; i <= m; i++) { double t = i / (double)m, u = (t * 2 - 1) * r, w = W(t); foreach (var (v, rgb) in new[] { (-1.2, g), (-.85, dim), (.85, dim), (1.2, g) }) s.Vertex(x + u * co - v * w * si + .06, .012, z + u * si + v * w * co - .06, 0, 1, 0, rgb); }
+            for (int i = 0; i < m; i++) for (int k = 0; k < 3; k++) { int a = at + i * 4 + k, b = a + 4; s.Tri(a, a + 1, b); s.Tri(a + 1, b + 1, b); }
+            at = s.Count; for (int i = 0; i < m; i++) for (int e = 0; e < 2; e++) { double t = (i + e) / (double)m, u = (t * 2 - 1) * r, w = W(t), saw = e == 1 && i < m - 1 ? 1.1 : .96, lag = .16 * r; foreach (var (v, h, lean, q) in new[] { (-saw, -.02, -.3, 0), (-.06, .05, -.25, 1), (0.0, .03, 0.0, 2), (.06, .05, .25, 1), (saw, -.02, .3, 0) }) { double uu = Math.Min(r, u + Math.Abs(v) * lag * Math.Sin(Math.PI * t)); int rgb = q == 2 ? rib : Look.Times(Look.Mix(c, rib, q == 1 ? .12 : 0), i % 2 == 0 ? 1.03 : .93); s.Vertex(x + uu * co - v * w * si, Math.Max(.02, Y(t) + h * r * .5), z + uu * si + v * w * co, lean * -si, Math.Sqrt(1 - lean * lean), lean * co, rgb); } }
+            for (int i = 0; i < m; i++) for (int k = 0; k < 4; k++) { int a = at + i * 10 + k, b = a + 5; s.Tri(a, a + 1, b); s.Tri(a + 1, b + 1, b); }
+            for (int i = 0; i < 3; i++) { double t = Rnd(.25, .75), u = (t * 2 - 1) * r, v = Rnd(-.5, .5) * W(t), k = Rnd(.05, .11), y = Y(t) + .03; int o = s.Vertex(x + u * co - v * si, y + k, z + u * si + v * co, 0, 1, 0, 0xf4fdff, 1, 5); for (int e = 0; e < 7; e++) { double a = e * .8976; s.Vertex(x + u * co - v * si + Math.Cos(a) * k, y, z + u * si + v * co + Math.Sin(a) * k, Math.Cos(a) * .8, .6, Math.Sin(a) * .8, 0xbfe6f6, 1, 5); } for (int e = 0; e < 7; e++) s.Tri(o, o + 1 + (e + 1) % 7, o + 1 + e); } // dew
+        }
+
+        /* ---- where giants walk ---- */
+        /// <summary>Somebody huge went over the island barefoot.</summary>
+        void Walk(Circle c)
+        {
+            double a = Rnd(.5, 1.1) * (Rnd() < .5 ? 1 : -1), step = 3.7, side = 1.2, co = Math.Cos(a), si = Math.Sin(a); int n = (int)(c.R * .95 / step); for (int i = -n; i <= n; i++) { int sg = (i & 1) == 0 ? 1 : -1; double off = -2.5 + sg * side, u = i * step, x = c.X + co * u - si * off, z = c.Z + si * u + co * off; if (Room(x, z, 1.9, 0)) { laid.Add((x, z, 1.3)); Sole(x, z, a, sg); } }
+        }
+        void Sole(double x, double z, double turn, int side)
+        {
+            const double Big = 1.35; double co = Math.Cos(turn), si = Math.Sin(turn); int g = GroundAt(x, z), earth = Look.Mix(Look.Times(g, .62), 0x5a4028, .45), lip = Look.Mix(g, 0xfff4d0, .22);
+            void Hollow(double u, double v, double size, Func<double, (double u, double v)> r, int n) { u *= Big; v *= Big; double px = x + u * co - v * si, pz = z + u * si + v * co; bool toe = size < .3; int rings = toe ? 2 : 4, m = Cover.Vertex(px, toe ? .046 : .012, pz, 0, 1, 0, Look.Times(earth, toe ? .95 : 1.08)); foreach (var (k, y, rgb, lean) in toe ? new[] { (.86, .046, Look.Times(earth, .8), 0.0), (1.12, .044, Look.Mix(g, lip, .5), 0) } : new[] { (.8, .012, earth, 0.0), (.97, .014, Look.Times(earth, .74), 0), (1.1, .04, lip, .3), (1.34, .007, g, .25) }) for (int i = 0; i < n; i++) { double b = i * 2 * Math.PI / n, w = toe || k < 1 ? k : 1 + (k - 1) * .6 / size, du = r(b).u * w * Big, dv = r(b).v * w * Big; Cover.Vertex(px + du * co - dv * si, y, pz + du * si + dv * co, (Math.Cos(b) * co - Math.Sin(b) * si) * lean, Math.Sqrt(1 - lean * lean), (Math.Cos(b) * si + Math.Sin(b) * co) * lean, rgb); }
+                for (int j = 0; j < rings; j++) for (int i = 0; i < n; i++) { int q = (i + 1) % n, a = m + 1 + j * n; if (j == 0) Cover.Tri(m, a + q, a + i); else { Cover.Tri(a - n + i, a - n + q, a + i); Cover.Tri(a - n + q, a + q, a + i); } } }
+            Hollow(-.1, 0, .5, b => { double c = Math.Cos(b), e = Math.Sin(b) * side, q = e > 0 ? .27 + .17 * Step(-.5, .7, c) - .09 * Math.Exp(-Math.Pow((c + .1) / .35, 2)) : .27 + .14 * Step(-.9, .5, c); return (c * 1.05, Math.Sign(e) * Math.Pow(Math.Abs(e), .8) * q * side); }, 16);
+            for (int i = 0; i < 5; i++) { double v = (.35 - i * .2) * side, r = i == 0 ? .19 : .125 - i * .007; Hollow(1.2 - i * i * .022 + (i == 0 ? .04 : .05), v, r, b => (Math.Cos(b) * r * 1.15, Math.Sin(b) * r), 7); }
+        }
+        /// <summary>Where a star fell: a low wall of thrown-up earth, glassy ground, and a piece of it still alight.</summary>
+        void Crater(double x, double z, double r)
+        {
+            int g = GroundAt(x, z), deep = Look.Mix(g, 0x2c2a62, .72), lip = Look.Mix(g, 0xe8ecff, .3); Rings(x, z, r, new[] { (.35, Look.Mix(deep, 0x8a7ae8, .35)), (.62, deep), (.76, Look.Times(deep, .8)), (.88, lip), (1.0, Look.Mix(g, 0xffffff, .1)), (1.3, g) }, Look.Mix(deep, 0xb8a8ff, .6), 0, new[] { .014, .014, .014, .016, .15, .1, .007 }, 0);
+            double turn = Rnd(0, 6.283), k = r * .2; int m = Cover.Vertex(x, .09, z, 0, 1, 0, 0xfffbe0, 1, 2); for (int i = 0; i < 10; i++) { double a = turn + i * .6283, q = i % 2 == 0 ? k : k * .45; Cover.Vertex(x + Math.Cos(a) * q, .03, z + Math.Sin(a) * q, 0, 1, 0, 0xffd870, 1, 2); } for (int i = 0; i < 10; i++) Cover.Tri(m, m + 1 + (i + 1) % 10, m + 1 + i);
+            for (int i = 0; i < 6; i++) { double a = turn + i * 1.05 + Rnd(-.2, .2), d = r * Rnd(1.05, 1.5); if (Plain(x + Math.Cos(a) * d, z + Math.Sin(a) * d)) Rock(Cover, x + Math.Cos(a) * d, .03, z + Math.Sin(a) * d, .13, .1, .11, Look.Mix(look.Rock, 0x6a68c0, .4), false, true); }
+        }
+        /// <summary>Flat broken stones that lie close, no two alike.</summary>
+        void Scree(double x, double z, double r)
+        {
+            const double q = .62; int n = (int)(r / q) + 1; double turn = Rnd(0, 3); for (int j = -n; j <= n; j++) for (int i = -n; i <= n; i++)
+            {
+                double u = (i + (j & 1) * .5) * q + Rnd(-.08, .08), v = j * q * .9 + Rnd(-.08, .08); if (Math.Sqrt(u * u + v * v) + Rnd(-.1, .6) > r) continue; double px = x + u * Math.Cos(turn) - v * Math.Sin(turn), pz = z + u * Math.Sin(turn) + v * Math.Cos(turn), p = Rnd(0, 6.283); int k = 5 + (int)(Rnd() * 2); var o = new (double, double)[k]; for (int e = 0; e < k; e++) { double a = p + e * 6.283 / k, w = q * Rnd(.4, .54); o[e] = (px + Math.Cos(a) * w, pz + Math.Sin(a) * w); }
+                Flag(o, Rnd(.02, .05), Look.Mix(Look.Times(look.Rock, Rnd(.85, 1.1)), GroundAt(px, pz), .2), .05);
+            }
+        }
 
         /* ---- clockwork ---- */
         /// <summary>One or two brass cogs let into the ground, their teeth in each other.</summary>
@@ -118,14 +202,14 @@ namespace BattleSim.Core
 
         /* ---- fairies ---- */
         /// <summary>A ring of rich grass with small caps in it, sparks between them: here they danced.</summary>
-        void FairyRing(double x, double z, double r, int no)
+        void FairyRing(double x, double z, double r, int no, double big = 1)
         {
             var path = new List<(double, double, double)>(); int g = GroundAt(x, z), deep = Look.Mix(g, 0x1f8a68, .6), pale = Look.Mix(g, 0xf4ffd0, .5); double p = Rnd(0, 6.283); for (int i = 0; i <= 22; i++) { double a = i * 2 * Math.PI / 22; double w = r * (1 + .05 * Math.Sin(3 * a + p)); path.Add((x + Math.Cos(a) * w, z + Math.Sin(a) * w, .3)); }
-            Strip(path, new (double, double, int, double)[] { (-1.5, 0, -1, 0), (-.5, 0, pale, 0), (.15, 0, deep, 0), (1.3, 0.0, -1, 0) }, Shape.Turf, .012); int[] caps = { 0xff8ac8, 0xa98cff, 0xffb060, 0x7ad8ff };
+            Strip(path, new (double, double, int, double)[] { (-1.5, 0, -1, 0), (-.5, 0, pale, 0), (.15, 0, deep, 0), (1.3, 0.0, -1, 0) }, Shape.Turf, .012); int[] caps = big > 1 ? new[] { 0xe8503c, 0xf08a3a, 0xd8405a, 0xe8a04a } : new[] { 0xff8ac8, 0xa98cff, 0xffb060, 0x7ad8ff };
             int many = (int)(r * 6.5); for (int i = 0; i < many; i++)
             {
                 double a = (i + Rnd(-.25, .25)) * 2 * Math.PI / many + p, w = r * (1 + .05 * Math.Sin(3 * a + p)) + Rnd(-.1, .1), px = x + Math.Cos(a) * w, pz = z + Math.Sin(a) * w; if (i % 4 == 3) { Spark(px, pz, .035, 0xfff6b0); continue; }
-                double h = Rnd(.1, .22), k = h * Rnd(.55, .8); int cap = caps[(no + i % 2) % 4], s = Cover.Count; for (int e = 0; e < 3; e++) { double b = e * 2.0944; Cover.Vertex(px + Math.Cos(b) * .022, 0, pz + Math.Sin(b) * .022, Math.Cos(b), 0, Math.Sin(b), 0xd8cfb8); Cover.Vertex(px + Math.Cos(b) * .016, h, pz + Math.Sin(b) * .016, Math.Cos(b), 0, Math.Sin(b), 0xfbf4e0); }
+                double h = Rnd(.1, .22) * big, k = h * Rnd(.55, .8); int cap = caps[(no + i % 2) % 4], s = Cover.Count; for (int e = 0; e < 3; e++) { double b = e * 2.0944; Cover.Vertex(px + Math.Cos(b) * .022 * big, 0, pz + Math.Sin(b) * .022 * big, Math.Cos(b), 0, Math.Sin(b), 0xd8cfb8); Cover.Vertex(px + Math.Cos(b) * .016 * big, h, pz + Math.Sin(b) * .016 * big, Math.Cos(b), 0, Math.Sin(b), 0xfbf4e0); }
                 for (int e = 0; e < 3; e++) { int u = s + e * 2, v = s + (e + 1) % 3 * 2; Cover.Tri(u, u + 1, v); Cover.Tri(v, u + 1, v + 1); }
                 int top = Cover.Vertex(px, h + k * .62, pz, 0, 1, 0, Look.Mix(cap, 0xffffff, .35)); for (int e = 0; e < 6; e++) { double b = e * 1.0472; Cover.Vertex(px + Math.Cos(b) * k * .62, h + k * .38, pz + Math.Sin(b) * k * .62, Math.Cos(b) * .6, .8, Math.Sin(b) * .6, cap); Cover.Vertex(px + Math.Cos(b) * k, h - k * .05, pz + Math.Sin(b) * k, Math.Cos(b) * .9, .43, Math.Sin(b) * .9, Look.Times(cap, .82)); }
                 for (int e = 0; e < 6; e++) { int u = top + 1 + e * 2, v = top + 1 + (e + 1) % 6 * 2; Cover.Tri(top, v, u); Cover.Tri(u, v, u + 1); Cover.Tri(v, v + 1, u + 1); }
