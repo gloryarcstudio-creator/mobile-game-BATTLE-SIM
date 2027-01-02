@@ -5,6 +5,8 @@
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- The checks play tens of thousands of battles: optimised code takes half the time and gives the same results. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../unity/Assets/BattleSim/Core/**/*.cs" />
