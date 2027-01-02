@@ -2096,6 +2096,26 @@ namespace BattleSim.Tests
             Assert.That(shares.Count, Is.GreaterThan(9));
         }
 
+        /// <summary>In a crowd a fighter is drawn by his simpler model: his clothes keep their pattern, so nothing changes on him as the eye comes nearer.</summary>
+        [Test]
+        public void TheCrowdWearsTheSamePatterns()
+        {
+            double Woven(ModelData m, ModelData.Mesh g, string bone)
+            {
+                double all = 0, woven = 0; for (int i = 0; i < g.Index.Length; i += 3)
+                {
+                    int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2], whose = g.Palette[g.Colour[a]][3]; if (whose < 1 || whose > 3 || m.Bones[g.Bone0[a]].Name != bone) continue;
+                    double ux = g.Pos[b * 3] - g.Pos[a * 3], uy = g.Pos[b * 3 + 1] - g.Pos[a * 3 + 1], uz = g.Pos[b * 3 + 2] - g.Pos[a * 3 + 2], vx = g.Pos[c * 3] - g.Pos[a * 3], vy = g.Pos[c * 3 + 1] - g.Pos[a * 3 + 1], vz = g.Pos[c * 3 + 2] - g.Pos[a * 3 + 2];
+                    double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.Sqrt(nx * nx + ny * ny + nz * nz); all += area; if (whose > 1) woven += area;
+                }
+                return woven / all;
+            }
+            foreach (string id in new[] { "netter", "shaman", "storm", "chief", "bomber", "snaketooth", "duelist", "burdock", "harpist", "dawn", "sunpriest", "rider", "griffin", "queen", "spear", "brawler" })
+            {
+                var m = models[id]; double near = Woven(m, m.Fine, "body"), far = Woven(m, m.Plain, "body"); Assert.That(far, Is.EqualTo(near).Within(.16), id); Assert.That(far, Is.GreaterThan(near * .5), id);
+            }
+        }
+
         /// <summary>Wings of skin, panes and fins are a film the sun comes through (kind 7); feathers and bodies are not, and in the scenery, where 7 is something else, a film is plain.</summary>
         [Test]
         public void WingsAreThin()
