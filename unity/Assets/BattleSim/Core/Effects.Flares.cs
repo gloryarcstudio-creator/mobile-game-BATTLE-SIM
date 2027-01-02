@@ -29,6 +29,19 @@ namespace BattleSim.Core
             for (int i = 0; i < n; i++) { double a = i * 2.4, v = R(.5, 1.3); Put(Form.Cloud, x + Math.Cos(a) * wide * .5, y + head * (i + .5) / n, z + Math.Sin(a) * wide * .5, Math.Cos(a) * v, R(.2, .9), Math.Sin(a) * v, R(.45, .8), (wide + .2) * R(.3, .45), (wide + .2) * R(.5, .75), from, to, -.4, 3, kind, R(0, 6.283)); }
         }
 
+        /// <summary>A werewolf turns: his coat bursts out in tufts that sail down about him, the grass is blown flat, moonlight runs up his back. Low and narrow, so that the fight round him stays in sight.</summary>
+        void Turned(Fighter f, double x, double y, double z, double h, bool land)
+        {
+            var fur = f != null ? HuesOf(f, Stuff.Fur) : new[] { 0x8a6a4a, 0x6a4e36 };
+            for (int i = 0; i < 26; i++)
+            {
+                double a = i * 2.4 + R(0, .8), v = R(.9, 2.9), at = R(.25, .95), s = R(.15, .26); int c = i % 5 == 0 ? Look.Mix(fur[0], 0xffffff, .4) : fur[i % fur.Length];
+                Put(Form.Scrap, x + Math.Cos(a) * .28, y + h * at, z + Math.Sin(a) * .28, Math.Cos(a) * v, R(1.4, 3.6), Math.Sin(a) * v, R(1, 1.9), s, s, c, c, 5, 2.4, 0, R(0, 6.283), (int)Stuff.Fur);
+            }
+            if (land) { for (int i = 0; i < 12; i++) { double a = i * .524 + R(-.15, .15), v = R(2.2, 3.2); Smoke(x + Math.Cos(a) * .35, .12, z + Math.Sin(a) * .35, Math.Cos(a) * v, R(.1, .4), Math.Sin(a) * v, R(.45, .75), .16, .38, Dust, Look.Mix(Dust, 0xffffff, .3), -.2, 3.4); } Clods(x, z, 5, 1, .09, Torn); }
+            Put(Form.Glare, x, y + h * .6, z, 0, 0, 0, .28, .5, 1.3, 0xe8f0ff, 0x8fb0ff, kind: 2); Motes(x, y, z, .5, h * 1.2, 9, 0xffffff, 0xa8c4ff, 1.5); jolt = Math.Max(jolt, .3);
+        }
+
         readonly List<(double t, Battle.Flare q)> late = new List<(double, Battle.Flare)>();
         /// <summary>A felled giant takes his time to come down: the dust waits for him.</summary>
         void Due(in Battle.Flare q) { if (q.What == "topple") late.Add((.5, q)); else Show(q); }
@@ -58,6 +71,7 @@ namespace BattleSim.Core
                 case "hush": Rings(x, y + h * .7, z, r, 2, 0xd8d0ff, 0x8a7ac8, 2, .5); Poof(x, y + h * .4, z, .4, h * .5, 0xc8c0e8, 0xe8e4f8, 4); break;
                 case "bless": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xffd23f, 0xfff6c0, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 8, 0xfffbe0, 0xffd23f); break;
                 case "charm": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0xff6fb5, 0xffd0e6, kind: 2, turn: R(0, 6.283)); Motes(x, y, z, r + .2, h, 6, 0xffe0f0, 0xff6fb5); break;
+                case "turn": Turned(q.By, x, y, z, h, land); break;
                 case "curse": Put(Form.Ribbon, x, y, z, 0, 0, 0, .9, r + .36, h, 0x6a4ab0, 0xb8a0f0, kind: 2, turn: R(0, 6.283)); Poof(x, y, z, r, h, 0x4a3a78, 0x9a8ac8, 5); break;
                 case "rage": // fire bursts from his shoulders, steam from his ears
                     for (int i = 0; i < 12; i++) { double a = i * 2.4, c = Math.Cos(a), s = Math.Sin(a), g = r * R(.7, 1.05); Tongue(x + c * g, y + h * R(.35, .7), z + s * g, c * R(.5, 1.2), R(1.2, 2.6), s * R(.5, 1.2), R(.32, .55), R(.2, .32), .05, 0xffd24a, 0xe8301a); }

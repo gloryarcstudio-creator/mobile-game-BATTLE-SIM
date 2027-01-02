@@ -128,6 +128,31 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>What flies off a fighter is of his own colours: no brown tufts from a grey mammoth.</summary>
+        [Test]
+        public void WhatFliesOffIsOfTheFightersOwnColour()
+        {
+            foreach (var q in Effects.Hues)
+            {
+                string path = TestFiles.PathOf("Resources/BattleSim/models/" + q.Key + ".bytes"); if (q.Key == "pinata" || !System.IO.File.Exists(path)) continue; // her sweets are of every colour
+                var m = ModelData.Read(System.IO.File.ReadAllBytes(path)).Fine; var much = new Dictionary<int, int>(); for (int v = 0; v < m.Count; v++) { var p = m.Palette[m.Colour[v]]; int c = p[0] << 16 | p[1] << 8 | p[2]; much.TryGetValue(c, out int n); much[c] = n + 1; }
+                foreach (int h in q.Value) Assert.That(much.Where(c => c.Value > m.Count * .01).Min(c => Math.Abs((c.Key >> 16) - (h >> 16)) + Math.Abs((c.Key >> 8 & 255) - (h >> 8 & 255)) + Math.Abs((c.Key & 255) - (h & 255))), Is.LessThan(75), $"{q.Key}: 0x{h:x6}");
+            }
+        }
+
+        /// <summary>A werewolf who turns bursts out of his coat, and nothing wide is drawn over those who fight round him.</summary>
+        [Test]
+        public void TheWerewolfTurnsInACloudOfFur()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 5); b.Add(new Placement("were", 0, 0, 1)); b.Add(new Placement("shield", 1, 0, -1)); b.Flares = new List<Battle.Flare>(); var fx = new Effects(); b.Tick(); var f = b.Fighters[0]; int most = 0, turned = 0, left = 60;
+            for (int i = 0; i < 600 && left > 0; i++)
+            {
+                if (b.Flares.Any(q => q.What == "turn")) turned++; fx.Step(b, Battle.Step); fx.Draw(0, 8, 12); b.Tick(); if (f.Def.Id != "werewolf") continue; left--; most = Math.Max(most, fx.Shape.Triangles);
+                for (int v = 0; v < fx.Mist.Count; v++) if (fx.Mist.Pos[v * 3 + 1] > .9 && fx.Mist.Colour[v * 4 + 3] > 40) Assert.That(Math.Abs(fx.Mist.Pos[v * 3] - f.X), Is.LessThan(1.9), "a hoop hides the fight");
+            }
+            TestContext.WriteLine($"{turned} {most}"); Assert.That(f.Def.Id, Is.EqualTo("werewolf")); Assert.That(turned, Is.EqualTo(1)); Assert.That(most, Is.GreaterThan(150)); Assert.That(left, Is.Zero);
+        }
+
         [Test]
         public void WavesRunOutAndBreakUp()
         {

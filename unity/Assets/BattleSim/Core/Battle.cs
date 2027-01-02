@@ -5819,7 +5819,7 @@ namespace BattleSim.Core
         /// <summary>The werewolf howls and is a great wolf for the rest of the fight: bigger, healed a little, his card becomes the wolf form's.</summary>
         void Shapeshift()
         {
-            b.Cue("howl"); b.Show("curse", this); b.Show("howl", this, 3); var d = Def;
+            b.Cue("howl"); b.Show("turn", this); var d = Def;
             MaxHp = Math.Floor(MaxHp * d.Stat("shiftGrow") + .5); Hp = Math.Min(MaxHp, Hp + MaxHp * d.Stat("shiftHeal"));
             var nd = Def = b.Data.Unit(d.Texts["shift"]); R = nd.Radius; Mass = nd.Mass; Speed = nd.Speed * b.Rand(.92, 1.08);
             Cd = Math.Max(Cd, .5); Wake = Math.Max(Wake, .5); Target = null; Retarget = 0; Shifted = true;
