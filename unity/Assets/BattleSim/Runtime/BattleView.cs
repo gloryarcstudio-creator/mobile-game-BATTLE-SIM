@@ -425,6 +425,11 @@ namespace BattleSim
             }
 #endif
             if (shadowsWere < 0) shadowsWere = QualitySettings.shadowDistance;
+            if (!Application.isEditor) // on a phone a project's own levels of quality may leave the shadows out; in the editor they stay as they are set
+            {
+                QualitySettings.shadows = UnityEngine.ShadowQuality.All; QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh; QualitySettings.shadowProjection = ShadowProjection.StableFit; QualitySettings.shadowCascades = 2; QualitySettings.pixelLightCount = 1;
+                QualitySettings.vSyncCount = 0; QualitySettings.antiAliasing = ease.Level == 0 ? 4 : ease.Level < 3 ? 2 : 0; // edges without steps
+            }
             QualitySettings.shadowDistance = far;
         }
 
