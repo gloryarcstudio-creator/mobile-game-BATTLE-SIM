@@ -628,6 +628,7 @@ namespace BattleSim.Core
             if (f.Cold) root.RZ += (float)(Sin(idle * 40) * .015);
             if (f.QkT > 0) root.RZ += (float)(f.QkSd * 1.25 * Math.Min(Math.Min(1, (Field.QkT - f.QkT) * 7), f.QkT * 4)); // thrown down by a quake
             if (f.Arc != null) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first
+            Hoisted(f); Heaves();
         }
 
         /// <summary>He falls away from the blow, speeding up, bounces once and lies, limbs loose.</summary>

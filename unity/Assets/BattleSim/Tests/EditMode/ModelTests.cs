@@ -2052,6 +2052,23 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The orc who throws his own people lifts the friend over his head first: nobody is seen to leap from the ground into the air.</summary>
+        [Test]
+        public void TheThrownFriendIsLiftedFirst()
+        {
+            var b = new Battle(data, 5); b.Add(new Placement("heaver", 0, 0, 4)); b.Add(new Placement("brawler", 0, 1.1, 4.6)); b.Add(new Placement("archer", 1, 0, -5)); b.Add(new Placement("archer", 1, 1.5, -5)); b.Tick();
+            var who = b.Fighters.First(f => f.Def.Id == "brawler"); var orc = b.Fighters.First(f => f.Def.Id == "heaver"); var q = new FighterMotion(models["brawler"], "brawler", 3); var o = new FighterMotion(models["heaver"], "heaver", 4);
+            double far = 0, near = 99, px = double.NaN, py = 0, pz = 0, arms = 9; int flown = 0, arm = models["heaver"].Find("armL"), elbow = models["heaver"].Find("elbowL");
+            for (int n = 0; n < 480 && !b.Over && !who.Dead; n++)
+            {
+                b.Tick(); q.Step(who, Battle.Step); o.Step(orc, Battle.Step); var r = q.Bones[models["brawler"].Find("root")]; double k = models["brawler"].Scale, c = Math.Cos(who.Face), s = Math.Sin(who.Face);
+                double x = who.X + (r.X * c + r.Z * s) * k, y = who.Y + r.Y * k, z = who.Z + (r.Z * c - r.X * s) * k; bool up = who.Arc != null; if (up) { flown++; if (!double.IsNaN(px)) far = Math.Max(far, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))); }
+                if (up && who.Arc.Time > .22 && who.Arc.Time < .27) { near = Math.Min(near, Math.Sqrt((x - orc.X) * (x - orc.X) + (z - orc.Z) * (z - orc.Z))); Assert.That(y, Is.GreaterThan(2).And.LessThan(3)); arms = Math.Min(arms, o.Bones[arm].RX + o.Bones[elbow].RX); }
+                px = x; py = y; pz = z;
+            }
+            Assert.That(flown, Is.GreaterThan(20), "he is thrown"); Assert.That(far, Is.LessThan(.55), "how far he is carried in one step"); Assert.That(near, Is.LessThan(1.3), "over the orc"); Assert.That(arms, Is.LessThan(-2.6), "in both hands");
+        }
+
         /// <summary>Somebody has had a bite of the gingerbread giant's head: light crumb on one side of it, and the dough is gone there.</summary>
         [Test]
         public void TheGingerbreadGiantIsBitten()
