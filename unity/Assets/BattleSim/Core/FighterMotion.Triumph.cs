@@ -70,8 +70,8 @@ namespace BattleSim.Core
                     for (int i = 0; i < 4; i++) leg[i].RX -= (float)(.5 * Math.Max(0, Sin(t * 3.4 - i * Math.PI / 2))); for (int i = 0; i < 8; i++) { double w = Sin(t * 3.4 - i * Math.PI / 4); tip[i].RX -= (float)(.7 * Math.Max(0, w)); tip[i].RY += (float)(.4 * Sin(t * 7 + i)); } double b = Math.Abs(Sin(t * 3.4)); headP.RZ += (float)(.16 * Sin(t * 3.4)); headP.SY *= (float)(1 + .1 * b); headP.SX *= (float)(1 - .05 * b); headP.SZ *= (float)(1 - .05 * b); root.Y += (float)(.14 * b); root.RY += (float)(.5 * Sin(t * 1.3)); return;
                 }
                 case "sandworm":
-                {   // rears up, sways like a snake to a flute and snaps at the sky
-                    double s = Sin(t * 2.4), up = .5 + .5 * Sin(t * 1.2 - 1.5); body.RZ += (float)(.14 * s); body.RY += (float)(.3 * Sin(t * 1.2)); headP.RX -= (float)(.55 * up); headP.RZ -= (float)(.3 * s); headP.Y += (float)(.3 * up); root.Y += (float)(.12 * up); return;
+                {   // rears up, sways like a snake to a flute and snaps at the sky; his hole stays where it is, so he turns to nobody
+                    double s = Sin(t * 2.4), up = .5 + .5 * Sin(t * 1.2 - 1.5); for (int i = 0; i < 4; i++) { leg[i].X += (float)(.5 * Along[i] * s); leg[i].RY += (float)(.12 * (i + 1) * s); } headP.X += (float)(.5 * s); headP.RY += (float)(.5 * s); headP.RX -= (float)(.55 * up); headP.RZ -= (float)(.3 * s); headP.Y += (float)(.3 * up); return;
                 }
                 default:
                 { double u = t % 1.2, j = u < .55 ? Sin(u / .55 * Math.PI) : 0, turn = Sin(t * 2.6); headP.RX -= (float)(.42 * j); root.Y += (float)(j * .24); root.RY += (float)(turn * .3); body.RZ += (float)(.08 * Sin(t * 5.2)); wingL.RZ -= (float)(.25 * j); wingR.RZ += (float)(.25 * j); return; }

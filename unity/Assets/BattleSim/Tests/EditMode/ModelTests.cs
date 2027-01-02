@@ -1094,7 +1094,7 @@ namespace BattleSim.Tests
                 double Off(double a) => Math.Abs(Math.Atan2(Math.Sin(a - Math.Atan2(9, 9)), Math.Cos(a - Math.Atan2(9, 9))));
                 for (int i = 0; i < 30; i++) { mo.Step(f, 1 / 60.0); Assert.That(was = mo.Facing(f, 1 / 60.0, false, ex, ez), Is.EqualTo(f.Face), k + " fights on"); } start = Off(was);
                 for (int i = 0; i < 180; i++) { mo.Step(f, 1 / 60.0, true); double a = mo.Facing(f, 1 / 60.0, true, ex, ez); most = Math.Max(most, Math.Abs(Math.Atan2(Math.Sin(a - was), Math.Cos(a - was)))); was = a; }
-                Assert.That(most, Is.LessThan(.075), k + " does not jump round"); bool stands = k == "catapult" || k == "ballista" || f.SegP != null; if (!stands) Assert.That(Off(was), Is.LessThan(start * .2 + .02), k + " looks at us"); else Assert.That(was, Is.EqualTo(f.Face), k + " stays as it stood");
+                Assert.That(most, Is.LessThan(.075), k + " does not jump round"); bool stands = k == "catapult" || k == "ballista" || k == "sandworm" || f.SegP != null; if (!stands) Assert.That(Off(was), Is.LessThan(start * .2 + .02), k + " looks at us"); else Assert.That(was, Is.EqualTo(f.Face), k + " stays as it stood");
             }
         }
 
@@ -2050,6 +2050,21 @@ namespace BattleSim.Tests
                 for (int v = 0; v < q.Fine.Count; v++) { if (q.Fine.Bone0[v] != body) continue; var c = q.Fine.Palette[q.Fine.Colour[v]]; double z = q.Fine.Pos[v * 3 + 2], y = q.Fine.Pos[v * 3 + 1]; if (y < .8) continue; if (c[3] == 0 && c[0] > 210 && c[1] > 150 && c[1] < 190 && c[2] < 90) { plates++; far = Math.Max(far, z); } else if (c[3] > 0 && c[3] < 4) cloth = Math.Max(cloth, z); }
                 Assert.That(plates, Is.GreaterThan(100), id); Assert.That(far, Is.LessThan(cloth + .07), id + " " + far + " " + cloth);
             }
+        }
+
+        /// <summary>The toffee leaps over her foe onto his back and holds on there with arms and legs: no step of hers is a jolt, and she doesn't wave her arms in the air.</summary>
+        [Test]
+        public void TheToffeeClingsToHisBack()
+        {
+            var b = new Battle(data, 5); b.Add(new Placement("toffee", 0, 0, 2)); b.Add(new Placement("brute", 1, 0, -2)); b.Add(new Placement("brute", 1, 2, -2)); b.Tick();
+            var f = b.Fighters.First(u => u.Def.Id == "toffee"); var m = models["toffee"]; var q = new FighterMotion(m, "toffee", 3); double far = 0, px = double.NaN, py = 0, pz = 0, high = 0; int held = 0, root = m.Find("root"), armL = m.Find("armL"), armR = m.Find("armR"), legL = m.Find("legL"), legR = m.Find("legR");
+            for (int n = 0; n < 600 && !b.Over && !f.Dead; n++)
+            {
+                b.Tick(); q.Step(f, Battle.Step); var r = q.Bones[root]; double k = m.Scale, c = Math.Cos(f.Face), s = Math.Sin(f.Face), x = f.X + (r.X * c + r.Z * s) * k, y = f.Y + r.Y * k, z = f.Z + (r.Z * c - r.X * s) * k; var h = f.ClingTo; if (h == null) { px = double.NaN; held = 0; continue; }
+                if (!double.IsNaN(px) && held > 0) far = Math.Max(far, Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz))); px = x; py = y; pz = z; held++; high = Math.Max(high, y);
+                if (held < 45) continue; double behind = (x - h.X) * Math.Sin(h.Face) + (z - h.Z) * Math.Cos(h.Face); Assert.That(behind, Is.LessThan(0), "behind him"); foreach (int a in new[] { armL, armR }) Assert.That(q.Bones[a].RX, Is.InRange(-2.2, -1.2), "arms round his neck"); foreach (int a in new[] { legL, legR }) Assert.That(q.Bones[a].RX, Is.InRange(-1.7, -.8), "legs round him"); if (held > 90) break;
+            }
+            Assert.That(held, Is.GreaterThan(45), "she is up there"); Assert.That(high, Is.GreaterThan(1.6), "she leaps over him"); Assert.That(far, Is.LessThan(.6), "how far she gets in one step");
         }
 
         /// <summary>The orc who throws his own people lifts the friend over his head first: nobody is seen to leap from the ground into the air.</summary>

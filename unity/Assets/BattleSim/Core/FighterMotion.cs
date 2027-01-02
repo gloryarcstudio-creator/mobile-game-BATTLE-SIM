@@ -620,15 +620,15 @@ namespace BattleSim.Core
         void State(Fighter f, double dt)
         {
             bool human = rig == "human";
-            if (air > .02 && human && k != "bomber" && k != "hammer")
+            if (air > .02 && human && k != "bomber" && k != "hammer" && f.ClingTo == null && f.RideH == null)
             {   // thrown up: arms and legs flail
                 double w = Sin(idle * 17), q = air; armL.RX += (float)((-2.5 + w * .6 - armL.RX) * q); armR.RX += (float)((-2.5 - w * .6 - armR.RX) * q); armL.RZ -= (float)(.5 * q); armR.RZ += (float)(.5 * q); legL.RX += (float)((-.5 + w * .5 - legL.RX) * q); legR.RX += (float)((-.3 - w * .5 - legR.RX) * q); kneeL.RX += (float)((.8 - kneeL.RX) * q); kneeR.RX += (float)((.6 - kneeR.RX) * q);
             }
             Plight(f, dt);
             if (f.Cold) root.RZ += (float)(Sin(idle * 40) * .015);
             if (f.QkT > 0) root.RZ += (float)(f.QkSd * 1.25 * Math.Min(Math.Min(1, (Field.QkT - f.QkT) * 7), f.QkT * 4)); // thrown down by a quake
-            if (f.Arc != null) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first
-            Hoisted(f); Heaves();
+            if (f.Arc != null && !f.Arc.Ride) root.RX -= (float)(Math.PI / 2 * f.Arc.Progress); // hurled: tumbling head first
+            Hoisted(f); Heaves(); Clings(f, dt);
         }
 
         /// <summary>He falls away from the blow, speeding up, bounces once and lies, limbs loose.</summary>
