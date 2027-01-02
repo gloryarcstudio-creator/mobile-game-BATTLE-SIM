@@ -2733,5 +2733,16 @@ namespace BattleSim.Tests
             }
             return colour;
         }
+
+        [Test]
+        public void NoClothShowsThroughTheHem()
+        {
+            foreach (var id in new[] { "archer", "falcon", "banner", "brawler", "smith", "warden", "drummer" })
+            {
+                var g = models[id].Fine; int body = models[id].Find("body"), seen = 0, through = 0; double low = 9; for (int i = 0; i < g.Colour.Length; i++) if (g.Bone0[i] == body && g.Palette[g.Colour[i]][3] == 3) low = System.Math.Min(low, g.Pos[i * 3 + 1]);
+                for (double y = low + .016; y < low + .034; y += .006) for (int a = 0; a < 90; a++) { int c = Outermost(g, 0, 0, a / 90.0 * System.Math.PI * 2 + .01, y, new[] { body }); if (c < 0) continue; seen++; if (g.Palette[c][3] == 1 || g.Palette[c][3] == 2) through++; }
+                Assert.That(seen, Is.GreaterThan(200), id); Assert.That(through, Is.Zero, id + ": the tunic shows through its own hem");
+            }
+        }
     }
 }
