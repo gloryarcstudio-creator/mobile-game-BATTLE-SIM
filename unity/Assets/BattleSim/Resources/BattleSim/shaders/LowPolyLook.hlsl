@@ -25,8 +25,8 @@ float4 _BsWornAt;
 // 1 on a slow phone: turf without strokes, no shadows of clouds; set by Materials.Plain
 float _BsPlain;
 
-// A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it, skin as 0.4: light goes a little way into it (BsLook).
-float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; if (abs(who - 1.0) < 0.5 && kind < 0.5) kind = 0.4; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
+// A fighter's skin and hair (kind + 10, + 20: FighterModels.Build) wear a tint of his own; kind goes on without it, skin as 0.4, for light goes a little way into it, hair as 0.1, for it shines in a band (BsLook).
+float3 BsKin(inout float kind, float3 skin, float3 hair) { float who = floor(kind * 0.1 + 0.05); kind -= who * 10.0; if (abs(who - 1.0) < 0.5 && kind < 0.5) kind = 0.4; else if (who > 1.5 && kind < 0.5) kind = 0.1; return who < 0.5 ? float3(1, 1, 1) : who < 1.5 ? skin : hair; }
 float3 BsLinear(float3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float3 BsOut(float3 c)
 {
@@ -171,6 +171,8 @@ float3 BsLook(float3 a, float ao, float kind, float3 n, float3 v, float3 l, floa
     c = lerp(c, c * 0.45 + a * mirrored * lerp(0.5, 1.0, ao) * lerp(0.7, 1.0, sh), metal);
     float hl = saturate(dot(n, normalize(l + v)));
     c += metal * (pow(hl, 38.0) * float3(1.0, 0.96, 0.86) * 0.9 * sh) + (1.0 - metal) * pow(hl, 14.0) * 0.06;
+    float locks = step(0.05, kind) * step(kind, 0.15) * (1.0 - coat.a); float3 fall = float3(0, 1, 0) - n * n.y; float along = dot(fall / max(length(fall), 0.05), normalize(l + v)); // hair falls from the crown: a band of light lies across it
+    c += locks * sunC * lerp(a, float3(1, 1, 1), 0.18) * (pow(saturate(1.0 - along * along), 46.0) * smoothstep(0.0, 0.6, lam) * 1.0 * lerp(0.3, 1.0, sh) * ao);
     c += wet * (pow(hl, 42.0) * 0.5 * (0.3 + 0.7 * sh) + rim * 0.35 * up) * lerp(skyC, float3(1, 1, 1), 0.4); // and shines
     c = lerp(c, a * 1.5, glow * 0.85);
     float edge = 1.0 - saturate(abs(dot(n, v))), far = saturate(0.5 - 0.5 * dot(n, l)); // clear: deep in the middle, light at the thin edges and on the side away from the sun, where it comes out again; a wet glint
