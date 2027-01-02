@@ -139,7 +139,7 @@ namespace BattleSim.Core
             Settle(f, dt);
             Maw(f, dt); Grasp(f, dt); Weather(f, dt);
             Drape(dt, .05 + m * (.16 + .085 * v) + Math.Max(0, -body.RX) + .5 * air, -(body.RY - spun) * .5 - body.RZ); Wag(f, dt); Vanes(f, dt); Ears(f, dt, won); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt, won); Sea(f, dt, won); Hair(f, dt); Laps(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt, won); Hell(f, dt, won); Paunch(f, dt); Grave(f, dt, won); Sand(f, dt, won); Fae(f, dt, won); Flora(f, dt, won); Gems(f, dt, won);
-            Look(f, dt, won);
+            Look(f, dt, won); Tossed();
         }
 
         /// <summary>How far his blow has gone, 0 to 1; 1 when he strikes none. At about .2 the blade is where the foe stands.</summary>

@@ -44,7 +44,7 @@ namespace BattleSim.Core
 
         /* ---- joy ---- */
 
-        enum Joy { Hop, Pump, Jig, Spin, Laugh, Salute, Flex, Howl, Loop, March, Drum, Wave, Sway }
+        enum Joy { Hop, Pump, Jig, Spin, Laugh, Salute, Flex, Howl, Loop, March, Drum, Wave, Sway, Toss }
 
         static readonly Dictionary<string, Joy[]> Folk = new Dictionary<string, Joy[]>
         {
@@ -77,7 +77,7 @@ namespace BattleSim.Core
         /// <summary>The battle is won. Each folk has its own way to show it, each fighter his own beat.</summary>
         void Cheer(Fighter f, double dt)
         {
-            if (!joyful) { joyful = true; glad = 0; if (!Own.TryGetValue(k, out joy)) { Folk.TryGetValue(f.Def.Race ?? "people", out var list); if (list == null) list = Folk["people"]; joy = list[rnd.Next(list.Length)]; } }
+            if (!joyful) { joyful = true; glad = 0; if (!Own.TryGetValue(k, out joy)) { Folk.TryGetValue(f.Def.Race ?? "people", out var list); if (list == null) list = Folk["people"]; joy = list[rnd.Next(list.Length)]; } if (Throws(f)) { joy = Joy.Toss; tossFrom = Math.Max(.25, cheerT) + .7 * (born * .618 - Math.Floor(born * .618)); } }
             cheerT += dt; if (cheerT < .25) return; glad = Math.Min(1, glad + dt / .35); double t = cheerT - .25;
             Keep(); if (rig == "human") Rejoice(t); else if (rig == "engine") { double r = Math.Max(0, Sin(t * 5.4)); body.Y += (float)(r * .07); body.RZ += (float)(Sin(t * 2.7) * .035); flag.RY = (float)(Sin(t * 8) * .55); CrewCheer(t); } else Prance(t, dt); Mix(Ease(glad));
             if (rig == "human" && turning > .02) { double l = Math.Max(0, Sin(cheerT * 15)) * turning, r = Math.Max(0, -Sin(cheerT * 15)) * turning; legL.RX -= (float)(.5 * l); kneeL.RX += (float)(.9 * l); legR.RX -= (float)(.5 * r); kneeR.RX += (float)(.9 * r); } // he steps round
@@ -168,6 +168,7 @@ namespace BattleSim.Core
                     double beat = t * 2.6, n = Math.Floor(beat), u = beat - n, snap = Ease(u / .36) + (u > .36 ? .08 * Sin((u - .36) * 24) * Math.Exp(-(u - .36) * 9) : 0); bool odd = ((long)n & 1) == 1; double a = odd ? snap : 1 - snap, b = 1 - a, trn = ((long)n % 4) < 2 ? 1 : -1; Arm(armL, elbL, -2.6 * a - .2, .9 * b); Arm(armR, elbR, -2.6 * b - .2, .9 * a); armL.RZ = -.18f; armR.RZ = .18f;
                     legL.RX = (float)(-.7 * Math.Max(0, b)); kneeL.RX = (float)(.9 * Math.Max(0, b)); legR.RX = (float)(-.7 * Math.Max(0, a)); kneeR.RX = (float)(.9 * Math.Max(0, a)); head.RY = (float)(.5 * (a - b)); body.RY = (float)(.12 * trn * (b - a)); body.Y += (float)(.02 * Sin(u * Math.PI)); break;
                 }
+                case Joy.Toss: Toss(Math.Max(0, cheerT - tossFrom)); break;
                 case Joy.Drum:
                 {
                     double b = Sin(t * 17), s = Sin(t * 4.25); Arm(armL, elbL, -.95 - b * .75, .35); Arm(armR, elbR, -.95 + b * .75, .35); armL.RZ = .1f; armR.RZ = -.1f; legL.RX = (float)(-.6 * Math.Max(0, s)); kneeL.RX = (float)(.9 * Math.Max(0, s)); legR.RX = (float)(-.6 * Math.Max(0, -s)); kneeR.RX = (float)(.9 * Math.Max(0, -s)); root.Y += (float)(.06 * Math.Abs(s)); head.RX = (float)(-.1 + .12 * Math.Abs(b)); head.RZ = (float)(.16 * s); break;

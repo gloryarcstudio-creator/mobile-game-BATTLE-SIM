@@ -2828,5 +2828,24 @@ namespace BattleSim.Tests
             }
             Assert.That(seen, Is.GreaterThanOrEqualTo(13)); Assert.That(lost, Is.GreaterThanOrEqualTo(6));
         }
+
+        [Test]
+        public void WinnersThrowTheirHatsAndCatchThem()
+        {
+            int threw = 0;
+            foreach (string id in new[] { "archer", "brawler", "healer", "falcon", "netter", "houndsman", "spear", "thunder", "winch" }) for (int seed = 0; seed < 4; seed++)
+            {
+                var m = models[id]; int hat = m.Find("hat"), head = m.Find("headB"); var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0;
+                var q = new FighterMotion(m, id, seed) { Race = f.Def.Race, Ordered = true }; for (int i = 0; i < 30; i++) q.Step(f, 1 / 60.0); double x = q.Bones[hat].X, y = q.Bones[hat].Y, z = q.Bones[hat].Z, most = 0, was = 0; int flights = 0;
+                for (int i = 0; i < 540; i++)
+                {
+                    q.Step(f, 1 / 60.0, true); var p = q.Bones[hat]; most = Math.Max(most, q.HatUp); if (was < .5 && q.HatUp >= .5) flights++; Assert.That(Math.Abs(q.HatUp - was), Is.LessThan(.11), id + " " + seed + " " + i + ": it leaps"); was = q.HatUp;
+                    if (q.HatUp == 0) Assert.That(Math.Abs(p.X - x) + Math.Abs(p.Y - y) + Math.Abs(p.Z - z), Is.LessThan(.01), id + ": on his head again");
+                }
+                if (flights == 0) { Assert.That(most, Is.EqualTo(0), id); continue; }
+                threw++; Assert.That(flights, Is.EqualTo(3), id); Assert.That(most, Is.InRange(.7, 1.6), id);
+            }
+            Assert.That(threw, Is.InRange(14, 32));
+        }
     }
 }
