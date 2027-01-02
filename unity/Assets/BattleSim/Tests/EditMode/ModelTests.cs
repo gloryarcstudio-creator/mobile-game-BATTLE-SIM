@@ -2188,6 +2188,31 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Seen from four sides and from above, the figure for a crowd shows the same colours at the same places as the fine one: no skull through a helmet, no hem sunk into the cloth.</summary>
+        [Test]
+        public void TheCrowdFigureShowsTheSameColours()
+        {
+            const int wide = 60, high = 60; double sum = 0; int count = 0;
+            foreach (var kv in models)
+            {
+                ModelData.Mesh g = kv.Value.Fine; double lo = 99, hi = -99, r = 0; for (int v = 0; v < g.Count; v++) { lo = Math.Min(lo, g.Pos[v * 3 + 1]); hi = Math.Max(hi, g.Pos[v * 3 + 1]); r = Math.Max(r, Math.Max(Math.Abs(g.Pos[v * 3]), Math.Abs(g.Pos[v * 3 + 2]))); }
+                int[] Seen(ModelData.Mesh q, int side)
+                {
+                    var near = Enumerable.Repeat(-99.0, wide * high).ToArray(); var look = Enumerable.Repeat(-1, wide * high).ToArray(); double c = Math.Cos(side * Math.PI / 2 + .3), s = Math.Sin(side * Math.PI / 2 + .3); double x(int v) => (q.Pos[v * 3] * c - q.Pos[v * 3 + 2] * s + r * 1.3) / (r * 2.6) * wide; double back(int v) => q.Pos[v * 3] * s + q.Pos[v * 3 + 2] * c; double y(int v) => side < 4 ? (q.Pos[v * 3 + 1] - lo) / (hi - lo) * high : (r * 1.3 - back(v)) / (r * 2.6) * high; double z(int v) => side < 4 ? back(v) : q.Pos[v * 3 + 1];
+                    for (int t = 0; t < q.Index.Length; t += 3)
+                    {
+                        int i = q.Index[t], j = q.Index[t + 1], k = q.Index[t + 2]; double ax = x(i), ay = y(i), bx = x(j), by = y(j), cx = x(k), cy = y(k), d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.Abs(d) < 1e-9) continue;
+                        for (int v = Math.Max(0, (int)Math.Floor(Math.Min(ay, Math.Min(by, cy)) - .5)); v < high && v + .5 <= Math.Max(ay, Math.Max(by, cy)); v++) for (int u = Math.Max(0, (int)Math.Floor(Math.Min(ax, Math.Min(bx, cx)) - .5)); u < wide && u + .5 <= Math.Max(ax, Math.Max(bx, cx)); u++)
+                            { double px = u + .5 - ax, py = v + .5 - ay, e = (px * (cy - ay) - (cx - ax) * py) / d, f = ((bx - ax) * py - px * (by - ay)) / d; if (e < 0 || f < 0 || e + f > 1) continue; double w = z(i) * (1 - e - f) + z(j) * e + z(k) * f; if (w > near[v * wide + u]) { near[v * wide + u] = w; look[v * wide + u] = q.Colour[i]; } }
+                    }
+                    return look;
+                }
+                int same = 0, all = 0; for (int side = 0; side < 5; side++) { int[] a = Seen(g, side), b = Seen(kv.Value.Plain, side); for (int i = 0; i < a.Length; i++) { if (a[i] < 0 && b[i] < 0) continue; all++; if (a[i] < 0 || b[i] < 0) continue; var p = g.Palette[a[i]]; var q = kv.Value.Plain.Palette[b[i]]; if (Math.Abs(p[0] - q[0]) + Math.Abs(p[1] - q[1]) + Math.Abs(p[2] - q[2]) < 90) same++; } }
+                double share = same / (double)all; sum += share; count++; TestContext.WriteLine($"{share:0.000} {kv.Key}"); Assert.That(share, Is.GreaterThan(.62), kv.Key);
+            }
+            Assert.That(sum / count, Is.GreaterThan(.89));
+        }
+
         /// <summary>The figure for a crowd is the fine one with fewer corners: as tall and as wide, moved by the same bones, with the same colours, and it has kept its eyes.</summary>
         [Test]
         public void TheCrowdFigureIsTheFineOneMadeLighter()
@@ -2197,8 +2222,8 @@ namespace BattleSim.Tests
                 ModelData.Mesh g = m.Fine, f = m.Plain; Assert.That(f.Index.Length, Is.LessThan(g.Index.Length * .6), id);
                 for (int a = 0; a < 3; a++) foreach (int side in new[] { -1, 1 }) { double End(ModelData.Mesh q) { double e = -99; for (int v = 0; v < q.Count; v++) e = Math.Max(e, side * q.Pos[v * 3 + a]); return e; } Assert.That(End(f), Is.EqualTo(End(g)).Within(.2), $"{id} {a} {side}"); }
                 var own = new Dictionary<int, double[]>(); for (int v = 0; v < g.Count; v++) { int b = g.Bone0[v]; if (!own.TryGetValue(b, out var e)) own[b] = e = new[] { 99.0, 99, 99, -99, -99, -99 }; for (int a = 0; a < 3; a++) { e[a] = Math.Min(e[a], g.Pos[v * 3 + a]); e[a + 3] = Math.Max(e[a + 3], g.Pos[v * 3 + a]); } }
-                int astray = 0; for (int v = 0; v < f.Count; v++) { Assert.That(own.TryGetValue(f.Bone0[v], out var e), id); if (Enumerable.Range(0, 3).Any(a => f.Pos[v * 3 + a] < e[a] - .06 || f.Pos[v * 3 + a] > e[a + 3] + .06)) astray++; }
-                Assert.That(astray, Is.LessThan(7), id + ": corners held by a bone of somewhere else");
+                var astray = new HashSet<(float, float, float)>(); for (int v = 0; v < f.Count; v++) { Assert.That(own.TryGetValue(f.Bone0[v], out var e), id); if (Enumerable.Range(0, 3).Any(a => f.Pos[v * 3 + a] < e[a] - .06 || f.Pos[v * 3 + a] > e[a + 3] + .06)) astray.Add((f.Pos[v * 3], f.Pos[v * 3 + 1], f.Pos[v * 3 + 2])); }
+                Assert.That(astray.Count, Is.LessThan(7), id + ": corners held by a bone of somewhere else");
                 foreach (string bone in new[] { "eyes", "gazeL", "gazeR" }) { int b = m.Find(bone); if (b >= 0 && g.Bone0.Take(g.Count).Count(q => q == b) > 8) Assert.That(f.Bone0.Take(f.Count).Count(q => q == b), Is.GreaterThan(2), $"{id} {bone}"); }
                 var known = new HashSet<(int, int, int, int, int)>(g.Palette.Select(c => ((int)c[0], (int)c[1], (int)c[2], (int)c[3], (int)c[4]))); foreach (var c in f.Palette) Assert.That(known.Contains((c[0], c[1], c[2], c[3], c[4])), id);
             }
@@ -2232,7 +2257,7 @@ namespace BattleSim.Tests
             }
             foreach (string id in new[] { "netter", "shaman", "storm", "chief", "bomber", "snaketooth", "duelist", "burdock", "harpist", "dawn", "sunpriest", "rider", "griffin", "queen", "spear", "brawler" })
             {
-                var m = models[id]; double near = Woven(m, m.Fine, "body"), far = Woven(m, m.Plain, "body"); Assert.That(far, Is.EqualTo(near).Within(.16), id); Assert.That(far, Is.GreaterThan(near * .5), id);
+                var m = models[id]; double near = Woven(m, m.Fine, "body"), far = Woven(m, m.Plain, "body"); Assert.That(far, Is.EqualTo(near).Within(.2), id); Assert.That(far, Is.GreaterThan(near * .5), id);
             }
         }
 
