@@ -252,6 +252,18 @@ namespace BattleSim.Tests
             }
             finally { Battle.Map = keep; }
         }
+        /// <summary>What the look strews on the ground (clover, petals, tiles) keeps off the floors that the field's own things have laid, and there is still some of it elsewhere.</summary>
+        [Test]
+        public void NothingIsStrewnOnTheFloorOfTheFieldsOwnThings()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); int floored = 0;
+            foreach (var f in fields.Values)
+            {
+                var floors = Fixtures.Floored(f).ToList(); if (floors.Count == 0) continue; floored++;
+                foreach (string id in new[] { "bloom", "roses" }) { var plain = new Scenery(f, looks[id], PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + id + ".bytes")))); foreach (var (x, z, r) in plain.Strewn) foreach (var q in floors) Assert.That(Math.Sqrt((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z)), Is.GreaterThanOrEqualTo(r + q.r - 1e-6), id); Assert.That(plain.Strewn.Count, Is.GreaterThan(0), id); }
+            }
+            Assert.That(floored, Is.GreaterThan(8));
+        }
         static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
     }
 }

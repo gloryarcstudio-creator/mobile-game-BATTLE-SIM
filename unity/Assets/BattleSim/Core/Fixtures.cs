@@ -59,6 +59,13 @@ namespace BattleSim.Core
 
         static readonly (double x, double z, double yaw)[] Mills = { (-10.6, 2.5, Math.PI / 2), (-9.2, -16.4, 2.2) }, Menhirs = { (-24.4, -3.2, .2), (-25, .4, -.25), (-24.2, 3.9, .1) };
         static readonly (double x, double z, double r)[] Craters = { (-17, 3, 1.6), (16.5, -4, 1.3), (-6, 19.5, 1.2), (8, -19.5, 1.5), (20, 9, 1.1), (-19, -10, 1.2) };
+        /// <summary>Where the field's own things have laid a floor of their own: soot about the lair, trampled earth about cages, the sand of the hourglass. Flowers, leaves and tiles of the look keep off it: they would lie on it like a cut-out.</summary>
+        public static IEnumerable<(double x, double z, double r)> Floored(Field f)
+        {
+            if (f.Lair) yield return (0, 0, 6.1); if (f.Altar) yield return (0, 0, 5.6); if (f.Turn) yield return (0, 0, 3.3); if (f.Hglass) yield return (0, 0, Field.HgR);
+            foreach (var (on, at, r) in new[] { (f.Braz, Field.BrP, 2.1), (f.Spires, Field.SpP, 1.9), (f.Hives, Field.HvP, 1.7), (f.Cages, Field.CgP, 2.9), (f.Portals, Field.PtP, 2.8), (f.Flytrap, Field.FtP, 2.0) }) if (on) foreach (var (x, z) in at) yield return (x, z, r);
+            foreach (var q in f.Towers) yield return (q.x, q.z, 2.2); foreach (var q in f.Crys) yield return (q.x, q.z, 1.6); if (f.Meteor) foreach (var c in Craters) yield return (c.x, c.z, c.r * 1.25 + .8);
+        }
         /// <summary>Where trees and big stones must not stand, so that the field's own things can be seen.</summary>
         public static IEnumerable<(double x, double z, double r)> KeepClear(Field f)
         {
@@ -982,8 +989,9 @@ namespace BattleSim.Core
                 (double x, double z) To(double a, double d) => ((fx * Math.Cos(a) - fz * Math.Sin(a)) * d, (fx * Math.Sin(a) + fz * Math.Cos(a)) * d); const double near = 2.3;
                 if (wind) // where he is about to breathe the ground glows, brighter and brighter, and begins to smoulder
                 {
-                    double k1 = Clamp(wound / Field.DrWind), beat = .75 + .25 * Math.Sin(now * (9 + 9 * k1)), mid = Math.Atan2(fz, fx); Fx?.Fan(0, 0, mid, near, Field.DrR, span, 0xff6a1a, (.35 + .45 * k1) * beat); Arc(Air, 0, .06, 0, Field.DrR - .09, Field.DrR, mid - span, span * 2, 18, 0xffa040, 2);
-                    foreach (int e in new[] { -1, 1 }) { var (ex, ez) = To(e * span, 1); Streak(ex * (near + Field.DrR) / 2, .06, ez * (near + Field.DrR) / 2, ex, 0, ez, (Field.DrR - near) / 2, .045, 0xffa040, 2); }
+                    double k1 = Clamp(wound / Field.DrWind), beat = .75 + .25 * Math.Sin(now * (9 + 9 * k1)), mid = Math.Atan2(fz, fx); Fx?.Fan(0, 0, mid, near, Field.DrR, span, 0xff6a1a, (.35 + .45 * k1) * beat); double rim = (.4 + .5 * k1) * beat;
+                    if (Fx == null) Arc(Air, 0, .06, 0, Field.DrR - .09, Field.DrR, mid - span, span * 2, 18, 0xffa040, 2); else for (int i = 0; i < 14; i++) { double a0 = mid - span + span * 2 * i / 14, a1 = a0 + span * 2 / 14; Fx.Ray(Math.Cos(a0) * Field.DrR, Math.Sin(a0) * Field.DrR, Math.Cos(a1) * Field.DrR, Math.Sin(a1) * Field.DrR, .16, 0xffa040, rim); }
+                    foreach (int e in new[] { -1, 1 }) { var (ex, ez) = To(e * span, 1); if (Fx != null) Fx.Ray(ex * near, ez * near, ex * Field.DrR, ez * Field.DrR, .16, 0xffa040, rim); else Streak(ex * (near + Field.DrR) / 2, .06, ez * (near + Field.DrR) / 2, ex, 0, ez, (Field.DrR - near) / 2, .045, 0xffa040, 2); }
                     for (int i = 0; i < 18; i++) { double up = Clamp(k1 * 1.5 - .5 * H(i, 60)); if (up < .05) continue; var (x, z) = To((H(i, 61) * 2 - 1) * span * .9, near + (Field.DrR - near) * Math.Sqrt(H(i, 62))); Tongue(x, -.03, z, .08 * up, .36 * up * (.7 + .6 * H(i, 63)), 0xf0481a, 0xffd05a, i * 2.3); }
                 }
                 if (since >= 0 && since < 1.1) for (int i = 0; i < 130; i++) // the jet: every puff goes its own way from the jaws, swells, reddens and is gone

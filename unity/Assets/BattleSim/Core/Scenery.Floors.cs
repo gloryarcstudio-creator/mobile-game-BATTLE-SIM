@@ -8,12 +8,15 @@ namespace BattleSim.Core
     {
         /// <summary>Corners of Cover that are such a ground of its own: first, and one past the last.</summary>
         public (int from, int to) Floor;
+        /// <summary>What has been strewn on the ground so far: where, and how wide.</summary>
+        public IReadOnlyList<(double x, double z, double r)> Strewn => laid;
         readonly List<(double x, double z, double r)> laid = new List<(double x, double z, double r)>();
         bool Room(double x, double z, double r, double apart = .4)
         {
             if (!Plain(x, z) || f.HillY(x, z) > 0) return false;
             for (int k = 0; k < 8; k++) { double a = k * .7854, px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r; if (!Plain(px, pz) || f.HillY(px, pz) > 0) return false; }
             foreach (var q in laid) if (Near(x, z, q.x, q.z, q.r + r + apart)) return false;
+            foreach (var q in Fixtures.Floored(f)) if (Near(x, z, q.x, q.z, q.r + r)) return false;
             return true;
         }
 
@@ -66,7 +69,7 @@ namespace BattleSim.Core
         {
             if (trail.reach <= 0) return; var run = new List<(double x, double z, double w)>(); int n = (int)((c.R - 2.2) * 2 / .7); int earth = Look.Mix(0xcaa673, look.Grass, .18), light = Look.Mix(earth, 0xfff0cc, .28), edge = Look.Mix(earth, look.Grass2, .5);
             void Lay() { if (run.Count > 3) { for (int i = 0, last = run.Count - 1; i <= last; i++) { double u = Math.Min(1, Math.Min(i, last - i) / 4.0); run[i] = (run[i].x, run[i].z, .05 + (run[i].w - .05) * Math.Sqrt(u * (2 - u))); } /* it runs out round, not cut off */ Strip(run, new (double, double, int, double)[] { (-1.5, 0, -1, 0), (-1.02, 0, edge, 0), (-.72, 0, earth, 0), (-.3, 0, light, 0), (.05, 0, earth, 0), (.42, 0, light, 0), (.78, 0, earth, 0), (1.04, 0, edge, 0), (1.5, 0.0, -1, 0) }, Shape.Turf, .011); } run.Clear(); }
-            for (int i = 0; i <= n; i++) { double z = c.Z - trail.reach + i * .7, x = TrailX(z); bool under = f.Tide && Math.Abs(z) < Field.TdW + 2.5; /* it runs on under the sand of the ebb */ if (!under && (!Plain(x, z) || !Plain(x - 1, z) || !Plain(x + 1, z)) || f.HillY(x, z) > 0) { Lay(); continue; } run.Add((x, z, .72 + .14 * Math.Sin(z * .9 + trail.p) + Rnd(-.06, .06))); laid.Add((x, z, .8)); } Lay();
+            for (int i = 0; i <= n; i++) { double z = c.Z - trail.reach + i * .7, x = TrailX(z); bool under = f.Tide && Math.Abs(z) < Field.TdW + 2.5; /* it runs on under the sand of the ebb */ if (!under && (!Plain(x, z) || !Plain(x - 1, z) || !Plain(x + 1, z)) || f.HillY(x, z) > 0 || f.Lair && Near(x, z, 0, 0, 5.6)) { Lay(); continue; } run.Add((x, z, .72 + .14 * Math.Sin(z * .9 + trail.p) + Rnd(-.06, .06))); laid.Add((x, z, .8)); } Lay();
         }
         (double x, double z, double reach, double p) trail;
         bool OnTrail(double x, double z) => trail.reach > 0 && Math.Abs(z - trail.z) < trail.reach && Math.Abs(x - TrailX(z)) < .85;
