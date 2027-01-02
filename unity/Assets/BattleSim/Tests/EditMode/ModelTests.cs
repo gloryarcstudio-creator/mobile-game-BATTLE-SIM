@@ -2119,9 +2119,21 @@ namespace BattleSim.Tests
         {
             foreach (string id in new[] { "rider", "steppe", "catapult", "ballista" })
             {
-                var m = models[id]; var g = m.Fine; bool horse = m.Find("rider") > 0; var man = m.Bones.Select((b, i) => i).Where(i => { string n = m.Bones[i].Name; return horse ? n == "rider" || n == "face" || n == "seat" : n.StartsWith("crew") || n == "eyes"; }).ToArray();
+                var m = models[id]; var g = m.Fine; bool horse = m.Find("rider") > 0; var man = m.Bones.Select((b, i) => i).Where(i => { string n = m.Bones[i].Name; return horse ? n == "rider" || n == "face" || n == "seat" || n.StartsWith("heel") : n.StartsWith("crew") || n == "eyes"; }).ToArray();
                 int whites = 0, main = 0, woven = 0, left = 0, right = 0; for (int v = 0; v < g.Count; v++) if (man.Contains(g.Bone0[v])) { var c = g.Palette[g.Colour[v]]; if (c[3] == 0 && c[0] > 235 && c[1] > 230 && c[2] > 220) whites++; if (c[3] == 1) main++; if (c[3] == 2 || c[3] == 3) woven++; if (c[3] == 0 && g.Pos[v * 3 + 1] < 1.2) { if (g.Pos[v * 3] < -.3) left++; if (g.Pos[v * 3] > .3) right++; } }
                 Assert.That(whites, Is.GreaterThan(20), id); Assert.That(main, Is.GreaterThan(40), id); Assert.That(woven, Is.GreaterThan(40), id); if (horse) { Assert.That(left, Is.GreaterThan(30), id); Assert.That(right, Is.GreaterThan(30), id); }
+            }
+        }
+
+        /// <summary>However a rider leans, strikes or is shaken, his boots stay by the stirrups on either side of the horse.</summary>
+        [Test]
+        public void BootsStayInTheStirrups()
+        {
+            foreach (string id in new[] { "rider", "steppe" })
+            {
+                var m = models[id]; int l = m.Find("heelL"), r = m.Find("heelR"), seat = m.Find("rider"); var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 8)); for (int i = 0; i < 3; i++) b.Add(new Placement("brawler", 1, i * 1.5 - 1.5, -6)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var q = new FighterMotion(m, id, 3) { Race = f.Def.Race }; double most = 0, moved = 0;
+                for (int n = 0; n < 480 && !b.Over && !f.Dead; n++) { b.Tick(); q.Step(f, Battle.Step, false); double lean = q.Bones[seat].RX; most = Math.Max(most, Math.Abs(lean)); moved = Math.Max(moved, Math.Abs(q.Bones[l].RX)); if (f.Rear <= 0) { Assert.That(Math.Abs(lean + q.Bones[l].RX), Is.LessThan(.3), id + " " + n); Assert.That(Math.Abs(lean + q.Bones[r].RX), Is.LessThan(.3), id + " " + n); } Assert.That(q.Bones[l].RZ, Is.GreaterThanOrEqualTo(-1e-3f)); Assert.That(q.Bones[r].RZ, Is.LessThanOrEqualTo(1e-3f)); }
+                Assert.That(most, Is.GreaterThan(.1), id); Assert.That(moved, Is.GreaterThan(.1), id);
             }
         }
 

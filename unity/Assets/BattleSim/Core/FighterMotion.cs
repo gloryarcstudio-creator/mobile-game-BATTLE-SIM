@@ -546,8 +546,8 @@ namespace BattleSim.Core
             headP.RX = (float)(m * (.1 * haste - pitch * 1.6 + (1 - haste) * Sin(g * 2) * .05) - rear * .5 + (1 - m) * (Sin(idle * .9) * .06 + Math.Max(0, Sin(idle * .37)) * .12)); headP.RY = (float)(look * .6 * (1 - m));
             tail.RX = (float)(.35 + m * (.7 + Sin(g * 2) * .15) + (1 - m) * Sin(idle * 1.7) * .1); tail.RZ = (float)((1 - m) * (Sin(idle * 2.1) * .12 + Math.Max(0, Sin(idle * .7) - .5) * 1.0 * Sin(idle * 7))); // now and then he drives the flies off
             rider.RX = (float)(m * (.06 + .16 * haste) + rear * .5 - pitch * .9 - Hit * .2 * Math.Sign(hitZ == 0 ? 1 : -hitZ)); rider.RY = (float)(k == "steppe" ? 0 : look * .2);
-            if (k == "steppe") { Bowman(f, dt); return; }
-            lanceA = To(lanceA, f != null && f.Run >= run ? -.06 : -1, dt, 7); lance.RX = (float)(lanceA + (-.04 - lanceA) * Math.Max(z, wind * .45) * (1 - .5 * m)); lance.Z = (float)(.22 - .12 * wind + z * .5); rider.RX += (float)(z * .16 - wind * .06); // he lowers the lance and stabs
+            if (k == "steppe") { Bowman(f, dt); Heels(rear); return; }
+            lanceA = To(lanceA, f != null && f.Run >= run ? -.06 : -1, dt, 7); lance.RX = (float)(lanceA + (-.04 - lanceA) * Math.Max(z, wind * .45) * (1 - .5 * m)); lance.Z = (float)(.22 - .12 * wind + z * .5); rider.RX += (float)(z * .16 - wind * .06); Heels(rear); // he lowers the lance and stabs
         }
 
         void Beast(Fighter f, double dt)

@@ -208,7 +208,7 @@ namespace BattleSim.Core
         {
             if (offT <= 0) offSpin = (rnd.NextDouble() - .5) * .8; offT += dt; const double air = .62; double u = Math.Min(1, offT / air), slide = 1 - Math.Exp(-Math.Max(0, offT - air) * 7), way = u * .86 + slide * .14, over = hitZ <= .25 && fast < .35 ? -1 : 1; // over: 1 face down over the head, -1 on his back
             double x = -side * ((over > 0 ? 1.7 : 2.4) * way), z = -.08 + (over > 0 ? 1.7 + fast : .25) * way, bump = offT > air ? Math.Max(0, Sin(Math.Min(Math.PI, (offT - air) * 13))) * .1 : 0, y = 1.5 + (.2 - 1.5) * u * u + 1.5 * u * (1 - u) + bump, pitch = over * Math.PI / 2 * Ease(Math.Min(1, u * 1.06)), yaw = (-side * .75 + offSpin) * way;
-            Parted(rider, x, y, z, pitch, yaw);
+            Parted(rider, x, y, z, pitch, yaw); Kicked(u);
             double e = Ease(u); lance.RX = (float)(-.06 + (-1.45 + .06) * e); lance.Z += (float)((over > 0 ? .02 - lance.Z : .1 - lance.Z) * e); // what he held lies along the ground
         }
 
