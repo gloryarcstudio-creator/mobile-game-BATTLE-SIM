@@ -75,10 +75,12 @@ namespace BattleSim.Core
             }
             glares.Clear();
         }
-        readonly List<(double x, double z, double r, double w, int rgb, double thick, int beats, double turn)> glows = new List<(double, double, double, double, int, double, int, double)>();
+        readonly List<(double x, double z, double r, double w, int rgb, double thick, int beats, double turn, double from, double span)> glows = new List<(double, double, double, double, int, double, int, double, double, double)>();
         readonly List<(double x0, double z0, double x1, double z1, double w, int rgb, double thick)> rays = new List<(double, double, double, double, double, int, double)>();
         /// <summary>A ring of soft light on the ground in this frame, w wide, with a faint veil inside it; beats: so many bright spots run round it. To be said anew for each frame, as Ray.</summary>
-        public void Glow(double x, double z, double r, double w, int rgb, double thick = 1, int beats = 0, double turn = 0) { if (glows.Count < 48 && r > .03 && thick > .02) glows.Add((x, z, r, w, rgb, thick, beats, turn)); }
+        public void Glow(double x, double z, double r, double w, int rgb, double thick = 1, int beats = 0, double turn = 0) { if (glows.Count < 48 && r > .03 && thick > .02) glows.Add((x, z, r, w, rgb, thick, beats, turn, 0, 0)); }
+        /// <summary>A part of such a ring: from this angle on, so far round (below 0: the other way). It fades in at its ends.</summary>
+        public void Band(double x, double z, double r, double w, int rgb, double thick, double from, double span, int beats = 0, double turn = 0) { if (glows.Count < 48 && r > .03 && thick > .02 && Math.Abs(span) > .01) glows.Add((x, z, r, w, rgb, thick, beats, turn, span < 0 ? from + span : from, Math.Min(Math.Abs(span), 2 * Math.PI - .001))); }
         /// <summary>A line of soft light on the ground.</summary>
         public void Ray(double x0, double z0, double x1, double z1, double w, int rgb, double thick = 1) { if (rays.Count < 160 && thick > .02) rays.Add((x0, z0, x1, z1, w, rgb, thick)); }
         void Lights()
@@ -86,13 +88,13 @@ namespace BattleSim.Core
             var s = Mist; double y = Floor + .033;
             foreach (var g in glows)
             {
-                int n = Math.Max(18, Math.Min(44, (int)(14 + g.r * 9))), at = s.Count; const int m = 5; double hub = Math.Max(0, g.r - g.w * 5);
+                int n = Math.Max(18, Math.Min(44, (int)(14 + g.r * 9))), at = s.Count; const int m = 5; double hub = Math.Max(0, g.r - g.w * 5); bool whole = g.span <= 0;
                 for (int i = 0; i < n; i++)
                 {
-                    double a = i * 2 * Math.PI / n, c = Math.Cos(a), e = Math.Sin(a), beat = g.beats == 0 ? 1 : .55 + .45 * Math.Sin(a * g.beats - g.turn * g.beats);
-                    for (int j = 0; j < m; j++) { double d = j == 0 ? hub : Math.Max(0, g.r + (j == 1 ? -1.3 : j == 2 ? -.5 : j == 3 ? .4 : 1.1) * g.w), k = j == 0 ? .03 : j == 1 ? .28 : j == 4 ? 0 : beat; s.Vertex(g.x + c * d, y, g.z + e * d, 0, 1, 0, j == 2 || j == 3 ? Look.Mix(g.rgb, 0xffffff, .4 * beat) : g.rgb, k * g.thick, 8); }
+                    double a = whole ? i * 2 * Math.PI / n : g.from + g.span * i / (n - 1), c = Math.Cos(a), e = Math.Sin(a), end = whole ? 1 : Math.Min(1, Math.Min(i, n - 1 - i) * g.span / (n - 1) * g.r / (g.w * 2)), beat = g.beats == 0 ? 1 : .55 + .45 * Math.Sin(a * g.beats - g.turn * g.beats);
+                    for (int j = 0; j < m; j++) { double d = j == 0 ? hub : Math.Max(0, g.r + (j == 1 ? -1.3 : j == 2 ? -.5 : j == 3 ? .4 : 1.1) * g.w), k = j == 0 ? .03 : j == 1 ? .28 : j == 4 ? 0 : beat; s.Vertex(g.x + c * d, y, g.z + e * d, 0, 1, 0, j == 2 || j == 3 ? Look.Mix(g.rgb, 0xffffff, .4 * beat) : g.rgb, k * g.thick * end, 8); }
                 }
-                for (int i = 0; i < n; i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j, b = at + (i + 1) % n * m + j; s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
+                for (int i = 0; i < (whole ? n : n - 1); i++) for (int j = 0; j + 1 < m; j++) { int a = at + i * m + j, b = at + (i + 1) % n * m + j; s.Tri(a, b, a + 1); s.Tri(b, b + 1, a + 1); }
             }
             foreach (var r in rays)
             {

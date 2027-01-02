@@ -265,5 +265,17 @@ namespace BattleSim.Tests
             Assert.That(floored, Is.GreaterThan(8));
         }
         static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
+        /// <summary>What a face is made of is one thing all over it: between turf and plain stone, for one, lie the numbers of the sky and of what glows, and a dotted bright line would run there.</summary>
+        [Test]
+        public void NoFaceIsOfTwoKinds()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); var bad = new List<string>();
+            foreach (var f in fields.Values)
+            {
+                var x = new Fixtures(f, looks[f.Theme ?? "meadow"], kit, (a, c) => 0x60a040) { Fx = new Effects() }; var s = new Scenery(f, looks[f.Theme ?? "meadow"], PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/" + (f.Theme ?? "meadow") + ".bytes"))));
+                foreach (var (name, m) in new[] { ("flat", x.Flat), ("stand", x.Stand), ("ground", s.Ground), ("cover", s.Cover) }) { int n = 0; for (int t = 0; t < m.Index.Count; t += 3) { double a = m.Kind[m.Index[t]] % 16, b = m.Kind[m.Index[t + 1]] % 16, c = m.Kind[m.Index[t + 2]] % 16; if (Math.Max(a, Math.Max(b, c)) - Math.Min(a, Math.Min(b, c)) > 1) n++; } if (n > 0) bad.Add(f.Id + " " + name + " " + n); }
+            }
+            Assert.That(bad, Is.Empty);
+        }
     }
 }

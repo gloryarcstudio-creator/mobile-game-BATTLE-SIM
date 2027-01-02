@@ -187,13 +187,13 @@ namespace BattleSim.Core
                 }
                 t = t1;
             }
-            int n = (int)(half * 2 / .3), at = Stand.Count, white = Look.Mix(ground(x, z - half), 0xffffff, .3), blueish = 0x9dbbe0; double p = R(0, 6), q = R(0, 6); var lip = new double[n + 1]; const int m = 8;
+            int n = (int)(half * 2 / .3), at = Stand.Count, white = Look.Mix(ground(x, z - half), 0xffffff, .3), blueish = 0x9dbbe0; double p = R(0, 6), q = R(0, 6); var lip = new double[n + 1]; const int m = 9; // the fourth row lies twice: turf above, ice below
             for (int i = 0; i <= n; i++)
             {
                 double t = z - half + half * 2 * i / n, end = Math.Min(1, Math.Min(i, n - i) / 4.0), h = (.17 + .07 * Math.Sin(t * 1.3 + p) + .04 * Math.Sin(t * 3.1 + q)) * end, o = lip[i] = .42 + .16 * Math.Sin(t * 1.7 + q) + .08 * Math.Sin(t * 4.3 + p), w = (1.1 + .4 * Math.Sin(t * .9 + p) + .15 * Math.Sin(t * 2.9)) * end + .2;
-                foreach (var (oo, y, nx, ny, rgb) in new[] { (-w, -.092, -.1, 1.0, 0xd4e9f4), (-w * .55, h * .35 - .06, -.3, 1, Look.Mix(white, 0xb9d3ea, .35)), (-.1, h, -.12, 1, white), (o * .6, h * .92, .25, 1, white), (o, h * .5 - .03, 1, .35, 0xe2edf8), (o * .97, h * .5 - .2, 1, -.4, blueish), (o * .7, h * .4 - .3, .3, -1, 0x7fa4d0), (-.1, -.3, 0, -1.0, 0x7fa4d0) }) { double l = Math.Sqrt(nx * nx + ny * ny); Stand.Vertex(x + s * oo, y, t, s * nx / l, ny / l, 0, ny > .3 ? Look.Mix(rgb, ground(x + s * oo, t), 1 - end * .8) : rgb, 1, ny > .3 ? Shape.Turf : 0); }
+                foreach (var (oo, y, nx, ny, rgb) in new[] { (-w, -.092, -.1, 1.0, 0xd4e9f4), (-w * .55, h * .35 - .06, -.3, 1, Look.Mix(white, 0xb9d3ea, .35)), (-.1, h, -.12, 1, white), (o * .6, h * .92, .25, 1, white), (o, h * .5 - .03, 1, .35, 0xe2edf8), (o, h * .5 - .03, 1, .3, 0xe2edf8), (o * .97, h * .5 - .2, 1, -.4, blueish), (o * .7, h * .4 - .3, .3, -1, 0x7fa4d0), (-.1, -.3, 0, -1.0, 0x7fa4d0) }) { double l = Math.Sqrt(nx * nx + ny * ny); Stand.Vertex(x + s * oo, y, t, s * nx / l, ny / l, 0, ny > .3 ? Look.Mix(rgb, ground(x + s * oo, t), 1 - end * .8) : rgb, 1, ny > .3 ? Shape.Turf : 0); }
             }
-            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; if (s > 0) { Stand.Tri(a, b, a + 1); Stand.Tri(b, b + 1, a + 1); } else { Stand.Tri(a, a + 1, b); Stand.Tri(b, a + 1, b + 1); } }
+            for (int i = 0; i < n; i++) for (int k = 0; k + 1 < m; k++) { if (k == 4) continue; int a = at + i * m + k, b = a + m; if (s > 0) { Stand.Tri(a, b, a + 1); Stand.Tri(b, b + 1, a + 1); } else { Stand.Tri(a, a + 1, b); Stand.Tri(b, a + 1, b + 1); } }
             for (int k = 0; k < 26; k++) // icicles, in bunches
             {
                 int i = Math.Max(1, Math.Min(n - 1, (int)(n * Frac(k / 26.0 + .03 * Math.Sin(k * 2.1))))); double t = z - half + half * 2 * i / n + R(-.1, .1), o = lip[i] * .86, l = (.3 + .75 * Math.Abs(Math.Sin(k * .7 + p))) * R(.7, 1.2), r = .05 + .045 * l, y = -.16; var tip = P(o, y - l, t); double[] C(int j) => P(o + r * Math.Cos(j * 1.571 + .4), y, t + r * Math.Sin(j * 1.571 + .4));
@@ -204,7 +204,8 @@ namespace BattleSim.Core
         void Lights(double x, double z, double r, double how, int rgb, int parts, double half, bool done)
         {
             int side = how > 0 ? 1 : -1; double full = Math.Min(1, Math.Abs(how)) * parts, at = -Math.PI / 2 + side * full * Tau / parts;
-            for (int k = 0; k < full; k++) { double q = Clamp(full - k), glow = .5 + .5 * Math.Sin(now * 3 - k * .5); Arc(Air, x, .06, z, r - half * q, r + half * q, -Math.PI / 2 + side * (k + .12) * Tau / parts, side * .76 * Tau / parts, 2, Look.Mix(rgb, 0xffffff, .12 + .3 * glow * glow), 2); }
+            if (Fx != null) { Fx.Band(x, z, r, half * .8, rgb, 1, -Math.PI / 2, side * full * Tau / parts, 6, now * .5 * side); Fx.Band(x, z, r, half * .3, Look.Mix(rgb, 0xffffff, .55), .9, -Math.PI / 2, side * full * Tau / parts); }
+            else for (int k = 0; k < full; k++) { double q = Clamp(full - k), glow = .5 + .5 * Math.Sin(now * 3 - k * .5); Arc(Air, x, .06, z, r - half * q, r + half * q, -Math.PI / 2 + side * (k + .12) * Tau / parts, side * .76 * Tau / parts, 2, Look.Mix(rgb, 0xffffff, .12 + .3 * glow * glow), 2); }
             if (!done || full < parts - .5) Flame(x + Math.Cos(at) * r, .06, z + Math.Sin(at) * r, .3, rgb, Look.Mix(rgb, 0xffffff, .75));
         }
         static readonly double[][] ico = Scenery.Ico();
@@ -235,16 +236,21 @@ namespace BattleSim.Core
         /// <summary>A fissure torn open in the ground: a dark deep with ragged brims, earth thrown up at both sides, narrowing to a point at each end.</summary>
         void Fissure(double x, double z, double way, int steps, double wide)
         {
-            int at = Flat.Count, rows = 0, seed = (int)(x * 31 + z * 7); int deep = 0x1e1714, earth = Look.Times(Look.Mix(look.Cliff, 0x6b5238, .6), .8), wall = Look.Times(earth, .55); const int m = 7;
+            int at = Flat.Count, rows = 0, seed = (int)(x * 31 + z * 7), deep = 0x1e1714, earth = Look.Times(Look.Mix(Look.Mix(look.Cliff, 0x6b5238, .6), ground(x, z), .3), .92); const int m = 11;
+            double nx = -Math.Sin(way), nz = Math.Cos(way); bool first = -nz * -1 - .5 * nx > 0; // the wall that faces the eye and the sun is seen, the other one is hidden under its own brim
             for (int k = 0; k <= steps * 2; k++)
             {
-                double t = k / (steps * 2.0), turn = way + (H(k, seed) - .5) * 1.5, w = wide * Math.Pow(Math.Sin(Math.PI * Math.Min(1, .04 + t * .96)), .6) * (.65 + .7 * H(k, seed + 1)); if (t >= 1) w = .01; if (x * x + z * z > 24.6 * 24.6) break;
-                double nx = -Math.Sin(way), nz = Math.Cos(way), l = w * (.5 + .2 * H(k, seed + 2)), r = w * (.5 + .2 * H(k, seed + 3)), rim = .1 + w * .55;
-                foreach (var (o, y, c) in new[] { (-l - rim - .25, .008, -1), (-l - rim * .5, .05 * (w > .05 ? 1 : 0) + .012, earth), (-l, .02, wall), (-l + w * .3, .02, deep), (r, .02, deep), (r + rim * .5, .05 * (w > .05 ? 1 : 0) + .012, earth), (r + rim + .25, .008, -1) }) { double px = x + nx * o, pz = z + nz * o; Flat.Vertex(px, y, pz, 0, 1, 0, c < 0 ? ground(px, pz) : c == deep || c == wall ? c : Look.Times(c, .85 + .3 * H(k, seed + 4)), 1, c == deep ? 0 : Shape.Turf); }
+                double t = k / (steps * 2.0), turn = way + (H(k, seed) - .5) * 1.5, w = 1.15 * wide * Math.Pow(Math.Sin(Math.PI * Math.Min(1, .04 + t * .96)), .6) * (.65 + .7 * H(k, seed + 1)); if (t >= 1) w = .01; if (x * x + z * z > 24.6 * 24.6) break;
+                double l = w * (.5 + .2 * H(k, seed + 2)), r = w * (.5 + .2 * H(k, seed + 3)), rim = .1 + w * .55, tone = .85 + .3 * H(k, seed + 4), up = w > .05 ? .05 : 0;
+                void At(double o, double y, int c, int kind) { double px = x + nx * o, pz = z + nz * o; Flat.Vertex(px, y, pz, 0, 1, 0, c < 0 ? ground(px, pz) : c, 1, kind); }
+                At(-l - rim - .35, .008, -1, Shape.Turf); At(-l - rim * .5, up + .012, Look.Times(earth, tone), Shape.Turf); At(-l, .024, Look.Times(earth, tone * .82), Shape.Turf);
+                double[] down = { 0, .26, .5, .66, 1 }; int[] rock = { Look.Times(earth, .92 * tone), Look.Times(earth, .68 * tone), Look.Times(earth, .4), deep, deep }; // the turf and the rock have borders of their own: the kind may not change within a face
+                for (int i = 0; i < 5; i++) At(first ? -l + (l + r) * down[i] : r - (l + r) * down[4 - i], .024, rock[first ? i : 4 - i], 0);
+                At(r, .024, Look.Times(earth, tone * .82), Shape.Turf); At(r + rim * .5, up + .012, Look.Times(earth, tone), Shape.Turf); At(r + rim + .35, .008, -1, Shape.Turf);
                 rows++; if (k % 3 == 1 && w > .12) for (int j = 0; j < 2; j++) { double o = (j == 0 ? -1 : 1) * (w + .15 + .35 * H(k, seed + 6 + j)); Pebble(x + nx * o, z + nz * o, .1 + .16 * H(k, seed + 8 + j), .09 + .1 * H(k, seed + 9), Look.Mix(look.Rock, earth, .35 * j), seed + k * 3 + j); }
                 double step = .55 + .4 * H(k, seed + 5); x += Math.Cos(turn) * step; z += Math.Sin(turn) * step;
             }
-            for (int i = 0; i + 1 < rows; i++) for (int k = 0; k + 1 < m; k++) { int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
+            for (int i = 0; i + 1 < rows; i++) for (int k = 0; k + 1 < m; k++) { if (k == 2 || k == 7) continue; int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
         }
         /* a pond's ice, broken into floes that fit each other: the corners of the game's square tiles are moved a little, and their sides are crooked */
         static (double x, double z) Corner(int ix, int iz) => (Field.ThX0 + ix * Field.ThS + .86 * (H(ix * 31 + iz, 71) - .5), Field.ThZ0 + iz * Field.ThS + .86 * (H(ix * 31 + iz, 72) - .5));
