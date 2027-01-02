@@ -2175,6 +2175,22 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Each of the sweet folk is made of a sweet of his own: no two have the same skin, and the army's colour is on his arms or he has sleeves of sweets.</summary>
+        [Test]
+        public void EverySweetIsMadeOfItsOwn()
+        {
+            var skins = new List<byte[]>();
+            foreach (string id in new[] { "toffee", "gummer", "pinata", "zefir", "tort" })
+            {
+                var m = models[id]; var g = m.Fine; var skin = new Dictionary<int, int>(); int arm = m.Find("armL"), sleeve = 0; Assert.That(arm, Is.GreaterThan(0), id);
+                for (int v = 0; v < g.Count; v++) { int c = g.Colour[v]; if (g.Palette[c][3] == 4) { int n; skin.TryGetValue(c, out n); skin[c] = n + 1; } else if (g.Bone0[v] == arm) sleeve++; }
+                Assert.That(sleeve, Is.GreaterThan(60), id + " has sleeves or stripes"); int top = -1, most = 0; foreach (var q in skin) if (q.Value > most) { most = q.Value; top = q.Key; }
+                Assert.That(top, Is.GreaterThanOrEqualTo(0), id); var own = g.Palette[top];
+                foreach (var o in skins) Assert.That(Math.Abs(o[0] - own[0]) + Math.Abs(o[1] - own[1]) + Math.Abs(o[2] - own[2]), Is.GreaterThan(15), id);
+                skins.Add(own);
+            }
+        }
+
         /// <summary>The colossus wears a cloak of his army with a golden pillar on it: it hangs behind the cuirass and swings on a bone of its own.</summary>
         [Test]
         public void TheColossusWearsACloak()
