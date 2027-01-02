@@ -287,6 +287,7 @@ namespace BattleSim.Core
 
         /* ---- signs on a fighter ---- */
         int dozing, dozed; // how many sleep now, and slept in the last picture: over a crowd fewer letters rise
+        const double Stung = 4; // how long a wasp's mark lasts from the sting
         void Signs(Fighter u)
         {
             double own = Own(u) * 6, top = u.Y + Fighter.HeadH(u), head = top + .32, x = u.X, z = u.Z, yaw = Facing(x, z); double t = now + own;
@@ -298,7 +299,12 @@ namespace BattleSim.Core
             if (u.Def.Stats.ContainsKey("lull") && u.LulT > 0) { int n = Math.Min(4, (int)Math.Ceiling(u.LulT / u.Def.Stat("lull") * 4)); double c = Math.Cos(yaw), s = Math.Sin(yaw); for (int j = 0; j < n; j++) { double o = (j - (n - 1) / 2.0) * .42; Put("xnote", x + c * o, head + .3 + (j % 2) * .18 + .06 * Math.Sin(t * 5 + j), z - s * o, yaw, 0, .1 * Math.Sin(t * 4 + j), .32, j % 2 == 0 ? 0xffc93c : 0xb98ae6, true); } }
             if (b.Time - u.DieAt < 1.1) Die(x, head + .45 + Math.Max(0, .3 - (b.Time - u.DieAt)) * 1.5, z, yaw, u.DieFace);
             if (u.SleepT > 0) { dozing++; bool many = dozed > 5; for (int j = 0; j < (many ? 1 : 2); j++) { double k = Frac(now * .42 + j * .5 + own * .37); if (many && k > .62) continue; double end = many ? .62 : 1, s = (.1 + .08 * k) * Math.Min(Math.Min(1, k * 7), (end - k) * 6), c = Math.Cos(yaw), n = Math.Sin(yaw), o = .22 + k * .4 + .07 * Math.Sin(k * 8); if (s > .012) Zed(x + c * o, top + .15 + k * .7, z - n * o, yaw, s, .22 * Math.Sin(k * 7 + own)); } }
-            if (u.MarkT > 0) { double r = u.R + .35, a = now * 2; bool flat = Fx != null && u.Y < .3; if (flat) Fx.Glow(x, z, r + .08, .1, 0xffa028, 1); for (int j = 0; j < 4; j++) { double q = a + j * Tau / 4, c = Math.Cos(q), e = Math.Sin(q); if (flat) Fx.Ray(x + c * (r - .2), z + e * (r - .2), x + c * (r + .3), z + e * (r + .3), .09, 0xffd24a, 1); /* a sight closes on him */ else Sketch.Sickle(Light, x, u.Y + .07, z, r + .1, .16, q, 1.25, 7, 0xff9a10, 0xffe27a); } Put("xcrystal", x, head + .25 + .08 * Math.Sin(t * 6), z, t, Math.PI, 0, .32, 0xffc21a, true); head += .5; } // a wasp's mark: a pointer over him
+            if (u.MarkT > 0) // a wasp's mark: a pointer over him; a sight closes on him when he is stung, and stays as a thin ring
+            {
+                double fresh = Clamp((u.MarkT - Stung + .35) / .35), r = u.R + .12 + .6 * fresh * fresh, a = now * 1.3, thick = .42 + .58 * fresh; bool flat = Fx != null && u.Y < .3; if (flat) Fx.Glow(x, z, r, .045 + .05 * fresh, 0xffa028, thick);
+                for (int j = 0; j < 4; j++) { double q = a + j * Tau / 4, c = Math.Cos(q), e = Math.Sin(q); if (flat) Fx.Ray(x + c * (r - .06), z + e * (r - .06), x + c * (r + .15 + .1 * fresh), z + e * (r + .15 + .1 * fresh), .05 + .04 * fresh, 0xffd24a, Math.Min(1, thick * 1.3)); else Sketch.Sickle(Light, x, u.Y + .07, z, r + .05, .1, q, 1, 7, 0xff9a10, 0xffe27a); }
+                Put("xcrystal", x, head + .25 + .08 * Math.Sin(t * 6), z, t, Math.PI, 0, .3 * (1 + .35 * fresh), 0xffc21a, true); head += .5;
+            }
             if (u.ConfT > 0) { double k = Clamp(u.ConfT / .3); for (int j = 0; j < 2; j++) { double px = x, pz = z, w = t, up = head; Sketch.Cord(Light, q => (px + Math.Cos(q * 11 + w * 5 + j * Math.PI) * (.05 + .33 * q) * k, up - .02 + (.5 * q + .03 * Math.Sin(w * 3)) * k, pz + Math.Sin(q * 11 + w * 5 + j * Math.PI) * (.05 + .33 * q) * k), 20, q => (.012 + .03 * q) * (q > .96 ? .3 : 1), j == 0 ? 0xb27cf0 : 0xf0c8ff, 2, 4); } head += .6 * k; } // a whirl over his head, wide at the top
             if (u.Daze > 0) Round("xstar", 3, .42, top + .22, 5, .13, 0xffe066);
             if (u.Blind > 0) { double k = Clamp(u.Blind / .4); for (int j = 0; j < 3; j++) { double a = t * 3.2 + j * Tau / 3; Put("xfeather", x + Math.Cos(a) * .5, top - .02 + .1 * Math.Sin(t * 5 + j * 2), z + Math.Sin(a) * .5, -a, 1.15 + .2 * Math.Sin(t * 6 + j), .5 * Math.Sin(t * 4 + j), 1.2 * k, 0xffffff); } }

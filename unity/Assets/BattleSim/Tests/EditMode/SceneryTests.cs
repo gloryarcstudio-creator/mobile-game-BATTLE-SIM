@@ -16,6 +16,17 @@ namespace BattleSim.Tests
 
         /// <summary>Grass is fresh on a meadow and straw in the desert and on the crags: nobody waters it there.</summary>
         [Test]
+        public void RuinsAreBuiltOfTheStuffOfTheirWorld()
+        {
+            var seen = new HashSet<string>(); foreach (string look in new[] { "meadow", "gloom", "candy", "jelly", "insects", "clockwork", "junk", "paper", "reef", "shrooms", "fae", "crystal", "volcano", "glacier", "desert" })
+            {
+                var props = PropData.Read(File.ReadAllBytes(TestFiles.PathOf($"Resources/BattleSim/props/{look}.bytes"))); Assert.That(props.Ruins.Count, Is.EqualTo(2), look);
+                foreach (var m in props.Ruins) { Assert.That(m.Index.Length / 3, Is.LessThan(5000), look); } var most = props.Ruins[0].Colour.GroupBy(c => c).OrderByDescending(g => g.Count()).First().Key; var q = props.Ruins[0].Palette[most]; seen.Add($"{q[0] >> 4},{q[1] >> 4},{q[2] >> 4}");
+            }
+            Assert.That(seen.Count, Is.GreaterThan(11), "ruins of many worlds are of the same stone: " + string.Join(" ", seen));
+        }
+
+        [Test]
         public void GrassIsDryWhereTheGroundIsDry()
         {
             foreach (var (look, fresh) in new[] { ("meadow", true), ("insects", true), ("desert", false), ("crags", false) })
