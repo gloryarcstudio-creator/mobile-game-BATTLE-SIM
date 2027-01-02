@@ -50,6 +50,23 @@ namespace BattleSim.Tests
             finally { Battle.Map = keep; Battle.FieldClock = -1; }
             Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
+        /// <summary>Shores are not the same yellow everywhere, and no two worlds of different seas have the same stream.</summary>
+        [Test]
+        public void ShoresAndStreamsTakeTheColourOfTheirWorld()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            foreach (string id in new[] { "ford", "lake", "swamp", "tide" })
+            {
+                var seen = new HashSet<string>();
+                foreach (string look in new[] { "meadow", "gloom", "glacier", "desert", "candy", "crystal" })
+                {
+                    var x = new Fixtures(fields[id], looks[look], kit, (a, c) => looks[look].Grass) { Fx = new Effects() }; double r = 0, g = 0, b = 0; int n = 0; var s = x.Flat;
+                    for (int v = 0; v < s.Count; v++) { int R = s.Colour[v * 4], G = s.Colour[v * 4 + 1], B = s.Colour[v * 4 + 2]; if (G > R) continue; r += R; g += G; b += B; n++; } Assert.That(n, Is.GreaterThan(20), id + " " + look); seen.Add((int)(r / n / 6) + " " + (int)(g / n / 6) + " " + (int)(b / n / 6));
+                }
+                Assert.That(seen.Count, Is.GreaterThan(4), id + ": " + string.Join("; ", seen));
+            }
+        }
+
         /// <summary>Snow settles on heads in the blizzard and a little where it snows anyway, all is wet in the storm, elsewhere dry and bare.</summary>
         [Test]
         public void SnowSettlesAndRainWets()

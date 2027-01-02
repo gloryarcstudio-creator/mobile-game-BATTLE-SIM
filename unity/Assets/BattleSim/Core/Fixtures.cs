@@ -94,7 +94,7 @@ namespace BattleSim.Core
         /// <summary>A beach where an island meets the water of a ford: from the grass to wet sand under the water, narrowing to nothing at the brinks.</summary>
         void Beach(Circle c, Area a)
         {
-            double to = c.Z > (a.Z0 + a.Z1) / 2 ? -1 : 1, half = (a.X1 - a.X0) / 2, mid = (a.X0 + a.X1) / 2, a0 = R(0, 6); const int n = 44; int at = Flat.Count, rows = 5; int dry = 0xe6d3a0, wet = Look.Mix(0xc2a878, 0x35b4cc, .3);
+            double to = c.Z > (a.Z0 + a.Z1) / 2 ? -1 : 1, half = (a.X1 - a.X0) / 2, mid = (a.X0 + a.X1) / 2, a0 = R(0, 6); const int n = 44; int at = Flat.Count, rows = 5; int dry = Sand(0xe6d3a0), wet = Look.Mix(Sand(0xc2a878), Stream, .3);
             for (int i = 0; i <= n; i++)
             {
                 double x = a.X0 + (a.X1 - a.X0) * i / n, dx = Math.Max(-1, Math.Min(1, (x - c.X) / c.R)), dz = to * Math.Sqrt(1 - dx * dx), e = Clamp((half - Math.Abs(x - mid)) / 2.2); e = e * e * (3 - 2 * e);
@@ -413,6 +413,8 @@ namespace BattleSim.Core
             }
             for (int i = 0; i < n; i++) { int a = at + i * 2; Air.Tri(a, a + 1, a + 2); Air.Tri(a + 2, a + 1, a + 3); Air.Tri(a, a + 2, a + 1); Air.Tri(a + 2, a + 3, a + 1); }
         }
+        /// <summary>Running water: clear and light, of the sea of this place.</summary>
+        int Stream => look.Id == "meadow" ? 0x35b4cc : (look.Water >> 16 & 255) > (look.Water & 255) ? Look.Mix(look.Water, 0xffffff, .12) : Look.Mix(0x35b4cc, look.Water, .62);
         /// <summary>The sand of a shore in this place: greyer where the rock is grey, rimed in the snow.</summary>
         int Sand(int rgb) { int g = look.Grass; return (g >> 8 & 255) > Math.Max(g >> 16 & 255, g & 255) ? Look.Mix(rgb, look.Rock, look.Id == "meadow" || look.Id == "bloom" ? .1 : .38) : Look.Mix(rgb, g, .62); }
         /// <summary>Stones round a pool as water leaves them: in heaps with bare shore between, a big one with small ones at its side, of this place's rock; the ground has crept over the heads of the big ones.</summary>
@@ -450,8 +452,8 @@ namespace BattleSim.Core
         {
             foreach (var a in f.Fords) // a flooded saddle between the islands, falling off its open sides
             {
-                double w = a.X1 - a.X0, l = a.Z1 - a.Z0, cx = (a.X0 + a.X1) / 2, cz = (a.Z0 + a.Z1) / 2; Stand.Box(cx, -7.3, cz, w, 13.6, l, look.Cliff, low: .5); Pools.Add((Saddle(a.X0 + Lip, a.X1 - Lip, a.Z0, a.Z1, -.12, 0x35b4cc), 0xffffff, false));
-                foreach (int s in new[] { -1, 1 }) Falls(a, s, 0x35b4cc);
+                double w = a.X1 - a.X0, l = a.Z1 - a.Z0, cx = (a.X0 + a.X1) / 2, cz = (a.Z0 + a.Z1) / 2; Stand.Box(cx, -7.3, cz, w, 13.6, l, look.Cliff, low: .5); Pools.Add((Saddle(a.X0 + Lip, a.X1 - Lip, a.Z0, a.Z1, -.12, Stream), 0xffffff, false));
+                foreach (int s in new[] { -1, 1 }) Falls(a, s, Stream);
                 foreach (var c in f.Circles) Beach(c, a);
                 for (int k = 0; k < 14; k++) { double x = R(a.X0 + .8, a.X1 - .8), z = R(-2.4, 2.4); Effects.Ball(Stand, x, -.12, z, R(.16, .34), Look.Mix(0xb9b3a6, look.Rock, .4), 0); } // stones one could step on
                 for (int k = 0; k < 8; k++) Set("reeds" + k % 3, (k % 2 == 0 ? -1 : 1) * R(5.4, 8.2), R(-3, 3), R(0, 6), 1, 1, 1, -.12);
@@ -468,7 +470,7 @@ namespace BattleSim.Core
             }
             foreach (var m in f.Marsh)
             {
-                Patch(m.X, m.Z, m.R + .35, 0x5e5236, .7, .02, .05); Water(m.X, m.Z, m.R, 0x4f8a6a, .045); Shore(m.X, m.Z, m.R, (int)(m.R * 3), (int)(m.R * 2.2)); if (m.R > 2.8) { double a = R(0, 6); Set("stump", m.X + Math.Cos(a) * m.R * .45, m.Z + Math.Sin(a) * m.R * .45, a, 1.15); }
+                Patch(m.X, m.Z, m.R + .35, Look.Mix(0x5e5236, Look.Times(look.Grass, .55), .35), .7, .02, .05); Water(m.X, m.Z, m.R, Look.Mix(0x4f8a6a, look.Water, .3), .045); Shore(m.X, m.Z, m.R, (int)(m.R * 3), (int)(m.R * 2.2)); if (m.R > 2.8) { double a = R(0, 6); Set("stump", m.X + Math.Cos(a) * m.R * .45, m.Z + Math.Sin(a) * m.R * .45, a, 1.15); }
                 int id = (int)(m.X * 7 + m.Z * 3); moves.Add((b, t) => { for (int k = 0; k < 2; k++) { double q = Frac(now * .4 + H(id, k)), i = Math.Floor(now * .4 + H(id, k)), a = H((int)i, id + k) * 6, r = m.R * .8 * H((int)i, k + 4); Blob(m.X + Math.Cos(a) * r, .04 + .05 * q, m.Z + Math.Sin(a) * r, .13 * Math.Sin(q * Math.PI), 0xa9cf8a); } }); // it bubbles
             }
             foreach (var p in f.Bush)
@@ -516,7 +518,7 @@ namespace BattleSim.Core
             }
             if (f.Tide)
             {
-                Strip(-24.9, 24.9, 0, Field.TdW - .2, Look.Mix(0xe9d6a4, Dim(1), .15), .9, .018, true); Lay("wrack", 0, 0); var sea = new Shape(); double w = Field.TdW + .1;
+                Strip(-24.9, 24.9, 0, Field.TdW - .2, Look.Mix(Look.Mix(0xe9d6a4, Sand(0xe9d6a4), .6), Dim(1), .15), .9, .018, true); Lay("wrack", 0, 0); var sea = new Shape(); double w = Field.TdW + .1;
                 int tide = Look.Mix(look.Water, 0x5fd0dc, .35), pale = Look.Mix(tide, 0xd8f0dc, .34), deep = Look.Times(tide, .82); double Edge(double x, int side) => w + .17 * Math.Sin(x * .7 + side) + .11 * Math.Sin(x * 1.7 + side * 2) + .05 * Math.Sin(x * 3.9); double[] off = { 0, .5, 1.3, w, w * 2 - 1.3, w * 2 - .5, w * 2 }; const int m = 7;
                 for (int i = 0; i <= 60; i++) { double x = -25.3 + 50.6 * i / 60; foreach (double o in off) { double z = (o - w) / w * Edge(x, o < w ? -1 : 1), lim = Math.Sqrt(25.4 * 25.4 - z * z), q = Math.Min(o, w * 2 - o); sea.Vertex(Math.Max(-lim, Math.Min(lim, x)), 0, z, 0, 1, 0, q < .1 ? pale : q < 1 ? Look.Mix(pale, tide, .5) : q < 1.6 ? tide : deep, Math.Min(1, q / Brim)); } }
                 for (int i = 0; i < 60; i++) for (int k = 0; k + 1 < m; k++) { int a = i * m + k, b = a + m; sea.Tri(a, a + 1, b); sea.Tri(b, a + 1, b + 1); }
