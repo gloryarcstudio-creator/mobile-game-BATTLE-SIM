@@ -2156,6 +2156,18 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>No plain backs: the alpha's claws, the bear's paw, the angler's woven coat and the crystal folk's cut cloth are seen from behind.</summary>
+        [Test]
+        public void BacksCarrySignsAndPatterns()
+        {
+            foreach (string id in new[] { "alpha", "bear", "angler", "shard", "druse", "prism", "diamond", "whirl", "chimer", "genie" })
+            {
+                var g = models[id].Fine; int n = 0, body = models[id].Find("body"), cape = models[id].Find("cape"); var shades = new HashSet<int>();
+                for (int v = 0; v < g.Count; v++) { if (g.Pos[v * 3 + 2] > -.05 || g.Bone0[v] != body && g.Bone0[v] != cape) continue; int whose = g.Palette[g.Colour[v]][3]; if (whose < 1 || whose > 3) continue; shades.Add(whose); n++; }
+                Assert.That(n, Is.GreaterThan(40), id); Assert.That(shades.Count, Is.GreaterThan(1), id);
+            }
+        }
+
         /// <summary>However a rider leans, strikes or is shaken, his boots stay by the stirrups on either side of the horse.</summary>
         [Test]
         public void BootsStayInTheStirrups()
