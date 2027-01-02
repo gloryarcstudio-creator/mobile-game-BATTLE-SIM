@@ -2688,5 +2688,16 @@ namespace BattleSim.Tests
                 Assert.That(loose, Is.GreaterThan(20), id);
             }
         }
+
+        [Test]
+        public void TheHorsesWearABreastBand()
+        {
+            foreach (var id in new[] { "rider", "steppe" })
+            {
+                var m = models[id]; int body = m.Find("body"); double band = 0; var g = m.Fine;
+                for (int i = 0; i < g.Colour.Length; i++) if (g.Bone0[i] == body && g.Pos[i * 3 + 1] > 1.1 && g.Pos[i * 3 + 1] < 1.25 && System.Math.Abs(g.Pos[i * 3]) < .12) if (g.Palette[g.Colour[i]][3] == 3) band = System.Math.Max(band, g.Pos[i * 3 + 2]);
+                Assert.That(band, Is.GreaterThan(.5), id + ": a light band of the army's colour round the chest");
+            }
+        }
     }
 }
