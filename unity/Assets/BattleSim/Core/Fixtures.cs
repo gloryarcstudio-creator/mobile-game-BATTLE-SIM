@@ -62,6 +62,7 @@ namespace BattleSim.Core
         /// <summary>Where the field's own things have laid a floor of their own: soot about the lair, trampled earth about cages, the sand of the hourglass. Flowers, leaves and tiles of the look keep off it: they would lie on it like a cut-out.</summary>
         public static IEnumerable<(double x, double z, double r)> Floored(Field f)
         {
+            if (f.Quake) foreach (var (x, z, a, n) in Cracks) foreach (var (px, pz) in Split(x, z, a, n)) yield return (px, pz, .75);
             if (f.Lair) yield return (0, 0, 6.1); if (f.Altar) yield return (0, 0, 5.6); if (f.Turn) yield return (0, 0, 3.3); if (f.Hglass) yield return (0, 0, Field.HgR);
             foreach (var (on, at, r) in new[] { (f.Braz, Field.BrP, 2.1), (f.Spires, Field.SpP, 1.9), (f.Hives, Field.HvP, 1.7), (f.Cages, Field.CgP, 2.9), (f.Portals, Field.PtP, 2.8), (f.Flytrap, Field.FtP, 2.0) }) if (on) foreach (var (x, z) in at) yield return (x, z, r);
             foreach (var q in f.Towers) yield return (q.x, q.z, 2.2); foreach (var q in f.Crys) yield return (q.x, q.z, 1.6); if (f.Meteor) foreach (var c in Craters) yield return (c.x, c.z, c.r * 1.25 + .8);
@@ -233,14 +234,20 @@ namespace BattleSim.Core
                 }
             }
         }
+        static readonly (double x, double z, double way, int steps)[] Cracks = { (-21.0, -1.0, .1, 27), (-6.0, -16.0, 1.2, 8), (8.0, 15.0, -1.9, 7), (14.0, -12.0, 2.4, 6), (-15.0, 12.0, -.6, 6), (17.0, 5.0, 3.3, 5) };
+        /// <summary>The way a fissure takes over the ground, step by step.</summary>
+        static IEnumerable<(double x, double z)> Split(double x, double z, double way, int steps)
+        {
+            int seed = (int)(x * 31 + z * 7); for (int k = 0; k <= steps * 2; k++) { if (x * x + z * z > 24.6 * 24.6) yield break; yield return (x, z); double turn = way + (H(k, seed) - .5) * 1.5, step = .55 + .4 * H(k, seed + 5); x += Math.Cos(turn) * step; z += Math.Sin(turn) * step; }
+        }
         /// <summary>A fissure torn open in the ground: a dark deep with ragged brims, earth thrown up at both sides, narrowing to a point at each end.</summary>
         void Fissure(double x, double z, double way, int steps, double wide)
         {
             int at = Flat.Count, rows = 0, seed = (int)(x * 31 + z * 7), deep = 0x1e1714, earth = Look.Times(Look.Mix(Look.Mix(look.Cliff, 0x6b5238, .6), ground(x, z), .3), .92); const int m = 11;
             double nx = -Math.Sin(way), nz = Math.Cos(way); bool first = -nz * -1 - .5 * nx > 0; // the wall that faces the eye and the sun is seen, the other one is hidden under its own brim
-            for (int k = 0; k <= steps * 2; k++)
+            foreach (var (px0, pz0) in Split(x, z, way, steps))
             {
-                double t = k / (steps * 2.0), turn = way + (H(k, seed) - .5) * 1.5, w = 1.15 * wide * Math.Pow(Math.Sin(Math.PI * Math.Min(1, .04 + t * .96)), .6) * (.65 + .7 * H(k, seed + 1)); if (t >= 1) w = .01; if (x * x + z * z > 24.6 * 24.6) break;
+                int k = rows; x = px0; z = pz0; double t = k / (steps * 2.0), w = 1.15 * wide * Math.Pow(Math.Sin(Math.PI * Math.Min(1, .04 + t * .96)), .6) * (.65 + .7 * H(k, seed + 1)); if (t >= 1) w = .01;
                 double l = w * (.5 + .2 * H(k, seed + 2)), r = w * (.5 + .2 * H(k, seed + 3)), rim = .1 + w * .55, tone = .85 + .3 * H(k, seed + 4), up = w > .05 ? .05 : 0;
                 void At(double o, double y, int c, int kind) { double px = x + nx * o, pz = z + nz * o; Flat.Vertex(px, y, pz, 0, 1, 0, c < 0 ? ground(px, pz) : c, 1, kind); }
                 At(-l - rim - .35, .008, -1, Shape.Turf); At(-l - rim * .5, up + .012, Look.Times(earth, tone), Shape.Turf); At(-l, .024, Look.Times(earth, tone * .82), Shape.Turf);
@@ -248,7 +255,6 @@ namespace BattleSim.Core
                 for (int i = 0; i < 5; i++) At(first ? -l + (l + r) * down[i] : r - (l + r) * down[4 - i], .024, rock[first ? i : 4 - i], 0);
                 At(r, .024, Look.Times(earth, tone * .82), Shape.Turf); At(r + rim * .5, up + .012, Look.Times(earth, tone), Shape.Turf); At(r + rim + .35, .008, -1, Shape.Turf);
                 rows++; if (k % 3 == 1 && w > .12) for (int j = 0; j < 2; j++) { double o = (j == 0 ? -1 : 1) * (w + .15 + .35 * H(k, seed + 6 + j)); Pebble(x + nx * o, z + nz * o, .1 + .16 * H(k, seed + 8 + j), .09 + .1 * H(k, seed + 9), Look.Mix(look.Rock, earth, .35 * j), seed + k * 3 + j); }
-                double step = .55 + .4 * H(k, seed + 5); x += Math.Cos(turn) * step; z += Math.Sin(turn) * step;
             }
             for (int i = 0; i + 1 < rows; i++) for (int k = 0; k + 1 < m; k++) { if (k == 2 || k == 7) continue; int a = at + i * m + k, b = a + m; Flat.Tri(a, a + 1, b); Flat.Tri(b, a + 1, b + 1); }
         }
@@ -971,7 +977,7 @@ namespace BattleSim.Core
                 }
             if (f.Quake)
             {
-                foreach (var (x, z, a, n) in new[] { (-21.0, -1.0, .1, 27), (-6.0, -16.0, 1.2, 8), (8.0, 15.0, -1.9, 7), (14.0, -12.0, 2.4, 6), (-15.0, 12.0, -.6, 6), (17.0, 5.0, 3.3, 5) }) Fissure(x, z, a, n, n > 20 ? .3 : .22); double was = -9;
+                foreach (var (x, z, a, n) in Cracks) Fissure(x, z, a, n, n > 20 ? .3 : .22); double was = -9;
                 moves.Add((b, t) =>
                 {
                     if (b == null) { was = -9; return; } double at = b.QuakeAt, next = at < 0 ? Field.QkOff + Field.QkWarn : at + Field.QkCd; if (dt > 0 && next - t < Field.QkWarn && next > t) { double a = H((int)(now * 60)) * 6.28, r = 22 * Math.Sqrt(H((int)(now * 60), 1)); Fx?.Smoke(Math.Cos(a) * r, .05, Math.Sin(a) * r, 0, .7, 0, .5, .1, .24, Fx.Dust, Fx.Dust); Fx?.Shock(.12); }

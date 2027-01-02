@@ -541,7 +541,7 @@ namespace BattleSim.Core
             for (int i = 0; i < f.n; i++)
             {
                 int c = f.at + i * 3, a = f.at + Math.Max(0, i - 1) * 3, b = f.at + Math.Min(f.n - 1, i + 1) * 3; double x = places[c], y = places[c + 1], z = places[c + 2], dx = places[b] - places[a], dy = places[b + 1] - places[a + 1], dz = places[b + 2] - places[a + 2], fx = eyeX - x, fy = eyeY - y, fz = eyeZ - z, l = Math.Sqrt(fx * fx + fy * fy + fz * fz) + 1e-6; fx /= l; fy /= l; fz /= l;
-                double ax = dy * fz - dz * fy, ay = dz * fx - dx * fz, az = dx * fy - dy * fx, al = Math.Sqrt(ax * ax + ay * ay + az * az) + 1e-6, k = i / (double)(f.n - 1), w = f.w * (f.tail ? .25 + .75 * k : 1), thick = f.thick * (f.tail ? k : 1); ax /= al; ay /= al; az /= al;
+                double ax = dy * fz - dz * fy, ay = dz * fx - dx * fz, az = dx * fy - dy * fx, al = Math.Sqrt(ax * ax + ay * ay + az * az) + 1e-6, k = i / (double)(f.n - 1), head = f.tail && f.n > 5 && i == f.n - 1 ? .2 : 1, w = f.w * (f.tail ? .25 + .75 * k : 1) * head, thick = f.thick * (f.tail ? k : 1) * head; /* a point at both ends, not a cut edge */ ax /= al; ay /= al; az /= al;
                 for (int e = -1; e <= 1; e++) s.Vertex(x + ax * e * w, y + ay * e * w, z + az * e * w, fx, fy, fz, e == 0 ? core : f.rgb, e == 0 ? thick : 0, 9);
             }
             for (int i = 0; i + 1 < f.n; i++) for (int e = 0; e < 2; e++) { int a = at + i * 3 + e; s.Tri(a, a + 3, a + 1); s.Tri(a + 1, a + 3, a + 4); }
