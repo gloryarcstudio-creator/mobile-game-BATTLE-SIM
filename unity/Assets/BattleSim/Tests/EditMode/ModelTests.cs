@@ -2777,5 +2777,27 @@ namespace BattleSim.Tests
             foreach (var m in models) Assert.That(Gaps(m.Value.Plain).Except(Gaps(m.Value.Fine)).Count(), Is.LessThan(4), m.Key + ": a thing whose stalk is gone");
             foreach (var id in new[] { "ballista", "catapult" }) Assert.That(models[id].Plain.Index.Length / 3, Is.GreaterThan(1900), id + ": the man on the engine gets his share");
         }
+
+        [Test]
+        public void NoHatHidesTheEyes()
+        {
+            var blind = new List<string>(); var masked = new[] { "headsman", "changeling", "blackknight", "plague" }; // slits in a hood, masks, a visor
+            foreach (var p in models)
+            {
+                var m = p.Value; int eyes = m.Find("eyes"), head = m.Find("headB"); if (eyes < 0 || head < 0 || masked.Contains(p.Key)) continue; var g = m.Fine; int all = 0, seen = 0;
+                for (int v = 0; v < g.Count; v++)
+                {
+                    if (g.Bone0[v] != eyes) continue; double x = g.Pos[v * 3], y = g.Pos[v * 3 + 1], z = g.Pos[v * 3 + 2]; bool hid = false; all++;
+                    for (int i = 0; i < g.Index.Length && !hid; i += 3)
+                    {
+                        int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2]; if (g.Bone0[a] != head) continue; double ax = g.Pos[a * 3] - x, ay = g.Pos[a * 3 + 1] - y, bx = g.Pos[b * 3] - x, by = g.Pos[b * 3 + 1] - y, cx = g.Pos[c * 3] - x, cy = g.Pos[c * 3 + 1] - y;
+                        double u = bx * cy - cx * by, w = cx * ay - ax * cy, q = ax * by - bx * ay, sum = u + w + q; if (Math.Abs(sum) < 1e-12 || u / sum < 0 || w / sum < 0 || q / sum < 0) continue; if ((g.Pos[a * 3 + 2] * u + g.Pos[b * 3 + 2] * w + g.Pos[c * 3 + 2] * q) / sum > z + .015) hid = true;
+                    }
+                    if (!hid) seen++;
+                }
+                if (seen < all * .45) blind.Add(p.Key + " " + seen + " of " + all);
+            }
+            Assert.That(blind, Is.Empty, string.Join(", ", blind));
+        }
     }
 }

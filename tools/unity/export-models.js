@@ -45,11 +45,11 @@ if(require.main === module) (async () => {
    palette u8: r g b, army colour (0 none, 1 main, 2 dark, 3 light), surface (0 cloth, 1 metal, 2 glow); corner and size of the box f32 x 6;
    vertices u16, then their columns of bytes: x, y, z (0..4095: low, high), normal (i8 x 3), palette, shade (0..248), first and second bone, the first
    bone's share; indices u32, then each one's step from the last (u16: a column of low bytes, a column of high ones). */
-/* the same fighter for a crowd, of a quarter of the triangles: see thin.js. Bowstrings and the links of a whip (gustlash), a weathervane (chimer) keep their shape */
+/* the same fighter for a crowd, of a quarter of the triangles: see thin.js. Bowstrings and the links of a whip (gustlash), a weathervane (chimer) and the crests of the sky folk keep their shape */
 function crowd(fine, type){
   const bones = name => new Set(fine.bones.flatMap((b, i) => name.test(b.name) ? [i] : [])), [head = -1] = bones(/^(headB|headP|crewH)$/), crew = bones(/^crewH$/).size > 0; /* an engine has a man on it, who needs his share */
   const want = Math.round(Math.max(1000, crew ? Math.min(2300, fine.tris*.42) : Math.min(1900, fine.tris*.28)));
-  const mesh = thin(fine.mesh, want, bones(/^(eyes|gaze|brow|mouth|goog|smile)/), head, bones({gustlash:/^(wrist|elbow)R$/, chimer:/^bloom$/}[type] || /^(nock|string)$/));
+  const mesh = thin(fine.mesh, want, bones(/^(eyes|gaze|brow|mouth|goog|smile)/), head, bones({gustlash:/^((wrist|elbow)R|crest)$/, chimer:/^bloom$/, harpy:/^crest$/, storm:/^crest$/, zarnica:/^crest$/, cloudmaid:/^crest$/}[type] || /^(nock|string)$/));
   return Object.assign({}, fine, {mesh, tris:mesh.i.length/3});
 }
 function pack(fine, plain){
