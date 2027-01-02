@@ -95,6 +95,23 @@ namespace BattleSim.Tests
             Assert.That(looks.Values.Select(Effects.SoilOf).Distinct().Count(), Is.GreaterThan(9));
         }
 
+        /// <summary>What flies off a struck fighter has the colour of his own hide, not one colour for the whole race.</summary>
+        [Test]
+        public void ScalesAndSporesAreOfHisOwnColour()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var seen = new HashSet<int>();
+            foreach (var (id, hue) in new[] { ("varan", 0xc09a52), ("snaketooth", 0x7a62a8), ("spike", 0x7f9440), ("flamepriest", 0x83407c), ("firetail", 0xd2582a), ("amanita", 0xe0543a), ("dizzycap", 0x9a66b8), ("spire", 0x14994e), ("shard", 0xe2409a) })
+            {
+                var b = new Battle(data, 3); b.Add(new Placement(id, 0, 0, 2)); b.Add(new Placement("brawler", 1, 0, -6)); var fx = new Effects(); b.Tick(); fx.Step(b, Battle.Step); var f = b.Fighters.First(q => q.Def.Id == id); f.Hp = 0; f.Dead = true; int own = 0;
+                for (int k = 0; k < 20; k++)
+                {
+                    b.Tick(); fx.Step(b, Battle.Step); fx.Draw(0, 8, 14); var c = fx.Shape.Colour;
+                    for (int i = 0; i < fx.Shape.Count; i++) if (Math.Abs(c[i * 4] - (hue >> 16)) + Math.Abs(c[i * 4 + 1] - (hue >> 8 & 255)) + Math.Abs(c[i * 4 + 2] - (hue & 255)) < 8) own++;
+                }
+                Assert.That(own, Is.GreaterThan(20), id + " " + own); Assert.That(seen.Add(hue), id);
+            }
+        }
+
         /// <summary>A wave that rolls over the land: clear at its ends and where it drags over the ground, white along the lip, the lip hanging over its hollow face; gone unless it is said anew.</summary>
         [Test]
         public void AWaveCurlsOver()

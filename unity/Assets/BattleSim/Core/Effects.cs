@@ -139,7 +139,7 @@ namespace BattleSim.Core
         bool molten, mired; // the wet he stands in is lava, or quicksand
         static int ChipOf(Fighter f, out int kind)
         {
-            kind = 0;
+            kind = 0; if ((f.Def.Race == "gem" || f.Def.Race == "shroom" || f.Def.Id == "ginger" || f.Def.Id == "toffee") && hues.TryGetValue(f.Def.Id, out var own)) return own[0];
             switch (f.Def.Race)
             {
                 case "undead": return 0xefe6cf; case "gem": return 0xb98af0; case "jelly": return 0x8ee89a; case "candy": return 0xff9ac0; case "paper": return 0xf6f1e4; case "ice": return 0xcdeeff; case "flora": return 0x8fcf5a;
