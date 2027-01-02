@@ -185,6 +185,7 @@ function make(only){ // runs in the page
   piece('floeice', g => { for(let k = 0; k < 9; k++){ const x = rand(-5.4, 5.4), z = rand(-2.6, 2.6), a = rand(0, 3.14); for(let j = 0; j < 3; j++){ const l = rand(.8, 1.8); part(g, GEO.box, 0x5f9fc4, l, .012, .06, x + Math.cos(a + j*.7)*l*.45, .012, z + Math.sin(a + j*.7)*l*.45).rotation.y = -(a + j*.7); } } for(let k = 0; k < 12; k++) part(g, GEO.box, 0xeaf8fd, rand(1.2, 3), .012, rand(.06, .14), rand(-5, 5), .013, rand(-2.8, 2.8)).rotation.y = rand(-.5, .5) + (k % 2)*1.2; for(let k = 0; k < 8; k++) part(g, GEO.ico1, 0xf7fbfe, rand(.5, 1.1), .09, rand(.3, .8), (k % 2 ? -1 : 1)*rand(5.2, 6), .01, rand(-3, 3)).rotation.y = rand(0, 3); }, {shaded:false});
   for(const n of ['canes', 'shoots', 'scrap', 'works', 'pencils', 'jellies', 'rushes', 'straws']) for(let v = 0; v < 3; v++) piece(n + v, () => {}); /* instead of reeds, and below instead of lilies; in prop-kit.js */
   for(const n of ['slice', 'plate', 'lid', 'float', 'boat', 'ring']) for(let v = 0; v < 2; v++) piece(n + v, () => {});
+  for(const n of ['lostshield', 'lostspear', 'losthelm', 'lostsword']) piece(n, () => {}); /* what lies by the wall of the arena */
   Math.random = true_; return JSON.stringify(out);
 }
 if(require.main === module) (async () => {

@@ -9,7 +9,7 @@ namespace BattleSim.Core
     /// put into two meshes when the field is laid; what moves is a list of parts, posed every frame from the battle (which it only reads); rain,
     /// snow, steam and sparks are drawn anew each frame into Air. The pieces come from tools/unity/export-fixtures.js.
     /// </summary>
-    public sealed class Fixtures
+    public sealed partial class Fixtures
     {
         /// <summary>One moving piece: where it is, how it is turned (yaw, then tilt about x, then roll about z), its size; it may hang on another.</summary>
         public sealed class Part
@@ -69,7 +69,7 @@ namespace BattleSim.Core
 
         /* ---- laying things down ---- */
         readonly Dictionary<string, ModelData.Mesh> fitted = new Dictionary<string, ModelData.Mesh>();
-        static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "pad", "frog", "x" };
+        static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "pad", "frog", "x", "lostshield", "lostspear", "losthelm", "lostsword" };
         /// <summary>The hide of the sleeping dragon and the skin of its wings in each world; in the others it is green with amber wings.</summary>
         static readonly Dictionary<string, (int Hide, int Wing)> Hides = new Dictionary<string, (int, int)>
         {
@@ -652,7 +652,7 @@ namespace BattleSim.Core
                     gone += dt; if ((left -= dt) > 0 && People.Count > 0) { Moved = false; return; } left = Calm ? .1 : .03; if (Fx != null) { crowd.Colours[0] = Fx.Colours[0]; crowd.Colours[1] = Fx.Colours[1]; } // thirty times a second is enough for them
                     crowd.Step(b, now, gone); gone = 0; People.Clear(); crowd.Draw(People, now); crowd.Cloths(People, now); Moved = true;
                 });
-                bool dry = look.Strewn == 0xd9c18c; int sand = look.Strewn, rake = dry ? 0xcbb07a : Look.Times(sand, .9); Patch(0, 0, r - .35, sand, 0, .02, 0); foreach (double q in new[] { r * .8, r * .6, r * .42, r * .22 }) Arc(Flat, 0, .03, 0, q, q + .22, 0, Tau, 56, rake); Arc(Flat, 0, .032, 0, 0, .9, 0, Tau, 24, look.Fit(0xb98a5a)); Arc(Flat, 0, .036, 0, .25, .5, 0, Tau, 24, sand);
+                Floor(r);
             }
             if (f.Wind)
             {

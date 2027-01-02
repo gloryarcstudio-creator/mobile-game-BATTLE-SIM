@@ -106,6 +106,24 @@ namespace BattleSim.Tests
             Assert.That(seen.Count, Is.GreaterThan(looks.Count - 5));
         }
 
+        /// <summary>In the middle of the arena lies a mosaic in the colours of stone, along the wall a paved walk; all of it is flat, so that nobody wades through it, and what was left lying keeps to the wall.</summary>
+        [Test]
+        public void TheArenaHasAMosaicAndAPavedWalk()
+        {
+            var field = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"))["arena"]; var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            foreach (var look in Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")).Values)
+            {
+                var x = new Fixtures(field, look, kit, (a, c) => 0x60a040) { Fx = new Effects() }; var s = x.Flat; var middle = new HashSet<int>(); var walk = new HashSet<int>();
+                for (int v = 0; v < s.Count; v++)
+                {
+                    double r = Math.Sqrt(s.Pos[v * 3] * s.Pos[v * 3] + s.Pos[v * 3 + 2] * s.Pos[v * 3 + 2]); int c = s.Colour[v * 4] << 16 | s.Colour[v * 4 + 1] << 8 | s.Colour[v * 4 + 2]; Assert.That(s.Pos[v * 3 + 1], Is.LessThan(.06), look.Id); Assert.That(s.Normal[v * 3 + 1], Is.GreaterThan(.99), look.Id);
+                    if (r < 2.1) middle.Add(c); else if (r > 14 && r < 15.66) walk.Add(c);
+                }
+                Assert.That(middle.Count, Is.GreaterThan(8), look.Id); Assert.That(walk.Count, Is.GreaterThan(12), look.Id);
+                for (int v = 0; v < x.Stand.Count; v++) Assert.That(Math.Sqrt(x.Stand.Pos[v * 3] * x.Stand.Pos[v * 3] + x.Stand.Pos[v * 3 + 2] * x.Stand.Pos[v * 3 + 2]), Is.GreaterThan(11), look.Id + ": something stands where they fight");
+            }
+        }
+
         /// <summary>Reeds grow only where reeds can: a pond of sweets is set about with sticks of candy, one of scrap with pipes, and each world has its own; none is heavier than reeds are.</summary>
         [Test]
         public void EveryWorldHasItsOwnPlantsAtTheWater()
