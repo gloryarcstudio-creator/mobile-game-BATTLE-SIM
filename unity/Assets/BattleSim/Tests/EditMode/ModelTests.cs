@@ -2076,6 +2076,13 @@ namespace BattleSim.Tests
                 Assert.That(small, Is.GreaterThan(500), id); Assert.That(greens.Count, Is.GreaterThan(7), id); }
         }
 
+        /// <summary>So are the cloths on the backs of beasts, the skin of a dragon's wings and the bellies of ants.</summary>
+        [Test]
+        public void BeastsWearWovenCloth()
+        {
+            foreach (string id in new[] { "rider", "steppe", "griffin", "dragon", "drakeling", "hound", "stag", "basilisk", "ant", "queen" }) { var g = models[id].Fine; int dark = 0; for (int i = 0; i < g.Index.Length; i += 3) if (g.Palette[g.Colour[g.Index[i]]][3] == 2) dark++; Assert.That(dark, Is.GreaterThan(10), id); }
+        }
+
         /// <summary>Tunics are woven in the army's darker or lighter colour, each trade in its own way: the cells of the trunk are told apart by colour, and hardly two trades have the same share of it.</summary>
         [Test]
         public void EachTradeHasItsOwnTunic()
