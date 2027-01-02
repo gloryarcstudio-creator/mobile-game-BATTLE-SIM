@@ -2096,6 +2096,23 @@ namespace BattleSim.Tests
             Assert.That(shares.Count, Is.GreaterThan(9));
         }
 
+        /// <summary>Giants wear a belt and a cloth or thongs under it, each his own; cloths hang on bones of their own: the knee lifts them, they swing at a walk and never go back through the legs.</summary>
+        [Test]
+        public void ClothsSwingWithTheStep()
+        {
+            foreach (string id in new[] { "troll", "hurler", "bouncer", "avenger", "colossus", "werewolf", "snaketooth", "darter" })
+            {
+                var m = models[id]; int a = m.Find("lapF"), c = m.Find("lapB"), l = m.Find("legL"), r = m.Find("legR"); Assert.That(a >= 0 && c >= 0, id); foreach (var g in new[] { m.Fine, m.Plain }) Assert.That(Enumerable.Range(0, g.Count).Count(v => g.Bone0[v] == a), Is.GreaterThan(5), id);
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 7)); b.Add(new Placement("archer", 1, 0, -7)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var q = new FighterMotion(m, id, 3) { Race = f.Def.Race }; double lo = 9, hi = -9;
+                for (int n = 0; n < 150 && !b.Over && !f.Dead; n++)
+                {
+                    b.Tick(); q.Step(f, Battle.Step, false); double before = -q.Bones[a].RX, behind = q.Bones[c].RX, ahead = -Math.Min(q.Bones[l].RX, q.Bones[r].RX), after = Math.Max(q.Bones[l].RX, q.Bones[r].RX);
+                    Assert.That(before, Is.InRange(Math.Min(1.4, Math.Max(0, ahead - .15)) - 1e-3, 1.51), id + " " + n); Assert.That(behind, Is.InRange(Math.Min(1.2, Math.Max(0, after - .15)) - 1e-3, 1.31), id + " " + n); if (n > 30) { lo = Math.Min(lo, before); hi = Math.Max(hi, before); }
+                }
+                Assert.That(hi - lo, Is.GreaterThan(.05), id);
+            }
+        }
+
         /// <summary>In a crowd a fighter is drawn by his simpler model: his clothes keep their pattern, so nothing changes on him as the eye comes nearer.</summary>
         [Test]
         public void TheCrowdWearsTheSamePatterns()
