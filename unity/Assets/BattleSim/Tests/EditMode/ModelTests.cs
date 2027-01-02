@@ -2290,7 +2290,7 @@ namespace BattleSim.Tests
                 var q = ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); var m = far ? q.Plain : q.Fine; int head = q.Find("headB"); double all = 0, army = 0;
                 for (int i = 0; i < m.Index.Length; i += 3)
                 {
-                    int a = m.Index[i], b = m.Index[i + 1], c = m.Index[i + 2]; if (m.Bone0[a] != head) continue; double P(int v, int e) => m.Pos[v * 3 + e];
+                    int a = m.Index[i], b = m.Index[i + 1], c = m.Index[i + 2]; if (m.Bone0[a] != head && (q.Find("hat") < 0 || m.Bone0[a] != q.Find("hat"))) continue; double P(int v, int e) => m.Pos[v * 3 + e];
                     double ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2), wx = P(c, 0) - P(a, 0), wy = P(c, 1) - P(a, 1), wz = P(c, 2) - P(a, 2), nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, size = Math.Sqrt(nx * nx + ny * ny + nz * nz);
                     all += size; int whose = m.Palette[m.Colour[a]][3]; if (whose > 0 && whose < 4) army += size;
                 }
@@ -2784,13 +2784,13 @@ namespace BattleSim.Tests
             var blind = new List<string>(); var masked = new[] { "headsman", "changeling", "blackknight", "plague" }; // slits in a hood, masks, a visor
             foreach (var p in models)
             {
-                var m = p.Value; int eyes = m.Find("eyes"), head = m.Find("headB"); if (eyes < 0 || head < 0 || masked.Contains(p.Key)) continue; var g = m.Fine; int all = 0, seen = 0;
+                var m = p.Value; int eyes = m.Find("eyes"), head = m.Find("headB"), hat = m.Find("hat"); if (eyes < 0 || head < 0 || masked.Contains(p.Key)) continue; var g = m.Fine; int all = 0, seen = 0;
                 for (int v = 0; v < g.Count; v++)
                 {
                     if (g.Bone0[v] != eyes) continue; double x = g.Pos[v * 3], y = g.Pos[v * 3 + 1], z = g.Pos[v * 3 + 2]; bool hid = false; all++;
                     for (int i = 0; i < g.Index.Length && !hid; i += 3)
                     {
-                        int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2]; if (g.Bone0[a] != head) continue; double ax = g.Pos[a * 3] - x, ay = g.Pos[a * 3 + 1] - y, bx = g.Pos[b * 3] - x, by = g.Pos[b * 3 + 1] - y, cx = g.Pos[c * 3] - x, cy = g.Pos[c * 3 + 1] - y;
+                        int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2]; if (g.Bone0[a] != head && (hat < 0 || g.Bone0[a] != hat)) continue; double ax = g.Pos[a * 3] - x, ay = g.Pos[a * 3 + 1] - y, bx = g.Pos[b * 3] - x, by = g.Pos[b * 3 + 1] - y, cx = g.Pos[c * 3] - x, cy = g.Pos[c * 3 + 1] - y;
                         double u = bx * cy - cx * by, w = cx * ay - ax * cy, q = ax * by - bx * ay, sum = u + w + q; if (Math.Abs(sum) < 1e-12 || u / sum < 0 || w / sum < 0 || q / sum < 0) continue; if ((g.Pos[a * 3 + 2] * u + g.Pos[b * 3 + 2] * w + g.Pos[c * 3 + 2] * q) / sum > z + .015) hid = true;
                     }
                     if (!hid) seen++;
@@ -2808,6 +2808,25 @@ namespace BattleSim.Tests
             for (int i = 0; i < 30; i++) q.Step(f, 1 / 60.0); double y = q.Bones[keg].Y; Assert.That(y, Is.EqualTo(2.05).Within(.01)); Assert.That(q.Bones[ember].Off, Is.False);
             f.Hp = 0; f.Dead = true; for (int i = 0; i < 150; i++) q.Step(f, 1 / 60.0);
             Assert.That(q.Bones[ember].Off, Is.True); var at = q.Bones[keg]; Assert.That(Math.Abs(at.X) + Math.Abs(at.Y - 2.05) + Math.Abs(at.Z), Is.GreaterThan(.4), "it lies apart from him"); Assert.That(q.DropLowLeft, Is.InRange(-.02, .5));
+        }
+
+        [Test]
+        public void TheHatComesOffWhenHeFallsAndThereIsHairUnderIt()
+        {
+            int seen = 0, lost = 0;
+            foreach (var pair in models)
+            {
+                string id = pair.Key; var m = pair.Value; int hat = m.Find("hat"); if (hat < 0) continue; seen++; var mesh = m.Fine; int headB = m.Find("headB"); Assert.That(m.Bones[hat].Parent, Is.EqualTo(headB), id);
+                double top = -9, own = -9, rest = 0; for (int i = 0; i < mesh.Count; i++) { double y = mesh.Pos[i * 3 + 1]; if (mesh.Bone0[i] == hat) top = Math.Max(top, y); else if (mesh.Bone0[i] == headB) { own = Math.Max(own, y); if (y > m.Bones[headB].Pos[1] + .55) rest++; } }
+                Assert.That(own, Is.GreaterThan(m.Bones[headB].Pos[1] + .4), id + ": nothing under the hat"); Assert.That(top, Is.GreaterThan(own - .02), id + ": something stands out of the hat and stays behind");
+                var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 0)); b.Add(new Placement("archer", 1, 0, -9)); b.Tick(); var f = b.Fighters[0]; f.VX = f.VZ = 0;
+                var q = new FighterMotion(m, id, 3) { Race = f.Def.Race, Ordered = true }; for (int i = 0; i < 30; i++) q.Step(f, 1 / 60.0);
+                var at = q.Bones[hat]; double x = at.X, h = at.Y, z = at.Z; Assert.That(q.DroppedHat, Is.False, id); f.Hp = 0; f.Dead = true; for (int i = 0; i < 150; i++) q.Step(f, 1 / 60.0);
+                if (!q.DroppedHat) { Assert.That(Math.Abs(at.X - x) + Math.Abs(at.Y - h) + Math.Abs(at.Z - z), Is.LessThan(.01), id + ": it stays on"); continue; }
+                lost++; Assert.That(Math.Abs(at.X - x) + Math.Abs(at.Y - h) + Math.Abs(at.Z - z), Is.GreaterThan(.3), id + ": it lies apart from him"); Assert.That(q.DropLowHat, Is.InRange(-.02, .4), id);
+                f.Hp = 9; f.Dead = false; for (int i = 0; i < 90; i++) q.Step(f, 1 / 60.0); Assert.That(q.DroppedHat, Is.False, id + " stands up with it on"); Assert.That(Math.Abs(at.Y - h), Is.LessThan(.01), id);
+            }
+            Assert.That(seen, Is.GreaterThanOrEqualTo(13)); Assert.That(lost, Is.GreaterThanOrEqualTo(6));
         }
     }
 }

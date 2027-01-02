@@ -126,7 +126,7 @@ namespace BattleSim.Core
             if (dead && bitten > 0) Loose(f, 0, dt);
             if (dead && f.InPit) { Pitfall(f, dt); Drape(dt, 1, 0); Hair(f, dt); Laps(f, dt); Smoulder(dt); return; }
             if (dead && (plungeT <= 0 || limp)) { Fall(f, dt); Plunge(f); if (gone < 1) { gone = Math.Min(1, gone + dt / .2); Mix(Ease(gone)); } Lie(false, dt); if (plungeT <= 0) Drop(f, dt); Drape(dt, 0, 0); Wag(f, dt); Vanes(f, dt); Ears(f, dt); Feelers(f, dt); Petals(f, dt); Brim(f, dt); Lizard(f, dt); Sea(f, dt); Hair(f, dt); Laps(f, dt); Flags(f, dt); Links(f, dt); Quills(f, dt); Hell(f, dt); Paunch(f, dt); Grave(f, dt); Sand(f, dt); Fae(f, dt); Flora(f, dt); Gems(f, dt); Look(f, dt, false); Lie(true, dt); return; }
-            if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = -1;
+            if (!dead && lostR != null) lostR.T = lostL.T = lostH.T = lostT.T = -1;
             worn = To(worn, Worn(f) * (won ? .35 : 1), dt, 2.5);
             Reel(dt); Stand(f, dt); if (rig != "human") { Heed(f, dt); Shield(); }
             if (won) Cheer(f, dt); else joyful = false;

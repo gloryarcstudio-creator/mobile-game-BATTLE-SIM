@@ -10,8 +10,8 @@ namespace BattleSim.Core
 
         void Skull()
         {
-            int n = Model.Find("headB"); var m = Model.Fine; brow = .2; if (n < 0) return; double foot = Model.Bones[n].Pos[1] + Model.Bones[Math.Max(0, Model.Bones[n].Parent)].Pos[1];
-            for (int i = 0; i < m.Count; i++) if (m.Bone0[i] == n) { double y = m.Pos[i * 3 + 1] - foot; if (y > .08 && y < .5) brow = Math.Max(brow, Math.Min(Math.Abs(m.Pos[i * 3]), Math.Abs(m.Pos[i * 3 + 2]) + .1)); } brow = Math.Min(brow, .36);
+            int n = Model.Find("headB"), hat = Model.Find("hat"); var m = Model.Fine; brow = .2; if (n < 0) return; double foot = Model.Bones[n].Pos[1] + Model.Bones[Math.Max(0, Model.Bones[n].Parent)].Pos[1];
+            for (int i = 0; i < m.Count; i++) if (m.Bone0[i] == n || hat >= 0 && m.Bone0[i] == hat) { double y = m.Pos[i * 3 + 1] - foot; if (y > .08 && y < .5) brow = Math.Max(brow, Math.Min(Math.Abs(m.Pos[i * 3]), Math.Abs(m.Pos[i * 3 + 2]) + .1)); } brow = Math.Min(brow, .36);
         }
 
         /// <summary>The way a shaft held at grip may point, in the body's space: the way it does, or as far beside it as his head needs.</summary>
