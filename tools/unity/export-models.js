@@ -47,7 +47,7 @@ if(require.main === module) (async () => {
    bone's share; indices u32, then each one's step from the last (u16: a column of low bytes, a column of high ones). */
 /* the same fighter for a crowd, of a quarter of the triangles: see thin.js */
 function crowd(fine){
-  const face = new Set(fine.bones.flatMap((b, i) => /^(eyes|gaze|brow|mouth|goog|smile)/.test(b.name) ? [i] : [])), mesh = thin(fine.mesh, Math.round(Math.max(1000, Math.min(1900, fine.tris*.28))), face, fine.bones.findIndex(b => b.name === 'headB' || b.name === 'headP'), new Set(fine.bones.flatMap((b, i) => b.name === 'nock' ? [i] : [])));
+  const face = new Set(fine.bones.flatMap((b, i) => /^(eyes|gaze|brow|mouth|goog|smile)/.test(b.name) ? [i] : [])), mesh = thin(fine.mesh, Math.round(Math.max(1000, Math.min(1900, fine.tris*.28))), face, fine.bones.findIndex(b => b.name === 'headB' || b.name === 'headP' || b.name === 'crewH'), new Set(fine.bones.flatMap((b, i) => b.name === 'nock' || b.name === 'string' ? [i] : [])));
   return Object.assign({}, fine, {mesh, tris:mesh.i.length/3});
 }
 function pack(fine, plain){

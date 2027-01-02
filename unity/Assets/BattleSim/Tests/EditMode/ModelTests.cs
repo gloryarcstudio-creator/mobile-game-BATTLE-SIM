@@ -2755,5 +2755,15 @@ namespace BattleSim.Tests
                 Assert.That(best, Is.GreaterThan(.95), id + ": a sash of another colour all the way round");
             }
         }
+
+        [Test]
+        public void ABowKeepsItsStringInACrowd()
+        {
+            foreach (var id in new[] { "archer", "ballista", "hawkeye", "ranger", "steppe", "were" })
+            {
+                var m = models[id]; int cord = m.Find("string"); Assert.That(cord, Is.GreaterThanOrEqualTo(0), id); int n = 0; for (int i = 0; i < m.Plain.Index.Length; i++) if (m.Plain.Bone0[m.Plain.Index[i]] == cord) n++;
+                Assert.That(n, Is.GreaterThan(8), id);
+            }
+        }
     }
 }

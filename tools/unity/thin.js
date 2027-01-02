@@ -41,7 +41,7 @@ function raised(T, P, part, top){ for(const t of T){ facing(t, P); t.q = part(t.
       if(far > 1e-4) for(const v of t.v){ const k = up.get(v); if(!k || k[0] < far) up.set(v, [far, n]); } }
     if(!up.size) break; for(const [v, [far, n]] of up) { const was = gone.get(v) || 0, by = Math.min(far + .003, .04 - was); gone.set(v, was + by); P[v] = P[v].map((x, k) => x + n[k]*by); } for(const t of T) facing(t, P); }
 }
-function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: bones of thin things that matter, such as the arrow on the string */
+function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: bones of thin things that matter, such as a bowstring and the arrow on it */
   const N = m.b0.length, near = new Map(), at = new Int32Array(N), P = [], B = []; // one place for all corners that stand together
   for(let i = 0; i < N; i++){ const q = [m.p[i*3], m.p[i*3 + 1], m.p[i*3 + 2]], lead = m.w[i] >= .5 ? m.b0[i] : m.b1[i], key = q.map(v => Math.round(v*2500)).join() + ':' + lead; let v = near.get(key); if(v === undefined){ near.set(key, v = P.length); P.push(q); B.push(lead); } at[i] = v; }
   const V = P.length, look = i => m.c[i]*64 + m.t[i]*8 + (m.k[i] & 7) + m.k[i]*1e10, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]], dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -65,7 +65,7 @@ function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: 
   /* parts that hang together; a speck goes as a whole */
   const root = groups(T, V), find = i => root[i];
   const parts = new Map(); T.forEach((t, k) => { const r = find(t.v[0]); let q = parts.get(r); if(!q) parts.set(r, q = {k:[], lo:[9, 9, 9], hi:[-9, -9, -9]}); q.k.push(k); for(const v of t.v) for(let a = 0; a < 3; a++){ q.lo[a] = Math.min(q.lo[a], P[v][a]); q.hi[a] = Math.max(q.hi[a], P[v][a]); } });
-  const part = P.map((_, v) => parts.get(find(v))); for(const q of parts.values()) q.left = q.k.length;
+  const part = P.map((_, v) => parts.get(find(v))); for(const q of parts.values()){ q.left = q.k.length; q.dear = q.k.some(k => T[k].v.some(v => dear.has(B[v]))); }
   let left = T.length; const drop = q => { for(const k of q.k) if(T[k].on){ T[k].on = false; left--; for(const v of T[k].v) of[v].delete(k); } };
   const size = q => { const e = sub(q.hi, q.lo).sort((a, b) => b - a); return Math.sqrt(e[0]*Math.max(e[1], e[0]*.12)); }; for(const q of parts.values()) q.size = size(q);
   for(const q of parts.values()){ const lead = B[T[q.k[0]].v[0]], eye = q.eye = face.has(lead); if(q.size < (eye ? .012 : .028)){ drop(q); continue; }
@@ -76,12 +76,12 @@ function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: 
   const cost = (a, b) => { const q = Q[a]; return Math.max(0, miss(q, P[b])) + (B[a] !== B[b] ? 4e-5 : 0) + 1e-7*len(sub(P[a], P[b])); };
   const heap = [], stamp = new Int32Array(V), push = e => { let i = heap.length; heap.push(e); while(i){ const p = i - 1 >> 1; if(heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; }, pop = () => { const top = heap[0], e = heap.pop(); if(heap.length){ let i = 0; for(;;){ let c = i*2 + 1; if(c >= heap.length) break; if(c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if(heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
   const offer = a => { const r = new Set(); for(const k of of[a]) for(const v of T[k].v) if(v !== a) r.add(v); for(const b of r) push([cost(a, b), a, b, stamp[a], stamp[b]]); return r; }; for(let v = 0; v < V; v++) offer(v);
-  while(left > want && heap.length){ const [far, a, b, sa, sb] = pop(); if(face.has(B[a]) && (far > 6e-6 || part[a].left < 9)) continue; /* a face is not given up */ if(dear.has(B[a]) && part[a].left < 5) continue; if(sa !== stamp[a] || sb !== stamp[b] || !of[a].size || !of[b].size || !may(a, b)) continue;
+  while(left > want && heap.length){ const [far, a, b, sa, sb] = pop(); if(face.has(B[a]) && (far > 6e-6 || part[a].left < 9)) continue; /* a face is not given up */ if(part[a].dear && part[a].left < 9) continue; if(sa !== stamp[a] || sb !== stamp[b] || !of[a].size || !of[b].size || !may(a, b)) continue;
     for(const k of [...of[a]]){ const t = T[k]; if(t.v.includes(b)){ t.on = false; left--; part[b].left--; for(const v of t.v) of[v].delete(k); continue; } const j = t.v.indexOf(a), was = t.c[j]; t.v[j] = b; of[a].delete(k); of[b].add(k); const n = normal(...t.v), l = len(n); t.n = n.map(v => v/l);
       let best = -1, mark = -9; for(const i of wedges[b]){ const s = (look(i) === look(was) ? 4 : 0) + m.n[i*3]*t.n[0] + m.n[i*3 + 1]*t.n[1] + m.n[i*3 + 2]*t.n[2]; if(s > mark){ mark = s; best = i; } }
       if(mark > 3) t.c[j] = best; else { t.c[j] = was; (t.moved = t.moved || [])[j] = best; } }
     for(let k = 0; k < 10; k++) Q[b][k] += Q[a][k]; stamp[a]++; stamp[b]++; for(const v of offer(b)) push([cost(v, b), v, b, stamp[v], stamp[b]]); }
-  const shows = q => (dear.has(B[T[q.k[0]].v[0]]) ? 4 : 1)*q.size*(m.k[T[q.k[0]].c[0]] === 2 ? 2.5 : top.thinOn(whole[T[q.k[0]].v[0]]) ? 1.6 : 1); /* what glows or is drawn on something is seen from further away */
+  const shows = q => (q.dear ? 4 : 1)*q.size*(m.k[T[q.k[0]].c[0]] === 2 ? 2.5 : top.thinOn(whole[T[q.k[0]].v[0]]) ? 1.6 : 1); /* what glows or is drawn on something is seen from further away */
   if(left > want*1.12) for(const q of [...parts.values()].sort((a, b) => shows(a) - shows(b))){ if(left <= want*1.12 || shows(q) > .16) break; if(!q.eye) drop(q); }
   sunk(T.filter(t => t.on), P, v => whole[v], top, open, t => t.v.every(v => B[v] === head)); raised(T.filter(t => t.on), P, v => whole[v], top);
   /* put down what is left: the look of a corner is its own, its place and bones are those of where it went */
