@@ -114,6 +114,14 @@ float3 BsGrain(float3 a, float2 p, float eye, float px, float wide)
     float z = 0.05 + 0.1 * g + ash * 0.2 * g * g, s = saturate((z - length(q * float2(1, 1.25))) / (px * 5.5) + 0.5) * step(h, 0.16 + 0.14 * snow + 0.34 * ash); // lit from the side of the sun
     return lerp(a, a * lerp(0.72 + 0.4 * step(0.0, q.y - q.x), 1.35, snow), s * near * (1.0 - sward));
 }
+// a blizzard whitens the ground in patches that lie along the wind: thin at their edges, where the grass still stands out, and trodden or melted away where many have been. wide: BsNoise(p * 0.85 + 3.7)
+float3 BsSnowed(float3 a, float2 p, float wide, float3 worn)
+{
+    float fell = smoothstep(0.7, 0.9, _BsFallen.x); if (fell <= 0.0) return a;
+    float2 q = float2(p.x * 0.93 + p.y * 0.36, p.y * 0.93 - p.x * 0.36); float fine = BsNoise(q * float2(2.6, 5.2) + 13.0), high = BsNoise(q * float2(0.2, 0.42) + 31.0) * 0.56 + wide * 0.26 + fine * 0.18 - worn.r * 0.3 - worn.g * 0.6;
+    float3 snow = float3(0.66, 0.76, 0.90) * (0.86 + 0.2 * smoothstep(0.36, 0.62, high) + 0.08 * (fine - 0.5));
+    return lerp(a, snow, fell * (0.3 * smoothstep(0.24, 0.4, high) + 0.62 * smoothstep(0.4, 0.47, high)));
+}
 // turf seen near by: short strokes of lighter and darker green, a little earth showing. a: its colour, linear; eye: how far off it is; px: how wide a pixel is there
 float3 BsTurf(float3 a, float2 p, float eye, float px)
 {
@@ -127,7 +135,8 @@ float3 BsTurf(float3 a, float2 p, float eye, float px)
     float3 worn = BsWorn(float3(p.x, 0, p.y)); float green = saturate((a.g - max(a.r, a.b)) * 6.0), bare = smoothstep(0.35, 0.85, worn.r + (fine - 0.5) * 0.5), black = smoothstep(0.15, 0.95, worn.g + (fine - 0.5) * 0.6 * worn.g);
     a = lerp(a, a * float3(1.12, 1.02, 0.7), smoothstep(0.62, 0.85, wide) * 0.5 * green); a *= BsGrain(a0, p0, eye, px, wide) / max(a0, 0.001); // drier here and there, where it is grass; and what is painted on it
     a = lerp(a, a * lerp(float3(0.9, 0.88, 0.86), float3(1.06, 0.64, 0.56), green), bare * 0.9); // earth where many have trodden
-    return lerp(a, dot(a, float3(0.3, 0.5, 0.2)) * float3(0.42, 0.33, 0.27), black * 0.72); // and ash where it burnt
+    a = lerp(a, dot(a, float3(0.3, 0.5, 0.2)) * float3(0.42, 0.33, 0.27), black * 0.72); // and ash where it burnt
+    return BsSnowed(a, p0, wide, worn);
 }
 // the shadows of clouds that drift over the field: how much of the sun is left
 float BsClouds(float2 p, float t) { if (_BsPlain > 0.5) return 1.0; float2 q = p * 0.05 + float2(t * 0.022, t * 0.009); return 1.0 - 0.5 * smoothstep(0.5, 0.72, BsNoise(q) * 0.7 + BsNoise(q * 2.3 + 5.0) * 0.3); }

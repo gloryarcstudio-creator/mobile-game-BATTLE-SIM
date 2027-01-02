@@ -82,18 +82,30 @@ namespace BattleSim.Core
         /// <summary>Thin ice: a crooked sheet; the more weight it bears, the longer the cracks from its middle.</summary>
         void ThinIce(Battle.Floe f, double r, int id)
         {
-            const int n = 15; Sheet(f.X, .022, f.Z, r * 1.05, n, id, .2, 0xe9f7fd, 0xf6fcff); Sheet(f.X, .032, f.Z, r * .94, n, id, .2, 0x9fd2ea, 0xcdeaf6); double load = Clamp(f.Load / Math.Max(1, f.By.Def.Stat("thinHold")));
+            Brim(f.X, f.Z, r, id, 15, false); double load = Clamp(f.Load / Math.Max(1, f.By.Def.Stat("thinHold")));
             for (int j = 0; j < 6; j++)
             {
                 double a = j * Tau / 6 + H(j, id) * .7, len = r * (.35 + .5 * load) * (.7 + .3 * H(j, id + 3)), x = f.X, z = f.Z;
-                for (int i = 0; i < 4; i++) { double b0 = a + (H(j * 4 + i, id + 5) - .5) * 1.2, x1 = x + Math.Cos(b0) * len / 4, z1 = z + Math.Sin(b0) * len / 4; Streak((x + x1) / 2, .04, (z + z1) / 2, x1 - x, 0, z1 - z, len / 7.6, .02 * (1 - i * .2), 0x5f9fc2); x = x1; z = z1; }
+                for (int i = 0; i < 4; i++) { double b0 = a + (H(j * 4 + i, id + 5) - .5) * 1.2, x1 = x + Math.Cos(b0) * len / 4, z1 = z + Math.Sin(b0) * len / 4; Streak((x + x1) / 2, .058, (z + z1) / 2, x1 - x, 0, z1 - z, len / 7.6, .02 * (1 - i * .2), 0x5f9fc2); x = x1; z = z1; }
             }
-            for (int j = 0; j < 4; j++) { double a = H(j, id + 7) * Tau, d = r * (.3 + .45 * H(j, id + 9)); Sheet(f.X + Math.Cos(a) * d, .038, f.Z + Math.Sin(a) * d, r * .13, 6, id + j, .4, 0xf4fbff, 0xe2f3fb); } // drifted snow on it
+            for (int j = 0; j < 4; j++) { double a = H(j, id + 7) * Tau, d = r * (.3 + .45 * H(j, id + 9)); Sheet(f.X + Math.Cos(a) * d, .056, f.Z + Math.Sin(a) * d, r * .13, 9, id + j, .4, 0xf4fbff, 0xe2f3fb); } // drifted snow on it
+        }
+        /// <summary>A sheet of ice with a lip, clear and deep in the middle; or, open, only the ice round a hole: as thick as a hand, blue where it is broken, snow thinning out on it.</summary>
+        void Brim(double x, double z, double r, int id, int n, bool open)
+        {
+            if (Fx != null) Fx.Shine(x, z, r * 1.5, 0xeaf6ff, .55); // hoar on what grows about it
+            (double rad, double y, double lean, int rgb)[] rows = !open ? new[] { (0, .05, 0, 0x86bfdc), (.5, .05, 0, 0x9ccfe6), (.86, .05, 0, 0xc4e6f3), (.95, .05, -.1, 0xf4fbff), (1.0, .04, -.5, 0xffffff), (1.05, .0, -1.2, 0xa9d2e6) } : new[] { (.9, .026, .9, 0x3f8fb8), (.95, .1, .7, 0x8fd0ea), (.97, .115, 0, 0xffffff), (1.07, .1, -.25, 0xe6f4fb), (1.2, .03, -.5, 0xcfe6f2) }; int at = Solid.Count, m = rows.Length, all = n * 2; // the wall looks inward
+            for (int j = 0; j < all; j++)
+            {
+                int k = j / 2; double a = (k + .35 * H(k, id + 43)) * Tau / n, q = Rag(k, n, id, .2); if (j % 2 == 1) { int next = (k + 1) % n; a = (a + (k + 1 + .35 * H(next, id + 43)) * Tau / n) / 2; q = (q + Rag(next, n, id, .2)) / 2 * (.955 + .07 * H(k, id + 51)); } double c = Math.Cos(a), s = Math.Sin(a);
+                for (int i = 0; i < m; i++) { var w = rows[i]; double rad = r * (i > 2 ? w.rad * (1 + .05 * H(j, id + i)) : w.rad) * q, up = Math.Sqrt(1 + w.lean * w.lean); Solid.Vertex(x + c * rad, w.y, z + s * rad, -c * w.lean / up, 1 / up, -s * w.lean / up, w.rgb, 1, open ? 0 : 6); }
+            }
+            for (int j = 0; j < all; j++) for (int i = 0; i + 1 < m; i++) { int a = at + j * m + i, b = at + (j + 1) % all * m + i; Solid.Tri(a, b, a + 1); Solid.Tri(b, b + 1, a + 1); }
         }
         /// <summary>A hole in the ice: dark water, a broken rim, pieces of the sheet that bob and tilt.</summary>
         void Hole(Battle.Floe f, double r, int id)
         {
-            const int n = 15; Sheet(f.X, .024, f.Z, r * 1.1, n, id, .2, 0xeef9fe, 0xf6fcff); Sheet(f.X, .034, f.Z, r * .93, n, id, .2, 0x0f3550, 0x3a86ac); double wave = Frac(now * .7); Sketch.Arc(Light, f.X, .038, f.Z, r * .3 + r * .5 * wave, r * .3 + r * .5 * wave + .04 * (1 - wave), 0, Tau, 22, Look.Mix(0x9fd6ee, 0x2a6f96, wave));
+            const int n = 15; Brim(f.X, f.Z, r, id, n, true); Sheet(f.X, .03, f.Z, r * .93, n, id, .2, 0x0b2a42, 0x2a6f96); double wave = Frac(now * .7); Sketch.Arc(Light, f.X, .038, f.Z, r * .3 + r * .5 * wave, r * .3 + r * .5 * wave + .04 * (1 - wave), 0, Tau, 22, Look.Mix(0x9fd6ee, 0x2a6f96, wave));
             for (int j = 0; j < 7; j++)
             {
                 double a = j * Tau / 7 + .4 * H(j, id) + .05 * Math.Sin(now * .9 + j), d = r * (.62 + .2 * H(j, id + 3)), x = f.X + Math.Cos(a) * d, z = f.Z + Math.Sin(a) * d, s = r * (.13 + .1 * H(j, 2)), tilt = .16 * Math.Sin(now * 2.1 + j * 1.7), y = .07 + .025 * Math.Sin(now * 2.1 + j); int at = Solid.Count, c = 5;

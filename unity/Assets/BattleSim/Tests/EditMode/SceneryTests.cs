@@ -288,5 +288,13 @@ namespace BattleSim.Tests
                 }
             var s = Build("island", "autumn"); Assert.That(s.Woods.Count, Is.EqualTo(s.Trees)); foreach (var t in s.Woods) { Assert.That(t.h, Is.InRange(1, 14)); Assert.That(t.r, Is.InRange(.2, 6)); }
         }
+
+        /// <summary>A blizzard leaves drifts of one white snow in every land, and no ripples of bare sand between them.</summary>
+        [Test]
+        public void ABlizzardSnowsEveryLandOver()
+        {
+            int White(string field, string look) { var c = Build(field, look).Cover; int n = 0; for (int v = 0; v < c.Count; v++) if (c.Colour[v * 4] == 0xd2 && c.Colour[v * 4 + 1] == 0xe1 && c.Colour[v * 4 + 2] == 0xf3) n++; return n; }
+            foreach (string look in new[] { "meadow", "desert", "volcano", "candy", "frost" }) { Assert.That(White("blizzard", look), Is.GreaterThan(60), look); Assert.That(White("island", look), Is.Zero, look); }
+        }
     }
 }

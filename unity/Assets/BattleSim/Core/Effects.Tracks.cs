@@ -34,6 +34,7 @@ namespace BattleSim.Core
         public static int PrintOf(Look look, Field field = null)
         {
             if (field != null && field.Id == "arena") return look.Strewn == 0xd9c18c ? 0xa9824a : Look.Times(look.Strewn, .8); // its floor is strewn with sand
+            if (field != null && field.Blizzard && look.Id != "frost" && look.Id != "glacier") return Look.Mix(Look.Times(look.Grass, .62), 0x8093b4, .4); // trodden through fresh snow
             switch (look.Id)
             {
                 case "frost": case "glacier": return Look.Mix(Look.Times(look.Grass, .6), 0x7893c0, .5);

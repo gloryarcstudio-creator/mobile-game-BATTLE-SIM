@@ -9,15 +9,18 @@ namespace BattleSim.Core
     {
         /// <summary>Which way the wind has always blown here: ripples and drifts lie across it.</summary>
         const double Wind = .55;
+        /// <summary>The snow a blizzard lays on the ground (BsSnowed in LowPolyLook.hlsl paints it there).</summary>
+        const int Snow = 0xd2e1f3;
 
         void Lie(Circle c, double area)
         {
             (double x, double z) Spot(double rim) { double a = Rnd(0, 6.2832), r = Math.Sqrt(Rnd()) * Math.Max(0, c.R - rim); return (c.X + Math.Cos(a) * r, c.Z + Math.Sin(a) * r); }
-            if (look.Id == "desert") { for (int i = 0; i < 28 * area + 1; i++) { var (x, z) = Spot(2); Ripples(x, z); } return; }
+            if (f.Blizzard) for (int i = 0; i < 22; i++) { var (x, z) = Spot(3); if (Math.Abs(z) > 14 || Math.Abs(z) < 2 || Math.Abs(x) > 11) Drift(x, z, Rnd(1.8, 2.8)); } // high drifts where nobody is placed
+            if (look.Id == "desert" && !f.Blizzard) { for (int i = 0; i < 28 * area + 1; i++) { var (x, z) = Spot(2); Ripples(x, z); } return; }
             if (look.Id == "volcano") { for (int i = 0; i < 34 * area + 1; i++) { var (x, z) = Spot(1.5); Crack(x, z, Rnd(0, 6.283), Rnd(.09, .16), 6 + (int)(Rnd() * 4), true, 2); } return; }
             if (look.Id == "crags") for (int i = 0; i < 14 * area + 1; i++) { var (x, z) = Spot(1.5); Crack(x, z, Rnd(0, 6.283), Rnd(.04, .07), 5 + (int)(Rnd() * 4), false, 2); }
             if (look.Id == "frost" || look.Id == "glacier") for (int i = 0; i < (look.Id == "frost" ? 32 : 10) * area + 1; i++) { var (x, z) = Spot(1.6); Drift(x, z, Rnd(.7, 1.7)); }
-            if (f.Blizzard) for (int i = 0; i < 22; i++) { var (x, z) = Spot(3); if (Math.Abs(z) > 14 || Math.Abs(z) < 2 || Math.Abs(x) > 11) Drift(x, z, Rnd(1.8, 2.8)); } // high drifts where nobody is placed
+            if (look.Id == "desert") return;
             Floors(c, area);
             if (props.Patches.Count == 0) return;
             for (int i = 0; i < 26 * area + 1; i++) // a look's own ground cover
@@ -123,13 +126,13 @@ namespace BattleSim.Core
             double turn = Wind + Rnd(-.3, .3), co = Math.Cos(turn), si = Math.Sin(turn), p = Rnd(0, 6.283), bow = Rnd(.16, .34); for (int k = 0; k < 8; k++) if (!Plain(x + Math.Cos(k * .785) * r * 1.2, z + Math.Sin(k * .785) * r * 1.2) || f.HillY(x + Math.Cos(k * .785) * r, z + Math.Sin(k * .785) * r) > 0) return;
             void Lay(double half, double off, double side, int m)
             {
-                var path = new List<(double, double, double)>(); int g = GroundAt(x, z), brow = Look.Mix(g, 0xffffff, .75), back = Look.Mix(g, 0xffffff, .3), lee = Look.Mix(g, 0x93aed4, .5), foot = Look.Mix(g, 0xa8bedc, .28);
+                var path = new List<(double, double, double)>(); bool fresh = f.Blizzard; int g = fresh ? Snow : GroundAt(x, z), rim = fresh ? Snow : -1, brow = Look.Mix(g, 0xffffff, .75), back = Look.Mix(g, 0xffffff, .3), lee = Look.Mix(g, 0x93aed4, .5), foot = Look.Mix(g, 0xa8bedc, .28);
                 for (int i = 0; i <= m; i++)
                 {
                     double t = i / (double)m * 2 - 1, u = side + t * half, v = off + bow * half * t * t - .3 * r + .05 * half * Math.Sin(t * 4 + p); // the ends run ahead with the wind
                     path.Add((x + u * co - v * si, z + u * si + v * co, .006 + .5 * half * Math.Pow(1 - t * t, .8) * (1 + .12 * Math.Sin(t * 5 + p * 2))));
                 }
-                Strip(path, new[] { (-.85, 0, -1, 0), (-.46, .006, foot, -.2), (-.24, .06, lee, -.75), (-.05, .22, lee, -.8), (0, .235, brow, -.05), (.2, .2, brow, .2), (.62, .09, back, .16), (1.15, 0.0, -1, .04) }, 0, .012);
+                Strip(path, new[] { (-.85, 0, rim, 0), (-.46, .006, foot, -.2), (-.24, .06, lee, -.75), (-.05, .22, lee, -.8), (0, .235, brow, -.05), (.2, .2, brow, .2), (.62, .09, back, .16), (1.15, 0.0, rim, .04) }, 0, .012);
             }
             Lay(r * 1.15, 0, 0, 12); if (Rnd() < .6) Lay(r * Rnd(.4, .6), r * Rnd(.55, .75), r * Rnd(-.7, .7), 8);
         }

@@ -141,5 +141,18 @@ namespace BattleSim.Tests
             foreach (var (coat, thick) in own) { string n = thick.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); Assert.That(look, Does.Contain("abs(coat.a - " + n + ")"), coat); Assert.That(sheets, Does.Contain("coat == Coat." + coat + " ? " + n.Substring(1) + "f"), coat); }
             foreach (double whole in new[] { .55, .5, .3, .28, 1, .88 }) for (int step = 1; step <= 5; step++) foreach (var (coat, thick) in own) Assert.That(Math.Abs(whole * step / 5 - thick), Is.GreaterThan(.02), coat + " against " + whole * step / 5);
         }
+
+        [Test]
+        public void TheIceOfTheAnglerLiesFaceUpWithALip()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 5); b.Add(new Placement("angler", 0, -3, 0)); b.Add(new Placement("brawler", 1, 3, 0)); int steps = 0; do b.Tick(); while (b.Floes.Count == 0 && !b.Over && steps++ < 1800);
+            Assert.That(b.Floes.Count, Is.GreaterThan(0)); for (int i = 0; i < 30; i++) b.Tick(); var f = b.Floes[0]; var c = new Conjured(PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")))) { Fx = new Effects() }; c.Draw(b, 1, 0, 14, 14); var m = c.Solid; int seen = 0; double top = 0;
+            for (int t = 0; t < m.Index.Count; t += 3)
+            {
+                int i0 = m.Index[t] * 3, i1 = m.Index[t + 1] * 3, i2 = m.Index[t + 2] * 3; double x = m.Pos[i0], z = m.Pos[i0 + 2]; if (Math.Sqrt((x - f.X) * (x - f.X) + (z - f.Z) * (z - f.Z)) > f.R * .6 || m.Pos[i0 + 1] > .2) continue;
+                double ax = m.Pos[i1] - x, az = m.Pos[i1 + 2] - z, bx = m.Pos[i2] - x, bz = m.Pos[i2 + 2] - z; seen++; top = Math.Max(top, m.Pos[i0 + 1]); Assert.That(az * bx - ax * bz, Is.GreaterThanOrEqualTo(-1e-6), "a face of the ice looks down");
+            }
+            Assert.That(seen, Is.GreaterThan(20)); Assert.That(top, Is.LessThan(.13));
+        }
     }
 }

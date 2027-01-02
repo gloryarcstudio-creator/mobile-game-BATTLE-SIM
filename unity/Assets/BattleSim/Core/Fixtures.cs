@@ -125,6 +125,16 @@ namespace BattleSim.Core
             var p = new Part { Name = name, Shape = s, On = on, Casts = casts, X = x, Y = y, Z = z, Yaw = yaw, Tint = tint, SX = size, SY = size, SZ = size }; Parts.Add(p); return p;
         }
         /// <summary>A patch on the ground: its colour out to r, then over soft metres into the ground's own.</summary>
+        /// <summary>How far the whirlpool drags: a soft edge on the ground, and marks that glide from it towards the water, as the current turns.</summary>
+        void Draught(int rgb)
+        {
+            if (Fx == null) return; Fx.Glow(0, 0, 11, .2, rgb, .45, 10, -.18 * now);
+            for (int k = 0; k < 20; k++)
+            {
+                double q = Frac(now * .2 + (k % 2) * .5), a = k * Tau / 20 - .18 * now - .25 * q, r = 10.6 - 3.3 * q, s = .5 * (1 - .25 * q), ca = Math.Cos(a), sa = Math.Sin(a), show = .75 * Math.Sin(Math.PI * q);
+                foreach (int e in new[] { -1, 1 }) Fx.Ray(ca * (r - s * .5), sa * (r - s * .5), ca * (r + s * .5) - sa * e * s, sa * (r + s * .5) + ca * e * s, .15, rgb, show);
+            }
+        }
         void Patch(double x, double z, double r, int rgb, double soft, double y = .02, double rough = .03, int inner = -1)
         {
             const int n = 40; int mid = Flat.Vertex(x, y, z, 0, 1, 0, inner >= 0 ? inner : rgb, 1, Shape.Turf), at = Flat.Count; double a0 = R(0, 6);
@@ -498,8 +508,8 @@ namespace BattleSim.Core
             }
             if (f.Whirl)
             {
-                var foam = Put("foam", 0, 0, 0, 0, 1, 0xffffff, null, false); var arrows = Put("chevrons", 0, 0, 0, 0, 1, 0x6fc3de, null, false); Water(0, 0, .9, Look.Times(look.Water, .35), .075); // the eye
-                moves.Add((b, t) => { foam.Yaw = -.9 * now; arrows.Yaw = -.18 * now; for (int k = 0; k < 14; k++) { double q = Frac(now * .16 + H(k)), r = 4.8 * (1 - q) + .5, a = -now * .9 - 7 * q * q + H(k, 2) * 6; Blob(Math.Cos(a) * r, .1 - q * .05, Math.Sin(a) * r, .13 * (1 - q * .5), 0xffffff); } });
+                var foam = Put("foam", 0, 0, 0, 0, 1, 0xffffff, null, false); Water(0, 0, .9, Look.Times(look.Water, .35), .075); // the eye
+                moves.Add((b, t) => { foam.Yaw = -.9 * now; Draught(look.Id == "reef" || look.Bed == 0 ? 0x2f9fc4 : 0x9fe4f6); for (int k = 0; k < 14; k++) { double q = Frac(now * .16 + H(k)), r = 4.8 * (1 - q) + .5, a = -now * .9 - 7 * q * q + H(k, 2) * 6; Blob(Math.Cos(a) * r, .1 - q * .05, Math.Sin(a) * r, .13 * (1 - q * .5), 0xffffff); } });
             }
             foreach (var m in f.Marsh)
             {
@@ -546,7 +556,7 @@ namespace BattleSim.Core
                 {
                     int own = -1; if (b != null) { int n = 0; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Under && u.Inside == null && u.Y < .6 && f.InSpring(u.X, u.Z)) n += u.Team == 0 ? 1 : -1; own = n > 0 ? 0 : n < 0 ? 1 : -1; } int lit = own < 0 ? 0xb8fff0 : Side(own); double breath = .5 + .5 * Math.Sin(now * 1.8);
                     if (Fx != null) { Fx.Glow(s.X, s.Z, s.R + 1.35, .3 + .1 * breath, lit, own < 0 ? .4 + .2 * breath : .8 + .2 * breath); if (own >= 0) Fx.Shine(s.X, s.Z, s.R + 1.9, lit, .16 + .08 * breath); } else Arc(Air, s.X, .06, s.Z, s.R + 1.25, s.R + 1.4, 0, Tau, 48, lit); // whose spring it is now
-                    double q = Frac(now * .5); Arc(Air, s.X, .07, s.Z, .4 + q * 1.6, .47 + q * 1.6, 0, Tau, 24, 0xdffaf6); for (int k = 0; k < 16; k++) { double u = Frac(now * .35 + H(k)), a = H(k, 1) * 6.28, r = s.R * Math.Sqrt(H(k, 2)); Blob(s.X + Math.Cos(a) * r, .1 + u * 1.5, s.Z + Math.Sin(a) * r, .07 * Math.Sin(u * Math.PI), own < 0 ? 0xe8fff4 : 0x9ff5cc, 2); }
+                    for (int k = 0; k < 2; k++) { double q = Frac(now * .32 + k * .5), wide = .25 + q * (s.R * .62); if (Fx != null) Fx.Glow(s.X, s.Z, wide, .05 + .09 * q, 0xdffaf6, .8 * Math.Sin(Math.PI * Math.Sqrt(q))); else if (k == 0) Arc(Air, s.X, .07, s.Z, wide, wide + .07, 0, Tau, 24, 0xdffaf6); } /* rings where it wells up, fainter as they spread */ for (int k = 0; k < 16; k++) { double u = Frac(now * .35 + H(k)), a = H(k, 1) * 6.28, r = s.R * Math.Sqrt(H(k, 2)); Blob(s.X + Math.Cos(a) * r, .1 + u * 1.5, s.Z + Math.Sin(a) * r, .07 * Math.Sin(u * Math.PI), own < 0 ? 0xe8fff4 : 0x9ff5cc, 2); }
                 });
             }
             if (f.Tide)
