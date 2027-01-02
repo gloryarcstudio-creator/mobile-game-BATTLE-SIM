@@ -2113,6 +2113,18 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>Those on horseback and those at the machines are people like the rest: eyes with whites, a woven shirt; a rider's boots are in the stirrups on either side of the horse.</summary>
+        [Test]
+        public void RidersAndGunnersAreDrawnLikeTheRest()
+        {
+            foreach (string id in new[] { "rider", "steppe", "catapult", "ballista" })
+            {
+                var m = models[id]; var g = m.Fine; bool horse = m.Find("rider") > 0; var man = m.Bones.Select((b, i) => i).Where(i => { string n = m.Bones[i].Name; return horse ? n == "rider" || n == "face" || n == "seat" : n.StartsWith("crew") || n == "eyes"; }).ToArray();
+                int whites = 0, main = 0, woven = 0, left = 0, right = 0; for (int v = 0; v < g.Count; v++) if (man.Contains(g.Bone0[v])) { var c = g.Palette[g.Colour[v]]; if (c[3] == 0 && c[0] > 235 && c[1] > 230 && c[2] > 220) whites++; if (c[3] == 1) main++; if (c[3] == 2 || c[3] == 3) woven++; if (c[3] == 0 && g.Pos[v * 3 + 1] < 1.2) { if (g.Pos[v * 3] < -.3) left++; if (g.Pos[v * 3] > .3) right++; } }
+                Assert.That(whites, Is.GreaterThan(20), id); Assert.That(main, Is.GreaterThan(40), id); Assert.That(woven, Is.GreaterThan(40), id); if (horse) { Assert.That(left, Is.GreaterThan(30), id); Assert.That(right, Is.GreaterThan(30), id); }
+            }
+        }
+
         /// <summary>In a crowd a fighter is drawn by his simpler model: his clothes keep their pattern, so nothing changes on him as the eye comes nearer.</summary>
         [Test]
         public void TheCrowdWearsTheSamePatterns()
