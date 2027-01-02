@@ -2191,11 +2191,11 @@ namespace BattleSim.Tests
             }
         }
 
-        /// <summary>Lizards and dragon men are told apart by their hides: no two of them on foot have the same one.</summary>
+        /// <summary>Lizards, dragon men and mushrooms are told apart by their hides: no two of them on foot have the same one.</summary>
         [Test]
         public void EveryLizardAndDrakeHasAHideOfHisOwn()
         {
-            foreach (var folk in new[] { new[] { "darter", "chameleon", "varan", "snaketooth", "boa" }, new[] { "scale", "spike", "flamepriest", "firetail" } })
+            foreach (var folk in new[] { new[] { "darter", "chameleon", "varan", "snaketooth", "boa" }, new[] { "scale", "spike", "flamepriest", "firetail" }, new[] { "amanita", "puffball", "bolete", "deathcap", "dizzycap", "tinder" } })
             {
                 var hides = new List<byte[]>();
                 foreach (string id in folk)
