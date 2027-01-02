@@ -12,6 +12,14 @@ namespace BattleSim.Tests
         public void Load() => data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json"));
 
         [Test]
+        public void EveryHintStaysLongEnoughToBeRead()
+        {
+            var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); Assert.That(Reading.Time(null), Is.EqualTo(0)); Assert.That(Reading.Time("Снова"), Is.EqualTo(1.6).Within(1e-9));
+            foreach (var l in Level.FromJson(TestFiles.Read("Resources/BattleSim/levels.json"), data)) foreach (string text in new[] { l.Hint, l.BanNote })
+                if (!string.IsNullOrEmpty(text)) Assert.That(text.Length / (Reading.Time(text) + 2), Is.LessThan(15), l.Name + ": too many letters a second");
+        }
+
+        [Test]
         public void FieldsHaveTheirOwnZones()
         {
             var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json"));

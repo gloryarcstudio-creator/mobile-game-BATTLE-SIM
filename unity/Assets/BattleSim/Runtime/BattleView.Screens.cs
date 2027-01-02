@@ -24,7 +24,7 @@ namespace BattleSim
         void ToastGUI()
         {
             if (toastFor <= 0 || string.IsNullOrEmpty(toast)) return; float w = Mathf.Min(Ui.Safe.width - 40, Mathf.Min(420, Ui.Wide(toast, 14, true) + 30)), h; float a = Mathf.Clamp01(toastFor / .25f); var old = GUI.color; GUI.color = new Color(1, 1, 1, a);
-            bool aside = mode == Mode.Place && Ui.W > Ui.H; if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); h = Ui.Tall(toast, 14, w - 26) + 18; var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, mode == Mode.Battle && !pace.Done ? Ui.Safe.yMax - 74 - h : Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside ? 60 : mode == Mode.Place ? 112 : 62), w, h); // in battle at the foot, clear of the counts and the bright moments
+            bool aside = mode == Mode.Place && Ui.W > Ui.H, high = mode == Mode.Place && !level.IsSandbox && !rushOn; if (high && !aside) w = Mathf.Min(Ui.Safe.width - 20, 520); if (aside) w = Mathf.Min(w, Ui.Safe.width - 340); h = Ui.Tall(toast, 14, w - 26) + 18; var r = new Rect(aside ? Ui.Safe.x + 320 : Ui.Safe.center.x - w / 2, mode == Mode.Battle && !pace.Done ? Ui.Safe.yMax - 74 - h : Ui.Safe.y + (mode == Mode.Menu ? Ui.Safe.height * .4f : aside || high ? 60 : mode == Mode.Place ? 112 : 62), w, h); briefAt = brief ? r : default; // in battle at the foot, clear of the counts and the bright moments
             Ui.Panel(r, Ui.Kind.Dark); Ui.Text(new Rect(r.x + 13, r.y, r.width - 26, h - 4), toast, 14, Ui.White, TextAnchor.MiddleCenter, true, true); GUI.color = old;
         }
 
@@ -112,7 +112,11 @@ namespace BattleSim
             }
             else
             {
-                string gold = $"¤ {level.Budget - spent}"; float gw = Ui.LineWide($"¤ {level.Budget}", 17) + 26; var n = new Rect(left + 46 + Gap, top, right - left - 46 - Gap * 2 - gw, 46); Ui.Panel(n, Ui.Kind.Dark); Ui.Text(new Rect(n.x + 12, n.y, n.width - 20, 42), level.Name, level.Name.Length > 18 ? 13 : 16, Ui.White, TextAnchor.MiddleLeft); if (wide) { float nw = Ui.Wide(level.Name, level.Name.Length > 18 ? 13 : 16) + 34; Foes(new Rect(n.x + nw, n.y + 8, n.width - nw - 12, 26), !rushOn && !raceOn, Ui.White); }
+                string gold = $"¤ {level.Budget - spent}"; float gw = Ui.LineWide($"¤ {level.Budget}", 17) + 26; var n = new Rect(left + 46 + Gap, top, right - left - 46 - Gap * 2 - gw, 46); bool told = !string.IsNullOrEmpty(level.BanNote ?? level.Hint); // a touch on the name tells again what the level is about
+                if (told ? Ui.Button(n, "", Ui.Kind.Dark) : false) { if (brief && toastFor > .25f) toastFor = .25f; else Brief(); } if (!told) Ui.Panel(n, Ui.Kind.Dark);
+                float ns = level.Name.Length > 18 ? 13 : 16, room = n.width - (told ? 50 : 20); if (!wide) while (ns > 11 && Ui.Wide(level.Name, ns) > room - 12) ns -= .5f; Ui.Text(new Rect(n.x + 12, n.y, room, 42), level.Name, ns, Ui.White, TextAnchor.MiddleLeft);
+                if (told) { var ask = new Rect(n.xMax - 36, n.y + 8, 26, 26); Ui.Panel(ask, Ui.Kind.Blue); Ui.Text(new Rect(ask.x, ask.y - 2, 26, 26), "?", 15, Ui.White); }
+                 if (wide) { float nw = Ui.Wide(level.Name, level.Name.Length > 18 ? 13 : 16) + 34; Foes(new Rect(n.x + nw, n.y + 8, n.width - nw - (told ? 44 : 12), 26), !rushOn && !raceOn, Ui.White); }
                 Ui.Panel(new Rect(right - gw, top, gw, 46), Ui.Kind.Dark); Ui.Line(new Rect(right - gw, top, gw, 42), gold, 17, level.Budget - spent < Cheapest() ? BattleView.Hex(0xffb0a8) : Ui.White, TextAnchor.MiddleCenter);
                 if (rushOn) { string line = rushWave.Title + (rushWave.Boost > 1 ? $" · закалка ❤×{rushWave.Boost:0.##}" : ""), gifts = Rush.BoonLine(rushRec.Run.Boons); if (gifts != "") line += " · " + Ui.Plain(gifts); float lw = Mathf.Min(right - left, Ui.LineWide(line, 12, true) + 24); Ui.Panel(new Rect(left, under, lw, 26), Ui.Kind.Pit); Ui.Line(new Rect(left + 12, under, lw - 16, 26), line, 12, Ui.White, TextAnchor.MiddleLeft, true); under += 30; if (rushRec.Run.Offer != null) { GiftGUI(); return; } } // the wave's gift comes first
             }
@@ -135,7 +139,7 @@ namespace BattleSim
             cardsAt = high / Ui.H; fieldAt = Rect.MinMaxRect(wide ? note.xMax : 0, under, Ui.W, high);
 
             // a touch on the field between them places fighters (or takes them away); one on an enemy asks about him
-            var e = Event.current; var p = Ui.At; bool field = p.y > under && p.y < high && !note.Contains(p);
+            var e = Event.current; var p = Ui.At; bool field = p.y > under && p.y < high && !note.Contains(p); if (brief && toastFor > .25f && e.type == EventType.MouseDown && (field || briefAt.Contains(p))) { toastFor = .25f; if (briefAt.Contains(p)) { e.Use(); return; } } // it has been read
             if (!field) { marker.Lift(); if (e.type == EventType.MouseUp) { if (stroke != null) coach.Lift(); EndPaint(); } return; }
             if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag || e.type == EventType.MouseMove) && Ground(e.mousePosition, out var g))
             {

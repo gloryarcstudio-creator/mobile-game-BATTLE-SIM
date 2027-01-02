@@ -72,7 +72,7 @@ namespace BattleSim
         readonly Stack<List<Placement>> undo = new Stack<List<Placement>>();
         List<Placement> stroke;
         Vector2? lastPaint;
-        string toast; float toastFor;
+        string toast; float toastFor; bool brief; Rect briefAt;
 
         Battle battle;
         readonly Dictionary<Fighter, FighterFigure> figures = new Dictionary<Fighter, FighterFigure>();
@@ -176,7 +176,7 @@ namespace BattleSim
             cards = allowed.Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray();
             selected = cards[0]; asked = null; cardList.Reset(); raceTabs.Reset();
             holds[0].Clear(); holds[1].Clear();
-            Toast(level.BanNote ?? level.Hint);
+            Brief();
             editTeam = 0; erase = false;
             undo.Clear();
             ToPlacement();
@@ -342,7 +342,9 @@ namespace BattleSim
         }
         bool marked;
 
-        void Toast(string text, float time = 1.6f) { toast = text; toastFor = time; }
+        void Toast(string text, float time = 1.6f) { toast = text; toastFor = Mathf.Max(time, (float)Reading.Time(text)); brief = false; }
+        /// <summary>What the level is about: it stays for as long as it takes to read, or until the field is touched. A touch on the level's name brings it back.</summary>
+        void Brief() { string text = level.BanNote ?? level.Hint; if (string.IsNullOrEmpty(text)) return; Toast(text); toastFor += 2; brief = true; }
         float chimeAt; // a new medal or a new star rings a moment after the win
         void Refuse(string text) { Toast(text); sounds.Play("nope"); }
 
