@@ -2592,6 +2592,19 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void TailsOfTheWildFolkAreBrushes() // locks of several tones on every joint of the tail, not one smooth drop
+        {
+            foreach (string id in new[] { "were", "werewolf", "wolverine" })
+            {
+                var m = models[id]; for (int j = 0; j < 3; j++)
+                {
+                    int b = m.Find("tl" + j), n = 0; var tones = new HashSet<int>(); for (int v = 0; v < m.Fine.Count; v++) if (m.Fine.Bone0[v] == b) { n++; var p = m.Fine.Palette[m.Fine.Colour[v]]; tones.Add(p[0] << 16 | p[1] << 8 | p[2]); }
+                    TestContext.WriteLine($"{id} {j}: {n} corners, {tones.Count} tones"); Assert.That(n, Is.GreaterThan(60), id + j); Assert.That(tones.Count, Is.GreaterThan(2), id + j);
+                }
+            }
+        }
+
+        [Test]
         public void BeastsRejoiceEachInTheirWay()
         {
             var ways = new HashSet<string>(); var ids = new[] { "hound", "rider", "beast", "mammoth", "basilisk", "griffin", "drakeling", "ant", "wasp", "kraken", "sandworm", "slime" };
