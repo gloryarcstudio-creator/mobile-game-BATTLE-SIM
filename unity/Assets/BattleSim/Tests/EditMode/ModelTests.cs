@@ -2157,6 +2157,24 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>The paper folk are folded from paper: their trunk, arms and hands have flat sides and sharp creases, and their sheets are printed in the colours of their army.</summary>
+        [Test]
+        public void ThePaperFolkAreFolded()
+        {
+            foreach (string id in new[] { "planer", "snipper", "teller", "screener", "clerk" })
+            {
+                var m = models[id]; var g = m.Fine; var own = new HashSet<int>(); foreach (string n in new[] { "body", "armL", "armR", "elbowL", "elbowR" }) { int b = m.Find(n); if (b >= 0) own.Add(b); }
+                int flat = 0, all = 0; var shades = new HashSet<int>();
+                for (int k = 0; k + 2 < g.Index.Length; k += 3)
+                {
+                    int a = g.Index[k], b = g.Index[k + 1], c = g.Index[k + 2]; if (!own.Contains(g.Bone0[a])) continue; all++; double most = 0;
+                    for (int e = 0; e < 3; e++) most = Math.Max(most, Math.Max(Math.Abs(g.Normal[a * 3 + e] - g.Normal[b * 3 + e]), Math.Abs(g.Normal[a * 3 + e] - g.Normal[c * 3 + e])));
+                    if (most < .02) flat++; int whose = g.Palette[g.Colour[a]][3]; if (whose >= 1 && whose <= 3) shades.Add(whose);
+                }
+                Assert.That(all, Is.GreaterThan(600), id); Assert.That(flat, Is.GreaterThan(all * .6), id + " is folded"); Assert.That(shades.Count, Is.EqualTo(3), id + " is printed");
+            }
+        }
+
         /// <summary>The colossus wears a cloak of his army with a golden pillar on it: it hangs behind the cuirass and swings on a bone of its own.</summary>
         [Test]
         public void TheColossusWearsACloak()
