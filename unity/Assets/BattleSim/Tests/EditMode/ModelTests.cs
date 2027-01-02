@@ -2577,6 +2577,21 @@ namespace BattleSim.Tests
         }
 
         [Test]
+        public void GreatBeastsAreShaggyFromBehind() // the player sees his own army from there
+        {
+            foreach (string id in new[] { "mammoth", "beast" })
+            {
+                var m = models[id]; int b = m.Find("body"), army = 0; double low = 9; var hair = new HashSet<int>(); for (int v = 0; v < m.Fine.Count; v++) low = Math.Min(low, m.Fine.Bone0[v] == b ? m.Fine.Pos[v * 3 + 2] : 9);
+                for (int k = 0; k < m.Fine.Index.Length; k += 3)
+                {
+                    int v = m.Fine.Index[k]; if (m.Fine.Bone0[v] != b || m.Fine.Pos[v * 3 + 2] > low * .6) continue; var p = m.Fine.Palette[m.Fine.Colour[v]];
+                    if (p[3] >= 1 && p[3] <= 3) army++; else hair.Add(p[0] << 16 | p[1] << 8 | p[2]);
+                }
+                TestContext.WriteLine($"{id}: {army} of the army, {hair.Count} tones"); Assert.That(army, Is.GreaterThan(30), id + ": no strap in the army's colour"); Assert.That(hair.Count, Is.GreaterThan(4), id + ": bare behind");
+            }
+        }
+
+        [Test]
         public void BeastsRejoiceEachInTheirWay()
         {
             var ways = new HashSet<string>(); var ids = new[] { "hound", "rider", "beast", "mammoth", "basilisk", "griffin", "drakeling", "ant", "wasp", "kraken", "sandworm", "slime" };
