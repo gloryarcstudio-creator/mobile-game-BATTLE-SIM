@@ -41,6 +41,20 @@ function raised(T, P, part, top){ for(const t of T){ facing(t, P); t.q = part(t.
       if(far > 1e-4) for(const v of t.v){ const k = up.get(v); if(!k || k[0] < far) up.set(v, [far, n]); } }
     if(!up.size) break; for(const [v, [far, n]] of up) { const was = gone.get(v) || 0, by = Math.min(far + .003, .04 - was); gone.set(v, was + by); P[v] = P[v].map((x, k) => x + n[k]*by); } for(const t of T) facing(t, P); }
 }
+/* a thing whose stalk was folded away would hang in the air: what held on to the body in the fine figure and no longer does goes as well, if it is small.
+   parts: [{k:numbers of triangles}], now: triangles as they are, was: as they were; each triangle {on, v, first} with v, first = its corners now and then */
+const nearest = (p, a, b, c) => { const s = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], d = (u, v) => u[0]*v[0] + u[1]*v[1] + u[2]*v[2], far = (...w) => Math.hypot(...[0, 1, 2].map(k => p[k] - a[k]*w[0] - b[k]*w[1] - c[k]*w[2])), e = s(b, a), f = s(c, a), q = s(p, a);
+  const ee = d(e, e), ef = d(e, f), ff = d(f, f), qe = d(q, e), qf = d(q, f), D = ee*ff - ef*ef; if(D > 1e-14){ const v = (ff*qe - ef*qf)/D, w = (ee*qf - ef*qe)/D; if(v >= 0 && w >= 0 && v + w <= 1) return far(1 - v - w, v, w); }
+  const on = (x, y, i, j) => { const g = s(y, x), t = Math.max(0, Math.min(1, d(s(p, x), g)/(d(g, g) || 1))), w = [0, 0, 0]; w[i] = 1 - t; w[j] = t; return far(...w); }; return Math.min(on(a, b, 0, 1), on(b, c, 1, 2), on(c, a, 2, 0)); };
+function adrift(parts, T, now, was){
+  const held = (corners, gap) => { const L = parts.map(q => { const t = corners(q), lo = [9, 9, 9], hi = [-9, -9, -9], dots = []; for(const c of t) for(let j = 0; j < 3; j++){ const a = c[j], b = c[(j + 1) % 3], n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])/.025); for(let i = 0; i < n; i++) dots.push(a.map((x, k) => x + (b[k] - x)*i/n)); for(let k = 0; k < 3; k++){ lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], a[k]); } } return {t, lo, hi, dots, box:t.map(c => [0, 1, 2].map(k => [Math.min(c[0][k], c[1][k], c[2][k]) - gap, Math.max(c[0][k], c[1][k], c[2][k]) + gap]))}; });
+    const off = (p, q) => q.lo.some((x, k) => p[k] < x - gap || p[k] > q.hi[k] + gap), meet = (a, b) => a.dots.some(p => !off(p, b) && b.t.some((t, i) => { const q = b.box[i]; return p[0] > q[0][0] && p[0] < q[0][1] && p[1] > q[1][0] && p[1] < q[1][1] && p[2] > q[2][0] && p[2] < q[2][1] && nearest(p, ...t) < gap; })), root = L.map((_, i) => i), find = i => { while(root[i] !== i) i = root[i] = root[root[i]]; return i; };
+    for(let i = 0; i < L.length; i++) for(let j = 0; j < i; j++){ const a = L[i], b = L[j]; if(!a.t.length || !b.t.length || a.lo.some((x, k) => x > b.hi[k] + gap || b.lo[k] > a.hi[k] + gap) || find(i) === find(j)) continue; if(meet(a, b) || meet(b, a)) root[find(i)] = find(j); }
+    const all = new Map(); L.forEach((q, i) => all.set(find(i), (all.get(find(i)) || 0) + q.t.length)); const most = [...all].sort((a, b) => b[1] - a[1])[0][0]; return L.map((_, i) => find(i) === most ? -1 : find(i)); };
+  const here = held(q => q.k.filter(k => T[k].on).map(k => T[k].v.map(v => now[v])), .03), on = q => q.k.some(k => T[k].on); if(!parts.some((q, i) => here[i] >= 0 && on(q))) return [];
+  const then = held(q => q.k.map(k => T[k].first.map(v => was[v])), .012), isles = new Map(); parts.forEach((q, i) => { if(here[i] >= 0 && on(q)) isles.set(here[i], [...(isles.get(here[i]) || []), i]); });
+  return [...isles.values()].filter(L => L.every(i => then[i] < 0)).map(L => L.map(i => parts[i]));
+}
 function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: bones of thin things that matter, such as a bowstring and the arrow on it */
   const N = m.b0.length, near = new Map(), at = new Int32Array(N), P = [], B = []; // one place for all corners that stand together
   for(let i = 0; i < N; i++){ const q = [m.p[i*3], m.p[i*3 + 1], m.p[i*3 + 2]], lead = m.w[i] >= .5 ? m.b0[i] : m.b1[i], key = q.map(v => Math.round(v*2500)).join() + ':' + lead; let v = near.get(key); if(v === undefined){ near.set(key, v = P.length); P.push(q); B.push(lead); } at[i] = v; }
@@ -66,6 +80,7 @@ function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: 
   const root = groups(T, V), find = i => root[i];
   const parts = new Map(); T.forEach((t, k) => { const r = find(t.v[0]); let q = parts.get(r); if(!q) parts.set(r, q = {k:[], lo:[9, 9, 9], hi:[-9, -9, -9]}); q.k.push(k); for(const v of t.v) for(let a = 0; a < 3; a++){ q.lo[a] = Math.min(q.lo[a], P[v][a]); q.hi[a] = Math.max(q.hi[a], P[v][a]); } });
   const part = P.map((_, v) => parts.get(find(v))); for(const q of parts.values()){ q.left = q.k.length; q.dear = q.k.some(k => T[k].v.some(v => dear.has(B[v]))); }
+  for(const t of T) t.first = [...t.v]; const was = P.map(p => [...p]);
   let left = T.length; const drop = q => { for(const k of q.k) if(T[k].on){ T[k].on = false; left--; for(const v of T[k].v) of[v].delete(k); } };
   const size = q => { const e = sub(q.hi, q.lo).sort((a, b) => b - a); return Math.sqrt(e[0]*Math.max(e[1], e[0]*.12)); }; for(const q of parts.values()) q.size = size(q);
   for(const q of parts.values()){ const lead = B[T[q.k[0]].v[0]], eye = q.eye = face.has(lead); if(q.size < (eye ? .012 : .028)){ drop(q); continue; }
@@ -76,7 +91,7 @@ function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: 
   const cost = (a, b) => { const q = Q[a]; return Math.max(0, miss(q, P[b])) + (B[a] !== B[b] ? 4e-5 : 0) + 1e-7*len(sub(P[a], P[b])); };
   const heap = [], stamp = new Int32Array(V), push = e => { let i = heap.length; heap.push(e); while(i){ const p = i - 1 >> 1; if(heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; }, pop = () => { const top = heap[0], e = heap.pop(); if(heap.length){ let i = 0; for(;;){ let c = i*2 + 1; if(c >= heap.length) break; if(c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if(heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
   const offer = a => { const r = new Set(); for(const k of of[a]) for(const v of T[k].v) if(v !== a) r.add(v); for(const b of r) push([cost(a, b), a, b, stamp[a], stamp[b]]); return r; }; for(let v = 0; v < V; v++) offer(v);
-  while(left > want && heap.length){ const [far, a, b, sa, sb] = pop(); if(face.has(B[a]) && (far > 6e-6 || part[a].left < 9)) continue; /* a face is not given up */ if(part[a].dear && part[a].left < 9) continue; if(sa !== stamp[a] || sb !== stamp[b] || !of[a].size || !of[b].size || !may(a, b)) continue;
+  while(left > want && heap.length){ const [far, a, b, sa, sb] = pop(); if(face.has(B[a]) && (far > 6e-6 || part[a].left < 9)) continue; /* a face is not given up */ if(part[a].dear && part[a].left < 15) continue; if(sa !== stamp[a] || sb !== stamp[b] || !of[a].size || !of[b].size || !may(a, b)) continue;
     for(const k of [...of[a]]){ const t = T[k]; if(t.v.includes(b)){ t.on = false; left--; part[b].left--; for(const v of t.v) of[v].delete(k); continue; } const j = t.v.indexOf(a), was = t.c[j]; t.v[j] = b; of[a].delete(k); of[b].add(k); const n = normal(...t.v), l = len(n); t.n = n.map(v => v/l);
       let best = -1, mark = -9; for(const i of wedges[b]){ const s = (look(i) === look(was) ? 4 : 0) + m.n[i*3]*t.n[0] + m.n[i*3 + 1]*t.n[1] + m.n[i*3 + 2]*t.n[2]; if(s > mark){ mark = s; best = i; } }
       if(mark > 3) t.c[j] = best; else { t.c[j] = was; (t.moved = t.moved || [])[j] = best; } }
@@ -84,6 +99,7 @@ function thin(m, want, face = new Set(), head = -1, dear = new Set()){ /* dear: 
   const shows = q => (q.dear ? 4 : 1)*q.size*(m.k[T[q.k[0]].c[0]] === 2 ? 2.5 : top.thinOn(whole[T[q.k[0]].v[0]]) ? 1.6 : 1); /* what glows or is drawn on something is seen from further away */
   if(left > want*1.12) for(const q of [...parts.values()].sort((a, b) => shows(a) - shows(b))){ if(left <= want*1.12 || shows(q) > .16) break; if(!q.eye) drop(q); }
   sunk(T.filter(t => t.on), P, v => whole[v], top, open, t => t.v.every(v => B[v] === head)); raised(T.filter(t => t.on), P, v => whole[v], top);
+  for(const L of adrift([...parts.values()], T, P, was)) if(L.every(q => !q.eye && !q.dear && q.size < .2)) for(const q of L){ if(process.env.TELL) console.log('adrift', q.size.toFixed(3), q.left, q.lo.map(x => x.toFixed(2)).join(), '#' + m.c[T[q.k[0]].c[0]].toString(16)); drop(q); }
   /* put down what is left: the look of a corner is its own, its place and bones are those of where it went */
   const out = {p:[], n:[], c:[], t:[], k:[], a:[], b0:[], b1:[], w:[], i:[]}, have = new Map();
   for(const t of T) if(t.on) t.v.forEach((v, j) => { const own = t.c[j], stand = at[own] === v ? own : (t.moved && t.moved[j] >= 0 && at[t.moved[j]] === v ? t.moved[j] : wedges[v][0]); let n = [m.n[stand*3], m.n[stand*3 + 1], m.n[stand*3 + 2]], flat = dot(n, t.n) < .25; if(flat) n = t.n;

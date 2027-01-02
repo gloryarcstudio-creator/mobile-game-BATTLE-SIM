@@ -2765,5 +2765,17 @@ namespace BattleSim.Tests
                 Assert.That(n, Is.GreaterThan(8), id);
             }
         }
+
+        [Test]
+        public void NothingHangsInTheAirInACrowd()
+        {
+            List<double> Gaps(ModelData.Mesh g) // empty layers from the ground to the top of the head
+            {
+                var full = new bool[400]; for (int i = 0; i < g.Index.Length; i += 3) { double a = g.Pos[g.Index[i] * 3 + 1], b = g.Pos[g.Index[i + 1] * 3 + 1], c = g.Pos[g.Index[i + 2] * 3 + 1]; for (int k = (int)(System.Math.Min(a, System.Math.Min(b, c)) * 50); k <= System.Math.Max(a, System.Math.Max(b, c)) * 50; k++) if (k >= 0 && k < 400) full[k] = true; }
+                int top = System.Array.LastIndexOf(full, true), from = System.Array.IndexOf(full, true); return Enumerable.Range(from, top - from).Where(k => !full[k]).Select(k => k / 50.0).ToList();
+            }
+            foreach (var m in models) Assert.That(Gaps(m.Value.Plain).Except(Gaps(m.Value.Fine)).Count(), Is.LessThan(4), m.Key + ": a thing whose stalk is gone");
+            foreach (var id in new[] { "ballista", "catapult" }) Assert.That(models[id].Plain.Index.Length / 3, Is.GreaterThan(1900), id + ": the man on the engine gets his share");
+        }
     }
 }
