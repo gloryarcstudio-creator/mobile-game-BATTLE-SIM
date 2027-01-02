@@ -347,17 +347,17 @@ namespace BattleSim.Core
             {
                 for (int k = 0; k < 40; k++) // streaks of foam that run to the brink and over it
                 {
-                    double u = Frac(now * (.3 + .1 * H(k, id)) + H(k, id + 1)), d = -2.6 + 3.4 * u + 5 * u * u * u, z = a.Z0 + .5 + (l - 1) * Frac((k + H(k, id + 2)) / 40), len = .9 + 2.6 * u * u, wide = (.022 + .03 * H(k, id + 3) + .07 * u * u) * Math.Min(1, u * 5); int at = Air.Count; const int parts = 6; double e = Lips(z);
+                    double u = Frac(now * (.3 + .1 * H(k, id)) + H(k, id + 1)), d = -2.6 + 3.4 * u + 5 * u * u * u, z = a.Z0 + .5 + (l - 1) * Frac((k + H(k, id + 2)) / 40), len = (.55 + .5 * H(k, id + 4)) * (1 + 2.6 * u * u), wide = (.03 + .035 * H(k, id + 3) + .07 * u * u) * Math.Min(1, u * 5), calm = 1 - .75 * u; int at = Air.Count; const int parts = 8; double e = Lips(z);
                     for (int i = 0; i <= parts; i++)
                     {
-                        double v = i / (double)parts; Along(d - len * (1 - v), out double o, out double y); double half = wide * Math.Sin(Math.PI * (.08 + .84 * v)), x = x0 + s * (o + e * Clamp((o + Lip) / 1.5) + (y < -.3 ? .19 : .02)), sway = .1 * Math.Sin(d * 1.2 + k); int c = Look.Mix(rgb, 0xffffff, Math.Min(.95, .25 + .8 * u));
+                        double v = i / (double)parts; Along(d - len * (1 - v), out double o, out double y); double half = wide * Math.Sin(Math.PI * (.08 + .84 * v)), x = x0 + s * (o + e * Clamp((o + Lip) / 1.5) + (y < -.3 ? .19 : .02)), way = d - len * (1 - v), sway = (.13 * Math.Sin(way * 2.1 + k * 1.7) + .06 * Math.Sin(way * 4.7 + k)) * calm; half *= 1 - .45 * calm * (.5 + .5 * Math.Sin(v * 11 + k)); int c = Look.Mix(rgb, 0xffffff, Math.Min(.92, .22 + .75 * u) * (.25 + .75 * Math.Sin(Math.PI * v))); // crooked where the water is slow, drawn straight by the brink; its ends melt into the water
                         Air.Vertex(x, y + .025, z + sway - half, s * .4, .9, 0, c, 1, 2); Air.Vertex(x, y + .025, z + sway + half, s * .4, .9, 0, c, 1, 2);
                     }
                     for (int i = 0; i < parts; i++) { int p = at + i * 2; if (s > 0) { Air.Tri(p, p + 1, p + 2); Air.Tri(p + 2, p + 1, p + 3); } else { Air.Tri(p, p + 2, p + 1); Air.Tri(p + 2, p + 3, p + 1); } }
                 }
                 foreach (var (z, r) in rocks) { double beat = .5 + .5 * Math.Sin(now * 2.1 + z * 3), q = r * .95 + .1 * beat, face = s > 0 ? Math.PI : 0; Arc(Air, x0 + s * (Lips(z) - .25), -.09, z, q, q + .05 + .05 * beat, face - 1.25, 2.5, 10, 0xeafbfd); } // it breaks at the boulders
                 for (int k = 0; k < 34; k++) { double v = .55 + .25 * H(k, id + 13), q = Frac(now * v + H(k, id + 14)), z = a.Z0 + .3 + (l - .6) * Frac((k + H(k, id + 15)) / 34), d = 3 + 12 * q * (.4 + .6 * q), len = 1 + 1.8 * q; Along(d, out double o, out double y); Streak(x0 + s * (o + Lips(z) + .2), y - len / 2, z, -s * .03, 1, 0, len, .022 + .02 * H(k, id + 16), 0xffffff, 2); }
-                for (int k = 0; k < 18; k++) { double q = Frac(now * (.22 + .08 * H(k, id + 9)) + H(k, id + 10)), z = a.Z0 + l * H(k, id + 11); Fx?.Wisp(x0 + s * (.7 + .5 * q), -1.1 + 1.7 * q, z + .3 * Math.Sin(now * .5 + k), .45 + .75 * q, 0xf2fbff, .24 * Math.Sin(Math.PI * q)); } // spray over the brink
+                for (int k = 0; k < 24; k++) { double q = Frac(now * (.22 + .08 * H(k, id + 9)) + H(k, id + 10)), z = a.Z0 + l * H(k, id + 11); Fx?.Wisp(x0 + s * (.7 + .5 * q), -1.1 + 1.7 * q, z + .3 * Math.Sin(now * .5 + k), .3 + .5 * q, 0xf2fbff, .2 * Math.Sin(Math.PI * q)); } // spray over the brink
                 for (int k = 0; k < 9; k++) { double q = Frac(now * .5 + H(k, id + 7)); Blob(x0 + s * (1 + q * 1.3), Battle.WaterY + .2 + q * 1.4, a.Z0 + 1 + (l - 2) * H(k, id + 8), .75 * Math.Sin(q * Math.PI), 0xf2fcff); }
             });
         }
@@ -438,17 +438,6 @@ namespace BattleSim.Core
         void Wisp(double x, double y, double z, int n, double high, double size, double secs, int c0, int c1, int id)
         {
             for (int i = 0; i < n; i++) { double k = Frac(now / secs + (double)i / n + H(id)), a = H(id, i) * 6; Fx?.Wisp(x + Math.Sin(now * .8 + a) * .25 * k + (H(id, i + 9) - .5) * .5, y + high * k, z + Math.Cos(now * .7 + a) * .2 * k, size * (.8 + 1.5 * k), Look.Mix(c0, c1, k), .75 * Math.Min(1, k * 6) * Math.Min(1, (1 - k) * 1.8)); }
-        }
-        /// <summary>Foam along an edge (straight, from one point to another): a white ribbon that swells and thins as the waves come and go.</summary>
-        void Froth(double x0, double z0, double x1, double z1, double y, double w)
-        {
-            double dx = x1 - x0, dz = z1 - z0, l = Math.Sqrt(dx * dx + dz * dz), nx = -dz / l, nz = dx / l; int n = Math.Max(2, (int)(l / .34)), at = Air.Count;
-            for (int i = 0; i <= n; i++)
-            {
-                double u = i / (double)n, q = u * l, a = w * (.5 + .3 * Math.Sin(q * 1.3 + now * 1.1) + .2 * Math.Sin(q * 3.1 - now * 1.6)), b = w * (.5 + .3 * Math.Sin(q * 1.7 - now) + .2 * Math.Sin(q * 3.7 + now * 1.9)); double x = x0 + dx * u, z = z0 + dz * u;
-                Air.Vertex(x + nx * a, y, z + nz * a, 0, 1, 0, 0xffffff, 1, 2); Air.Vertex(x - nx * b, y, z - nz * b, 0, 1, 0, 0xffffff, 1, 2);
-            }
-            for (int i = 0; i < n; i++) { int a = at + i * 2; Air.Tri(a, a + 1, a + 2); Air.Tri(a + 2, a + 1, a + 3); Air.Tri(a, a + 2, a + 1); Air.Tri(a + 2, a + 3, a + 1); }
         }
         /// <summary>Running water: clear and light, of the sea of this place.</summary>
         int Stream => look.Id == "meadow" ? 0x35b4cc : (look.Water >> 16 & 255) > (look.Water & 255) ? Look.Mix(look.Water, 0xffffff, .12) : Look.Mix(0x35b4cc, look.Water, .62);
@@ -563,14 +552,19 @@ namespace BattleSim.Core
                 moves.Add((b, t) =>
                 {
                     double lv = t < 0 ? 0 : Field.TideLv(t), y = -.06 + lv * .24; Level[at] = lv > .01 ? y : -.5; if (lv < .03) return;
-                    foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 20; k++) { double xa = -25 + 2.5 * k, xb = xa + 2.5; Froth(xa, s * Edge(xa, s), xb, s * Edge(xb, s), y + .02, .26 * lv); } // the foam along both its edges
+                    foreach (int s in new[] { -1, 1 }) { Lace(s, 0, .17 * lv, x => s * Edge(x, s), y + .022, 0xffffff, false); Lace(s, .42, .07 * lv, x => s * Edge(x, s), y + .02, Look.Mix(pale, 0xffffff, .55), true); } // the foam along both its edges
                     foreach (int s in new[] { -1, 1 }) // and over the rim on either side
                     {
                         double half = (w + .1) * (.25 + .75 * Math.Min(1, lv * 1.3)); Pour(Air, s, half, y + .01, .3 - .2 * lv, 14, threads);
                         for (int k = 0; k < 22; k++) { double q = Frac(now * (.55 + .25 * H(k, s + 41)) + H(k, s + 42)), v = (k + .5) / 11 - 1, a = v * .9 * half / 25.5; Down(.15 + .85 * q * (.5 + .5 * q), out double d, out double yy); d += .26; Streak(s * d * Math.Cos(a), yy - .5, d * Math.Sin(a), -s * .05, 1, 0, .9 + 1.4 * q, .03, 0xffffff, 2); }
                         for (int k = 0; k < 7; k++) { double q = Frac(now * .5 + H(k, s + 47)); Blob(s * (27.3 + q * 1.1), Battle.WaterY + .2 + q * 1.3, (H(k, s + 48) * 2 - 1) * half, .65 * Math.Sin(q * Math.PI) * lv, 0xf2fcff); }
                     }
-                    for (int k = 0; k < 26; k++) { double u = Frac(now * .13 + H(k)), s = k % 2 == 0 ? 1 : -1, x = s * (24 - 22 * u), z = (H(k, 1) - .5) * 2 * (w - .6), q = (.35 + .5 * H(k, 2)) * Math.Sin(u * Math.PI) * lv; if (q > .05) Sketch.Sickle(Air, x + s * 1.5, y + .02, z, 1.5, .16 * Math.Min(1, q * 2), (s > 0 ? Math.PI : 0) - q, q * 2, 9, 0xf2fbfc, 0xbfe6ea, 0, .03, 0, 0, 0); } // crests running in from the sea
+                    for (int k = 0; k < 18; k++)
+                    {
+                        double u = Frac(now * (.07 + .03 * H(k, 4)) + H(k)), s = k % 2 == 0 ? 1 : -1, swell = Math.Sin(u * Math.PI) * lv, xc = s * (24 - 23 * u), zc = (H(k, 1) - .5) * 2 * (w - 1.1), l = .8 + 1.5 * H(k, 2); if (swell < .05) continue; const int parts = 8; int from = Air.Count;
+                        for (int i = 0; i <= parts; i++) { double v = i / (double)parts, body = Math.Sin(Math.PI * v), z = zc + (v - .5) * l, x = xc - s * .34 * l * body + .05 * Math.Sin(v * 9 + k + now), half = (.004 + .05 * body * (.6 + .4 * Math.Sin(v * 13 + k * 2))) * swell; int c = Look.Mix(tide, 0xffffff, (.15 + .6 * body) * swell); Air.Vertex(x - half, y + .02, z, 0, 1, 0, c, 1, 2); Air.Vertex(x + half, y + .02, z, 0, 1, 0, c, 1, 2); }
+                        for (int i = 0; i < parts; i++) { int p = from + i * 2; Air.Tri(p, p + 2, p + 1); Air.Tri(p + 2, p + 3, p + 1); }
+                    } // crests running in from the sea
                 });
             }
             if (f.Thin)
@@ -587,6 +581,21 @@ namespace BattleSim.Core
                     });
                 }
             }
+        }
+        /// <summary>
+        /// A lace of foam along a line of the shore running with x: one ribbon from end to end, its outer side even, its inner side in scallops that crawl along it.
+        /// A broken one comes and goes: it is what the last wave has left. Each metre breathes by itself.
+        /// </summary>
+        void Lace(int side, double back, double wide, Func<double, double> line, double y, int rgb, bool broken)
+        {
+            const int n = 150; int from = Air.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                double x = -25.3 + 50.6 * i / n, z = line(x), lap = .05 * Math.Sin(now * .9 + x * .8) + .03 * Math.Sin(now * 1.7 - x * 1.9), scallop = Math.Abs(Math.Sin(x * 1.9 + .5 * Math.Sin(x * .7) + now * .12 * side)), w = wide * (.3 + .9 * scallop * scallop + .25 * Math.Sin(x * .9 + now * .6));
+                if (broken) w *= Clamp(.9 * Math.Sin(x * 1.1 + now * .25 * side) + .35 * Math.Sin(x * 2.9 - now * .2)); double o = Math.Abs(z) - back + lap + (broken ? .12 * Math.Sin(x * 1.5 + now * .3) : 0), lim = Math.Sqrt(25.4 * 25.4 - z * z), at = Math.Max(-lim, Math.Min(lim, x)), a = Math.Sign(z) * (o - w), b = Math.Sign(z) * o;
+                Air.Vertex(at, y, Math.Min(a, b), 0, 1, 0, rgb, 1, 2); Air.Vertex(at, y, Math.Max(a, b), 0, 1, 0, rgb, 1, 2);
+            }
+            for (int i = 0; i < n; i++) { int p = from + i * 2; Air.Tri(p, p + 1, p + 2); Air.Tri(p + 2, p + 1, p + 3); }
         }
         /// <summary>How high pool i stands now, for those that move (by its place in Pools).</summary>
         public readonly Dictionary<int, double> Level = new Dictionary<int, double>();

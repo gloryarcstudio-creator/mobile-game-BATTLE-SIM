@@ -235,6 +235,23 @@ namespace BattleSim.Tests
             }
             finally { Battle.Map = keep; }
         }
+        /// <summary>The foam along the tide's shores is one lace from end to end: no gaps, no steps where pieces meet, never wider than a hand or two.</summary>
+        [Test]
+        public void TheTideIsEdgedWithOneLace()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes"))); var keep = Battle.Map;
+            try
+            {
+                var f = Battle.Map = fields["tide"]; var x = new Fixtures(f, looks[f.Theme], kit, (a, c) => 0x60a040) { Fx = new Effects() }; var data = GameData.FromJson(TestFiles.Read("Resources/BattleSim/game-data.json")); var b = new Battle(data, 5); b.Add(new Placement("treant", 0, 0, 14)); b.Add(new Placement("treant", 1, 0, -14)); while (b.Time < 20 && Field.TideLv(b.Time) < 1) b.Tick(); x.Pose(b, b.Time, Battle.Step);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var foam = Enumerable.Range(0, x.Air.Count).Where(v => x.Air.Colour[v * 4] == 255 && x.Air.Colour[v * 4 + 1] == 255 && x.Air.Colour[v * 4 + 2] == 255 && Math.Abs(x.Air.Pos[v * 3 + 1] - .202) < .001 && x.Air.Pos[v * 3 + 2] * side > Field.TdW - .7).ToList();
+                    var rows = foam.GroupBy(v => Math.Round(x.Air.Pos[v * 3], 2)).OrderBy(g => g.Key).Select(g => (at: g.Key, lo: g.Min(v => x.Air.Pos[v * 3 + 2]), hi: g.Max(v => x.Air.Pos[v * 3 + 2]))).Where(g => Math.Abs(g.at) < 23).ToList();
+                    Assert.That(rows.Count, Is.GreaterThan(100)); Assert.That(rows.Max(r => r.hi - r.lo), Is.LessThan(.4)); for (int i = 1; i < rows.Count; i++) { Assert.That(rows[i].at - rows[i - 1].at, Is.LessThan(.5)); Assert.That(Math.Abs(side > 0 ? rows[i].hi - rows[i - 1].hi : rows[i].lo - rows[i - 1].lo), Is.LessThan(.2), "no step at " + rows[i].at); }
+                }
+            }
+            finally { Battle.Map = keep; }
+        }
         static string Places(Fixtures x) => string.Join(";", x.Parts.Select(p => $"{p.Shown} {p.X:f2} {p.Y:f2} {p.Z:f2} {p.Yaw:f2} {p.Tilt:f2} {p.Roll:f2} {p.SX:f3} {p.SY:f3} {p.Tint}"));
     }
 }

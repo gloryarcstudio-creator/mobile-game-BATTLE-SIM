@@ -302,10 +302,10 @@ float3 BsWater(float3 deep, float3 world, float3 v, float3 l, float t, float poo
     c = lerp(c, deep * 0.7 + float3(0.10, 0.24, 0.20), max(shallow * 0.75, pool * 0.2));
     c += smoothstep(0.62, 0.80, sin(p.x * 0.55 + b * 1.1 + t * 0.25) * sin(p.y * 0.62 + a * 1.3 - t * 0.2)) * 0.065 * (skyC + 0.2) * (1.0 - shallow * 0.5);
     if (kind > 4.5) c = BsAfloat(c, p, kind, d, a, b, t);
-    float w = d + a * 0.35 + b * 0.2, ring = frac((w - t * 0.55) / 3.4);
-    float foam = max(1.0 - smoothstep(0.35, 0.6, w), smoothstep(0.0, 0.05, ring) * (1.0 - smoothstep(0.10, 0.16, ring)) * (1.0 - smoothstep(2.0, 8.5, d)) * step(-0.35, b + a * 0.4) * 0.7);
-    float lap = rim * 2.5 + a * 0.07 + b * 0.05 + 0.07 * sin(t * 0.9), wave = frac(rim * 1.9 + t * 0.16 + a * 0.05); // a pool's edge: foam that comes and goes, faint rings running in
-    foam = max(foam, pool * max(1.0 - smoothstep(0.10, 0.17, lap), smoothstep(0.0, 0.03, wave) * (1.0 - smoothstep(0.07, 0.11, wave)) * (1.0 - smoothstep(0.35, 0.8, rim)) * step(-0.25, b + a * 0.5) * 0.4));
+    float w = d + a * 0.35 + b * 0.2, ring = frac((w - t * 0.55) / 3.4), ends = smoothstep(-0.5, 0.5, a + b * 0.2);
+    float foam = max(1.0 - smoothstep(0.35, 0.6, w), smoothstep(0.0, 0.05, ring) * (1.0 - smoothstep(0.11 * ends, 0.05 + 0.11 * ends, ring)) * (1.0 - smoothstep(2.0, 8.5, d)) * smoothstep(0.0, 0.25, ends) * 0.7);
+    float lap = rim * 2.5 + a * 0.07 + b * 0.05 + 0.07 * sin(t * 0.9), wave = frac(rim * 1.9 + t * 0.16 + a * 0.05), thin = smoothstep(-0.25, 0.75, a + b * 0.15); // a pool's edge: foam that comes and goes, faint rings running in, each thinning out to its ends
+    foam = max(foam, pool * max(1.0 - smoothstep(0.10, 0.17, lap), smoothstep(0.0, 0.03, wave) * (1.0 - smoothstep(0.08 * thin, 0.03 + 0.08 * thin, wave)) * (1.0 - smoothstep(0.35, 0.8, rim)) * smoothstep(0.0, 0.25, thin) * 0.4));
     c = lerp(c, skyC * 1.05, pow(1.0 - saturate(dot(n, v)), 4.0) * 0.65);
     c += pow(saturate(dot(n, normalize(l + v))), 180.0) * float3(1.0, 0.95, 0.85) * 0.9;
     return lerp(c, float3(0.86, 0.93, 0.95), foam * 0.88);
