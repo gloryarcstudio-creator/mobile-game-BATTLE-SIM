@@ -1,0 +1,19 @@
+name: Unity core tests
+on:
+  push:
+    branches: [main] # work on a branch is checked once, by its pull request
+    paths: ['unity/**', 'tools/unity/**', '.github/workflows/unity-core.yml']
+  pull_request:
+    paths: ['unity/**', 'tools/unity/**', '.github/workflows/unity-core.yml']
+concurrency: # a newer push makes the older run pointless
+  group: unity-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test tools/unity/core-tests
