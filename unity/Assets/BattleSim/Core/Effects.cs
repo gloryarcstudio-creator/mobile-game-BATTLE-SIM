@@ -23,7 +23,7 @@ namespace BattleSim.Core
         public int Dust = 0xd8cfae, Turf = 0x8fc04a, Soil = 0x6e4a2e; // Turf: the top of a clod turned up, Soil: what comes to light beneath it
         int Torn => Soil == 0x6e4a2e ? Look.Mix(Dust, 0x5a4028, .6) : Look.Mix(Dust, Soil, .7);
         int Earth => Look.Mix(Dust, Soil, Soil == 0x6e4a2e ? .62 : .8);
-        public static int DustOf(Look look) => Look.Times(Look.Mix(Look.Mix(look.Grass, look.Rock, .4), 0xe6d6b4, .62), .9);
+        public static int DustOf(Look look) => Look.Times(Look.Mix(Look.Mix(look.Grass, look.Rock, .4), look.Id == "frost" || look.Id == "glacier" ? 0xf2f7fc : look.Id == "volcano" || look.Id == "gloom" ? 0xb4a8a4 : look.Id == "candy" ? 0xfff0f2 : look.Id == "crystal" || look.Id == "starfall" ? 0xdcd2f0 : 0xe6d6b4, .62), .9);
         /// <summary>How hard the ground was shaken since it was last asked, 0 to 1.</summary>
         public double Jolt { get { double j = jolt; jolt = 0; return j; } }
         public int Count => bits.Count;
@@ -92,8 +92,8 @@ namespace BattleSim.Core
         {
             if (mired)
             {   // sand slides in round his legs: a low puff and a few grains
-                Put(Form.Ring, x, top + .02, z, 0, 0, 0, .9 + .2 * k, .3 * k, .5 * k + .15, 0xf6e6bc, 0xd9b878);
-                for (int i = 0; i < 3 + drops / 2; i++) { double a = R(0, 6.283), v = R(.25, .7) * Math.Sqrt(k); Smoke(x + Math.Cos(a) * .2 * k, top, z + Math.Sin(a) * .2 * k, Math.Cos(a) * v + dx, R(.5, 1.1), Math.Sin(a) * v + dz, R(.35, .6), .07, .2 * Math.Sqrt(k), 0xe8c98a, 0xf0dcb0, 3); }
+                Put(Form.Ring, x, top + .02, z, 0, 0, 0, .9 + .2 * k, .3 * k, .5 * k + .15, Mire(0xf6e6bc), Mire(0xd9b878));
+                for (int i = 0; i < 3 + drops / 2; i++) { double a = R(0, 6.283), v = R(.25, .7) * Math.Sqrt(k); Smoke(x + Math.Cos(a) * .2 * k, top, z + Math.Sin(a) * .2 * k, Math.Cos(a) * v + dx, R(.5, 1.1), Math.Sin(a) * v + dz, R(.35, .6), .07, .2 * Math.Sqrt(k), Mire(0xe8c98a), Mire(0xf0dcb0), 3); }
                 return;
             }
             if (molten)
@@ -380,7 +380,7 @@ namespace BattleSim.Core
         {
             foreach (var (x, z, t, n, rgb) in funnels)
             {
-                int low = Look.Mix(rgb, 0xcbb48c, .55); double far = (ex - x) * (ex - x) + (ey - 3) * (ey - 3) + (ez - z) * (ez - z);
+                int low = Look.Mix(rgb, Dust, .55); double far = (ex - x) * (ex - x) + (ey - 3) * (ey - 3) + (ez - z) * (ez - z);
                 for (int shell = 0; shell < 2; shell++) puffs.Add(new Haze { X = x, Z = z, Turn = t, Y = shell, Kind = n, Col = low, Far = far - (shell == 0 ? 0 : 4) });
                 for (int k = 0; k < 22; k++)
                 {

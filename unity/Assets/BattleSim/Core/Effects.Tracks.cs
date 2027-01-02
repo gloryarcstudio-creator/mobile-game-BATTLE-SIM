@@ -19,7 +19,8 @@ namespace BattleSim.Core
         public int PrintCount => dents.Count;
 
         /// <summary>Told once for each field: what its ground is like.</summary>
-        public void Ground(Look look, Field field) { sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Turf = Look.Times(look.Grass, .92); Soil = SoilOf(look); hot = look.Id == "volcano"; Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
+        Look here; int Mire(int sand) => here == null ? sand : here.Mire(sand);
+        public void Ground(Look look, Field field) { here = look; sea = look.Sea; leaves0 = look.Leaves; Dust = DustOf(look); Turf = Look.Times(look.Grass, .92); Soil = SoilOf(look); hot = look.Id == "volcano"; Print = PrintOf(look, field); Floor = field != null && field.Id == "arena" ? .026 : 0; }
         const int Ice = 0x6fa6d4; bool hot;
         /// <summary>What lies under the turf: ice under snow, sandstone under sand, slag over fire, layers of card, chocolate.</summary>
         public static int SoilOf(Look look)

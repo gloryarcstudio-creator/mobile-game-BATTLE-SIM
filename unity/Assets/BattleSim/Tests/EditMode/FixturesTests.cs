@@ -62,6 +62,17 @@ namespace BattleSim.Tests
             foreach (string id in new[] { "spires", "towers", "grave" }) { var seen = new HashSet<string>(); foreach (string look in new[] { "meadow", "candy", "glacier", "volcano", "crystal", "paper" }) seen.Add(Mean(id, look)); Assert.That(seen.Count, Is.GreaterThan(4), id + ": " + string.Join("; ", seen)); }
         }
 
+        /// <summary>What one sinks in is darker in the middle than at the brow in every world, and snow lies on the thickets where it is cold.</summary>
+        [Test]
+        public void MiresAndThicketsAreOfTheirWorld()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            int Light(int c) => (c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255); var seen = new HashSet<int>(); foreach (var look in looks.Values) { Assert.That(Light(look.Mire(0xfbeab8)), Is.GreaterThan(Light(look.Mire(0x7a5830)) + 300), look.Id); seen.Add(look.Mire(0xdcba7a)); }
+            Assert.That(seen.Count, Is.GreaterThan(10)); Assert.That(looks["desert"].Mire(0xdcba7a), Is.EqualTo(0xdcba7a));
+            double White(string look) { var s = new Fixtures(fields["thicket"], looks[look], kit, (a, c) => looks[look].Grass) { Fx = new Effects() }.Stand; int n = 0; for (int v = 0; v < s.Count; v++) if (s.Colour[v * 4] > 200 && s.Colour[v * 4 + 1] > 200 && s.Colour[v * 4 + 2] > 200) n++; return n / (double)s.Count; }
+            Assert.That(White("glacier"), Is.InRange(.2, .75)); Assert.That(White("meadow"), Is.LessThan(.15));
+        }
+
         /// <summary>The arena's floor is the dust of its own world, never so bright that fighters are lost on it nor the same in two of them.</summary>
         [Test]
         public void TheArenaIsStrewnWithTheDustOfItsWorld()

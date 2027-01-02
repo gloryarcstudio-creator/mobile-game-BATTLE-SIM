@@ -395,7 +395,7 @@ namespace BattleSim.Core
             {
                 double a = i * Tau / n, c = Math.Cos(a), s = Math.Sin(a), big = 1 + .35 * Math.Sin(a * 3 + p) + .25 * Math.Sin(a * 7 + g), o = r + .12 * Math.Sin(a * 4 + g);
                 void At(double q, double y, double lean, int col) { double l = Math.Sqrt(1 + lean * lean); Flat.Vertex(x + c * q, y, z + s * q, c * lean / l, 1 / l, s * lean / l, col < 0 ? ground(x + c * q, z + s * q) : col, 1, Shape.Turf); }
-                At(o - .3, .034, -.25, 0xdcb877); At(o - .06, .05 + .07 * big, -.8, 0xd2ab68); At(o + .12, .06 + .1 * big, 0, 0xeed6a0); At(o + .34, .045 + .06 * big, .35, 0xdfc48c); At(o + .55 + .25 * big, .008, .1, -1);
+                At(o - .3, .034, -.25, look.Mire(0xdcb877)); At(o - .06, .05 + .07 * big, -.8, look.Mire(0xd2ab68)); At(o + .12, .06 + .1 * big, 0, look.Mire(0xeed6a0)); At(o + .34, .045 + .06 * big, .35, look.Mire(0xdfc48c)); At(o + .55 + .25 * big, .008, .1, -1);
             }
             for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { int a = at + i * 5 + k, b = at + (i + 1) % n * 5 + k; Flat.Tri(a, b, a + 1); Flat.Tri(a + 1, b, b + 1); }
         }
@@ -501,7 +501,7 @@ namespace BattleSim.Core
                 Patch(p.X, p.Z, p.R, Dim(.74), .7, .02, .05); int n = (int)(p.R * p.R * 1.15); int[] fruit = { 0xe0404e, 0x6a4a9e, 0xffffff };
                 for (int k = 0; k < n; k++)
                 {
-                    double r = Math.Sqrt((k + .5) / n) * (p.R - .35), a = k * 2.39996, s = R(.78, 1.05) * (1.05 - r / p.R * .3), x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r; int col = look.Leaves[k % look.Leaves.Length], from = Stand.Count; Stand.Add(Kit("puffbush"), x, -.05, z, R(0, 6), s, 1, 1, col);
+                    double r = Math.Sqrt((k + .5) / n) * (p.R - .35), a = k * 2.39996, s = R(.78, 1.05) * (1.05 - r / p.R * .3), x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r; int col = look.Leaves[k % look.Leaves.Length], from = Stand.Count; Stand.Add(Kit("puffbush"), x, -.05, z, R(0, 6), s, 1, 1, col); if (look.Id == "frost" || look.Id == "glacier" || look.Id == "taiga") for (int v = from; v < Stand.Count; v++) { double up = Stand.Normal[v * 3 + 1] - .55 + .3 * (Stand.Pos[v * 3 + 1] / s - .7); if (up > 0) { int o = v * 4; for (int c = 0; c < 3; c++) Stand.Colour[o + c] = (byte)Math.Min(255, Stand.Colour[o + c] + (0xf0 + c * 6 - Stand.Colour[o + c]) * Math.Min(.95, up * 4)); } } // snow on top
                     for (int j = 0; j < 3; j++) { double q = R(0, 6); Effects.Ball(Stand, x + Math.Cos(q) * s * .6, s * R(.6, 1.05), z + Math.Sin(q) * s * .6, .06, fruit[k % 3], 0); }
                     Stand.Limber(from, .55); // it gives way before whoever pushes through
                 }
@@ -843,9 +843,9 @@ namespace BattleSim.Core
         {
             foreach (var q in f.Quick)
             {
-                Patch(q.X, q.Z, q.R, 0xe2c284, .9, .02, .02, 0xb48e54); Bank(q.X, q.Z, q.R); var turn = Put("swirl", Named("swirl" + q.R, () => Swirl(q.R)), q.X, .035, q.Z, 0, 1, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
+                Patch(q.X, q.Z, q.R, look.Mire(0xe2c284), .9, .02, .02, look.Mire(0xb48e54)); Bank(q.X, q.Z, q.R); var turn = Put("swirl", Named("swirl" + q.R, () => { var w = Swirl(q.R); w.Recolour(0, look.Mire); return w; }), q.X, .035, q.Z, 0, 1, 0xffffff, null, false); int id = (int)(q.X * 5 + q.Z); moves.Add((b, t) =>
                 {
-                    turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Smoke(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, 0xe8c98a, 0xf0dcb0, 3);
+                    turn.Yaw = -now * .35 + id; if (b == null || dt <= 0) return; foreach (var u in b.Fighters) if (!u.Dead && !u.Removed && !u.Def.Has("fly") && u.Mass > 1.2 && u.Y < .2 && (u.X - q.X) * (u.X - q.X) + (u.Z - q.Z) * (u.Z - q.Z) < q.R * q.R && H((int)(now * 60), u.GetHashCode() & 255) < .08) Fx?.Smoke(u.X + (H((int)(now * 60), 1) - .5) * u.R * 2, .1, u.Z + (H((int)(now * 60), 2) - .5) * u.R * 2, 0, 1.2, 0, .5, .12, .3, look.Mire(0xe8c98a), look.Mire(0xf0dcb0), 3);
                 });
             }
             if (f.Quick.Length > 2) { var a = f.Quick[0]; Set("wreck", a.X + 1.3, a.Z - 1.1, .4); a = f.Quick[1]; Set("ribs", a.X - 1.2, a.Z + .7, .4); a = f.Quick[2]; Set("ribs", a.X + 1, a.Z - .9, 2.2, .85); }

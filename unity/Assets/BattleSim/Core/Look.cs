@@ -64,6 +64,13 @@ namespace BattleSim.Core
         }
         /// <summary>Sand as it is in this world: sugar, snow, ash or the dust of the place where the ground is no meadow, and mixed with its stone where it is.</summary>
         public int Sand(int rgb) => (Grass >> 8 & 255) > Math.Max(Grass >> 16 & 255, Grass & 255) ? Mix(rgb, Rock, Id == "meadow" || Id == "bloom" ? .1 : .38) : Mix(rgb, Grass, .62);
+        static readonly Dictionary<string, (int Deep, int Brow)> Mires = new Dictionary<string, (int, int)>
+        {
+            ["glacier"] = (0x4f84ac, 0xf4fbff), ["frost"] = (0x56789c, 0xf0f6fb), ["candy"] = (0x4a2212, 0xb8713f), ["jelly"] = (0x6a2ea0, 0xe4a8ff), ["volcano"] = (0x241e20, 0x8f807a), ["crystal"] = (0x4c3a86, 0xdccdff), ["bog"] = (0x2f3320, 0x8c8f58), ["gloom"] = (0x2c2832, 0x8a8290),
+            ["starfall"] = (0x201e4e, 0xa4a6f2), ["fae"] = (0x1f5a5e, 0xa8f0dc), ["shrooms"] = (0x3a2a3e, 0xa58aa0), ["junk"] = (0x3a2c20, 0xa88a64), ["taiga"] = (0x34281c, 0x94805e),
+        };
+        /// <summary>What one sinks in here: quicksand, or slush, chocolate, jelly, ash and mud, as dark and as light as that sand is.</summary>
+        public int Mire(int sand) => Mires.TryGetValue(Id, out var own) ? Mix(own.Deep, own.Brow, (Light(sand) - 92) / 135) : sand;
         /// <summary>What the floor of the arena is strewn with.</summary>
         public int Strewn => Id == "meadow" || Id == "autumn" || Id == "desert" ? 0xd9c18c : Times(Mix(Sand(0xd9c18c), (Grass >> 8 & 255) > Math.Max(Grass >> 16 & 255, Grass & 255) ? Rock : Grass, .45), .9);
         /// <summary>The same for a spire of layered rock.</summary>
