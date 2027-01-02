@@ -2145,6 +2145,17 @@ namespace BattleSim.Tests
             Assert.That(worn[1], Is.GreaterThan(60)); Assert.That(worn[2], Is.GreaterThan(60)); Assert.That(worn[3], Is.GreaterThan(30)); Assert.That(gold, Is.GreaterThan(60));
         }
 
+        /// <summary>The jelly folk can be told from one another from behind: each has something of its own sticking in its back.</summary>
+        [Test]
+        public void JelliesDifferFromBehind()
+        {
+            foreach (var (id, whose, rgb) in new[] { ("slime", 0, 0xf7f0da), ("slimelet", 0, 0xf1c9a0), ("droplet", 3, 0), ("mimic", 2, 0), ("studen", 0, 0xf39a2e), ("jking", 0, 0xf2b93a) })
+            {
+                var g = models[id].Fine; int n = 0; for (int v = 0; v < g.Count; v++) { if (g.Pos[v * 3 + 2] > -.25 || g.Pos[v * 3 + 1] < .2) continue; var c = g.Palette[g.Colour[v]]; if (c[3] == whose && (whose > 0 || Math.Abs(c[0] - (rgb >> 16)) < 4 && Math.Abs(c[1] - (rgb >> 8 & 255)) < 4 && Math.Abs(c[2] - (rgb & 255)) < 4)) n++; }
+                Assert.That(n, Is.GreaterThan(15), id);
+            }
+        }
+
         /// <summary>However a rider leans, strikes or is shaken, his boots stay by the stirrups on either side of the horse.</summary>
         [Test]
         public void BootsStayInTheStirrups()
