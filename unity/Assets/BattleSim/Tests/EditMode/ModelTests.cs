@@ -2100,7 +2100,7 @@ namespace BattleSim.Tests
         [Test]
         public void ClothsSwingWithTheStep()
         {
-            foreach (string id in new[] { "troll", "hurler", "bouncer", "avenger", "colossus", "werewolf", "snaketooth", "darter" })
+            foreach (string id in new[] { "troll", "hurler", "bouncer", "avenger", "colossus", "icegolem", "blackknight", "bones", "werewolf", "snaketooth", "darter" })
             {
                 var m = models[id]; int a = m.Find("lapF"), c = m.Find("lapB"), l = m.Find("legL"), r = m.Find("legR"); Assert.That(a >= 0 && c >= 0, id); foreach (var g in new[] { m.Fine, m.Plain }) Assert.That(Enumerable.Range(0, g.Count).Count(v => g.Bone0[v] == a), Is.GreaterThan(5), id);
                 var b = new Battle(data, 5); b.Add(new Placement(id, 0, 0, 7)); b.Add(new Placement("archer", 1, 0, -7)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == id); var q = new FighterMotion(m, id, 3) { Race = f.Def.Race }; double lo = 9, hi = -9;
