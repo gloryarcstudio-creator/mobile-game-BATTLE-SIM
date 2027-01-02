@@ -55,6 +55,19 @@ namespace BattleSim.Tests
             }
         }
 
+        /// <summary>No two trades of the people stand in the same boots: what they wear below the knee differs in its colours.</summary>
+        [Test]
+        public void EveryTradeHasBootsOfItsOwn()
+        {
+            var seen = new Dictionary<string, string>();
+            foreach (var id in "brawler shield archer healer bomber bee netter banner falcon houndsman drummer hooker hammer spear chief goblin trapper headhunter huckster sharper brute shaman axer headsman heaver duelist thunder miner smith warden winch".Split(' '))
+            {
+                var m = ModelData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/models/" + id + ".bytes"))); int l = m.Find("kneeL"), r = m.Find("kneeR"); Assert.That(l >= 0 && r >= 0, id); var c = new Dictionary<int, int>();
+                for (int v = 0; v < m.Fine.Count; v++) { int b = m.Fine.Bone0[v]; if (b != l && b != r) continue; var p = m.Fine.Palette[m.Fine.Colour[v]]; int k = p[0] << 16 | p[1] << 8 | p[2]; c[k] = (c.TryGetValue(k, out int n) ? n : 0) + 1; }
+                string look = string.Join(" ", c.OrderByDescending(q => q.Value).Take(3).Select(q => q.Key.ToString("x6")).OrderBy(q => q, StringComparer.Ordinal)); Assert.That(c.Count, Is.GreaterThan(2), id); Assert.That(seen.TryGetValue(look, out var other), Is.False, id + " as " + other); seen[look] = id;
+            }
+        }
+
         /// <summary>Every point is held by a bone that holds at least one of its neighbours too: a point alone on a bone of its own is torn out of the skin when he moves.</summary>
         [Test]
         public void NoPointIsTornOutOfTheSkin()
