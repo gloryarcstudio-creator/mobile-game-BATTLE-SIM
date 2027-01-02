@@ -47,7 +47,7 @@ namespace BattleSim.Core
             lite = Look.Mix(look.Grass, 0xfff3b0, .2); dark = Look.Mix(look.Grass2, Look.Times(look.Grass, .8), Far2(look.Grass, look.Grass2) > 70 ? .82 : .5); soil = Look.Times(Look.Mix(look.Trunk, look.Cliff, .35), .82);
             for (int i = 0; i < f.Circles.Length; i++) Island(i);
             foreach (var h in f.Hills) Hill(h.x, h.z, h.rb, h.rm, h.rt, h.h1, h.h);
-            foreach (var b in f.Bridges) Bridge(b);
+            foreach (var b in f.Bridges) { int g = Ground.Count, s = Stand.Count; Bridge(b); Fit(Ground, g); Fit(Stand, s); }
             foreach (var r in f.Ruins) if (props.Ruins.Count > 0) Stand.Add(props.Ruins[(int)(Rnd() * props.Ruins.Count)], r.x, 0, r.z, r.yaw, 1);
             foreach (var c in f.Circles) Dress(c);
             if (props.Far != null) Far.Add(props.Far, 0, -.4, 0, 0, 1);
@@ -254,6 +254,12 @@ namespace BattleSim.Core
         }
         /// <summary>Where grass hangs over the brow of a hill.</summary>
         readonly List<(double x, double z, double s)> brows = new List<(double, double, double)>();
+
+        /// <summary>What has been built from this corner on takes the stone and the wood of this world.</summary>
+        void Fit(Shape shape, int from)
+        {
+            var c = shape.Colour; for (int v = from; v < shape.Count; v++) { if (shape.Kind[v] % 16 == 2) continue; int o = v * 4, n = look.Fit(c[o] << 16 | c[o + 1] << 8 | c[o + 2]); c[o] = (byte)(n >> 16); c[o + 1] = (byte)(n >> 8); c[o + 2] = (byte)n; }
+        }
 
         /* ---- a bridge of planks on two beams, posts and sagging ropes ---- */
         void Bridge(Area b)

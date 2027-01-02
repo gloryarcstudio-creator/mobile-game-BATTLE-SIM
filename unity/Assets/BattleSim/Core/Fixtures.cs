@@ -68,7 +68,19 @@ namespace BattleSim.Core
         }
 
         /* ---- laying things down ---- */
-        ModelData.Mesh Kit(string name) => kit.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException("no such piece: " + name);
+        readonly Dictionary<string, ModelData.Mesh> fitted = new Dictionary<string, ModelData.Mesh>();
+        static readonly string[] Same = { "canes", "shoots", "scrap", "works", "pencils", "jellies", "rushes", "straws", "slice", "plate", "lid", "float", "boat", "ring", "reeds", "lily", "poppies", "puffbush", "keg", "gun", "ball", "hive", "foam", "hourglass", "trap", "portal", "frog", "x" };
+        /// <summary>A piece in the stone and the wood of this world.</summary>
+        ModelData.Mesh Kit(string name)
+        {
+            if (fitted.TryGetValue(name, out var m)) return m; if (!kit.TryGetValue(name, out m)) throw new KeyNotFoundException("no such piece: " + name);
+            if (!Same.Any(q => name.StartsWith(q, StringComparison.Ordinal)))
+            {
+                bool rock = name.StartsWith("spire", StringComparison.Ordinal); var old = m;
+                m = new ModelData.Mesh { Pos = old.Pos, Normal = old.Normal, Shade = old.Shade, Share = old.Share, Colour = old.Colour, Bone0 = old.Bone0, Bone1 = old.Bone1, Index = old.Index, Palette = old.Palette.Select(p => { if (p[4] == 2) return p; int c = p[0] << 16 | p[1] << 8 | p[2]; c = rock ? look.Layer(c) : look.Fit(c); var q = (byte[])p.Clone(); q[0] = (byte)(c >> 16); q[1] = (byte)(c >> 8); q[2] = (byte)c; return q; }).ToArray() };
+            }
+            return fitted[name] = m;
+        }
         void Set(string name, double x, double z, double yaw = 0, double size = 1, double tall = 1, double tint = 1, double y = 0) { if (name.StartsWith("reeds", StringComparison.Ordinal)) Weed(name[5], x, z, yaw, size, y); else Stand.Add(Kit(name), x, y, z, yaw, size, tint, tall); }
         /// <summary>What grows at the water's edge in each world, and what floats there: reeds and lilies, or sticks of candy and slices of marmalade, crystals, pipes, cogs, pencils and paper boats, jelly.</summary>
         static readonly Dictionary<string, (string Edge, string Leaf, int Paint)> Weeds = new Dictionary<string, (string, string, int)>
@@ -717,7 +729,7 @@ namespace BattleSim.Core
                     double e = (t - s.at) / .2; if (e >= 0 && e < 1) { double sx = q.x + Math.Sin(want) * .7, sz = q.z + Math.Cos(want) * .7; bolt.Shown = true; bolt.At(sx + (tx - sx) * e, 3.6 + (ty - 3.6) * e, sz + (tz - sz) * e); bolt.Yaw = want; bolt.Tilt = Math.Atan2(3.6 - ty, Math.Sqrt((tx - sx) * (tx - sx) + (tz - sz) * (tz - sz))); }
                 });
             }
-            if (f.Spires) { int i = 0; foreach (var (x, z) in Field.SpP) { Patch(x, z, 1, Look.Mix(Dim(.85), 0xb8693c, .5), .9, .02, .06); Set("spire" + i % 4, x, z, i * 1.37, 1, .92 + .2 * H(i)); i++; } }
+            if (f.Spires) { int i = 0; foreach (var (x, z) in Field.SpP) { Patch(x, z, 1, Look.Mix(Dim(.85), look.Layer(0xb8693c), .5), .9, .02, .06); Set("spire" + i % 4, x, z, i * 1.37, 1, .92 + .2 * H(i)); i++; } }
             if (f.Hives) for (int i = 0; i < Field.HvP.Length; i++)
                 {
                     int n = i; var (x, z) = Field.HvP[i]; Patch(x, z, .8, Look.Mix(Dim(.8), 0xc9a24a, .35), .9, .02, .05); Set("hive", x, z, .25 - i * .25); var hoop = Hoop(x, z, Field.HvR, .14, 26, 0xffd23f);

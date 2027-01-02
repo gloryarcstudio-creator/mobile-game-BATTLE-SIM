@@ -51,6 +51,17 @@ namespace BattleSim.Tests
             Assert.That(string.Join("; ", reversed.Distinct()), Is.Empty, "faces turned inside out"); Assert.That(dressed, Is.GreaterThan(38)); Assert.That(still, Is.SubsetOf(new[] { "lake", "braz" }), "nothing moves there"); // a pool's rim and the fire's rings: the flames themselves are in Air
         }
         /// <summary>Shores are not the same yellow everywhere, and no two worlds of different seas have the same stream.</summary>
+        /// <summary>Towers, bridges and spires are made of what each world has; the armies' colours, gold and light are the same everywhere.</summary>
+        [Test]
+        public void WhatPeopleBuiltIsOfTheStoneAndWoodOfTheWorld()
+        {
+            var fields = Field.FromJson(TestFiles.Read("Resources/BattleSim/maps.json")); var looks = Look.ReadAll(TestFiles.Read("Resources/BattleSim/themes.json")); var kit = PropData.Read(File.ReadAllBytes(TestFiles.PathOf("Resources/BattleSim/props/fixtures.bytes")));
+            foreach (var look in looks.Values) foreach (int c in new[] { 0x3d6fd6, 0x274a9a, 0x8fb0f0, 0xe8c24a, 0xffd84a, 0x3b3a40, 0xffffff, 0xc8402e }) Assert.That(look.Fit(c), Is.EqualTo(c), look.Id + " " + c.ToString("x6"));
+            Assert.That(looks["meadow"].Fit(0x9b6a43), Is.EqualTo(0x9b6a43)); Assert.That(looks["meadow"].Layer(0xc97f4a), Is.EqualTo(0xc97f4a));
+            string Mean(string id, string look) { var s = new Fixtures(fields[id], looks[look], kit, (a, c) => 0x60a040) { Fx = new Effects() }.Stand; double r = 0, g = 0, b = 0; for (int v = 0; v < s.Count; v++) { r += s.Colour[v * 4]; g += s.Colour[v * 4 + 1]; b += s.Colour[v * 4 + 2]; } int n = s.Count * 7; return (int)(r / n) + " " + (int)(g / n) + " " + (int)(b / n); }
+            foreach (string id in new[] { "spires", "towers", "grave" }) { var seen = new HashSet<string>(); foreach (string look in new[] { "meadow", "candy", "glacier", "volcano", "crystal", "paper" }) seen.Add(Mean(id, look)); Assert.That(seen.Count, Is.GreaterThan(4), id + ": " + string.Join("; ", seen)); }
+        }
+
         /// <summary>Reeds grow only where reeds can: a pond of sweets is set about with sticks of candy, one of scrap with pipes, and each world has its own; none is heavier than reeds are.</summary>
         [Test]
         public void EveryWorldHasItsOwnPlantsAtTheWater()

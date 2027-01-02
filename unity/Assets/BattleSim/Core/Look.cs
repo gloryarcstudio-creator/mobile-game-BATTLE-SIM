@@ -43,5 +43,26 @@ namespace BattleSim.Core
         /// <summary>What the weather of this field leaves on everything: how thick the snow lies on heads and shoulders, how wet all is, 0 to 1.</summary>
         public (double snow, double wet) Fallen(Field f) => f != null && f.Blizzard ? (.95, 0) : f != null && f.Storm ? (0, 1) : (Id == "frost" ? .62 : 0, 0);
         public static int Times(int c, double k) { int f(int s) => (int)Math.Max(0, Math.Min(255, Math.Round((c >> s & 255) * k))); return f(16) << 16 | f(8) << 8 | f(0); }
+
+        /// <summary>What people build of in each world: hewn stone, boards, and the spires of rock (dark layers, light layers); -1: the usual grey stone, brown boards and red sandstone.</summary>
+        static readonly Dictionary<string, (int Stone, int Wood, int Dark, int Light)> Builds = new Dictionary<string, (int, int, int, int)>
+        {
+            ["candy"] = (0xf6dcc8, 0x8a4c2c, 0x8a4a2c, 0xffb4cc), ["jelly"] = (0xc9a2e4, 0xe8689c, 0x8a4ac8, 0xff9ad0), ["crystal"] = (0xa696cc, 0x75608e, 0x6a4fb0, 0xd8c6ff), ["paper"] = (0xece4d4, 0xc99c62, 0xb89468, 0xf8f2e4),
+            ["glacier"] = (0xa9c9de, 0x8d7c70, 0x6fa4cc, 0xeaf7ff), ["frost"] = (0xa2b2c6, 0x86705f, 0x7488a8, 0xe4edf5), ["volcano"] = (0x6a5f68, 0x5c463c, 0x352d36, 0x6c5f68), ["gloom"] = (0x807a90, 0x63524e, 0x4e485c, 0x9a94aa),
+            ["desert"] = (0xd2ac78, 0xa97c4e, -1, -1), ["crags"] = (0xa97a62, 0x7c5842, -1, -1), ["dusk"] = (0xb98a70, 0x86583c, -1, -1), ["reef"] = (0xd6c8a8, 0xa8895e, 0xb89468, 0xf2e6c8), ["junk"] = (0x9a9082, 0xa0643c, 0x7a4a32, 0xb8a890), ["clockwork"] = (0xa8957c, 0x8c6034, 0x7c5a34, 0xd8b06a),
+            ["starfall"] = (0x8886b4, 0x6c6690, 0x4c4a80, 0xb8b6e4), ["bog"] = (0x8a927a, 0x6f5a3e, 0x59604a, 0xa8b08c), ["peaks"] = (0xb6b2c4, 0x946a48, 0x8682a0, 0xdedaec), ["bloom"] = (0xaea4be, 0x94644c, 0x8c80a0, 0xd8cce4), ["fae"] = (0xa8b4c4, 0x8a6850, 0x6c8a94, 0xc8e4e0),
+            ["giants"] = (0x9a9aa4, 0x9b6a43, 0x74747f, 0xc2c2cc), ["taiga"] = (0x8e928c, 0x86603e, 0x6a6c68, 0xb4b6ae), ["shrooms"] = (0x9a948e, 0x94684a, 0x6e6258, 0xbcae9c),
+        };
+        static double Light(int c) => .299 * (c >> 16 & 255) + .587 * (c >> 8 & 255) + .114 * (c & 255);
+        static int Lit(int c, double k) => k <= 1 ? Times(c, k) : Mix(c, 0xffffff, Math.Min(.7, (k - 1) * .6));
+        /// <summary>The colour of a thing people built, as it is in this world: grey stone becomes the stone of the place and brown wood its wood, each as light or dark as it was; paint, iron and gold stay.</summary>
+        public int Fit(int rgb)
+        {
+            if (!Builds.TryGetValue(Id, out var own)) return rgb; int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255, hi = Math.Max(r, Math.Max(g, b)), lo = Math.Min(r, Math.Min(g, b)); if (hi == 0) return rgb; double full = (hi - lo) / (double)hi, l = Light(rgb);
+            if (full < .2) return l > 78 && l < 225 ? Lit(own.Stone, l / 150) : rgb; double warm = (g - b) / (double)(hi - lo); // 0 red, .5 orange, 1 yellow
+            return r == hi && b == lo && warm > .22 && warm < .68 && full < .76 && l < 190 && l > 30 ? Lit(own.Wood, l / 115) : rgb;
+        }
+        /// <summary>The same for a spire of layered rock.</summary>
+        public int Layer(int rgb) => Builds.TryGetValue(Id, out var own) && own.Dark >= 0 ? Mix(own.Dark, own.Light, (Light(rgb) - 92) / 100) : rgb;
     }
 }
