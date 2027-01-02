@@ -2067,12 +2067,21 @@ namespace BattleSim.Tests
             Assert.That(held, Is.GreaterThan(45), "she is up there"); Assert.That(high, Is.GreaterThan(1.6), "she leaps over him"); Assert.That(far, Is.LessThan(.6), "how far she gets in one step");
         }
 
+        /// <summary>Bushes and crowns are coats of leaves, each leaf its own flat facets in one of several greens, not bare balls.</summary>
+        [Test]
+        public void BushesHaveLeaves()
+        {
+            foreach (string id in new[] { "thorn", "treant" }) { var g = models[id].Fine; int small = 0; var greens = new HashSet<int>();
+                for (int i = 0; i < g.Index.Length; i += 3) { int a = g.Index[i], b = g.Index[i + 1], c = g.Index[i + 2]; var p = g.Palette[g.Colour[a]]; if (p[3] != 0 || p[1] <= p[0] || p[1] <= p[2]) continue; double X(int v, int k) => g.Pos[v * 3 + k]; double ux = X(b, 0) - X(a, 0), uy = X(b, 1) - X(a, 1), uz = X(b, 2) - X(a, 2), vx = X(c, 0) - X(a, 0), vy = X(c, 1) - X(a, 1), vz = X(c, 2) - X(a, 2), nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.Sqrt(nx * nx + ny * ny + nz * nz) / 2; if (area > .0008 && area < .012) { small++; greens.Add(g.Colour[a]); } }
+                Assert.That(small, Is.GreaterThan(500), id); Assert.That(greens.Count, Is.GreaterThan(7), id); }
+        }
+
         /// <summary>Wings of skin, panes and fins are a film the sun comes through (kind 7); feathers and bodies are not, and in the scenery, where 7 is something else, a film is plain.</summary>
         [Test]
         public void WingsAreThin()
         {
             int Films(string id) { var g = models[id].Fine; int n = 0; for (int i = 0; i < g.Count; i++) if (g.Palette[g.Colour[i]][4] == 7) n++; return n; }
-            foreach (string id in new[] { "dragon", "drakeling", "imp", "enchant", "pixie", "wasp", "cicada", "scale", "siren", "triton" }) Assert.That(Films(id), Is.GreaterThan(60), id); foreach (string id in new[] { "griffin", "harpy", "knight", "horse" }) if (models.ContainsKey(id)) Assert.That(Films(id), Is.Zero, id);
+            foreach (string id in new[] { "dragon", "drakeling", "imp", "enchant", "pixie", "wasp", "cicada", "scale", "siren", "triton", "sunflower", "gardener", "ranger" }) Assert.That(Films(id), Is.GreaterThan(60), id); foreach (string id in new[] { "griffin", "harpy", "knight", "horse" }) if (models.ContainsKey(id)) Assert.That(Films(id), Is.Zero, id);
             var s = new Shape(); s.Add(models["wasp"].Fine, 0, 0, 0, 0, 1); Assert.That(s.Kind.Count(k => k % 16 == 7), Is.Zero);
         }
 
