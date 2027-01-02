@@ -57,15 +57,17 @@ namespace BattleSim.Tests
         [Test]
         public void TheMenuShowsTwoSmallArmiesForEveryLevel()
         {
-            var levels = Level.FromJson(TestFiles.Read("Resources/BattleSim/levels.json"), Data).ToArray(); int seen = 0;
+            var levels = Level.FromJson(TestFiles.Read("Resources/BattleSim/levels.json"), Data).ToArray(); int seen = 0; var races = new HashSet<string>();
             for (int i = 0; i < levels.Length; i++)
             {
-                if (levels[i].IsSandbox) continue; seen++; var all = Diorama.Of(Data, Level.Cards(levels, i, Data), levels[i].Enemy);
+                if (levels[i].IsSandbox) continue; seen++; foreach (int turn in new[] { 0, i }) {
+                var all = Diorama.Of(Data, Level.Cards(levels, i, Data), levels[i].Enemy, turn); if (turn == i && i > 60) races.Add(string.Join(",", all.Where(p => p.Team == 0).Select(p => p.Type).Distinct()));
                 foreach (int t in new[] { 0, 1 }) { int n = all.Count(p => p.Team == t); Assert.That(n, Is.InRange(1, Diorama.Most + 2), $"level {i + 1}, side {t}"); }
                 foreach (var p in all) { double r = Data.Unit(p.Type).Radius; Assert.That(Math.Abs(p.Z) + r, Is.LessThanOrEqualTo(Diorama.Far + .11)); Assert.That(Math.Abs(p.Z) - r, Is.GreaterThanOrEqualTo(Diorama.Near - .2)); Assert.AreEqual(p.Team == 0 ? 1 : -1, Math.Sign(p.Z)); Assert.That(Math.Abs(p.X), Is.LessThan(4.2)); }
-                for (int m = 0; m < all.Count; m++) for (int k = 0; k < m; k++) { var p = all[m]; var q = all[k]; Assert.That(Math.Sqrt((p.X - q.X) * (p.X - q.X) + (p.Z - q.Z) * (p.Z - q.Z)), Is.GreaterThan((Data.Unit(p.Type).Radius + Data.Unit(q.Type).Radius) * .95), $"level {i + 1}: {p.Type} stands in {q.Type}"); }
+                for (int m = 0; m < all.Count; m++) for (int k = 0; k < m; k++) { var p = all[m]; var q = all[k]; Assert.That(Math.Abs(p.Z - q.Z), Is.GreaterThan(.25), $"level {i + 1}: {p.Type} hides {q.Type}"); Assert.That(Math.Sqrt((p.X - q.X) * (p.X - q.X) + (p.Z - q.Z) * (p.Z - q.Z)), Is.GreaterThan((Data.Unit(p.Type).Radius + Data.Unit(q.Type).Radius) * .95), $"level {i + 1}: {p.Type} stands in {q.Type}"); }
+                }
             }
-            Assert.Greater(seen, 80);
+            Assert.Greater(seen, 80); Assert.That(races.Count, Is.GreaterThan(15), "late in the campaign always the same company stands there");
         }
     }
 }

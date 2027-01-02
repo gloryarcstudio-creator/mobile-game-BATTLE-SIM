@@ -21,7 +21,8 @@ namespace BattleSim
             ClearBattle(); mode = Mode.Menu; toastFor = 0; zoneMark.gameObject.SetActive(false);
             int i = NextLevel(); if (i < 0) { i = DateTime.Now.DayOfYear % levels.Length; if (levels[i].IsSandbox) i = 0; } // everything is won: another place every day
             SetLook(levels[i].Theme); SetField(GameDataLoader.Fields.TryGetValue("island", out var f) ? f : Field.Island, true);
-            scene = Diorama.Of(GameDataLoader.Data, Level.Cards(levels, i, GameDataLoader.Data).Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray(), levels[i].Enemy);
+            string[] Won(int l) => Level.Cards(levels, l, GameDataLoader.Data).Where(k => Battle.IsSupported(GameDataLoader.Data.Unit(k))).ToArray(); var cards = Won(i); bool news = i == 0 || cards.Length > Won(i - 1).Length;
+            scene = Diorama.Of(GameDataLoader.Data, cards, levels[i].Enemy, news ? 0 : i); // no new fighters: another of his races comes to the fore
         }
     }
 }

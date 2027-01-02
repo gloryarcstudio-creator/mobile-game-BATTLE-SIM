@@ -56,7 +56,7 @@ namespace BattleSim
 
             menuList.Begin(new Rect(0, 0, Ui.W, Ui.H), y + s.y, false); float o = s.y - menuList.At; stageAt = wide ? .7f : Mathf.Max(-.4f, (o + logo + stage * .5f) / Ui.H); stageX = wide ? (s.x + x) * .5f / Ui.W : .5f; float still = wide ? s.y : o; bool Seen(float top, float high) => top + o < Ui.H && top + high + o > 0;
             if (wide) { float lw = x - s.x, big = Mathf.Min(46, lw / 7.2f); Ui.Title(new Rect(s.x, s.y + 58, lw, 52), "Битва", big, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(s.x, s.y + 58 + big * .92f, lw, 52), "островов", big, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); }
-            else if (Seen(0, logo)) { { Ui.Title(new Rect(0, o + 34, Ui.W, 50), "Битва", 46, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 76, Ui.W, 50), "островов", 46, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
+            else if (Seen(0, logo)) { { Ui.Title(new Rect(6, o + 2, Ui.W, 50), "Битва", 37, Ui.Gold, TextAnchor.MiddleCenter, 3.4f); Ui.Title(new Rect(0, o + 39, Ui.W, 50), "островов", 42, BattleView.Hex(0xcfe9ff), TextAnchor.MiddleCenter, 3.4f); } }
             float bw = (w - Gap) / 2; if (Ui.Button(new Rect(x, o + books, bw, 50), "Бойцы", Ui.Kind.Blue, 17, "book")) { codexList.Reset(); mode = Mode.Codex; } if (Ui.Button(new Rect(x + bw + Gap, o + books, bw, 50), "Награды", Ui.Kind.Gold, 17, "medal")) { medalList.Reset(); mode = Mode.Medals; }
             { string n = $"{medalsGot.Count}/{Medals.All.Length}"; float k = Ui.Wide(n, 11) + 16; Ui.Panel(new Rect(x + w - k + 4, o + books - 7, k, 21), Ui.Kind.Pit); Ui.Text(new Rect(x + w - k + 4, o + books - 7, k, 21), n, 11, Ui.White); }
             if (modes) Modes(new Rect(x, o + play, w, 84));
