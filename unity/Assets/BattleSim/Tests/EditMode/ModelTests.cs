@@ -997,7 +997,7 @@ namespace BattleSim.Tests
         [Test]
         public void SmallWingsBeat()
         {
-            foreach (var k in new[] { "scale", "spike", "flamepriest" })
+            foreach (var k in new[] { "scale", "flamepriest" }) // the spiketail has none
             {
                 var m = models[k]; int l = m.Find("vaneL"), r = m.Find("vaneR"); Assert.That(Math.Min(l, r), Is.GreaterThan(0), k + " has wings");
                 var b = new Battle(data, 5); b.Add(new Placement(k, 0, 0, 13)); b.Add(new Placement("brawler", 1, 0, -13)); b.Tick(); var f = b.Fighters.First(u => u.Def.Id == k); var mo = new FighterMotion(m, k, 3); double lo = 9, hi = -9, jump = 0, was = double.NaN;
@@ -2034,6 +2034,21 @@ namespace BattleSim.Tests
             {
                 var m = models[id]; int b = m.Find("body"); double y = 0; int n = 0; for (int v = 0; v < m.Fine.Count; v++) if (m.Fine.Bone0[v] == b && m.Fine.Palette[m.Fine.Colour[v]][3] == 3 && m.Fine.Pos[v * 3 + 1] > 1.2) { n++; y = Math.Max(y, m.Fine.Pos[v * 3 + 1]); }
                 Assert.That(n, Is.GreaterThan(24), id); Assert.That(y, Is.InRange(1.3, 1.6), id);
+            }
+        }
+
+        /// <summary>The spiketail is told to be a dragon without wings: horns stand on his back instead; the plates of a belly lie on the trunk, not before it.</summary>
+        [Test]
+        public void TheSpiketailHasHornsForWings()
+        {
+            var m = models["spike"]; Assert.That(m.Find("vaneL"), Is.LessThan(0)); Assert.That(models["scale"].Find("vaneL"), Is.GreaterThanOrEqualTo(0)); int body = m.Find("body"), left = 0, right = 0;
+            for (int v = 0; v < m.Fine.Count; v++) { var c = m.Fine.Palette[m.Fine.Colour[v]]; if (m.Fine.Bone0[v] != body || c[0] != 0xf0 || c[1] != 0xe6 || c[2] != 0xcc) continue; double x = m.Fine.Pos[v * 3]; if (x < -.1) left++; if (x > .1) right++; }
+            Assert.That(left, Is.GreaterThan(20)); Assert.That(right, Is.EqualTo(left));
+            foreach (var id in new[] { "spike", "firetail" })
+            {
+                var q = models[id]; body = q.Find("body"); double far = 0, cloth = 0; int plates = 0;
+                for (int v = 0; v < q.Fine.Count; v++) { if (q.Fine.Bone0[v] != body) continue; var c = q.Fine.Palette[q.Fine.Colour[v]]; double z = q.Fine.Pos[v * 3 + 2], y = q.Fine.Pos[v * 3 + 1]; if (y < .8) continue; if (c[3] == 0 && c[0] > 210 && c[1] > 150 && c[1] < 190 && c[2] < 90) { plates++; far = Math.Max(far, z); } else if (c[3] > 0 && c[3] < 4) cloth = Math.Max(cloth, z); }
+                Assert.That(plates, Is.GreaterThan(100), id); Assert.That(far, Is.LessThan(cloth + .07), id + " " + far + " " + cloth);
             }
         }
 
